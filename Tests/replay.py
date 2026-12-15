@@ -6,7 +6,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':1366,'height':768})
  errors=[]
  p.on('pageerror',lambda e:print(str(e)[:130]) or errors.append(str(e)[:140]))
- p.goto(Path('Forge/build/Emberveil-Competitive-v012.html').resolve().as_uri())
+ p.goto(Path('Forge/build/Emberveil-Competitive-v013.html').resolve().as_uri())
  p.select_option('#size','6');p.select_option('#arena','forge')
  p.locator('.hero').nth(3).click()
  p.keyboard.press('r')
@@ -23,6 +23,7 @@ with sync_playwright() as pw:
  with p.expect_download() as download:p.locator('#saveTrace').click()
  data=json.loads(download.value.path().read_text())
  assert data['n']==6 and data['forge'] and 'key=' not in str(data)
+ assert 'secondsOnPoint' in data['localSummary'] and data['radius']==5.2
  assert max(x['xCasts'] for f in data['frames'] for x in f['players'])==1
  assert not errors,errors
  print('PASS R, X, leave, play, scrub, JSON',len(data['frames']))

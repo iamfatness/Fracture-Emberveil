@@ -13,7 +13,7 @@ function setup(hero=1){
  m.pitch=-.9;p.delay=0;tick();assert.equal(q.hp,320)
  delete m.pitch;p.delay=0;tick();assert.equal(q.hp,307)
  assert.equal(p.contact,1);assert.equal(p.amount,-13);assert.equal(q.hurt,1)
- p.delay=0;q.hp=10;tick();assert.equal(p.kills,1);assert.ok(q.dead>=2.5&&q.dead<=5.5)
+ p.delay=0;q.hp=10;tick();assert.equal(p.kills,1);assert.ok(q.dead>=2.55&&q.dead<=5.55)
 }
 {
  const {p,m,tick}=setup();m.fire=false;m.jump=true;tick()
@@ -25,7 +25,7 @@ function setup(hero=1){
 {
  const {p,q,m,tick}=setup(2);q.team=p.team;q.hp=155
  tick();assert.equal(p.amount,32);assert.equal(q.hp,187)
- q.x=7;q.y=4;p.x=4;p.y=4;p.delay=0;tick();assert.equal(q.hp,187)
+ q.x=10;q.y=6;p.x=7;p.y=6;p.delay=0;tick();assert.equal(q.hp,187)
 }
 {
  const {p,q,m,tick}=setup(0);q.x=-1;m.skill=true;tick()

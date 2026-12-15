@@ -24,17 +24,18 @@ const comps=['Dive','Brawl','Poke']
 const lineups=[[3,4,5,1,2,0],[0,7,2,4,5,6],[6,1,8,7,2,3]]
 const tones=[0xffd76c,0xff7835,0x52f4ff,0xff5224,0xc780ff,0x52ffac,0x62baff,0xff385f,0xff6ae4]
 const role=h=>h%3, melee=h=>h===0||h===3||h===7
-let blocks=[[-13,-10,13,-9],[-13,9,13,10],[-13,-9,-12,9],[12,-9,13,9]]
-for(let x of [-6,6])for(let y of [-4,4])blocks.push([x-1,y-1.65,x+1,y+1.65])
-for(let y of [-7,7])blocks.push([-1,y-1,1,y+1])
-for(const side of [-1,1])blocks.push([side*4-0.45,side*5.9-.7,side*4+.45,side*5.9+.7])
-const basalt=blocks
-const foundry=basalt.slice(0,4)
-for(const sign of [-1,1]){
- for(const y of [-4.1,4.1])foundry.push([sign*4-1.5,y-.8,sign*4+1.5,y+.8])
- foundry.push([-1.2,sign*5.5-1.3,1.2,sign*5.5+1.3])
- for(const y of [-6,6])foundry.push([sign*8-1,y-1,sign*8+1,y+1])
+const pointRadius=n=>n===3?3.7:n===5?4.65:5.2
+const walls=[[-19,-14,19,-13],[-19,13,19,14],[-19,-13,-18,13],[18,-13,19,13]]
+const basalt=walls.slice(),foundry=walls.slice()
+for(const s of [-1,1]){
+ for(const z of [-6,6]){
+  basalt.push([s*8.5-1.25,z-2,s*8.5+1.25,z+2])
+  foundry.push([s*5.65-1.3,z-.86,s*5.65+1.3,z+.86])
+ }
+ basalt.push([-1.65,s*10-1.1,1.65,s*10+1.1],[s*4.8-.7,s*8.2-1,s*4.8+.7,s*8.2+1])
+ foundry.push([-1.4,s*8.4-1.5,1.4,s*8.4+1.5],[s*12-1,s*6.5-1.2,s*12+1,s*6.5+1.2])
 }
+let blocks=basalt
 // R, cooldown, duration, X, duration, passive and field notes.
 const kits=[
  ['Rally',9,2,'Dawn Wall',4,'Steadfast · halved slow penalty','Speed allies within 5 m by 25%','Allies within 5 m take 45% less damage'],
@@ -47,20 +48,21 @@ const kits=[
  ['Temper',7,2,'Crucible',4,'Bellows · 10% faster under half HP','Recover 30% of fan damage','Fan strikes all targets at full strength'],
  ['Eclipse',9,2,'Constellation',4,'Solitude · 50% more healing away from other healers','Shield allies within 4 m for 20% reduction','Allies within 7 m ignore pressure and gain 20% attack speed']
 ]
-const formats={3:{charge:3.6,wait:2,tempo:{6:1.3,8:1.15}},5:{charge:3,wait:2.5,tempo:{0:.85,1:1.1,4:1.08}},6:{charge:2.6,wait:2.8,tempo:{4:1.12,5:1.08}}}
+const formats={3:{charge:3.6,wait:2.55,tempo:{6:1.12,8:1.08,0:.96,4:1.12}},5:{charge:3,wait:2.95,tempo:{0:.9,4:1.12,6:.96}},6:{charge:2.6,wait:3.1,tempo:{4:1.14,5:1.10,6:1.08,7:.96}}}
 // Stepped overlooks on the side routes. Return the same boxes to the renderer.
 function terraces(forge){
  const out=[]
  for(const side of [-1,1])for(let i=-4;i<=4;i++){
-  const x=forge?side*1.8:0,z=side*(forge?7.35:4.35)
-  out.push([x+i*.8,z,.8,forge?1.65:1.9,Math.min(3,5-Math.abs(i))*.36])
+  const x=forge?-side*8.7:0,z=side*(forge?3.8:6.7)
+  const h=Math.min(3,5-Math.abs(i))*.36
+  out.push(forge?[x,z+i*.56,1.6,.56,h]:[x+i*.8,z,.8,1.9,h])
  }
  return out
 }
 const decks=[terraces(false),terraces(true)]
 function floorAt(forge,x,y){
- if(Math.abs(y)<3.35)return 0
- for(const [u,v,a,b,h] of decks[+forge])if(Math.abs(x-u)<=a/2&&Math.abs(y-v)<=b/2)return h
+ if(forge?Math.abs(Math.abs(x)-8.7)>.81:Math.abs(y)<5.7)return 0
+ for(const [u,v,a,b,h] of decks[+forge])if(Math.abs(x-u)<=a/2+1e-8&&Math.abs(y-v)<=b/2+1e-8)return h
  return 0
 }
 function fields(ready,dt,heal){
@@ -102,7 +104,7 @@ function fields(ready,dt,heal){
   }
  }
 }
-for(const side of [-1,1])foundry.push([side*5.9-.52,side*6.45-.6,side*5.9+.52,side*6.45+.6])
+
 function ray(x,y,u,v){
  let d=60
  for(let [a,b,c,e] of blocks){
@@ -114,20 +116,20 @@ function ray(x,y,u,v){
 }
 const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)
 function slide(p,x,y){
- function free(u,v){return !blocks.some(([a,b,c,d])=>u>a-.33&&u<c+.33&&v>b-.33&&v<d+.33)}
+ function free(u,v){return floorAt(blocks===foundry,u,v)<=Math.max(0,p.lift)+.4&&!blocks.some(([a,b,c,d])=>u>a-.33&&u<c+.33&&v>b-.33&&v<d+.33)}
  if(free(p.x+x,p.y))p.x+=x
  if(free(p.x,p.y+y))p.y+=y
 }
 function revive(p){
- Object.assign(p,{x:p.team?10:-10,y:[0,-1.6,1.6,-.8,.8,2][p.slot],
+ Object.assign(p,{recap:null,vx:0,vz:0,wind:0,land:0,x:p.team?p.home:-p.home,y:(p.team?-1:1)*[0,-2.85,2.85,-1.48,1.48,4.25][p.slot],
  a:p.team?Math.PI:0,hp:heroes[p.h][4],lift:0,vy:0,pitch:0,jumping:false,slow:0,pressure:0,secondary:0,altCd:0,ult:0,boost:1,guard:1,exposed:1,weak:1,clean:false,dead:0,cd:0,active:0,delay:0,flash:0,hit:0})
 }
 function match(n,forge=false,plans=null){
  blocks=forge?foundry:basalt
- const w={n,forge,plans,score:[0,0],zone:0,players:[],win:-1,time:0,bolts:[],tick:0}
+ const w={count:[0,0],n,radius:pointRadius(n),forge,plans,score:[0,0],zone:0,players:[],win:-1,time:0,bolts:[],tick:0}
  for(let i=0;i<n*2;i++){
   let team=i%2,slot=i>>1
-  let p={uid:i,team,slot,h:(plans?lineups[plans[team]]:[0,1,2,1,2,0])[slot],charge:0,alts:0,ults:0,kills:0,heal:0,shot:0,contact:0,hurt:0}
+  let p={home:forge?15.2:14.4,uid:i,team,slot,h:(plans?lineups[plans[team]]:[0,1,2,1,2,0])[slot],charge:0,alts:0,ults:0,kills:0,heal:0,shot:0,contact:0,hurt:0}
   revive(p);w.players.push(p)
  }
  return w
@@ -142,7 +144,7 @@ function join(w,h,team=-1){
   if(!p)continue
   if(p.h!==h){
    const ratio=p.hp/heroes[p.h][4]
-   p.charge=0;p.secondary=0;p.ult=0;p.boost=1;p.h=h;p.hp=ratio*heroes[h][4];p.active=0;p.flash=0;p.hit=0
+   p.wind=0;p.charge=0;p.secondary=0;p.ult=0;p.boost=1;p.h=h;p.hp=ratio*heroes[h][4];p.active=0;p.flash=0;p.hit=0
   }
   p.human=true
   return w.players.indexOf(p)
@@ -171,7 +173,7 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1){
  for(const [i,p] of w.players.entries()){
   if(p.dead){orders.push(null);continue}
   const style=plans[p.team],sign=p.team?-1:1
-  const lane=[0,-1,1,1,-1,-1][p.slot],slot=p.slot
+  const lane=sign*[0,-1,1,1,-1,-1][p.slot],slot=p.slot
   let target=null,best=Infinity,ally=null,low=.73
   for(const q of w.players){
    if(q===p||q.dead)continue
@@ -187,40 +189,47 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1){
   }
   const d=target?Math.hypot(target.x-p.x,target.y-p.y):99
   const phase=seed*2.39996+slot*1.71,t=tick*.1
-  const wave=Math.sin(t*3+phase),control=w.zone===1+p.team
-  let x=-sign*.65,y=lane*1.1+.38*wave
-  if(p.h%3===0||p.h===7){
-   if(d<(p.h===3?6:3.9)&&Math.hypot(target.x,target.y)<3.6){x=target.x-sign*.97;y=target.y+lane*.45}
-  }else if(style===0){
-   if(p.h%3===1){
-    x=target?target.x-sign*(p.h===1?5.5:2.25):sign*1.8
-    y=lane*(Math.abs(p.x)>5?1.5:2.55)+.65*wave
-   }else{x=-sign*.92;y=lane*1.45+.54*wave}
-  }else if(style===1){
-   x=-sign*(p.h%3===1?.5:1.66);y=lane*(p.h%3===1?1.45:.82)+.35*wave
-  }else{
-   x=-sign*(p.h%3===1?4.7:3.5)
-   y=lane*(p.h%3===1?1.52:.78)+.38*wave
+  const wave=sign*Math.sin(t*3+phase),control=w.zone===1+p.team
+  let x,y
+  const drift=Math.sin(seed*1.753+Math.floor(t/5)*2.18+slot*4.7+style*1.62+t*.6)
+  // Keep distinct pockets around the rim, choosing a side lane by roster slot.
+  const flank=sign*[0,-1,1,1,-1,1][p.slot]
+  const rr=w.radius
+  if(melee(p.h)){
+   const reach=p.h===7?3.45:2.32
+   x=-sign*(p.h===7?rr*.6:rr*.33);y=flank*rr*.62
+   if(target&&d<9&&Math.hypot(target.x,target.y)<rr+2.25){
+    const gap=Math.max(1,d)
+    x=target.x+(p.x-target.x)*reach/gap
+    y=target.y+(p.y-target.y)*reach/gap+flank*.55
+    if(d<reach-.2){x=p.x;y=p.y}
+   }
+  }else if(p.h===6){x=-sign*(rr-.75);y=wave*.75}
+  else if(p.h===4){x=target?target.x-sign*(w.n===3?3.25:1.85):sign*.9;y=flank*(rr-.55)+.4*wave}
+  else{
+   const behind=style===2?(w.n===6?-.92:1.5):style===0?-1.6:-.85
+   x=-sign*(rr+behind+(role(p.h)===1?1.15:0)+drift)
+   y=flank*(rr*.55+.6*wave)
   }
-  // On the approach, vary flank depth. Adapt to the objective every push.
-  const cycle=Math.floor(t/5)
-  const drift=Math.sin(seed*1.753+cycle*2.18+slot*4.7+style*1.62)
-  if(role(p.h)!==0&&p.h!==7){
-   x+=sign*drift*.8;y+=.67*Math.sin(t*2.7+phase)
-   if(w.zone===2-p.team&&t%5>1.5){x=-sign*.45;y=lane*1.05+wave*.55}
+  const need=w.zone===2-p.team||!w.players.some(q=>q.team===p.team&&!q.dead&&role(q.h)===0)
+  if(need&&(role(p.h)===0||p.h===7||t%5>2.5)){
+   x=-sign*(rr*.4);y=flank*rr*.52
   }
-  if(p.h===6){x=-sign*(w.n===3?1.15:.45);y=lane*.8+wave*.65}
-  if(melee(p.h)&&target&&d<5&&Math.hypot(target.x,target.y)<5){
-   x=target.x-sign*.85;y=target.y+lane*.45
+  if(Math.abs(p.x)>9.8&&Math.abs(p.y)>2.6){x=p.x;y=0}
+  if(w.forge&&Math.abs(p.x)>9.4&&Math.abs(p.y)>1.12){x=p.x;y=0}
+
+  // A ranged player can take an off-angle, but must drop when the point is lost.
+  if(p.h===1&&w.n>3&&!need&&p.x*sign<-.4&&w.zone!==2-p.team&&Math.floor(t/8+seed)%2===0&&p.hp>65){
+   if(w.forge){x=-sign*8.7;y=sign*(Math.abs(p.x+sign*8.7)<.65?3.8:.52)}
+   else if(Math.abs(p.x)<5.6){x=-sign*(Math.abs(p.y)<6?3.13:1.25);y=sign*6.7}
+   else{x=-sign*4.8;y=sign*1.42}
   }
-  // A living team must contest even when its tank is down.
-  if(p.h%3!==0&&!w.players.some(q=>!q.dead&&q.team===p.team&&q.h%3===0)&&!control){
-   x=-sign*.96;y=lane*1.02+.37*wave
+  if(w.zone===3&&w.count[1-p.team]>w.count[p.team]&&(slot===2||slot===4&&(w.n===6||t%5>2)||slot===1&&t%5>3)){
+   x=-sign*rr*.71;y=flank*rr*.4
   }
-  if(Math.abs(p.x)>6.6&&Math.abs(p.y)>1.94){x=p.x;y=0}
   const q=ally||target
   const aim=q?Math.atan2(q.y-p.y,q.x-p.x):Math.atan2(y-p.y,x-p.x)
-  const a=aim+spread*(1+.45*drift)*sign*(.082*Math.sin(t*4.7+phase)+.035*Math.sin(t*7.2+phase*3))
+  const a=aim+spread*(1+.45*drift)*(.082*Math.sin(t*4.7+phase)+.035*Math.sin(t*7.2+phase*3))
   const delta=Math.atan2(y-p.y,x-p.x)-a,move=Math.hypot(x-p.x,y-p.y)>.28?.84:0
   const skill=[d<4.2&&p.hp<275,d>7&&d<9&&style===0,!!ally||p.hp<125,
     d>3.6&&d<7,d>3.4&&d<6.3,!!ally||p.hp<105,d<7&&p.hp<300,d<5,!!ally][p.h]
@@ -228,8 +237,37 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1){
  }
  return orders
 }
-const cpuOrders=new WeakMap()
+const cpuOrders=new WeakMap(),recentHits=new WeakMap()
+function recapHit(q,p,amount,time){
+ let log=recentHits.get(q)
+ if(!log){log=[];recentHits.set(q,log)}
+ while(log.length&&time-log[0].t>5)log.shift()
+ log.push({h:p.h,d:-amount,t:time,x:!!p.ult})
+}
+function deathSummary(q,killer,time){
+ const log=recentHits.get(q)||[],totals={}
+ for(const hit of log){
+  const row=totals[hit.h]??={h:hit.h,d:0,x:false}
+  row.d+=hit.d;row.x||=hit.x
+ }
+ recentHits.delete(q)
+ return {killer:killer.h,span:time-(log[0]?.t??time),focus:!!q.pressure,rows:Object.values(totals).sort((a,b)=>b.d-a.d)}
+}
 function recovery(q,n){return q.pressure>0?n*.7:n}
+// Symmetric soft capsules. Resolve after movement, before targeting.
+function separate(ready){
+ for(let pass=0;pass<2;pass++)for(let i=0;i<ready.length;i++){
+  const a=ready[i].p
+  for(let j=i+1;j<ready.length;j++){
+   const b=ready[j].p,gap=a.team===b.team?1.26:1.68
+   let dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy
+   if(d2>=gap*gap||Math.abs(a.lift-b.lift)>1.65)continue
+   if(!d2){dx=a.uid<b.uid?-1:1;dy=0}
+   const d=Math.sqrt(d2),s=(gap-d)*.49/(d||1)
+   slide(a,dx*s,dy*s);slide(b,-dx*s,-dy*s)
+  }
+ }
+}
 function step(w,inputs,dt){
  blocks=w.forge?foundry:basalt
  if(w.win>=0)return
@@ -240,7 +278,7 @@ function step(w,inputs,dt){
  const commands=live.map((p,i)=>p.dead?null:p.human?inputs[i]:w.plans?cpuOrders.get(w)?.[i]:bot(w,p))
  function heal(p,q,n){let h=Math.min(recovery(q,n),heroes[q.h][4]-q.hp);q.hp+=h;p.heal+=h}
  for(const [i,p] of live.entries()){
-  if(p.dead){if((p.dead-=dt)<=0)revive(p);continue}
+  if(p.dead){if((p.dead-=dt)<=0){revive(p);p.returning=true};continue}
   for(let k of ['cd','active','delay','flash','hit','slow','pressure','ult','secondary','altCd'])p[k]=Math.max(0,p[k]-dt-1e-12)
   const m=commands[i]||{a:p.a,pitch:p.pitch,f:0,r:0}
   p.a=m.a;p.pitch=Math.max(-1.2,Math.min(1.2,m.pitch||0))
@@ -255,14 +293,26 @@ function step(w,inputs,dt){
   p.charge=Math.min(100,p.charge+dt*formats[w.n].charge)
   const kit=kits[p.h],alt=m.alt&&!p.altCd
   if(alt){p.secondary=kit[2];p.altCd=kit[1];p.alts++}
-  if(m.ultimate&&p.charge>=100&&!p.ult){p.ult=kit[4];p.charge=0;p.ults++}
-  const speed=p.h===3&&Math.hypot(p.x,p.y)>2.6?1.12:p.h===4&&p.lift>ground+.05?1.2:p.h===5&&p.hp<87.5?1.15:1
-  const s=dt*heroes[p.h][5]*speed*p.boost*(p.slow?(p.h===0?.815:.63):1)*(p.h===7&&p.active?1.3:1)/Math.max(1,Math.hypot(m.f,m.r))
-  slide(p,s*(m.f*u-m.r*v),s*(m.f*v+m.r*u))
+  if(p.wind>0){p.wind=Math.max(0,p.wind-dt-1e-12);if(!p.wind){p.ult=kit[4];p.ults++}}
+  if(m.ultimate&&p.charge>=100&&!p.ult&&!p.wind){p.wind=.5;p.charge=0}
+  if(p.returning&&(Math.abs(p.x)<8.5||m.fire||cast||alt||p.wind))p.returning=false
+  const speed=p.h===3&&Math.hypot(p.x,p.y)>w.radius?1.12:p.h===4&&p.lift>ground+.05?1.2:p.h===5&&p.hp<87.5?1.15:1
+  const s=dt*heroes[p.h][5]*speed*(p.returning?1.33:1)*p.boost*(p.slow?(p.h===0?.815:.63):1)*(p.h===7&&p.active?1.3:1)/Math.max(1,Math.hypot(m.f,m.r))
+  const tx=s*(m.f*u-m.r*v)/dt,tz=s*(m.f*v+m.r*u)/dt
+  const dx=tx-p.vx,dz=tz-p.vz
+  const acc=p.lift>ground+.03?15:!m.f&&!m.r?56:39
+  const k=Math.min(1,acc*dt/(Math.hypot(dx,dz)||1))
+  p.vx+=k*dx;p.vz+=k*dz
+  const ox=p.x,oz=p.y
+  slide(p,p.vx*dt,p.vz*dt)
+  if(p.x===ox)p.vx=0
+  if(p.y===oz)p.vz=0
   const floor=floorAt(w.forge,p.x,p.y)
-  if(p.lift<=floor){p.lift=floor;p.vy=0}
+  p.land=Math.max(0,p.land-dt*4)
+  if(p.lift<=floor){if(p.vy< -3)p.land=Math.min(1,-p.vy/6);p.lift=floor;p.vy=0}
   ready.push({p,m,u,v,cast,alt})
  }
+ if(w.plans)separate(ready)
  // Resolve movement and defense before targeting. Do not cancel simultaneous actions on death.
  const wards=[]
  for(const {p,cast} of ready)if(p.active){
@@ -354,25 +404,29 @@ function step(w,inputs,dt){
   for(const {p,healing,power,along} of list){
    const amount=healing?gain*power/restored:-loss*power/incoming
    if(healing)p.heal+=amount
+   else recapHit(q,p,amount,w.time)
    if(!healing&&p.h===6&&!q.clean)q.slow=Math.max(q.slow,.35)
    if(p.h===7&&p.secondary)p.leech=(p.leech||0)-amount*.3
    p.contact++;p.target=live.indexOf(q);p.beam=along;p.amount=amount;p.hit=.12
    if(melee(p.h)){p.sweepCount++;p.sweepDamage-=amount}
   }
   if(best){
+   const pressured=!!q.pressure
    if(list.some(h=>!h.healing&&role(h.p.h)===1))q.pressure=1.25
-   q.hurt++;q.from=Math.atan2(best.p.y-q.y,best.p.x-q.x)
-   if(q.hp<=0){dead.push(q);best.p.kills++}
+   q.returning=false;q.hurt++;q.from=Math.atan2(best.p.y-q.y,best.p.x-q.x)
+   if(q.hp<=0){q.recap=deathSummary(q,best.p,w.time);q.recap.focus=pressured;q.wind=0;dead.push(q);best.p.kills++}
   }
  }
  for(const {p} of ready)if(p.leech){if(p.hp>0)heal(p,p,p.leech);p.leech=0}
  for(const q of dead){q.weak=1;q.secondary=q.ult=0;q.dead=formats[w.n].wait+(3-w.time%3);q.active=0}
  const count=[0,0]
- for(let p of w.players)if(!p.dead&&Math.hypot(p.x,p.y)<2.6)count[p.team]++
+ for(let p of w.players)if(!p.dead&&Math.hypot(p.x,p.y)<w.radius)count[p.team]++
  w.zone=count[0]?(count[1]?3:1):count[1]?2:0
- if(w.zone===1||w.zone===2){
-  let t=w.zone-1
-  if((w.score[t]+=dt*3)>=100){w.score[t]=100;w.win=t}
+ w.count=count
+ // A numerical advantage slowly earns progress during a contested fight.
+ if(count[0]!==count[1]){
+  const t=count[0]>count[1]?0:1
+  if((w.score[t]+=dt*(w.zone===3?1.25:3))>=100){w.score[t]=100;w.win=t}
  }
 }
-if(typeof module!=='undefined')module.exports={kits,formats,floorAt,terraces,match,step,join,ray,heroes,role,lineups,comps,decide,tactics}
+if(typeof module!=='undefined')module.exports={pointRadius,kits,formats,floorAt,terraces,match,step,join,ray,heroes,role,lineups,comps,decide,tactics}

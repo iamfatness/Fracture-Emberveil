@@ -34,8 +34,8 @@ for(const forge of [false,true]){
 }
 {
  const {w,p,q}=fixture(2)
- Object.assign(p,{x:4.5,y:4})
- Object.assign(q,{team:p.team,x:7.5,y:4,hp:80})
+ Object.assign(p,{x:7,y:6})
+ Object.assign(q,{team:p.team,x:10,y:6,hp:80})
  step(w,{4:{...fire,skill:true}},1/60)
  assert.equal(q.hp,80)
  console.log('Sanctuary through solid cover, health gained',q.hp-80)

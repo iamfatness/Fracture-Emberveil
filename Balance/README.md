@@ -1,3 +1,5 @@
+Current private browser playtest and reproducible measurements are in [Balance/tempo](Balance/tempo/README.md).
+
 Current release notes and test commands are in [depth](depth/README.md).
 
 For v0.11 see [counterplay](counterplay/README.md).

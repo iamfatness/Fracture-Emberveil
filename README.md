@@ -1,3 +1,5 @@
+Current browser build is v0.13. See [playtest notes](Balance/tempo/README.md) for current rules. Older milestones below are historical.
+
 # Emberveil • Fracture
 Friends playtest 0.09. The browser experiment is playable. Unreal is a separate early source project.
 

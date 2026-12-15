@@ -18,7 +18,9 @@ for(let h=0;h<9;h++){
  assert.ok([ally.boost>1,p.boost>1,ally.hp===138,foe.slow>0,p.guard===.6,ally.clean,p.guard===.7,p.secondary>0,ally.guard===.8][h])
  p.charge=100
  tick({alt:true,ultimate:true})
- assert.equal(p.alts,1);assert.equal(p.ults,1);assert.equal(p.charge,0)
+ assert.equal(p.alts,1);assert.equal(p.ults,0);assert.equal(p.wind,.5);assert.equal(p.charge,0)
+ for(let j=0;j<30;j++)tick()
+ assert.equal(p.ults,1)
  assert.ok([ally.guard===.55,p.haste===1.25,ally.hp>138,foe.exposed===1.2,p.haste===2,ally.hp>100,foe.weak===.75,p.ult===4,ally.haste===1.2][h])
 }
 for(const n of [3,5,6]){
@@ -28,7 +30,7 @@ for(const n of [3,5,6]){
 }
 for(const forge of [false,true]){
  const {p,w,tick}=fixture(1)
- w.forge=forge;p.x=forge?1.8:0;p.y=forge?7.35:4.35
+ w.forge=forge;p.x=forge?-8.7:0;p.y=forge?3.8:6.7
  tick();assert.equal(p.lift,1.08)
  tick({jump:true});assert.ok(p.lift>1.08)
  assert.equal(floorAt(forge,0,0),0)

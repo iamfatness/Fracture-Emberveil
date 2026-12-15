@@ -1,4 +1,4 @@
-const {match,step,heroes,ray,decide,tactics}=require('../../Web/world')
+const {match,step,heroes,ray,decide,tactics}=require('./world-v012')
 const [pairs=100,worker=0,stride=1]=process.argv.slice(2).map(Number)
 function game(n,map,A,B,seed,swap){
  const plans=swap?[B,A]:[A,B],w=match(n,!!map,plans)

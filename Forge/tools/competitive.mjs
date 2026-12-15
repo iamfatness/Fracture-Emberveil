@@ -6,4 +6,4 @@ const bundle=outputFiles[0].text.replaceAll('</script','<\\/script')
 const html=fs.readFileSync('../Web/Basalt-Court.html','utf8')
 const entry=html.match(/if\(!url\.searchParams\.has\('classic'\)\)import\(.*$/m)[0]
 fs.mkdirSync('build',{recursive:true})
-fs.writeFileSync('build/Emberveil-Competitive-v012.html',html.replace('<script>',()=>'<script>'+bundle+'\n').replace(entry,'court3=buildCourt(CourtEngine)').replace("online=location.protocol==='https:'","online=false"))
+fs.writeFileSync('build/Emberveil-Competitive-v013.html',html.replace('<script>',()=>'<script>'+bundle+'\n').replace(entry,'court3=buildCourt(CourtEngine)').replace("online=location.protocol==='https:'","online=false"))

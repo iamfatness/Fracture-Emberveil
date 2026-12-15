@@ -3,7 +3,7 @@ const renderStats={}
 // Internal raster width, shadow size, decorative motes per skill, LOD thresholds in court units.
 const presets={low:[960,0,2,3,7],competitive:[1280,0,3,4,9],medium:[1280,512,5,5,10],high:[1280,1024,9,7,13],epic:[1280,2048,14,9,16]}
 function buildCourt(T){
- const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(63,16/9,.025,140)
+ const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(73,16/9,.025,140)
  renderer.info.autoReset=false
  let preset
  function configure(){
@@ -72,8 +72,8 @@ function buildCourt(T){
  }
  for(let j=0;j<42000;j++){ctx.fillStyle=j%2?'#fff1':'#0002';ctx.fillRect(Math.random()*512,Math.random()*512,Math.random()*5,1)}
  })
- tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.repeat.set(6,4.5);tile.anisotropy=4
- let floor=mesh(scene,new T.PlaneGeometry(24,18),new T.MeshStandardMaterial({map:tile,bumpMap:tile,bumpScale:.2,roughness:.5}),0,0,0);floor.rotation.x=-pi/2;floor.receiveShadow=true
+ tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.repeat.set(9,6.5);tile.anisotropy=4
+ let floor=mesh(scene,new T.PlaneGeometry(36,26),new T.MeshStandardMaterial({map:tile,bumpMap:tile,bumpScale:.2,roughness:.5}),0,0,0);floor.rotation.x=-pi/2;floor.receiveShadow=true
  const levels=[]
  function level(forge){
  let root=group(scene),b=group(root),accent=forge?fire:sun
@@ -114,8 +114,8 @@ function buildCourt(T){
  }else if(!edge){cyl(b,x,h+.2,y,.44,.22,.4,metal);oval(b,x,h+.55,y,.15,.48,.15,sun,true);glow(root,x,h+.57,y,2,fire)}
  }
  for(let s of [-1,1])for(let axis of [0,1]){
- let wall=group(root,axis?0:s*12.5,0,axis?s*9.5:0);if(!axis)wall.rotation.y=pi/2
- let count=axis?4:3
+ let wall=group(root,axis?0:s*18.5,0,axis?s*13.5:0);if(!axis)wall.rotation.y=pi/2
+ let count=axis?6:4
  for(let j=-count;j<=count;j++){
  let x=j*3,h=axis?5.3:3.5
  if(!j&&!axis)continue
@@ -129,13 +129,19 @@ function buildCourt(T){
  if(j%2){box(wall,x,h-.9,0,.85,2.36,.86,forge?0x551d1d:0x124564);box(wall,x,h-1.92,0,.86,.07,.87,metal)}
  }
  batch(wall)}
- for(let j=0;j<48;j++){
- let a=j*tau/48
- box(b,2.32*cos(a),.023,2.32*sin(a),j%4?.13:.37,.02,.042,accent,true).rotation.y=-a
- }
  batch(b);return root}
- const border=ring(scene,0,.042,0,2.6,sun,.038);border.material=border.material.clone();border.rotation.x=pi/2
- for(let r of [1.87,2.17,2.49])ring(scene,0,.034,0,r,metal,.012).rotation.x=pi/2
+ // Single legible capture edge and a quiet, tinted scoring surface.
+ const objective=group(scene)
+ const border=mesh(objective,new T.RingGeometry(.973,1,96),sun,0,.026,0,true)
+ border.material=border.material.clone();border.rotation.x=-pi/2
+ const disc=mesh(objective,new T.CircleGeometry(.973,96),new T.MeshBasicMaterial({transparent:true,opacity:.095,depthWrite:false}),0,.019,0)
+ disc.rotation.x=-pi/2
+ const markers=group(objective)
+ for(let i=0;i<16;i++){
+  const a=i*tau/16
+  box(markers,.93*cos(a),.036,.93*sin(a),i%4?.032:.066,.014,.013,ivory,true).rotation.y=-a
+ }
+ batch(markers)
  const motes=new T.BufferGeometry(),dust=new Float32Array(360*3)
  for(let j=0;j<dust.length;j+=3){dust[j]=Math.random()*24-12;dust[j+1]=Math.random()*7;dust[j+2]=Math.random()*18-9}
  motes.setAttribute('position',new T.BufferAttribute(dust,3))
@@ -220,6 +226,7 @@ function buildCourt(T){
  let wisps=[]
  for(let i=0;i<14;i++)wisps.push(glow(fx,0,0,0,.45,light))
  let bar=group(root,0,2.23,0)
+ const pip=mesh(bar,new T.OctahedronGeometry(.064),sun,0,.12,0,true)
  box(bar,0,0,0,1.1,.068,.01,coal,true)
  let life=box(bar,0,0,.012,1,.034,.012,light,true)
  life.material=life.material.clone()
@@ -232,7 +239,7 @@ function buildCourt(T){
  let dx=snap?0:q.x-oldX,dz=snap?0:q.y-oldZ
  oldX=q.x;oldZ=q.y
  let travel=Math.hypot(dx,dz)
- if(trail.length)trail.forEach((m,i)=>{m.visible=!!q.active&&!q.dead;if(m.visible)m.position.set(q.x-i*.29*cos(q.a),.55+.38*sin(i*12+t*15),q.y-i*.29*sin(q.a))})
+ if(trail.length)trail.forEach((m,i)=>{m.visible=!!q.active&&!q.dead&&i<3;if(m.visible)m.position.set(q.x-i*.29*cos(q.a),.55+.38*sin(i*12+t*15),q.y-i*.29*sin(q.a))})
  fall=q.dead?Math.min(1,fall+dt*2.3):0
  root.visible=fall<1
  if(!root.visible)return
@@ -242,6 +249,8 @@ function buildCourt(T){
  // Preserve support area cues and dash trails even when the caster is offscreen.
  parts.forEach(o=>o.visible=visible)
  const distance=bounds.center.distanceTo(cam.position)
+ if(q.team===p.team&&distance<1.41){root.visible=false;return}
+ if(distance<.92){root.visible=false;return}
  const tier=distance>preset[4]+(detail===2?-.4:.4)?2:distance>preset[3]+(detail>=1?-.3:.3)?1:0
  if(detail!==tier){
   if(h===0&&tier!==0)neutralFace(head)
@@ -252,10 +261,12 @@ function buildCourt(T){
  if(snap||yaw===undefined)yaw=q.a
  yaw+=Math.atan2(sin(q.a-yaw),cos(q.a-yaw))*alpha
  root.position.set(q.x,0,q.y);root.rotation.y=pi/2-yaw
- bar.visible=!q.dead;bar.position.y=2.11+q.lift
+ bar.visible=!q.dead;bar.position.y=2.18+q.lift
+ bar.scale.setScalar(Math.min(1.5,Math.max(.52,distance*.131)))
+ pip.material=material(q.team===p.team?0x50e9ff:0xff5449,true)
  bar.quaternion.copy(root.quaternion).invert().multiply(cam.quaternion)
  life.material.color.setHex(q.team===p.team?0x50e9ff:0xff5449);life.scale.x=Math.max(.01,q.hp/heroes[code][4]);life.position.x=(life.scale.x-1)/2
- let air=Math.min(1,q.lift*5)
+ let air=Math.min(1,Math.abs(q.vy)*.32)
  move+=(Math.min(1,travel/(dt*3+.0001))*(1-air)-move)*alpha
  phase+=Math.min(.62,travel*4.7)
  let forward=(dx*cos(yaw)+dz*sin(yaw))/(travel+.00001),strafe=(dx*sin(yaw)-dz*cos(yaw))/(travel+.00001)
@@ -305,13 +316,13 @@ function buildCourt(T){
   performVael({pelvis,torso,head,hips,arms,cape,tip,locks},{clock:t,phase:cycle,speed:velocity,forward:heading,side:lateral*Math.min(1,velocity),air,jump:Math.max(0,Math.min(1,(5.35-(q.vy||0))/10.7)),guard:block,swing:1-attack,pitch:q.pitch,impact,fall,landing,faceOffset,facial:detail===0&&visible})
  }
  cast.scale.setScalar(.31+push*.9);spell.scale.setScalar(.045+push*.07)
- fx.visible=q.active>0||q.secondary>0||q.ult>0
- fx.scale.setScalar(q.ult?1.24:1)
+ fx.visible=q.active>0&&distance>2.25&&!q.dead;band.visible=code===0
+ fx.scale.setScalar(1)
  wisps.forEach((m,i)=>{m.visible=i<preset[2];if(!m.visible)return;let a=t*2+i*tau/preset[2],r=code===2?3.84:code===6?3.4:.85;m.position.set(cos(a)*r,.19+((t+i*.43)%1)*1.4,sin(a)*r)})
  }
  }
  // First-person articulated gauntlet, rendered separately to avoid clipping the walls.
- const hands=new T.Scene(),eye=new T.PerspectiveCamera(60,16/9,.01,5)
+ const hands=new T.Scene(),eye=new T.PerspectiveCamera(70,16/9,.01,5)
  hands.add(hemi.clone(),key.clone(),rim.clone())
  const wrist=group(hands),fingers=[],bands=[]
  let sleeves=palettes.map((_,i)=>i?dress(cyl(wrist,0,-.226,0,.088,.143,.398,coal,12),i,1):sunSurface(cyl(wrist,0,-.226,0,.088,.143,.398,coal,16),1))
@@ -347,7 +358,7 @@ function buildCourt(T){
   for(let [i,f] of trails.entries()){
    let q=w.players[i],{head,beam,shards}=f
    if(q&&q.shot!==f.shot&&q.flash&&[1,2,5,8].includes(q.h)){
-    f.at=t;f.shot=q.shot
+    f.at=(q===p||dist(p,q)<9||q.target===id)?t:-5;f.shot=q.shot
     let u=cos(q.a),v=sin(q.a),d=q.beam??6
     let start=new T.Vector3(q.x+u*.46-v*.31,1.23+q.lift,q.y+v*.46+u*.31)
     let end=new T.Vector3(q.x+u*d,Math.max(.05,1.42+q.lift+d*Math.tan(q.pitch)),q.y+v*d)
@@ -358,11 +369,11 @@ function buildCourt(T){
     head.position.copy(end);head.material=materialForLight(f.color)
    }
    let age=t-f.at
-   beam.visible=age<.095&&!!q&&q!==p;beam.material.opacity=1-age/.1
+   beam.visible=age<.056&&!!q&&q!==p;beam.material.opacity=1-age/.1
    head.visible=age<.21
    if(head.visible)head.scale.setScalar(.56*(1-age/.21))
    shards.forEach((m,j)=>{
-    m.visible=age<.26
+    m.visible=age<.15&&j<2
     if(!m.visible)return
     m.material=head.material;m.position.copy(head.position)
     m.position.x+=sin(5*j)*age*1.55;m.position.z+=cos(5*j)*age*1.55
@@ -422,6 +433,46 @@ function buildCourt(T){
  zoomBtn.onclick=()=>{wide=!wide;zoomBtn.textContent=wide?'Face':'Full body'}
  preview.onpointerdown=e=>preview.setPointerCapture(e.pointerId)
  preview.onpointermove=e=>{if(preview.hasPointerCapture(e.pointerId))spin.value=+spin.value+e.movementX*.45}
+// Per-hero attack poses. The camera stays independent of the hands.
+const motion=[
+ [0,0,0,0,0,0],[-.014,.035,.062,.24,-.08,.15],
+ [-.11,.084,-.06,.45,.32,-.46],[-.25,-.07,-.105,-.32,-.82,.68],
+ [.105,.04,-.09,.28,-.4,-.54],[-.14,.02,-.05,.3,.2,.84],
+ [-.045,-.06,.055,.58,-.32,.19],[-.35,.086,-.048,.12,-.93,-.8],
+ [-.065,.1,-.02,.24,.68,.36]
+]
+function animateCast(p,t,pulse,cycle){
+ const [x,y,z,rx,ry,rz]=motion[p.h]
+ const phase=p.h===7||p.h===3?Math.sin(cycle*pi)*Math.sin((cycle-.18)*pi):pulse
+ const lift=p.wind?(.5-p.wind)*.33:0
+ const landing=(p.land||0)*.051
+ const r=p.secondary?Math.sin(Math.min(1,(kits[p.h][2]-p.secondary)*2.6)*pi):0
+ const twist=p.h%2?1:-1
+ const dx=x*phase-.082*r,dy=y*phase+lift-landing+.06*r,dz=z*phase
+ for(const m of [wrist,focus]){m.position.x+=dx;m.position.y+=dy;m.position.z+=dz}
+ wrist.rotation.x+=rx*phase+lift*2
+ wrist.rotation.y+=ry*phase
+ wrist.rotation.z+=rz*phase+twist*r*.48
+ if(p.h===4)wrist.rotation.z+=(p.shot%2?1:-1)*pulse*.42
+ if(p.h===5)rod.rotation.z-=pulse*.26
+ if(p.h===8)rod.rotation.z+=pulse*.18
+ fingers.forEach((f,i)=>f.rotation.x+=r*.38+lift*2+phase*(i-2)*.05)
+}
+const sigils=[]
+function fieldsView(w,p,t){
+ for(let i=0;i<Math.max(w.players.length,sigils.length);i++){
+  const q=w.players[i]
+  const on=q&&!q.dead&&(q.wind||q.ult||q.secondary)
+  if(!on||(!q.wind&&!q.ult)||(!q.wind&&q.ult&&[1,4,7].includes(q.h))){if(sigils[i])sigils[i].visible=false;continue}
+  const sig=sigils[i]??=mesh(scene,new T.RingGeometry(.979,1,56),sun,0,0,0,true)
+  sig.visible=true;sig.rotation.x=-pi/2
+  const rad=q.wind||q.ult?[5,1,6,5,1,5,6,4.6,7][q.h]:[5,1,4,4,1,5,1,1,4][q.h]
+  const scale=q.wind?1-q.wind*1.48:1
+  sig.position.set(q.x,.06+floorAt(w.forge,q.x,q.y),q.y)
+  sig.scale.setScalar(rad*scale)
+  sig.material=material(q.wind?0xffdb83:q.team!==p.team?0xff524d:tones[q.h],true)
+ }
+}
  const actors=new Map(),projectiles=[]
  let units=[],pulse=0,lastTime=0,guardEase=0
  return (w,p,a)=>{
@@ -435,11 +486,12 @@ function buildCourt(T){
  let stride=(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD)?sin(t*11):0
  shake*=Math.exp(-dt*12)
  if(quality.value==="competitive"||quality.value==="low")shake=0
- const zoom=(p.h===1&&p.active?70:63)
+ const zoom=73
  cam.fov+=(zoom-cam.fov)*(1-Math.exp(-dt*17));cam.updateProjectionMatrix()
- cam.position.set(p.x,1.42+p.lift+.016*stride,p.y)
+ cam.position.set(p.x,1.42+p.lift+.008*stride,p.y)
  cam.lookAt(p.x+cos(a),cam.position.y+Math.tan(pitch+shake*sin(73*t)),p.y+sin(a));cam.rotateZ(shake*cos(67*t));cam.updateMatrixWorld()
  frustum.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+ fieldsView(w,p,t)
  castTrails(w,p,t)
  for(let j=0;j<Math.max(projectiles.length,w.bolts?.length||0);j++){
   const b=w.bolts?.[j]
@@ -447,7 +499,9 @@ function buildCourt(T){
   o.visible=!!b
   if(b){o.position.set(b.x,b.z,b.y);o.material=material(tones[b.h],true);o.rotation.y=t*12}
  }
- border.material.color.setHex([sun,0x53deef,0xff6251,0xffffff][w.zone])
+ objective.scale.set(w.radius,1,w.radius)
+ border.material.color.setHex(!w.zone?sun:w.zone===3?0xffce66:w.zone===p.team+1?0x53deef:0xff6251)
+ disc.material.color.copy(border.material.color)
  for(let j=1;j<dust.length;j+=3)dust[j]=(dust[j]+dt*(forge?.82:.32))%7
  motes.attributes.position.needsUpdate=true
  // A new match can have fewer participants or a different hero in a slot.
@@ -471,14 +525,15 @@ function buildCourt(T){
  const blockKick=!p.h&&p.active?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
  let color=tones[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.008*stride+.006*sin(t*2)
  guard.visible=p.h===0;rod.visible=role(p.h)===2;flames.visible=role(p.h)===1
- guard.position.set(-.77+.18*guardEase-.034*blockKick,-.382+bob+.044*sweep+.046*guardEase,-.793+.061*blockKick)
+ guard.position.set(-.77+.18*guardEase-.034*blockKick,-.51+bob+.044*sweep+.046*guardEase,-.793+.061*blockKick)
  guard.rotation.set(-.31,.58+.26*sweep+.14*blockKick,.11)
- rod.position.set(-.488+.031*pulse,-.164+bob,-.665);rod.rotation.z=.17+.037*sin(t*2)
+ rod.position.set(-.488+.031*pulse,-.275+bob,-.665);rod.rotation.z=.17+.037*sin(t*2)
  sleeves.forEach((s,i)=>gloves[i].visible=s.visible=i===role(p.h))
- wrist.position.set(.351-pulse*.044-sweep*.54,-.253+bob+.066*sweep-.047*load-.034*follow,-.486-pulse*.086+.062*recoil)
+ wrist.position.set(.351-pulse*.044-sweep*.54,-.291+bob+.066*sweep-.047*load-.034*follow,-.486-pulse*.086+.062*recoil)
  wrist.rotation.set(-.71-pulse*.58,.28-sweep*.85,-.48+pulse*.31+.21*follow-.19*load)
  fingers.forEach((j,i)=>j.rotation.x=-.63+pulse*.46+.07*sin(3*t+i))
- focus.position.set(.282-pulse*.055-sweep*.54,-.114+bob+.064*sweep-.047*load-.034*follow,-.666+.062*recoil)
+ focus.position.set(.282-pulse*.055-sweep*.54,-.195+bob+.064*sweep-.047*load-.034*follow,-.666+.062*recoil)
+ animateCast(p,t,pulse,cycle)
  lamp.color.setHex(color);lamp.position.copy(focus.position);lamp.position.z+=.08;lamp.intensity=.029+.088*pulse
  energy.material=materialForLight(color);energy.scale.setScalar(.27+pulse*.24)
  core.scale.setScalar(.019+.003*sin(5*t)+.018*pulse)
@@ -488,7 +543,7 @@ function buildCourt(T){
   renderer.info.reset();renderer.autoClear=true;renderer.render(scene,cam);renderer.autoClear=false;renderer.clearDepth();renderer.render(hands,eye)
  Object.assign(renderStats,renderer.info.render)
  g.drawImage(renderer.domElement,0,0,1280,720)
- if(pulse||p.active)effects(p,color,t,pulse,cycle)
+ if(pulse||p.active||p.wind||p.secondary||p.ult)effects(p,color,t,pulse,cycle)
  }
  function materialForLight(color){
  if(!mats.has('glow'+color)){let light=glow(scene,0,0,0,1,color);scene.remove(light)}
@@ -496,15 +551,26 @@ function buildCourt(T){
  function effects(p,color,t,pulse,cycle){
  g.save();g.globalCompositeOperation='lighter';g.lineWidth=3
  g.strokeStyle=g.shadowColor='#'+color.toString(16).padStart(6,'0');g.shadowBlur=14
- if(pulse>.12){g.globalAlpha=pulse*.75;g.beginPath()
+ if(p.wind||p.ult||p.secondary){
+  const n=[6,8,5,4,3,7,6,9,5][p.h],r=p.wind?40+90*p.wind:p.ult?97:68
+  g.save();g.translate(640,360);g.rotate(t*(p.h%2?-1:1)*.54)
+  g.globalAlpha=p.wind?.88:p.ult?.5:.25;g.lineWidth=p.wind?3:1.6
+  for(let i=0;i<n;i++){
+   g.rotate(tau/n);g.beginPath();g.moveTo(r,-7);g.lineTo(r+(role(p.h)===0?3:10),0);g.lineTo(r,7)
+   if(role(p.h)===2)g.closePath()
+   g.stroke()
+  }
+  g.restore()
+ }
+ if(pulse>.12){g.globalAlpha=pulse*.32;g.beginPath()
  if(!p.h){g.lineWidth=2+3*pulse
  const travel=easeWindow(cycle,.06,.47)
  g.ellipse(640,215,358,210,-.12,.22+travel*1.45,.62+travel*2.23)}
  else {g.moveTo(905-pulse*52,466);g.quadraticCurveTo(746,360+sin(t*50)*32,640,360)}
  g.stroke()}
  if(p.active){
- g.globalAlpha=.44
- if(p.h===1)for(let j=0;j<44;j++){
+ g.globalAlpha=.09
+ if(p.h===1)for(let j=0;j<12;j++){
  let a=j*2.4,r=290+((j*81+t*1200)%380);g.beginPath();g.moveTo(640+r*cos(a),360+r*sin(a));g.lineTo(640+1.43*r*cos(a),360+1.43*r*sin(a));g.stroke()
  }else{
  let f=g.createRadialGradient(640,360,265,640,360,665);f.addColorStop(0,'transparent');f.addColorStop(1,g.strokeStyle);g.fillStyle=f;g.fillRect(0,0,1280,720)

@@ -44,7 +44,7 @@ for(const [d,expected] of [[6,34],[7,34],[8,51]]){
  a.hp=b.hp=1;tick({0:fire})
  for(let i=0;i<30;i++)tick()
  tick({0:fire});assert.ok(a.dead&&b.dead&&Math.abs(a.dead-b.dead)<1e-8)
- for(let i=0;i<310;i++)tick()
+ for(let i=0;i<370;i++)tick()
  assert.equal(a.dead,0);assert.equal(b.dead,0);assert.equal(a.pressure,0)
 }
 console.log('PASS fan order, cleanse priority, falloff, pressure, isolated healing and regroup')

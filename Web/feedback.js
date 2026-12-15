@@ -1,3 +1,32 @@
+const calls=['Hold the line','Sunrise','Rise together','Break the ground','Lights out','Breathe again','Winter falls','Into the fire','Stars align']
+let speechAt=-Infinity
+function callout(q,enemy,now){
+ if(muted||!window.speechSynthesis||!window.SpeechSynthesisUtterance||now-speechAt<1700)return
+ const voice=new SpeechSynthesisUtterance((enemy?'Enemy ':'')+calls[q.h])
+ voice.lang='en-US';voice.volume=.58;voice.rate=1.17
+ voice.pitch=[.74,1.24,1.13,.57,.94,1.34,.66,1.05,.81][q.h]
+ try{speechSynthesis.speak(voice);speechAt=now}catch{}
+}
+function heard(q,last,p,now,self){
+ if(q.dead||!last||last.h!==q.h)return
+ const d=dist(q,p)
+ if(d>15)return
+ const side=self?0:Math.sin(Math.atan2(q.y-p.y,q.x-p.x)-angle)
+ const amp=self?1:Math.min(.8,2/(d+1))*(sight(q,p)?1:.42)
+ const freq=[175,494,392,131,311,440,196,233,329][q.h]
+ if(q.wind>last.wind){
+  const enemy=p.team!==q.team
+  note(freq,enemy?freq*.45:freq*2,.44,.16*amp,'triangle',side)
+  note(freq*2,freq,.29,.105*amp,'sine',side,.18)
+  if(self||enemy)callout(q,enemy,now)
+ }else if(q.secondary>last.secondary||q.active>last.active){
+  note(freq,freq*1.5,.22,.1*amp,'triangle',side)
+  note(freq*1.5,freq*2,.2,.07*amp,'sine',side,.065)
+ }
+ if(q.land>last.land+.1)note(100,32,.2,.17*amp,'triangle',side)
+ if(!self&&q.team!==p.team&&d<9&&Math.hypot(q.vx,q.vz)>2&&Math.floor(feedback.time*3.2+q.uid*.13)!==Math.floor((feedback.before||0)*3.2+q.uid*.13)&&q.vy===0)
+  note(freq*.48,46,.095,.075*amp,'triangle',side)
+}
 // Responsive local cues are distinct from server-confirmed contacts.
 let audioCtx,muted=false,feedback={},shake=0,localCast=0,nextCast=0
 function soundStart(){
@@ -19,13 +48,13 @@ function castSound(h,v=1,pan=0){
 }
 function anticipate(p,m,now){
  if(m.fire&&!p.dead&&now>=nextCast){
-  localCast=now;nextCast=now+heroes[p.h][7]*1000;castSound(p.h)
+  localCast=now;nextCast=now+1000*heroes[p.h][7]/(formats[w.n].tempo[p.h]||1)/(p.haste||1)/(p.h===1&&floorAt(w.forge,p.x,p.y)>0?1.15:p.h===7&&p.hp<107.5?1.1:1)/(p.h===7&&p.active?1.3:1);castSound(p.h)
  }
 }
 function trackCombat(w,id,now){
  const p=w.players[id],s=feedback
  if(s.id!==id||s.time>w.time){feedback={id,time:w.time,old:w.players.map(q=>({...q})),step:now,events:[]};return}
- s.time=w.time
+ s.before=s.time;s.time=w.time
  const prev=s.old[id]
  if(p.hurt!==prev.hurt){
   s.damage=now;s.from=p.from;shake=.015
@@ -33,7 +62,7 @@ function trackCombat(w,id,now){
   if(!p.h&&p.active){note(932,650,.26,.064);note(1398,1040,.19,.04,'sine',0,.02)}
  }
  if(p.active>prev.active){note(147,440,.62,.12,'triangle');note(220,880,.55,.07,'sine',0,.09)}
- if(!p.lift&&prev.lift>0){note(92,26,.23,.13,'triangle');shake=.012}
+ if(p.land>prev.land+.1)shake=.012
  if(!p.dead&&!p.lift&&Math.hypot(p.x-prev.x,p.y-prev.y)>.001&&now-s.step>310){
   s.step=now;note(102+p.h*18,49,.11,.045,'triangle')
  }
@@ -54,6 +83,7 @@ function trackCombat(w,id,now){
  if(p.dead&&!prev.dead)note(280,38,.91,.12,'triangle')
  for(let [i,q] of w.players.entries()){
   let last=s.old[i]
+  heard(q,last,p,now,i===id)
   if(i!==id&&last&&q.shot!==last.shot){
    let d=dist(q,p),pan=Math.sin(Math.atan2(q.y-p.y,q.x-p.x)-angle)
    if(d<14)castSound(q.h,.22/(1+d*.34),pan)
