@@ -16,7 +16,7 @@ w.players[0].x=0;w.players[1].x=1
 step(w,input,.05);assert.equal(w.zone,3);assert.equal(w.score[0],0)
 w.players[1].x=9;step(w,input,.05);assert.ok(w.score[0]>0)
 w.players[0].hp=120;w.players[4].y=0;input[4].fire=true
-step(w,input,.05);assert.equal(w.players[0].hp,152)
+step(w,input,.05);assert.equal(w.players[0].hp,156.8)
 const court=match(3), forge=match(6,true)
 for(let round of [court,forge,court]){
  step(round,{},1/60)

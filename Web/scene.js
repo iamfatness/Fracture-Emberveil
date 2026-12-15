@@ -77,6 +77,10 @@ function buildCourt(T){
  const levels=[]
  function level(forge){
  let root=group(scene),b=group(root),accent=forge?fire:sun
+ for(const [x,z,w,d,h] of terraces(forge)){
+  box(b,x,h/2,z,w,h,d,slate)
+  box(b,x,h+.01,z-Math.sign(z)*d*.46,w,.025,.065,accent,true)
+ }
  const stone=forge?0x322836:slate
  for(let [a,z,c,f] of forge?foundry:basalt){
  let x=(a+c)/2,y=(z+f)/2,w=c-a,d=f-z,edge=w>5||d>5,h=edge?1.35:forge?2.8:3.25
@@ -301,7 +305,8 @@ function buildCourt(T){
   performVael({pelvis,torso,head,hips,arms,cape,tip,locks},{clock:t,phase:cycle,speed:velocity,forward:heading,side:lateral*Math.min(1,velocity),air,jump:Math.max(0,Math.min(1,(5.35-(q.vy||0))/10.7)),guard:block,swing:1-attack,pitch:q.pitch,impact,fall,landing,faceOffset,facial:detail===0&&visible})
  }
  cast.scale.setScalar(.31+push*.9);spell.scale.setScalar(.045+push*.07)
- fx.visible=q.active>0
+ fx.visible=q.active>0||q.secondary>0||q.ult>0
+ fx.scale.setScalar(q.ult?1.24:1)
  wisps.forEach((m,i)=>{m.visible=i<preset[2];if(!m.visible)return;let a=t*2+i*tau/preset[2],r=code===2?3.84:code===6?3.4:.85;m.position.set(cos(a)*r,.19+((t+i*.43)%1)*1.4,sin(a)*r)})
  }
  }

@@ -3,7 +3,7 @@ export default {async fetch(req,env){
  if(q.get('key')!==env.INVITE||!env.INVITE)return new Response('Private Emberveil playtest. Use your invite link.',{status:403})
  if(url.pathname==='/')return new Response(page,{headers:{'Content-Type':'text/html;charset=utf-8','Referrer-Policy':'no-referrer','Cache-Control':'no-store'}})
  if(url.pathname!='/play'||req.headers.get('Upgrade')!=='websocket'||req.headers.get('Origin')!==url.origin||!/^[-a-f0-9]{36}$/.test(q.get('room'))||!/^([356])$/.test(q.get('n'))||!/^([0-8])$/.test(q.get('hero'))||!['west','east','team'].every(k=>q.get(k)===null||(k==='team'?/^[01]$/:/^[012]$/).test(q.get(k))))return new Response('Invalid room',{status:400})
- return env.COURT.get(env.COURT.idFromName('v11-'+q.get('room')+q.get('n')+'-'+(q.get('west')||0)+(q.get('east')||2)+(q.get('map')==='forge'?'-forge':''))).fetch(req)
+ return env.COURT.get(env.COURT.idFromName('v12-'+q.get('room')+q.get('n')+'-'+(q.get('west')||0)+(q.get('east')||2)+(q.get('map')==='forge'?'-forge':''))).fetch(req)
 }}
 export class Court {
  constructor(){this.peers=new Map();this.inputs={}}
@@ -24,11 +24,11 @@ export class Court {
  }
  s.addEventListener('close',leave);s.addEventListener('error',leave)
  s.addEventListener('message',e=>{
- let now=Date.now();if(now-last<20||typeof e.data!=='string'||e.data.length>200)return
+ let now=Date.now();if(now-last<20||typeof e.data!=='string'||e.data.length>260)return
  last=now
- try{let {a,f,r,fire,skill,pitch=0,jump}=JSON.parse(e.data)
+ try{let {a,f,r,fire,skill,alt,ultimate,pitch=0,jump}=JSON.parse(e.data)
  if([a,f,r,pitch].every(Number.isFinite)&&Math.abs(pitch)<=1.21&&Math.abs(f)<=1&&Math.abs(r)<=1){let prev=this.inputs[id]
- this.inputs[id]={a,f,r,pitch,jump:!!jump||!!prev?.tapJump,fire:!!fire||!!prev?.tapFire,skill:!!skill||!!prev?.tapSkill,
+ this.inputs[id]={a,f,r,pitch,alt:!!alt||!!prev?.alt,ultimate:!!ultimate||!!prev?.ultimate,jump:!!jump||!!prev?.tapJump,fire:!!fire||!!prev?.tapFire,skill:!!skill||!!prev?.tapSkill,
  tapJump:!!jump||!!prev?.tapJump,tapFire:!!fire||!!prev?.tapFire,tapSkill:!!skill||!!prev?.tapSkill,
  held:[!!jump,!!fire,!!skill],seenAt:now};seen=now}
  }catch{}
@@ -36,12 +36,12 @@ export class Court {
  s.stale=()=>Date.now()-seen>20000
  if(!this.timer)this.timer=setInterval(()=>{
  for(const m of Object.values(this.inputs))if(Date.now()-m.seenAt>450){
-  m.f=m.r=0;m.fire=m.jump=m.skill=false;m.held=[false,false,false]
+  m.f=m.r=0;m.alt=m.ultimate=false;m.fire=m.jump=m.skill=false;m.held=[false,false,false]
  }
  for(let j=0;j<3;j++)step(this.w,this.inputs,1/60)
  for(const m of Object.values(this.inputs)){
   ;[m.jump,m.fire,m.skill]=m.held
-  m.tapFire=m.tapSkill=m.tapJump=false
+  m.alt=m.ultimate=false;m.tapFire=m.tapSkill=m.tapJump=false
  }
  const state=JSON.stringify(this.w,(k,v)=>typeof v==='number'?Math.round(v*1000)/1000:v)
  for(let [peer,i] of this.peers){

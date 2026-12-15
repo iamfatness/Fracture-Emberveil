@@ -1,3 +1,5 @@
+Current release notes and test commands are in [depth](depth/README.md).
+
 For v0.11 see [counterplay](counterplay/README.md).
 
 Current nine-hero runs and instructions are in [roster](roster/README.md). This document covers the earlier three-hero experiment.
