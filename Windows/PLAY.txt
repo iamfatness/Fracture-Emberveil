@@ -1,0 +1,26 @@
+EMBERVEIL   /   FRACTURE     •     WINDOWS x64 PLAYTEST 0.02
+
+Extract this folder, then open Emberveil.exe. No browser or installer is required.
+Unsigned early development build. No sound, vertical aiming or finished assets.
+
+OFFLINE
+Use Tab for 3v3, 5v5 or 6v6. Pick 1 Vael, 2 Tala or 3 Sera. Press Enter.
+Bots fill empty slots. Hold the ring uncontested to reach 100%. At five
+minutes the leader wins. A tie continues until one team takes the lead.
+
+ONLINE
+Copy the complete private room URL supplied by your host. In the game menu
+press V to read that link from the clipboard. The room determines team size.
+Select a hero and press Enter. O switches back to offline practice.
+Friends can use the same URL in a desktop browser. To create another room,
+the host can open the base invitation link, select a size and use Copy room
+link before selecting a hero. Do not post private URLs publicly.
+Cloudflare assigns open slots, alternating teams for each hero. The server
+runs online rules (first to 100%, 12-minute room cutoff). Wait for all players
+to leave before restarting the same room. Online movement may show latency.
+
+CONTROLS
+WASD moves. Mouse or left/right arrows turn. Hold left click or Space to act.
+Vael sweeps at close range. Tala hits instantly. Sera heals wounded allies
+or damages enemies. E triggers damage reduction, dash or healing aura.
+Esc leaves the match or closes the menu. F11 toggles fullscreen.

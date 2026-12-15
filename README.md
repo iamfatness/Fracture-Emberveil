@@ -14,3 +14,7 @@ Associate Fracture.uproject with a local UE5 source build, generate project file
 
 ## Next playtest goals
 Check aim latency from different regions, measure contested time and healing, then prototype Iven, Korr, Nyra, Iskar, Cass and Kael for composition testing. Stillwater Harbor escort and Foundry Steps hybrid are planned.
+
+## Native Windows 0.02
+Windows/ is the standalone Go / Ebitengine prototype. Windows/PLAY.txt covers controls and the online invite flow. Build from Windows/ with Go 1.23.6 and GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -H windowsgui" -o Emberveil.exe .
+Run go test -v there. ROOM can contain a private test URL for the optional two-client test. The offline prototype adds a five-minute tiebreaker. Online clients use the same Worker simulation. Web/scene.js adds a Three.js WebGL renderer with a classic fallback. The Windows build uses a software raycaster with Ebitengine presentation, independent of Three.js. Unreal is still a separate scaffold.

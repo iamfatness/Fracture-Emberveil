@@ -35,13 +35,15 @@ function end(){menu.hidden=false;msg.textContent=(w.win===w.players[id].team?'Vi
 onkeydown=e=>keys[e.code]=1;onkeyup=e=>keys[e.code]=0;onblur=()=>keys={}
 c.onmousedown=()=>{keys.Space=1;if(!document.pointerLockElement)c.requestPointerLock()}
 onmouseup=()=>keys.Space=0
-onmousemove=e=>{if(document.pointerLockElement)angle+=e.movementX*.0023}
+onmousemove=e=>{if(document.pointerLockElement&&Math.abs(e.movementX)<300)angle+=e.movementX*.0023}
+/*SCENE*/
 const gold='#ffcc78',sky='#75edff',red='#ff6562'
 function box(x,y,b,h,col){g.fillStyle=col;g.fillRect(x,y,b,h)}
 function text(t,x,y,s=19,col='white'){g.fillStyle=col;g.font='bold '+s+'px system-ui';g.textAlign='center';g.fillText(t,x,y)}
 function dot(x,y,r,col){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
 function draw(){
  let p=w.players[id],u=Math.cos(angle),v=Math.sin(angle),depth=[]
+ if(court3) court3(w,p,angle);else{
  let bg=g.createLinearGradient(0,0,0,720);['#141a38','#ec8659','#574552','#131929'].forEach((z,i)=>bg.addColorStop([0,.49,.5,1][i],z));box(0,0,1280,720,bg)
  for(let j=0;j<48;j++){
  let a=j*Math.PI/24-angle;if(Math.cos(a)<.6)continue
@@ -78,6 +80,7 @@ function draw(){
  g.restore()
  let y=Math.max(100,360-.48*s);box(x-45,y,90,6,'#171829');box(x-45,y,90*q.hp/heroes[q.h][4],6,col);text(heroes[q.h][0],x,y-5,15,col)
  }
+ }
  let H=heroes[p.h],col=[gold,'#ff7639',sky][p.h]
  g.shadowBlur=32;g.shadowColor=col
  for(let j=0;j<12;j++){let a=j*Math.PI/6+w.time;dot(951+80*Math.cos(a),607+80*Math.sin(a),6,col)}
@@ -90,7 +93,7 @@ function draw(){
  text(w.zone===3?'CONTESTED':w.zone===0?'CAPTURE THE RING':w.zone===p.team+1?'HOLDING':'ENEMY CONTROL',640,95,18,gold)
  box(32,589,325,101,'#0c1227dc');text(H[0].toUpperCase()+'   /   '+Math.ceil(p.hp)+' HP',193,630,25);box(55,650,276,11,'#343548');box(55,650,276*p.hp/H[4],11,sky)
  box(1000,630,260,60,'#0c1227ed');text('E   '+H[3]+'   '+(p.cd?Math.ceil(p.cd)+'s':'READY'),1130,667,17,gold)
- text('BASALT COURT   /   '+w.n+'v'+w.n+'   /   '+p.kills+' KO   '+Math.floor(p.heal)+' HEALED',640,688,15)
+ text('BASALT COURT   /   '+w.n+'v'+w.n+(court3?'   /   3D':'')+'   /   '+p.kills+' KO   '+Math.floor(p.heal)+' HEALED',640,688,15)
  if(p.dead){box(0,0,1280,720,'#070a1dcc');text('RETURNING IN '+Math.ceil(p.dead),640,371,32)}
 }
 let last=0,sent=0
