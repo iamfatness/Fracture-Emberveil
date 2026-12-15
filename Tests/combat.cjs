@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict')
-const {match,step}=require('../Web/world')
+const {match,step}=require(process.env.CANDIDATE?'../Balance/engine.cjs':'../Web/world')
 function setup(hero=1){
  const w=match(3),p=w.players[hero*2],q=w.players[1],m={a:0,f:0,r:0,fire:true}
  for(let unit of w.players)unit.human=true
