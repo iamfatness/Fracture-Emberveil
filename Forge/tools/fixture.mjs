@@ -1,0 +1,72 @@
+import * as T from 'three'
+import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js'
+import fs from 'node:fs'
+// Isolate the same geometry routines used in Web/build.py, without DOM or a GL context.
+const src=fs.readFileSync('../Web/scene.js','utf8')
+function section(a,b){let i=src.indexOf(a),j=src.indexOf(b,i);if(i<0||j<0)throw Error('Renderer source changed. Update the fixture adapter.');return src.slice(i,j)}
+fs.mkdirSync('generated',{recursive:true})
+fs.writeFileSync('generated/rig.mjs',`import * as T from 'three'
+${section(' const pi=', ' function texture(')}
+const enamel=new T.MeshStandardMaterial({name:'VaelAtlas',roughness:.49,metalness:.14})
+${section(' function dress(', ' /*RIG*/')}
+${fs.readFileSync('../Web/rig.js','utf8')}
+export {makeBody}`)
+const {makeBody}=await import('../generated/rig.mjs')
+const model=makeBody(0,new T.Group()),{body,pelvis,torso,head,cape,tip,locks,hips,arms}=model
+body.name='Vael'
+for(const [name,b] of Object.entries({pelvis,torso,head,cape,tip,locks}))b.name=name
+for(let i=0;i<2;i++)for(const [name,b] of Object.entries({...hips[i],...arms[i]}))b.name=name+(i?'_L':'_R')
+arms[0].hand.children.find(o=>o.isBone).name='shield'
+let bones=[]
+body.traverse(b=>{if(b.isBone)bones.push(b);if(b.isSkinnedMesh){b.name='Plate_'+b.id
+const a=b.geometry.attributes.normal
+const {skinIndex,skinWeight}=b.geometry.attributes; for(let i=0;i<skinIndex.array.length;i++)if(skinWeight.array[i]===0)skinIndex.array[i]=0; if(b.material.name!=="VaelAtlas")b.geometry.deleteAttribute("uv")
+for(let i=0;i<a.count;i++)if(Math.hypot(a.getX(i),a.getY(i),a.getZ(i))<.001)a.setXYZ(i,0,1,0)
+b.geometry.normalizeNormals()}})
+function clip(name,duration){
+ let count=Math.round(duration*30),times=[],values=bones.map(()=>[]),height=[]
+ for(let i=0;i<=count;i++){
+  let u=i/count,t=u*2*Math.PI,a=Math.sin(t),step=name==='Run'?a:0,guard=name==='Guard'?Math.sin(Math.PI*u)**2:0,cast=name==='Sweep'?Math.sin(u*Math.PI):0
+  times.push(u*duration)
+  height.push(0,.94+(name==='Run'?.026*Math.cos(2*t):.006*a)-.08*guard,0)
+  torso.rotation.set(.045+(name==='Run'?.16:0)+.08*guard,-.21*step-.95*cast,.03*step)
+  head.rotation.set(-.048,.13*step+.58*cast,0)
+  cape.rotation.x=.23+.07*a+(name==='Run'?.51:0);tip.rotation.x=.16*Math.sin(t+.3);locks.rotation.z=.046*a
+  for(let j=0;j<2;j++){
+   let k=j?1:-1,g=k*step,bend=.08+(name==='Run'?.16+.88*Math.max(0,k*Math.cos(t))**2:.22*guard)
+   hips[j].hip.rotation.set(-.56*g-bend/2,.01*k,k*(.09+.15*guard))
+   hips[j].knee.rotation.x=bend;hips[j].foot.rotation.x=-.45*bend
+   arms[j].shoulder.rotation.set((j?-.29-1.22*cast:-.36-.37*guard)+.29*g,j?.12:-.04,k*.16)
+   arms[j].elbow.rotation.x=j?-.93+.73*cast:-1.09+.22*guard
+  }
+  bones.forEach((b,k)=>values[k].push(...b.quaternion.toArray()))
+ }
+ return new T.AnimationClip(name,duration,[new T.VectorKeyframeTrack('pelvis.position',times,height),...bones.map((b,i)=>new T.QuaternionKeyframeTrack(b.name+'.quaternion',times,values[i]))])
+}
+const rest=bones.map(b=>b.quaternion.clone())
+const animations=[clip('Idle',2.4),clip('Run',.7),clip('Guard',1.6),clip('Sweep',.56)]
+bones.forEach((b,i)=>b.quaternion.copy(rest[i]))
+globalThis.FileReader=class{async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend?.()}}
+const bytes=Buffer.from(await new GLTFExporter().parseAsync(body,{binary:true,animations,trs:true}))
+const end=20+bytes.readUInt32LE(12),json=JSON.parse(bytes.subarray(20,end)),jpg=fs.readFileSync('assets/atlas.jpg')
+const pad=(b,n)=>Buffer.concat([b,Buffer.alloc((4-b.length%4)%4,n)])
+const binary=Buffer.concat([bytes.subarray(end+8),pad(jpg,0)])
+json.images=[{bufferView:json.bufferViews.length,mimeType:'image/jpeg'}]
+json.bufferViews.push({buffer:0,byteOffset:bytes.length-end-8,byteLength:jpg.length})
+json.buffers[0].byteLength=binary.length
+json.textures=[{source:0}]
+json.materials.find(m=>m.name==='VaelAtlas').pbrMetallicRoughness.baseColorTexture={index:0}
+for(const m of json.meshes)for(const p of m.primitives){
+ if(json.materials[p.material].name!=='VaelAtlas')delete p.attributes.TEXCOORD_0
+}
+// Interchange UV origin differs from the runtime texture loader.
+for(let m of json.meshes)for(let p of m.primitives)if(p.attributes.TEXCOORD_0!==undefined){
+ let acc=json.accessors[p.attributes.TEXCOORD_0],v=json.bufferViews[acc.bufferView]
+ delete acc.min;delete acc.max
+ for(let i=0;i<acc.count;i++){let off=(v.byteOffset||0)+(acc.byteOffset||0)+i*(v.byteStride||8)+4;binary.writeFloatLE(1-binary.readFloatLE(off),off)}
+}
+json.scenes[0].nodes=json.nodes.pop().children
+json.nodes.forEach(n=>{if(n.skin!==undefined)n.skin=0});json.skins=json.skins.slice(0,1)
+const j=pad(Buffer.from(JSON.stringify(json)),32),headbuf=Buffer.from(bytes.subarray(0,20)),chunk=Buffer.from(bytes.subarray(end,end+8))
+headbuf.writeUInt32LE(28+j.length+binary.length,8);headbuf.writeUInt32LE(j.length,12);chunk.writeUInt32LE(binary.length)
+fs.writeFileSync('assets/vael.glb',Buffer.concat([headbuf,j,chunk,binary]))

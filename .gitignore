@@ -6,3 +6,6 @@ DerivedDataCache/
 *.sln
 .dev.vars
 Emberveil.exe
+Forge/node_modules/
+Forge/build/
+Forge/generated/

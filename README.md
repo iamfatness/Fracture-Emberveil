@@ -30,3 +30,6 @@ Primary desktop controls are mouse look including vertical aim, WASD, left click
 Web/rig.js assembles the weighted character meshes and skeletons used by Web/scene.js. Web/feedback.js synthesizes audio, shows server contact events and handles immediate casting feedback. The match host accepts optional pitch and jump fields, holds short presses through the next tick, and expires stale input. Playback uses local casting animation and smoothing between WebSocket snapshots. Health, positions and contacts still come from the server in online matches. Arena collision uses the two-dimensional wall footprints, so jumping cannot vault cover.
 
 For the simulation tests run node Tests/game.cjs and node Tests/combat.cjs from this directory. Rebuild the HTML and deployable module with python Web/build.py after any JS edit. The existing Cloudflare INVITE secret must remain private.
+
+## Emberveil Forge 0.10 alpha 1
+Open Forge/PLAN.md for the product strategy, milestones and technical specification. Forge/README.md covers the local asset review pipeline. Its inspector and browser pilot run separately from the live game.
