@@ -1,3 +1,5 @@
+Current nine-hero runs and instructions are in [roster](roster/README.md). This document covers the earlier three-hero experiment.
+
 # Fracture 0.09 • Scrim lab
 
 This is an offline experiment alongside the private playtest. Launch Emberveil-Scrim-Lab.html in a desktop browser with WebGL. Start with 5v5, select opposing plans and click the hero you want to play. Press Q to review a round early. Save review downloads JSON to the device. Replay other side keeps your hero and plan and moves your team to the opposite spawn. Press P to toggle the performance display. Mouse click captures the pointer again after Escape. No invite, network or reporting service is required.

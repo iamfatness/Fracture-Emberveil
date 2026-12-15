@@ -9,7 +9,7 @@
   const bins=new Map()
   for(let obj of parts){
    let mat=obj.material
-   let kind=mat===sunPlate?'vael':mat===enamel?'atlas':mat.isMeshBasicMaterial?'rune':mat.color.getHex()===metal?'metal':'fabric'
+   let kind=mat.userData.champion|| (mat===sunPlate?'vael':mat===enamel?'atlas':mat.isMeshBasicMaterial?'rune':mat.color.getHex()===metal?'metal':'fabric')
    if(!bins.has(kind))bins.set(kind,{pos:[],uv:[],normal:[],idx:[],ids:[],weights:[],colors:[]})
    let b=bins.get(kind),start=b.pos.length/3,bone=obj.parent
    while(!bone.isBone)bone=bone.parent
@@ -40,7 +40,7 @@
    let geom=new T.BufferGeometry()
    for(let [name,data,n] of [['position',b.pos,3],['normal',b.normal,3],['uv',b.uv,2],['color',b.colors,3],['skinWeight',b.weights,4]])geom.setAttribute(name,new T.Float32BufferAttribute(data,n))
    geom.setAttribute('skinIndex',new T.Uint16BufferAttribute(b.ids,4));geom.setIndex(b.idx)
-   let mat=kind==='vael'?sunPlate:kind==='atlas'?enamel:kind==='rune'?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshStandardMaterial({vertexColors:true,roughness:kind==='metal'?.28:.64,metalness:kind==='metal'?.62:.12,side:T.DoubleSide})
+   let mat=typeof kind==='number'?championMats[kind]:kind==='vael'?sunPlate:kind==='atlas'?enamel:kind==='rune'?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshStandardMaterial({vertexColors:true,roughness:kind==='metal'?.28:.64,metalness:kind==='metal'?.62:.12,side:T.DoubleSide})
    let sk=new T.SkinnedMesh(geom,mat);body.add(sk);sk.bind(skeleton,body.matrixWorld)
    sk.frustumCulled=false;sk.castShadow=true;sk.receiveShadow=true
   }
@@ -68,9 +68,9 @@
   }
   return mesh(parent,geometry,col,0,0,0)
  }
- function mantle(parent,h){
+ function mantle(parent,h,tint){
   let tip=joint(parent,0,-.38,0)
-  let cloth=[ivory,0x9c1d14,0x155262][h],length=[1.24,.87,1.18][h]
+  let cloth=tint||[ivory,0x9c1d14,0x155262][h],length=[1.24,.87,1.18][h]
   for(let side of [-1,1]){
    let geo=new T.PlaneGeometry(1,1,[10,6,3][lod],[14,8,4][lod]),pos=geo.attributes.position
    for(let j=0;j<pos.count;j++){
@@ -83,11 +83,13 @@
   }
   return tip
  }
- function makeBody(h,root){
-  const paint=(m,k,row)=>h===0?sunSurface(m,row===0?0:1):dress(m,k,row)
-  const wide=[1.42,.89,1][h],skin=[0xd4875e,0xcb855e,0x75432b][h],hair=[0xece8fa,0x891a0c,0x4e4442][h],armor=[0xd7dcf6,0x562326,0x294456][h],light=palettes[h]
+ function makeBody(h,root,code=h){
+  const extra=code>=3,job=code%3
+  if(extra)h=job===2?2:1
+  const paint=(m,k,row)=>extra?championSurface(m,code,row):h===0?sunSurface(m,row===0?0:1):dress(m,k,row)
+  const wide=extra?[1.39,.93,1.02,1.36,1.12,.98][code-3]:[1.42,.89,1][h],skin=[0xd4875e,0xcb855e,0x75432b][h],hair=extra?[0x241722,0x47206f,ivory,ivory,coal,0x281843][code-3]:[0xece8fa,0x891a0c,0x4e4442][h],armor=[0xd7dcf6,0x562326,0x294456][h],light=extra?tones[code]:palettes[h]
   let body=group(root),pelvis=joint(body,0,.942,0),torso=joint(pelvis,0,.075,0),hips=[],arms=[]
-  let cape=joint(torso,0,.423,-.135),tip=h===0?cloak(cape):mantle(cape,h)
+  let cape=joint(torso,0,.423,-.135),tip=h===0?cloak(cape):mantle(cape,h,extra?tones[code]:null)
   for(let s of [-1,1]){
    let hip=joint(pelvis,s*.108*wide,-.017,0),knee=joint(hip,0,-.424,0),foot=joint(knee,0,-.408,0)
    hips.push({hip,knee,foot})
@@ -162,13 +164,13 @@
   for(let s of [-1,1])oval(head,s*.097,-.008,0,.019,.034,.016,skin)
   let locks=joint(head,0,.114,-.038)
   if(h===2){
-   for(let i=0;i<35;i++){
+   for(let i=0;i<(extra?7:35);i++){
     let a=i*2.4,b=.24+1.4*i/35
-    oval(locks,.094*cos(a)*sin(b),-.062+.082*cos(b),.095*sin(a)*sin(b),.034,.035,.032,i%3?0x635754:0x958a81)
+    oval(locks,.094*cos(a)*sin(b),-.062+.082*cos(b),.095*sin(a)*sin(b),.034,.035,.032,extra?hair:i%3?0x635754:0x958a81)
    }
-  }else if(h===1)for(let i=-10;i<=10;i++){
+  }else if(h===1)for(let i=-10;i<=10;i+=extra?4:1){
    let s=Math.sign(i)||1,u=i/10,k=Math.abs(u),z=h===1?-.59:-.18
-   plume(locks,[[u*.037,.016,.041],[s*(.052+.052*k),.004-.034*k,.045-.094*k],[s*(.107+.029*k),-.098+.065*k,-.075],[u*.136,-.214+.102*k,z*.51],[u*.208,-.431+.231*k,z-.077*sin(i)]],.026+.013*k,h===1?(i%3?hair:0xd53e0c):(i%3?hair:0xffedcc))
+   plume(locks,[[u*.037,.016,.041],[s*(.052+.052*k),.004-.034*k,.045-.094*k],[s*(.107+.029*k),-.098+.065*k,-.075],[u*.136,-.214+.102*k,z*.51],[u*.208,-.431+.231*k,z-.077*sin(i)]],.026+.013*k,extra?hair:h===1?(i%3?hair:0xd53e0c):(i%3?hair:0xffedcc))
   }
   if(!h){
    crownVael(locks)
@@ -186,6 +188,42 @@
    for(let i=0;i<2;i++)ring(staff,0,.93,0,.132-i*.037,i?mint:metal,.009)
    oval(staff,0,.93,0,.033,.076,.033,mint,true)
   }
+  if(extra)insignia(code,torso,head,arms,light)
   bakeRig(body)
   return {body,pelvis,torso,hips,arms,cape,tip,locks,head,light}
+ }
+ function insignia(code,torso,head,arms,light){
+  const dark=0x192139
+  const crystal=(base,x,y,z,w,h,col)=>{let m=mesh(base,new T.OctahedronGeometry(1),col,x,y,z,col===light);m.scale.set(w,h,w);return m}
+  for(const s of [-1,1]){
+   if(code===3){
+    plume(head,[[s*.068,.049,0],[s*.163,.086,.005],[s*.174,.156,0],[s*.127,.237,-.03]],.052,coal)
+    for(let i=0;i<3;i++)crystal(torso,s*(.25+.073*i),.472-i*.02,.014,.071,.13-i*.014,light)
+   }
+   if(code===4){
+    crystal(head,s*.092,.005,-.031,.054,.174,0x552488).rotation.z=-s*.16
+    crystal(torso,s*.212,.387,-.13,.061,.182,light).rotation.z=-s*.53
+   }
+   if(code===5){
+    for(let i=0;i<3;i++)crystal(head,s*.132,.064-i*.044,.004,.027,.111-i*.015,i===1?metal:light).rotation.z=-s*(.43+.37*i)
+    crystal(torso,s*.21,.45,-.08,.052,.125,0x11735a).rotation.z=-s*.4
+   }
+   if(code===6){
+    for(let i=0;i<3;i++)crystal(head,s*.043*i,.131,0,.036,.101-i*.02,light)
+    crystal(torso,s*.317,.418,0,.17,.166,0x3663ae)
+    crystal(torso,s*.378,.487,0,.062,.208,light).rotation.z=-s*.5
+   }
+   if(code===7){
+    crystal(torso,s*.274,.406,0,.14,.136,0x96412c)
+    cyl(arms[s===1?1:0].elbow,0,-.16,0,.102,.129,.18,dark,8)
+    cyl(arms[s===1?1:0].elbow,0,-.189,0,.114,.118,.044,light,8,true)
+   }
+  }
+  if(code===4)crystal(head,0,.108,-.045,.135,.124,0x351848)
+  if(code===7)cyl(torso,0,.493,0,.148,.157,.08,0xcd1337,12)
+  if(code===8){
+   ring(head,0,.055,-.14,.199,light,.007)
+   crystal(head,0,.242,-.135,.035,.078,light)
+   crystal(head,0,-.035,.115,.03,.086,metal)
+  }
  }

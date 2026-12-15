@@ -13,9 +13,9 @@ function note(a,b,d,v,type='sine',pan=0,offset=0){
  o.connect(gain).connect(pos).connect(ctx.destination);o.start(t);o.stop(t+d+.015)
 }
 function castSound(h,v=1,pan=0){
- if(!h){note(225,41,.35,.21*v,'triangle',pan);note(59,34,.25,.19*v,'sine',pan,.045);note(817,211,.16,.034*v,'sawtooth',pan)}
- if(h===1){note(660,90,.11,.075*v,'triangle',pan);note(244,57,.14,.15*v,'sine',pan)}
- if(h===2){note(440,880,.23,.065*v,'sine',pan);note(660,1320,.32,.043*v,'sine',pan,.037)}
+ if(h%3===0){note(225,41,.35,.21*v,'triangle',pan);note(59,34,.25,.19*v,'sine',pan,.045);note(817,211,.16,.034*v,'sawtooth',pan)}
+ if(h%3===1){note(660,90,.11,.075*v,'triangle',pan);note(244,57,.14,.15*v,'sine',pan)}
+ if(h%3===2){note(440,880,.23,.065*v,'sine',pan);note(660,1320,.32,.043*v,'sine',pan,.037)}
 }
 function anticipate(p,m,now){
  if(m.fire&&!p.dead&&now>=nextCast){
@@ -41,13 +41,13 @@ function trackCombat(w,id,now){
   let healed=p.amount>0
   s.hit=now;s.heal=healed
   note(healed?660:1180,healed?990:690,.1,.055)
-  if(!p.h&&p.amount<0){
+  if(melee(p.h)&&p.amount<0){
    s.impactAt=now
    note(166,45,.22,.22,'triangle')
    note(76,33,.19,.16,'sine',0,.018)
    note(1620,890,.23,.047,'sine',0,.012)
   }
-  const multi=!p.h&&p.sweepCount>1
+  const multi=melee(p.h)&&p.sweepCount>1
   s.events.push({at:now,label:multi?Math.round(p.sweepDamage)+'  /  '+p.sweepCount+' HIT':(healed?'+':'')+Math.round(Math.abs(p.amount)),good:healed})
  }
  if(p.kills>prev.kills){s.ko=now;note(330,440,.17,.09);note(660,990,.31,.09,'triangle',0,.09)}

@@ -1,6 +1,6 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Emberveil • Fracture</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#060b15;color:#f9e4bf;text-align:center;font:15px system-ui}canvas{width:100vw;height:100vh;display:block;object-fit:contain}main{position:absolute;inset:0;background:linear-gradient(90deg,#060b15ee,#060b1590 45%,transparent 80%),linear-gradient(0deg,#060b15 2%,transparent 65%),url(MURAL) center 24%/cover;overflow:auto;text-align:left;padding:6vh 6vw}
+*{box-sizing:border-box}body{margin:0;background:#060b15;color:#f9e4bf;text-align:center;font:15px system-ui}canvas{width:100vw;height:100vh;display:block;object-fit:contain}main{position:absolute;inset:0;background:linear-gradient(90deg,#060b15ee,#060b1590 45%,transparent 80%),linear-gradient(0deg,#060b15 2%,transparent 65%),none center 24%/cover;overflow:auto;text-align:left;padding:6vh 6vw}
 h1{font:clamp(45px,6vw,108px) Georgia;margin:4px 0 1vh;letter-spacing:.035em;text-shadow:0 3px 18px #000}small{letter-spacing:.46em;color:#ffc879}button,select{font:inherit;color:inherit;background:#0b1422e6;border:1px solid #ac8960;padding:11px;cursor:pointer}select{line-height:1.4;height:44px;padding:3px 12px}button:hover,button:focus-visible{background:#44392d;border-color:#ffdf9d}img{width:100%;height:clamp(80px,19vh,220px);object-fit:cover;object-position:50% 22%}button.hero{width:min(25vw,210px);vertical-align:top;margin:3vh 10px 1vh 0;padding:0 0 14px;transition:.2s;font-size:13px}button.hero:hover{transform:translateY(-6px)}b{display:block;font:26px Georgia;margin:8px}p{color:#e1e6f2;text-shadow:0 1px 6px black}#status{color:#ffce89}#invite{background:#e8bc7e;color:#111b26;font-weight:bold}#mode{font-size:12px;letter-spacing:.15em;color:#90e8ff;margin-top:1rem}
 #portrait{padding:0;background:#0c1726;color:#f8e9cf;border:1px solid #b59158;width:min(92vw,935px);max-height:94dvh}
 #portrait::backdrop{background:#040912db}
@@ -10,14 +10,56 @@ h1{font:clamp(45px,6vw,108px) Georgia;margin:4px 0 1vh;letter-spacing:.035em;tex
 #portrait button,#portrait select{font-size:14px;padding:8px 12px;height:auto}
 #portrait label{display:flex;gap:10px;align-items:center;color:#f2d8ab}
 #portrait input{accent-color:#ffcb78;width:min(30vw,220px)}
-</style><canvas width="1280" height="720"></canvas><main><small>EMBERVEIL</small><h1>FRACTURE</h1>
-<p>Dominion &nbsp; / &nbsp; Hold the ring to reach 100%</p>
-<select id=arena aria-label="Arena"><option value="court">Basalt Court</option><option value="forge">Foundry Steps</option></select>
-<select id=size><option value=3>3v3</option><option value=5>5v5</option><option value=6>6v6</option></select>
-<select id=quality aria-label="Graphics preset"><option value="competitive">Competitive</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="epic">Epic</option></select>
-<button id=invite hidden>Copy room link</button><div id=mode></div><div id=choices></div><button hidden id=inspect>Inspect Vael</button>
-<p>WASD move · Mouse or arrows turn · Click or F to cast · Space jump · E ability · P performance · M mute · Esc releases mouse</p>
-<div style="font-size:12px;color:#d9c9ad">VAEL  •  0.09   /   Motion from CMU Graphics Lab, NSF EIA-0196217 · BVH conversion by Bruce Hahne</div><div id=status>Solo with bots · Choose a hero</div></main>
+main{display:grid;grid-template-columns:minmax(325px,390px) minmax(445px,710px);gap:20px 5vw;align-content:center;justify-content:center;padding:28px 4vw;background-image:linear-gradient(90deg,#050c19f7,#091328b8 60%,#081021e0),url(MURAL);font-family:system-ui}
+main[hidden]{display:none}main footer{grid-column:1/-1;color:#abb4c7;font-size:10px}
+main h1{font:clamp(41px,4.9vw,69px) Georgia;margin:.1em 0;letter-spacing:.01em;color:#fff1cd}main small{font-size:11px}
+main .lead{margin:0 0 20px;color:#cedaec}
+.pair{display:grid;grid-template-columns:1.1fr 1fr;gap:13px}
+.pair label,#title{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#f2d9ae}
+main select{display:block;width:100%;margin-top:6px;height:39px;color:#f0f4ff;font:14px Arial,sans-serif;padding:6px 9px;border:1px solid #536178;background:#101c2c}
+main select:disabled{opacity:.75}
+.west,#lineup .west{color:#6fe1ee!important}.east,#lineup .east{color:#ff9880!important}
+#mode{margin:16px 0 8px;font-size:10px}#lineup{margin:0 0 17px;font-size:13px;color:#dce8f5;line-height:1.8}
+#title{display:flex;justify-content:space-between;margin-bottom:10px}#title span{color:#afbacf;text-transform:none;letter-spacing:0;font-weight:400}
+#choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+#choices .hero{position:relative;width:100%;height:clamp(117px,20vh,216px);padding:0;margin:0;overflow:hidden;border:1px solid #546176;text-align:left;background:#111727}
+#choices img{height:100%;width:100%;position:absolute;inset:0;object-fit:cover;object-position:50% 28%}
+#choices .hero.fit{border:2px solid #ffda8d}
+#choices .hero:hover,#choices .hero:focus-visible{transform:translateY(-2px);outline:2px solid #fff}
+.hero div{position:absolute;bottom:0;left:0;right:0;padding:24px 10px 9px;background:linear-gradient(transparent,#07101df5 75%);color:#e2eaff;font-size:12px}
+.hero b{font:23px Georgia;margin:0;color:white}
+.hero em{position:absolute;top:5px;left:6px;font:700 10px system-ui;padding:4px 7px;letter-spacing:.1em;color:white;text-transform:uppercase;background:#08101cdd}
+.hero.fit em{color:#ffda8d}
+#hint{margin:10px 0 7px;min-height:43px;color:#ffe4ac;font-size:14px}
+#status,.help{font-size:12px;line-height:1.55;margin-top:10px}.help{color:#c8d3e1}
+@media(max-width:880px),(max-height:630px){main{align-content:start}}
+@media(max-width:880px){main{grid-template-columns:1fr}#choices .hero{height:155px}}
+@media(max-width:550px){.hero div{font-size:10px;padding:18px 4px 6px}.hero b{font-size:18px}#choices .hero{height:128px}#title span{display:none}}
+</style><canvas width="1280" height="720"></canvas><main>
+<section id=setup>
+<small>EMBERVEIL &nbsp; / &nbsp; 0.10</small>
+<h1>FRACTURE</h1>
+<p class=lead>Dominion &nbsp;·&nbsp; Hold the ring to 100%</p>
+<div class=pair>
+<label>Arena<select id=arena><option value=court>Basalt Court</option><option value=forge>Foundry Steps</option></select></label>
+<label>Format<select id=size><option value=3>3v3</option><option value=5 selected>5v5</option><option value=6>6v6</option></select></label>
+<label class=west>West plan<select id=west></select></label><label class=east>East plan<select id=east></select></label>
+<label>Join team<select id=team><option value=0>West</option><option value=1>East</option></select></label>
+<label>Graphics<select id=quality aria-label="Graphics preset"><option value="competitive">Competitive</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="epic">Epic</option></select></label>
+</div>
+<div id=mode></div>
+<div id=lineup></div>
+<button id=invite hidden>Copy room link</button> <button id=inspect hidden>Inspect Vael</button>
+<div id=status role=status>Solo with bots · Choose a hero</div>
+</section>
+<section id=draft>
+<div id=title>CHOOSE YOUR HERO <span>Highlighted heroes fit your plan</span></div>
+<div id=choices></div>
+<div id=hint></div>
+<div class=help>WASD move · Mouse aim · Click or F cast · Space jump · E skill · Tab teams · P performance · M mute · Esc cursor · Q leave</div>
+</section>
+<footer>PRIVATE PLAYTEST &nbsp; / &nbsp; 0.10   /   Motion from CMU Graphics Lab, NSF EIA-0196217 · BVH conversion by Bruce Hahne</footer>
+</main>
 <dialog id=portrait aria-label="Vael character viewer">
 <header>VAEL &nbsp; · &nbsp; DAWN KEEPER<button id=leave>Back to match setup</button></header>
 <canvas id=preview width=1280 height=720></canvas>
@@ -43,36 +85,62 @@ function performanceHUD(now,elapsed){
 }
 const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),menu=$('main'),size=$('#size'),msg=$('#status')
 let w,id=0,angle=0,keys={},sock,online=location.protocol==='https:',url=new URL(location.href)
-const arena=$('#arena')
+const arena=$('#arena'),west=$('#west'),east=$('#east'),team=$('#team')
+const locked=url.searchParams.has('room')
+const room=url.searchParams.get('room')||crypto.randomUUID()
 arena.value=url.searchParams.get('map')==='forge'?'forge':'court'
-arena.disabled=url.searchParams.has('room')
-function setArena(){
- blocks=arena.value==='forge'?foundry:basalt
- $('#mode').textContent=blocks===foundry?'FOUNDRY STEPS   /   BROWSER ONLY':'BASALT COURT   /   WINDOWS + BROWSER'
- url.searchParams.set('map',arena.value)
+size.value=['3','5','6'].includes(url.searchParams.get('n'))?url.searchParams.get('n'):'5'
+for(const [k,select] of [west,east].entries()){
+ select.innerHTML=comps.map((t,i)=>'<option value="'+i+'">'+t+'</option>').join('')
+ const arg=url.searchParams.get(k?'east':'west')
+ select.value=['0','1','2'].includes(arg)?arg:k?'2':'0'
 }
-setArena();arena.onchange=setArena
-let room=url.searchParams.get('room')||crypto.randomUUID()
+const plans=()=>[+west.value,+east.value]
+function setup(){
+ blocks=arena.value==='forge'?foundry:basalt
+ for(const control of [arena,size,west,east])url.searchParams.set(control.id==='arena'?'map':control.id==='size'?'n':control.id,control.value)
+ $('#mode').textContent='STARTING LINEUPS   /   '+({3:'1 TANK · 1 DPS · 1 HEALER',5:'1 TANK · 2 DPS · 2 HEALERS',6:'2 TANK · 2 DPS · 2 HEALERS'})[size.value]
+ $('#lineup').innerHTML=plans().map((k,i)=>'<span class="'+(i?'east':'west')+'">'+(i?'East':'West')+'</span> &nbsp;'+lineups[k].slice(0,+size.value).map(h=>heroes[h][0]).join(' · ')).join('<br>')
+ document.querySelectorAll('.hero').forEach((button,i)=>button.classList.toggle('fit',lineups[plans()[+team.value]].slice(0,+size.value).includes(i)))
+ $('#hint').textContent='Pick a highlighted hero to keep the lineup, or replace a bot of the same role. One of each hero per team.'
+}
+for(const el of [arena,size,west,east,team]){el.onchange=setup;el.disabled=locked&&el!==team}
 if(online){
- size.value=['3','5','6'].includes(url.searchParams.get('n'))?url.searchParams.get('n'):3
- size.disabled=url.searchParams.has('room')
- $('#invite').hidden=false;msg.textContent='Online • Copy your room link before choosing a hero. Bots fill open slots.'
- $('#invite').onclick=async()=>{url.searchParams.set('room',room);url.searchParams.set('n',size.value);await navigator.clipboard.writeText(url.href);size.disabled=arena.disabled=true;$('#invite').textContent='Link copied'}
+ $('#invite').hidden=false;msg.textContent='Copy the room link before starting. Each friend chooses a side. Bots fill open slots.'
+ $('#invite').onclick=async()=>{
+  url.searchParams.set('room',room);url.searchParams.delete('hero');url.searchParams.delete('team')
+  try{await navigator.clipboard.writeText(url.href)}catch{prompt('Copy the private room link',url.href)}
+  size.disabled=arena.disabled=west.disabled=east.disabled=true;$('#invite').textContent='Copy link again'
+ }
 }
 for(let [i,h] of heroes.entries()){
- let btn=document.createElement('button');btn.className='hero';btn.innerHTML='<img alt="" src="'+h[0].toLowerCase()+'.webp"><b>'+h[0]+'</b>'+h[1]+' · '+h[3];btn.onclick=()=>start(i);$('#choices').append(btn)
+ let btn=document.createElement('button');btn.className='hero'
+ btn.style.order=role(i)*3+[1,0,2][Math.floor(i/3)]
+ btn.innerHTML='<img alt="" src="'+h[0].toLowerCase()+'.webp"><em>'+h[1]+'</em><div><b>'+h[0]+'</b>'+h[3]+'</div>'
+ const explain=()=>$('#hint').textContent=h[0]+'  /  '+h[4]+' HP  ·  '+h[2]+'  ·  E — '+advice[i]
+ btn.onfocus=btn.onmouseenter=explain;btn.onclick=()=>start(i);$('#choices').append(btn)
+}
+setup()
+let accumulator=0
+function tickLocal(world,player,m,dt){
+ accumulator+=dt
+ while(accumulator+1e-9>=1/60){
+  step(world,{[player]:m},1/60);accumulator-=1/60
+  fireTap=jumpTap=abilityTap=false
+  m.fire=!!keys.Mouse||!!keys.KeyF;m.skill=!!keys.KeyE;m.jump=!!keys.Space
+ }
 }
 function start(i){
  if(sock)return
- soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
+ w=null;accumulator=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
 
  if(online){
- url.searchParams.set('room',room);url.searchParams.set('n',size.value);url.searchParams.set('hero',i)
+ url.searchParams.set('room',room);url.searchParams.set('n',size.value);url.searchParams.set('hero',i);url.searchParams.set('team',team.value)
  sock=new WebSocket('wss://'+location.host+'/play'+url.search)
  msg.textContent='Joining court…'
- sock.onmessage=e=>{let data=JSON.parse(e.data);w=data.w;if(!menu.hidden){id=data.id;angle=w.players[id].a;menu.hidden=true}if(w.win>=0)end()}
- sock.onclose=e=>{sock=null;document.exitPointerLock();if(!w||w.win<0){menu.hidden=false;msg.textContent=e.reason||'Disconnected. Select a hero to retry.'}}
- }else{w=match(+size.value,arena.value==="forge");id=join(w,i);angle=0;menu.hidden=true}
+ const current=sock; sock.onmessage=e=>{if(current!==sock||current.readyState!==1)return;let data=JSON.parse(e.data);w=data.w;if(!menu.hidden){id=data.id;angle=w.players[id].a;menu.hidden=true}if(w.win>=0)end()}
+ sock.onclose=e=>{if(current!==sock)return;sock=null;document.exitPointerLock();if(!w||w.win<0){menu.hidden=false;msg.textContent=e.reason||'Disconnected. Select a hero to retry.'}}
+ }else{w=match(+size.value,arena.value==="forge",plans());id=join(w,i,+team.value);angle=w.players[id].a;menu.hidden=true}
  c.requestPointerLock()?.catch(()=>{})
 }
 function end(){menu.hidden=false;msg.textContent=(w.win===w.players[id].team?'Victory':'Defeat')+' • Choose a hero for another round';document.exitPointerLock();sock?.close()}
@@ -81,6 +149,8 @@ onkeydown=e=>{
  if(e.code==='KeyM'&&!e.repeat)muted=!muted
  if(!menu.hidden)return
  if(!e.repeat){
+ if(e.code==='Tab')e.preventDefault()
+ if(e.code==='KeyQ'){menu.hidden=false;document.exitPointerLock();const old=sock;sock=null;old?.close();msg.textContent="Left court. Choose a hero to rejoin.";return}
  if(e.code==='KeyP'){showStats=!showStats;frameTimes=[];nextStats=0}
  if(e.code==='KeyF')fireTap=true
  if(e.code==='Space'){e.preventDefault();jumpTap=true}
@@ -142,9 +212,9 @@ function draw(state=w){
  let [x,d]=proj(q.x,q.y);if(d<.14||d>depth[Math.floor(x/2)]+.15||x<0||x>=1280)continue
  let s=Math.min(460,520/d),col=q.team===p.team?sky:red
  g.save();g.translate(x,360);g.scale(s/100,s/100)
- let wide=[52,32,39][q.h],stride=Math.sin(w.time*9+q.slot)*9
+ let wide=[52,32,39][role(q.h)],stride=Math.sin(w.time*9+q.slot)*9
  for(let k of [-1,1]){box(k*17-10,76,20,85+k*stride,'#141526');box(k*17-10,94,19,4,gold)}
- box(-wide,0,wide*2,85,col);box(-wide+4,4,2*wide-8,77,['#766246','#7e2e28','#24646a'][q.h])
+ box(-wide,0,wide*2,85,col);box(-wide+4,4,2*wide-8,77,['#766246','#7e2e28','#24646a'][role(q.h)])
  dot(0,-12,23,'#18172b');box(-15,-12,30,5,gold)
  for(let k of [-1,1]){dot(k*wide,14,17,'#242639');dot(k*wide,14,12,col)}
  if(q.h===0){box(-58,12,55,72,'#bbb2a0');box(-35,15,6,66,gold)}
@@ -154,7 +224,7 @@ function draw(state=w){
  let y=Math.max(100,360-.48*s);box(x-45,y,90,6,'#171829');box(x-45,y,90*q.hp/heroes[q.h][4],6,col);text(heroes[q.h][0],x,y-5,15,col)
  }
  }
- let H=heroes[p.h],col=[gold,'#ff7639',sky][p.h]
+ let H=heroes[p.h],col='#'+tones[p.h].toString(16).padStart(6,'0')
  if(!court3){g.shadowBlur=32;g.shadowColor=col
  for(let j=0;j<12;j++){let a=j*Math.PI/6+w.time;dot(951+80*Math.cos(a),607+80*Math.sin(a),6,col)}
  dot(951,607,p.flash?68:35,col);dot(951,607,23,'#fff3dd');g.shadowBlur=0
@@ -193,6 +263,16 @@ function draw(state=w){
  box(979,676,245*(1-p.cd/H[9]),3,sky)
  text((w.forge?'FOUNDRY STEPS':'BASALT COURT')+'    /    '+w.n+'v'+w.n+'    /    '+p.kills+' KO    '+Math.floor(p.heal)+' HEALED',640,685,13)
  g.restore()
+ if(p.slow)text('SLOWED',640,487,16,'#ff9764')
+ if(keys.Tab){
+  box(220,140,840,420,'#081323f5')
+  for(let i=0;i<2;i++){
+   const x=435+410*i
+   text((i?'EAST':'WEST')+(i===p.team?'   /   YOUR TEAM':'')+'   ·   '+comps[w.plans?.[i]??0],x,188,19,i?red:sky)
+   w.players.filter(q=>q.team===i).forEach((q,k)=>text(heroes[q.h][0]+'   /   '+heroes[q.h][1]+'   ·   '+(q.human?'PLAYER':'BOT')+'   ·   '+q.kills+' KO',x,234+k*44,16))
+  }
+  text('E   '+H[3]+'   /   '+advice[p.h],640,526,16,gold)
+ }
  if(p.dead){box(0,0,1280,720,'#070a1dcc');text('RETURNING IN '+Math.ceil(p.dead),640,371,32)}
 }
 let last=0,sent=0
@@ -202,7 +282,7 @@ function frame(now){
  angle+=dt*2.5*((keys.ArrowRight||0)-(keys.ArrowLeft||0))
  let m={a:angle,pitch:court3?pitch:0,jump:jumpTap||!!keys.Space,f:(keys.KeyW||0)-(keys.KeyS||0),r:(keys.KeyD||0)-(keys.KeyA||0),fire:fireTap||!!keys.Mouse||!!keys.KeyF,skill:abilityTap||!!keys.KeyE}
  anticipate(w.players[id],m,now)
- if(!online){step(w,{[id]:m},dt);fireTap=jumpTap=abilityTap=false}
+ if(!online){tickLocal(w,id,m,dt)}
  else if(sock?.readyState===1&&now-sent>40){sock.send(JSON.stringify(m));sent=now;fireTap=jumpTap=abilityTap=false}
  let display=displayFrame(w,dt);trackCombat(display,id,now);draw(display);performanceHUD(now,elapsed);if(!online&&w.win>=0)end()
  }

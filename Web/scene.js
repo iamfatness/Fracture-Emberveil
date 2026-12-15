@@ -164,34 +164,53 @@ function buildCourt(T){
  const sunMap=new T.TextureLoader().load('SUNIMAGE')
  sunMap.colorSpace=T.SRGBColorSpace;sunMap.anisotropy=4
  const sunPlate=new T.MeshStandardMaterial({map:sunMap,roughness:.48,metalness:.19,side:T.DoubleSide})
+ const championMats={}
+ function championSurface(m,code,row){
+  if(row){
+   m.material=material(row===2?0x1e2638:tones[code]);return m
+  }
+  if(!championMats[code]){
+   const map=new T.TextureLoader().load(document.querySelectorAll('.hero img')[code].src)
+   map.colorSpace=T.SRGBColorSpace
+   const mat=new T.MeshStandardMaterial({map,roughness:.77})
+   mat.userData.champion=code
+   championMats[code]=mat
+  }
+  const p=m.geometry.attributes.position,uv=m.geometry.attributes.uv
+  for(let i=0;i<p.count;i++){
+   uv.setXY(i,.5+p.getX(i)*2.03,.63+p.getY(i)*2.06)
+  }
+  m.material=championMats[code];return m
+ }
  /*PERFORMANCE*/
  /*FACE*/
  /*VAEL*/
  /*RIG*/
  const meshesByHero=new Map()
  const frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere()
- function figure(h){
+ function figure(code){
+ const h=code<3?code:code%3===2?2:1
  let root=group(scene),fx=group(root)
- let {body,pelvis,torso,hips,arms,cape,tip,locks,head,light}=makeBody(h,root)
+ let {body,pelvis,torso,hips,arms,cape,tip,locks,head,light}=makeBody(h,root,code)
  // Only geometry is shared. Every actor keeps an independent skeleton.
  const skins=b=>b.children.filter(o=>o.isSkinnedMesh)
  const parts=skins(body)
- if(!meshesByHero.has(h)){
+ if(!meshesByHero.has(code)){
   const tiers=[parts.map(o=>o.geometry)]
   for(lod=1;lod<=2;lod++){
-   const proxy=skins(makeBody(h,new T.Group()).body)
+   const proxy=skins(makeBody(h,new T.Group(),code).body)
    tiers.push(proxy.map(o=>o.geometry))
   }
   lod=0
-  meshesByHero.set(h,tiers)
+  meshesByHero.set(code,tiers)
  }
- const tiers=meshesByHero.get(h)
+ const tiers=meshesByHero.get(code)
  const faceOffset=(units.length*.731)%4
  let detail=-1
  shade(root,0,0,2.2,1.4)
  let cast=glow(arms[1].elbow,0,-.377,.02,.41,light)
  let spell=oval(arms[1].elbow,0,-.375,0,.064,.069,.058,light,true)
- let band=ring(fx,0,h===0?1:.08,0,h===2?4:h===0?.92:.67,light,.025)
+ let band=ring(fx,0,h===0?1:.08,0,code===2?4:code===6?3.5:code===3?3:h===0?.92:.67,light,.025)
  if(h!==0)band.rotation.x=pi/2
  if(h===0){let shield=oval(fx,0,1,0,1,1.13,1,sun,true);shield.material=new T.MeshBasicMaterial({color:sun,transparent:true,opacity:.18,depthWrite:false})}
  let wisps=[]
@@ -231,7 +250,7 @@ function buildCourt(T){
  root.position.set(q.x,0,q.y);root.rotation.y=pi/2-yaw
  bar.visible=!q.dead;bar.position.y=2.11+q.lift
  bar.quaternion.copy(root.quaternion).invert().multiply(cam.quaternion)
- life.material.color.setHex(q.team===p.team?0x50e9ff:0xff5449);life.scale.x=Math.max(.01,q.hp/heroes[h][4]);life.position.x=(life.scale.x-1)/2
+ life.material.color.setHex(q.team===p.team?0x50e9ff:0xff5449);life.scale.x=Math.max(.01,q.hp/heroes[code][4]);life.position.x=(life.scale.x-1)/2
  let air=Math.min(1,q.lift*5)
  move+=(Math.min(1,travel/(dt*3+.0001))*(1-air)-move)*alpha
  phase+=Math.min(.62,travel*4.7)
@@ -283,7 +302,7 @@ function buildCourt(T){
  }
  cast.scale.setScalar(.31+push*.9);spell.scale.setScalar(.045+push*.07)
  fx.visible=q.active>0
- wisps.forEach((m,i)=>{m.visible=i<preset[2];if(!m.visible)return;let a=t*2+i*tau/preset[2],r=h===2?3.84:.85;m.position.set(cos(a)*r,.19+((t+i*.43)%1)*1.4,sin(a)*r)})
+ wisps.forEach((m,i)=>{m.visible=i<preset[2];if(!m.visible)return;let a=t*2+i*tau/preset[2],r=code===2?3.84:code===6?3.4:.85;m.position.set(cos(a)*r,.19+((t+i*.43)%1)*1.4,sin(a)*r)})
  }
  }
  // First-person articulated gauntlet, rendered separately to avoid clipping the walls.
@@ -322,12 +341,12 @@ function buildCourt(T){
  function castTrails(w,p,t){
   for(let [i,f] of trails.entries()){
    let q=w.players[i],{head,beam,shards}=f
-   if(q&&q.shot!==f.shot&&q.flash&&q.h){
+   if(q&&q.shot!==f.shot&&q.flash&&[1,2,5,8].includes(q.h)){
     f.at=t;f.shot=q.shot
     let u=cos(q.a),v=sin(q.a),d=q.beam??6
     let start=new T.Vector3(q.x+u*.46-v*.31,1.23+q.lift,q.y+v*.46+u*.31)
     let end=new T.Vector3(q.x+u*d,Math.max(.05,1.42+q.lift+d*Math.tan(q.pitch)),q.y+v*d)
-    f.color=q.amount>0?0x69ffbc:palettes[q.h]
+    f.color=q.amount>0?0x69ffbc:tones[q.h]
     beam.material.color.setHex(f.color)
     let delta=end.clone().sub(start);beam.scale.y=delta.length()
     beam.quaternion.setFromUnitVectors(up,delta.normalize());beam.position.lerpVectors(start,end,.5)
@@ -398,6 +417,7 @@ function buildCourt(T){
  zoomBtn.onclick=()=>{wide=!wide;zoomBtn.textContent=wide?'Face':'Full body'}
  preview.onpointerdown=e=>preview.setPointerCapture(e.pointerId)
  preview.onpointermove=e=>{if(preview.hasPointerCapture(e.pointerId))spin.value=+spin.value+e.movementX*.45}
+ const actors=new Map(),projectiles=[]
  let units=[],pulse=0,lastTime=0,guardEase=0
  return (w,p,a)=>{
  if(preset!==presets[quality.value])configure()
@@ -416,28 +436,40 @@ function buildCourt(T){
  cam.lookAt(p.x+cos(a),cam.position.y+Math.tan(pitch+shake*sin(73*t)),p.y+sin(a));cam.rotateZ(shake*cos(67*t));cam.updateMatrixWorld()
  frustum.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
  castTrails(w,p,t)
+ for(let j=0;j<Math.max(projectiles.length,w.bolts?.length||0);j++){
+  const b=w.bolts?.[j]
+  const o=projectiles[j]??=mesh(scene,new T.OctahedronGeometry(.105),mint,0,0,0,true)
+  o.visible=!!b
+  if(b){o.position.set(b.x,b.z,b.y);o.material=material(tones[b.h],true);o.rotation.y=t*12}
+ }
  border.material.color.setHex([sun,0x53deef,0xff6251,0xffffff][w.zone])
  for(let j=1;j<dust.length;j+=3)dust[j]=(dust[j]+dt*(forge?.82:.32))%7
  motes.attributes.position.needsUpdate=true
  // A new match can have fewer participants or a different hero in a slot.
  units.slice(w.players.length).forEach(o=>o.update({dead:1},p,t,dt))
  w.players.forEach((q,i)=>{
- let item=units[i]??={h:q.h,update:figure(q.h)}
+ if(units[i]?.h!==q.h){
+  units[i]?.update({dead:1},p,t,dt)
+  const k=i*10+q.h
+  if(!actors.has(k))actors.set(k,{h:q.h,update:figure(q.h)})
+  units[i]=actors.get(k)
+ }
+ let item=units[i]
  item.update(q,p,t,dt,w.time)
  })
- let age=localCast?t-localCast*.001:1,cycle=Math.max(0,Math.min(1,age/[.56,.115,.227][p.h]))
+ let age=localCast?t-localCast*.001:1,cycle=Math.max(0,Math.min(1,age/heroes[p.h][7]))
  const {load,reach,follow}=sweepPose(cycle)
  pulse=p.h?sin(Math.sqrt(cycle)*pi):reach
  guardEase+=((!p.h&&p.active?1:0)-guardEase)*(1-Math.exp(-dt*20))
  const elapsed=t*1000-(feedback.impactAt??-1000)
  const recoil=!p.h&&elapsed>=0&&elapsed<155?Math.sin(elapsed*Math.PI/155)*(1-elapsed/155):0
  const blockKick=!p.h&&p.active?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
- let color=palettes[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.008*stride+.006*sin(t*2)
- guard.visible=p.h===0;rod.visible=p.h===2;flames.visible=p.h===1
+ let color=tones[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.008*stride+.006*sin(t*2)
+ guard.visible=p.h===0;rod.visible=role(p.h)===2;flames.visible=role(p.h)===1
  guard.position.set(-.77+.18*guardEase-.034*blockKick,-.382+bob+.044*sweep+.046*guardEase,-.793+.061*blockKick)
  guard.rotation.set(-.31,.58+.26*sweep+.14*blockKick,.11)
  rod.position.set(-.488+.031*pulse,-.164+bob,-.665);rod.rotation.z=.17+.037*sin(t*2)
- sleeves.forEach((s,i)=>gloves[i].visible=s.visible=i===p.h)
+ sleeves.forEach((s,i)=>gloves[i].visible=s.visible=i===role(p.h))
  wrist.position.set(.351-pulse*.044-sweep*.54,-.253+bob+.066*sweep-.047*load-.034*follow,-.486-pulse*.086+.062*recoil)
  wrist.rotation.set(-.71-pulse*.58,.28-sweep*.85,-.48+pulse*.31+.21*follow-.19*load)
  fingers.forEach((j,i)=>j.rotation.x=-.63+pulse*.46+.07*sin(3*t+i))

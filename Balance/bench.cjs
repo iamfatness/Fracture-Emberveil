@@ -1,4 +1,4 @@
-const {match,step,heroes,ray}=require(process.env.CANDIDATE?'./engine.cjs':'../Web/world')
+const {match,step,heroes,ray}=require(process.env.CANDIDATE?'./engine.cjs':'./v09/world')
 const {decide,tactics}=require('./plans')
 const [pairs=100,worker=0,stride=1]=process.argv.slice(2).map(Number)
 function game(n,map,A,B,seed,swap){

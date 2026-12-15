@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict')
-const {match,step,heroes}=require(process.env.CANDIDATE?'./engine.cjs':'../Web/world')
+const {match,step,heroes}=require(process.env.CANDIDATE?'./engine.cjs':'./v09/world')
 function fixture(h=1){
  const w=match(3),p=w.players[h*2],q=w.players[h*2+1]
  w.players.forEach(o=>{o.human=true;o.dead=100})

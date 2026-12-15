@@ -12,7 +12,7 @@ with sync_playwright() as pw:
  page.goto((root/'Web/Basalt-Court.html').as_uri())
  page.wait_for_function("typeof court3==='function'")
  results=page.evaluate("""()=>{
- w=match(6);id=0;angle=0
+ w=match(6,false,[0,2]);id=0;angle=0
  w.players.forEach((q,i)=>{q.x=i===0?-4:i%3;q.y=i===0?0:(i%4-1.5)*1.1;q.active=1})
  let out={}
  function count(){draw();return [renderStats.calls,renderStats.triangles]}

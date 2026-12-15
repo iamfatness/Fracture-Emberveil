@@ -2,18 +2,18 @@ export default {async fetch(req,env){
  const url=new URL(req.url),q=url.searchParams
  if(q.get('key')!==env.INVITE||!env.INVITE)return new Response('Private Emberveil playtest. Use your invite link.',{status:403})
  if(url.pathname==='/')return new Response(page,{headers:{'Content-Type':'text/html;charset=utf-8','Referrer-Policy':'no-referrer','Cache-Control':'no-store'}})
- if(url.pathname!='/play'||req.headers.get('Upgrade')!=='websocket'||req.headers.get('Origin')!==url.origin||!/^[-a-f0-9]{36}$/.test(q.get('room'))||!/^([356])$/.test(q.get('n'))||!/^([012])$/.test(q.get('hero')))return new Response('Invalid room',{status:400})
- return env.COURT.get(env.COURT.idFromName(q.get('room')+q.get('n')+(q.get('map')==='forge'?'-forge':''))).fetch(req)
+ if(url.pathname!='/play'||req.headers.get('Upgrade')!=='websocket'||req.headers.get('Origin')!==url.origin||!/^[-a-f0-9]{36}$/.test(q.get('room'))||!/^([356])$/.test(q.get('n'))||!/^([0-8])$/.test(q.get('hero'))||!['west','east','team'].every(k=>q.get(k)===null||(k==='team'?/^[01]$/:/^[012]$/).test(q.get(k))))return new Response('Invalid room',{status:400})
+ return env.COURT.get(env.COURT.idFromName('v10-'+q.get('room')+q.get('n')+'-'+(q.get('west')||0)+(q.get('east')||2)+(q.get('map')==='forge'?'-forge':''))).fetch(req)
 }}
 export class Court {
  constructor(){this.peers=new Map();this.inputs={}}
  async fetch(req){
  const q=new URL(req.url).searchParams
- if(!this.peers.size)this.w=match(+q.get('n'),q.get('map')==='forge')
- let id=join(this.w,+q.get('hero'))
+ if(!this.peers.size)this.w=match(+q.get('n'),q.get('map')==='forge',[+(q.get('west')||0),+(q.get('east')||2)])
+ let id=join(this.w,+q.get('hero'),q.has('team')?+q.get('team'):-1)
  const [client,s]=Object.values(new WebSocketPair())
  s.accept()
- if(id<0)s.close(1000,'Hero taken on both teams. Choose another.')
+ if(id<0)s.close(1000,'Hero or role occupied. Choose another hero or team.')
  else{
  this.peers.set(s,id)
  let last=0,seen=Date.now()
