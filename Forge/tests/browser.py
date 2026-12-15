@@ -10,7 +10,7 @@ with sync_playwright() as pw:
  p.goto(Path('build/Emberveil-Forge.html').resolve().as_uri())
  p.wait_for_function('document.querySelector("#status").textContent==="Preview checks passed"')
  p.wait_for_timeout(500);p.screenshot(path='build/Inspector.png')
- for name in ['Run','Guard','Sweep','Idle','Pause','Skeleton','Wireframe','Turntable','Front']:
+ for name in ['Walk','Run','Jump','Guard','Sweep','Idle','Pause','Skeleton','Wireframe','Turntable','Front']:
   p.get_by_text(name,exact=True).first.click(timeout=6000)
  p.locator('#file').set_input_files({'name':'bad.glb','mimeType':'model/gltf-binary','buffer':b'bad'})
  p.wait_for_function('document.querySelector("#status").textContent.startsWith("Rejected")')

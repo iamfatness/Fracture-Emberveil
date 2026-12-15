@@ -16,7 +16,7 @@ export async function load(){
   return function animate(q,move,fall,dt){
    if(previousShot!==q.shot&&q.flash)remaining=.55
    previousShot=q.shot
-   const name=remaining>0?'Sweep':q.active?'Guard':move>.23?'Run':'Idle'
+   const name=remaining>0?'Sweep':q.active?'Guard':q.lift>.01?'Jump':move>.55?'Run':move>.1?'Walk':'Idle'
    remaining=Math.max(0,remaining-dt)
    const next=actions.get(name)
    if(next!==current){

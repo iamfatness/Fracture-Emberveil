@@ -7,11 +7,14 @@ function section(a,b){let i=src.indexOf(a),j=src.indexOf(b,i);if(i<0||j<0)throw 
 fs.mkdirSync('generated',{recursive:true})
 fs.writeFileSync('generated/rig.mjs',`import * as T from 'three'
 ${section(' const pi=', ' function texture(')}
-const enamel=new T.MeshStandardMaterial({name:'VaelAtlas',roughness:.49,metalness:.14})
-${section(' function dress(', ' /*RIG*/')}
+const enamel=new T.MeshStandardMaterial({name:'VaelAtlas',roughness:.49,metalness:.19,side:T.DoubleSide})
+const sunPlate=enamel
+${section(' function dress(', ' const sunMap=')}
+${fs.readFileSync('../Web/vael.js','utf8')}
+${fs.readFileSync('../Web/performance.js','utf8').replace('/*CAPTURES*/',fs.readFileSync('../Web/vael-motion.json','utf8'))}
 ${fs.readFileSync('../Web/rig.js','utf8')}
-export {makeBody}`)
-const {makeBody}=await import('../generated/rig.mjs')
+export {makeBody,performVael}`)
+const {makeBody,performVael}=await import('../generated/rig.mjs')
 const model=makeBody(0,new T.Group()),{body,pelvis,torso,head,cape,tip,locks,hips,arms}=model
 body.name='Vael'
 for(const [name,b] of Object.entries({pelvis,torso,head,cape,tip,locks}))b.name=name
@@ -26,29 +29,21 @@ b.geometry.normalizeNormals()}})
 function clip(name,duration){
  let count=Math.round(duration*30),times=[],values=bones.map(()=>[]),height=[]
  for(let i=0;i<=count;i++){
-  let u=i/count,t=u*2*Math.PI,a=Math.sin(t),step=name==='Run'?a:0,guard=name==='Guard'?Math.sin(Math.PI*u)**2:0,cast=name==='Sweep'?Math.sin(u*Math.PI):0
+  let u=i/count
   times.push(u*duration)
-  height.push(0,.94+(name==='Run'?.026*Math.cos(2*t):.006*a)-.08*guard,0)
-  torso.rotation.set(.045+(name==='Run'?.16:0)+.08*guard,-.21*step-.95*cast,.03*step)
-  head.rotation.set(-.048,.13*step+.58*cast,0)
-  cape.rotation.x=.23+.07*a+(name==='Run'?.51:0);tip.rotation.x=.16*Math.sin(t+.3);locks.rotation.z=.046*a
-  for(let j=0;j<2;j++){
-   let k=j?1:-1,g=k*step,bend=.08+(name==='Run'?.16+.88*Math.max(0,k*Math.cos(t))**2:.22*guard)
-   hips[j].hip.rotation.set(-.56*g-bend/2,.01*k,k*(.09+.15*guard))
-   hips[j].knee.rotation.x=bend;hips[j].foot.rotation.x=-.45*bend
-   arms[j].shoulder.rotation.set((j?-.29-1.22*cast:-.36-.37*guard)+.29*g,j?.12:-.04,k*.16)
-   arms[j].elbow.rotation.x=j?-.93+.73*cast:-1.09+.22*guard
-  }
+  performVael(model,{clock:u*4,phase:u,speed:name==='Run'?3.4:name==='Walk'?1.2:0,forward:1,side:0,air:name==='Jump'?Math.min(1,Math.sin(Math.PI*u)*4):0,jump:u,guard:name==='Guard'?Math.sin(Math.PI*u)**2:0,swing:name==='Sweep'?u:0,pitch:0,impact:0,fall:0})
+  height.push(0,pelvis.position.y,0)
   bones.forEach((b,k)=>values[k].push(...b.quaternion.toArray()))
  }
  return new T.AnimationClip(name,duration,[new T.VectorKeyframeTrack('pelvis.position',times,height),...bones.map((b,i)=>new T.QuaternionKeyframeTrack(b.name+'.quaternion',times,values[i]))])
 }
 const rest=bones.map(b=>b.quaternion.clone())
-const animations=[clip('Idle',2.4),clip('Run',.7),clip('Guard',1.6),clip('Sweep',.56)]
+const animations=[clip('Idle',4),clip('Walk',1.1),clip('Run',.75),clip('Jump',.7),clip('Guard',1.6),clip('Sweep',.56)]
 bones.forEach((b,i)=>b.quaternion.copy(rest[i]))
+pelvis.position.y=.942
 globalThis.FileReader=class{async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend?.()}}
 const bytes=Buffer.from(await new GLTFExporter().parseAsync(body,{binary:true,animations,trs:true}))
-const end=20+bytes.readUInt32LE(12),json=JSON.parse(bytes.subarray(20,end)),jpg=fs.readFileSync('assets/atlas.jpg')
+const end=20+bytes.readUInt32LE(12),json=JSON.parse(bytes.subarray(20,end)),jpg=fs.readFileSync('assets/vael-sun.jpg')
 const pad=(b,n)=>Buffer.concat([b,Buffer.alloc((4-b.length%4)%4,n)])
 const binary=Buffer.concat([bytes.subarray(end+8),pad(jpg,0)])
 json.images=[{bufferView:json.bufferViews.length,mimeType:'image/jpeg'}]

@@ -9,7 +9,7 @@
   const bins=new Map()
   for(let obj of parts){
    let mat=obj.material
-   let kind=mat===enamel?'atlas':mat.isMeshBasicMaterial?'rune':mat.color.getHex()===metal?'metal':'fabric'
+   let kind=mat===sunPlate?'vael':mat===enamel?'atlas':mat.isMeshBasicMaterial?'rune':mat.color.getHex()===metal?'metal':'fabric'
    if(!bins.has(kind))bins.set(kind,{pos:[],uv:[],normal:[],idx:[],ids:[],weights:[],colors:[]})
    let b=bins.get(kind),start=b.pos.length/3,bone=obj.parent
    while(!bone.isBone)bone=bone.parent
@@ -34,7 +34,7 @@
    let geom=new T.BufferGeometry()
    for(let [name,data,n] of [['position',b.pos,3],['normal',b.normal,3],['uv',b.uv,2],['color',b.colors,3],['skinWeight',b.weights,4]])geom.setAttribute(name,new T.Float32BufferAttribute(data,n))
    geom.setAttribute('skinIndex',new T.Uint16BufferAttribute(b.ids,4));geom.setIndex(b.idx)
-   let mat=kind==='atlas'?enamel:kind==='rune'?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshStandardMaterial({vertexColors:true,roughness:kind==='metal'?.28:.64,metalness:kind==='metal'?.62:.12,side:T.DoubleSide})
+   let mat=kind==='vael'?sunPlate:kind==='atlas'?enamel:kind==='rune'?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshStandardMaterial({vertexColors:true,roughness:kind==='metal'?.28:.64,metalness:kind==='metal'?.62:.12,side:T.DoubleSide})
    let sk=new T.SkinnedMesh(geom,mat);body.add(sk);sk.bind(skeleton,body.matrixWorld)
    sk.frustumCulled=false;sk.castShadow=true;sk.receiveShadow=true
   }
@@ -77,14 +77,15 @@
   return tip
  }
  function makeBody(h,root){
+  const paint=(m,k,row)=>h===0?sunSurface(m,row===0?0:1):dress(m,k,row)
   const wide=[1.19,.89,1][h],skin=[0xb57651,0xcb855e,0x75432b][h],hair=[0xd7cdb9,0x891a0c,0x4e4442][h],armor=[0xbab7b0,0x562326,0x294456][h],light=palettes[h]
   let body=group(root),pelvis=joint(body,0,.942,0),torso=joint(pelvis,0,.075,0),hips=[],arms=[]
-  let cape=joint(torso,0,.423,-.135),tip=mantle(cape,h)
+  let cape=joint(torso,0,.423,-.135),tip=h===0?cloak(cape):mantle(cape,h)
   for(let s of [-1,1]){
    let hip=joint(pelvis,s*.108*wide,-.017,0),knee=joint(hip,0,-.424,0),foot=joint(knee,0,-.408,0)
    hips.push({hip,knee,foot})
    loft(hip,[[-.443,.072,.068],[-.36,.077,.08],[-.21,.096,.11,.018],[-.08,.102,.118],[.032,.088,.095]],coal)
-   dress(loft(knee,[[-.429,.053,.06],[-.361,.06,.069],[-.175,.077,.095,-.018],[-.09,.095,.11,-.023],[.024,.082,.078]] ,armor),h,2)
+   paint(loft(knee,[[-.429,.053,.06],[-.361,.06,.069],[-.175,.077,.095,-.018],[-.09,.095,.11,-.023],[.024,.082,.078]] ,armor),h,2)
    oval(knee,0,.005,.075,.084,.094,.052,metal)
    oval(knee,0,.007,.1,.063,.062,.043,armor)
    for(let y of [-.091,-.319])cyl(knee,0,y,0,y<-.2?.067:.093,y<-.2?.069:.095,.024,metal).scale.z=1.26
@@ -98,24 +99,24 @@
     let y=.037-j*.052,b=.117+j*.009
     let plate=loft(shoulder,[[y-.038,b,.128],[y,b*.91,.127],[y+.051,b*.54,.099]],armor)
     plate.rotation.z=s*.25
-    if(j!==1)dress(plate,h,1)
+    if(j!==1)paint(plate,h,1)
     cyl(shoulder,s*.012,y-.035,0,b,b+.004,.014,metal).rotation.z=s*.25
    }
-   dress(loft(elbow,[[-.27,.052,.052],[-.198,.064,.068],[-.091,.082,.09],[-.04,.081,.085],[.019,.063,.069]],armor),h,1)
+   paint(loft(elbow,[[-.27,.052,.052],[-.198,.064,.068],[-.091,.082,.09],[-.04,.081,.085],[.019,.063,.069]],armor),h,1)
    for(let y of [-.06,-.24])cyl(elbow,0,y,0,y<-.15?.064:.089,y<-.15?.063:.09,.018,metal)
    oval(hand,0,-.046,0,.056,.072,.045,coal)
    for(let j=-1;j<3;j++)oval(hand,(j-.5)*.025,-.093,.015,.013,.046,.019,armor)
    oval(hand,-s*.042,-.048,.037,.019,.04,.021,skin)
   }
-  let chest=dress(loft(torso,[[-.028,.166,.105],[.09,.148,.099],[.176,.159,.113],[.29,.207,.149,.016],[.37,.236,.146,.012],[.423,.209,.114],[.471,.084,.091]],armor,24),h,1)
+  let chest=paint(loft(torso,[[-.028,.166,.105],[.09,.148,.099],[.176,.159,.113],[.29,.207,.149,.016],[.37,.236,.146,.012],[.423,.209,.114],[.471,.084,.091]],armor,24),h,1)
   chest.scale.x=wide
-  dress(loft(pelvis,[[-.187,.223,.156],[-.105,.21,.147],[-.032,.19,.137],[.076,.162,.114]],armor),h,2).scale.x=wide
+  paint(loft(pelvis,[[-.187,.223,.156],[-.105,.21,.147],[-.032,.19,.137],[.076,.162,.114]],armor),h,2).scale.x=wide
   cyl(pelvis,0,.051,0,.179*wide,.181*wide,.022,metal).scale.z=.69
   oval(torso,0,.307,.166,.025,.035,.016,light,true)
   cyl(torso,0,.476,0,.072,.079,.153,skin)
   let head=joint(torso,0,.602,.017)
   let face=loft(head,[[-.125,.034,.05,.038],[-.107,.065,.076,.024],[-.062,.087,.094,.009],[-.015,.103,.105],[.037,.106,.107],[.091,.094,.1],[.126,.062,.073],[.14,.014,.018]],skin,32)
-  dress(face,h,0)
+  paint(face,h,0)
   oval(head,0,.034,-.034,.113,.127,.112,hair)
   for(let s of [-1,1])oval(head,s*.097,-.008,0,.019,.034,.016,skin)
   let locks=joint(head,0,.114,-.038)
@@ -129,15 +130,14 @@
    plume(locks,[[u*.037,.016,.041],[s*(.052+.052*k),.004-.034*k,.045-.094*k],[s*(.107+.029*k),-.098+.065*k,-.075],[u*.136,-.214+.102*k,z*.51],[u*.208,-.431+.231*k,z-.077*sin(i)]],.026+.013*k,h===1?(i%3?hair:0xd53e0c):(i%3?hair:0xffedcc))
   }
   if(!h){
-   ring(torso,0,.64,-.185,.271,sun,.008)
-   for(let j=0;j<24;j++){let a=j*pi/12;box(torso,.294*cos(a),.64+.294*sin(a),-.185,j%3?.056:.142,.006,.009,sun,true).rotation.z=a}
-   let shield=joint(arms[0].hand,-.06,0,.105);shield.rotation.x=1.46
-   for(let [r,z,col] of [[.401,0,metal],[.377,.026,coal],[.316,.051,metal],[.298,.079,armor]]){
-    let d=cyl(shield,0,0,z,r,r,.044,col,8);d.rotation.x=pi/2;d.scale.z=1.38
-    if(col===armor){d.geometry=d.geometry.clone();d.geometry.rotateX(pi/2);d.rotation.x=0;d.scale.set(1,1.38,.044);dress(d,h,1)}
-   }
-   for(let i=0;i<12;i++){let a=tau*i/12;box(shield,.197*sin(a),.262*cos(a),.114,.016,.257,.018,metal).rotation.z=-a}
-   ring(shield,0,0,.143,.133,metal,.015);oval(shield,0,0,.15,.071,.095,.048,sun,true)
+   ring(torso,0,.64,-.185,.259,sun,.006)
+   ring(torso,0,.64,-.187,.239,metal,.004)
+   for(let j=0;j<40;j++){let a=j*pi/20;cyl(torso,.29*cos(a),.64+.29*sin(a),-.185,.0007,.008,j%5?.083:.183,sun,5,true).rotation.z=a-pi/2}
+   let shield=joint(arms[0].hand,-.075,-.188,-.048);shield.rotation.x=1.46
+   crest(shield).scale.set(.81,.94,1)
+   cyl(shield,.075,.045,-.123,.016,.016,.205,coal,10)
+   for(let y of [-.047,.137])cyl(shield,.075,y,-.063,.018,.018,.134,metal,10).rotation.x=pi/2
+   regalia(torso,hips,head,locks)
   }else if(h===2){
    let staff=joint(arms[0].hand,0,-.048,0);staff.rotation.x=1.16
    cyl(staff,0,.007,0,.02,.016,1.77,metal)

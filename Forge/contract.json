@@ -1,6 +1,6 @@
 {
- "version":1,"hero":"vael","stage":"development","source":"Emberveil procedural rig, AI-assisted atlas and scripted poses",
+ "version":1,"hero":"vael","stage":"development","source":"Emberveil procedural rig, AI-assisted atlas and CMU motion plus authored guard",
  "format":"GLB","maxBytes":16777216,"maxTriangles":80000,"maxJoints":160,"maxTexture":2048,
  "joints":["pelvis","torso","head","hand_R","hand_L","foot_R","foot_L","shield"],
- "clips":["Idle","Run","Guard","Sweep"]
+ "clips":["Idle","Walk","Run","Jump","Guard","Sweep"]
 }

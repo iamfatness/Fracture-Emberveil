@@ -7,7 +7,8 @@ html=(root/'index.html').read_text().replace('/*WORLD*/',world).replace('/*SCENE
 html=html.replace("h[0].toLowerCase()+'.webp",json.dumps(['data:image/webp;base64,'+b64encode((root/(n+'.webp')).read_bytes()).decode() for n in ['vael','tala','sera']])+"[i]+'")
 html=html.replace('/*FEEDBACK*/',(root/'feedback.js').read_text())
 html=html.replace('/*RIG*/',(root/'rig.js').read_text())
-for token,filename in [('HEROATLAS','atlas'),('MURAL','mural'),('SKYLINE','sky')]:
+html=html.replace('/*VAEL*/',(root/'vael.js').read_text()).replace('/*PERFORMANCE*/',(root/'performance.js').read_text()).replace('/*CAPTURES*/',(root/'vael-motion.json').read_text())
+for token,filename in [('SUNIMAGE','sun'),('HEROATLAS','atlas'),('MURAL','mural'),('SKYLINE','sky')]:
  html=html.replace(token,'data:image/webp;base64,'+b64encode((root/(filename+'.webp')).read_bytes()).decode())
 (root/'Basalt-Court.html').write_text(html)
 (root/'worker.mjs').write_text(world+'\nconst page='+json.dumps(html)+';\n'+(root/'host.js').read_text())

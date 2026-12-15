@@ -148,6 +148,11 @@ function buildCourt(T){
  m.material=enamel
  return m
  }
+ const sunMap=new T.TextureLoader().load('SUNIMAGE')
+ sunMap.colorSpace=T.SRGBColorSpace;sunMap.anisotropy=4
+ const sunPlate=new T.MeshStandardMaterial({map:sunMap,roughness:.48,metalness:.19,side:T.DoubleSide})
+ /*PERFORMANCE*/
+ /*VAEL*/
  /*RIG*/
  function figure(h){
  let root=group(scene),fx=group(root)
@@ -164,9 +169,9 @@ function buildCourt(T){
  box(bar,0,0,0,1.1,.068,.01,coal,true)
  let life=box(bar,0,0,.012,1,.034,.012,light,true)
  life.material=life.material.clone()
- let phase=0,move=0,attack=0,oldX,oldZ,prevShot=0,prevHP=0,impact=0,fall=0,trail=[],yaw
+ let sampleTime=0,pace=0,heading=1,lateral=0,cycle=0,velocity=0,block=0,phase=0,move=0,attack=0,oldX,oldZ,prevShot=0,prevHP=0,impact=0,fall=0,trail=[],yaw
  if(h===1)for(let i=0;i<10;i++)trail.push(glow(scene,0,0,0,.7,fire))
- return (q,p,t,dt)=>{
+ return (q,p,t,dt,simTime)=>{
  const hidden=q===p||q.x===undefined
  if(hidden){root.visible=false;trail.forEach(m=>m.visible=false);oldX=undefined;return}
  const snap=oldX==null||Math.hypot(q.x-oldX,q.y-oldZ)>3.5
@@ -215,6 +220,20 @@ function buildCourt(T){
  elbow.rotation.x=j?-1.04+push*.79:h===0?-1.14+.4*push:h===1?-.58:-.95
  hand.rotation.x=j?-.16+.3*push:0
  })
+ if(h===0&&!url.searchParams.has('legacyPose')){
+  let blend=1-Math.exp(-dt*12)
+  // Hold direction between server snapshots. The render rate may exceed simulation rate.
+  if(snap||simTime<sampleTime){sampleTime=simTime;pace=velocity=cycle=0}
+  if(simTime>sampleTime){
+   pace=Math.min(3.4,travel/(simTime-sampleTime))
+   if(travel>.0001){heading=forward;lateral=strafe}
+   sampleTime=simTime
+  }
+  velocity+=(pace-velocity)*blend
+  cycle=(cycle+dt*velocity/(1.36+.95*Math.min(1,Math.max(0,(velocity-1.2)/1.15))))%1
+  block+=((q.active?1:0)-block)*blend
+  performVael({pelvis,torso,head,hips,arms,cape,tip,locks},{clock:t,phase:cycle,speed:velocity,forward:heading,side:lateral*Math.min(1,velocity),air,jump:Math.max(0,Math.min(1,(5.35-(q.vy||0))/10.7)),guard:block,swing:1-attack,pitch:q.pitch,impact,fall})
+ }
  cast.scale.setScalar(.31+push*.9);spell.scale.setScalar(.045+push*.07)
  fx.visible=q.active>0
  wisps.forEach((m,i)=>{let a=t*2+i*tau/14,r=h===2?3.84:.85;m.position.set(cos(a)*r,.19+((t+i*.43)%1)*1.4,sin(a)*r)})
@@ -224,9 +243,9 @@ function buildCourt(T){
  const hands=new T.Scene(),eye=new T.PerspectiveCamera(60,16/9,.01,5)
  hands.add(hemi.clone(),key.clone(),rim.clone())
  const wrist=group(hands),fingers=[],bands=[]
- let sleeves=palettes.map((_,i)=>dress(cyl(wrist,0,-.226,0,.088,.143,.398,coal,12),i,1))
+ let sleeves=palettes.map((_,i)=>i?dress(cyl(wrist,0,-.226,0,.088,.143,.398,coal,12),i,1):sunSurface(cyl(wrist,0,-.226,0,.088,.143,.398,coal,16),1))
  for(let i=0;i<6;i++)cyl(wrist,0,-.088-i*.048,0,.088+i*.006,.09+i*.006,i%2?.009:.012,i%2?metal:slate,12)
- let gloves=palettes.map((_,i)=>dress(oval(wrist,0,.036,0,.077,.088,.044,coal),i,1))
+ let gloves=palettes.map((_,i)=>i?dress(oval(wrist,0,.036,0,.077,.088,.044,coal),i,1):sunSurface(oval(wrist,0,.036,0,.077,.088,.044,coal),1))
  for(let i=-1;i<2;i++)oval(wrist,.026*i,.056,.032,.009,.041,.009,metal).rotation.z=i*-.12
  for(let j=0;j<5;j++){
  let thumb=j===0,b=group(wrist,thumb?-.069:(j-2.5)*.038,thumb?.023:.104,0)
@@ -281,14 +300,8 @@ function buildCourt(T){
   }
  }
  const guard=group(hands),rod=group(hands),flames=group(hands)
- for(let [r,z,col] of [[.397,0,metal],[.386,.008,coal],[.327,.012,metal],[.309,.02,ivory]]){
- let plate=cyl(guard,0,0,z,r,r,.018,col,10);plate.rotation.x=pi/2;plate.scale.z=1.24
- }
- for(let j=0;j<16;j++){
- let a=j*tau/16
- box(guard,sin(a)*.21,cos(a)*.24,.043,.009,.176,.018,metal).rotation.z=-a
- }
- ring(guard,0,0,.056,.129,sun,.006);glow(guard,0,0,.065,.38,sun)
+ crest(guard,true)
+ glow(guard,0,.065,.195,.22,sun)
  cyl(rod,0,-.43,0,.021,.016,.97,metal)
  for(let r of [.06,.086,.107])ring(rod,0,.078,0,r,r>.08?metal:mint,.005)
  glow(rod,0,.078,0,.29,mint);oval(rod,0,.078,0,.022,.048,.022,mint,true)
@@ -317,13 +330,13 @@ function buildCourt(T){
  units.slice(w.players.length).forEach(o=>o.update({dead:1},p,t,dt))
  w.players.forEach((q,i)=>{
  let item=units[i]??={h:q.h,update:figure(q.h)}
- item.update(q,p,t,dt)
+ item.update(q,p,t,dt,w.time)
  })
  let age=localCast?t-localCast*.001:1,cycle=Math.max(0,Math.min(1,age/[.48,.115,.227][p.h]))
  pulse=sin(Math.sqrt(cycle)*pi)
- let color=palettes[p.h],sweep=p.h===0?sin(cycle*pi)*sin((cycle-.12)*pi):0,bob=.008*stride+.006*sin(t*2)
+ let color=palettes[p.h],sweep=p.h===0?sin(cycle*pi)*(.46-.47*sampleTake('sweep',cycle)[8]):0,bob=.008*stride+.006*sin(t*2)
  guard.visible=p.h===0;rod.visible=p.h===2;flames.visible=p.h===1
- guard.position.set(p.active?-.695:-.832,-.335+bob+.057*sweep,-.606)
+ guard.position.set(p.active?-.59:-.77,-.382+bob+.071*sweep,-.793)
  guard.rotation.set(-.31,.58+.45*sweep,.11)
  rod.position.set(-.488+.031*pulse,-.164+bob,-.665);rod.rotation.z=.17+.037*sin(t*2)
  sleeves.forEach((s,i)=>gloves[i].visible=s.visible=i===p.h)

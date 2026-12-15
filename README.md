@@ -1,10 +1,10 @@
 # Emberveil • Fracture
-Friends playtest 0.01. The browser experiment is playable. Unreal is a separate early source project.
+Friends playtest 0.05. The browser experiment is playable. Unreal is a separate early source project.
 
 ## Browser
-Open Web/Basalt-Court.html directly on desktop for offline bots. For hosted sessions use the private HTTPS invite. Choose team size and copy the room link BEFORE selecting a role. Anyone with the link can play and create rooms. Keep the link private and rotate INVITE to revoke. Slots alternate by hero, not by party. A full role requires choosing another hero. Reload to leave. All players should leave before a fresh rematch. Rooms are ephemeral. The server closes rounds after 12 minutes. WebSocket snapshots run at 20Hz with three simulation steps each. Expect latency, horizontal aim only, placeholder visuals, no audio or persistence and no competitive security guarantees.
+Open Web/Basalt-Court.html directly on desktop for offline bots. For hosted sessions use the private HTTPS invite. Choose team size and copy the room link BEFORE selecting a role. Anyone with the link can play and create rooms. Keep the link private and rotate INVITE to revoke. Slots alternate by hero, not by party. A full role requires choosing another hero. Reload to leave. All players should leave before a fresh rematch. Rooms are ephemeral. The server closes rounds after 12 minutes. WebSocket snapshots run at 20Hz with three simulation steps each. Expect latency, prototype visuals, no persistence and no competitive security guarantees.
 
-WASD moves. Mouse or arrow keys turn. Hold left click or space for primary. E activates a timed defense for Vael, dash for Tala or healing aura for Sera. Sera targets injured allies or enemies. Solo occupation scores three percent per second. Presence from both teams pauses scoring. First to 100 wins.
+WASD moves. Mouse or arrow keys turn. Hold left click or F for primary. Use Space to jump. E activates a timed defense for Vael, dash for Tala or healing aura for Sera. Sera targets injured allies or enemies. Solo occupation scores three percent per second. Presence from both teams pauses scoring. First to 100 wins.
 
 ## Build
 Run python Web/build.py to regenerate the HTML and Worker. Use node Tests/game.cjs and g++ -std=c++17 Tests/round.cpp -o roundtest then run roundtest. To deploy to a new Worker set a fresh INVITE secret, bind COURT to the SQLite Durable Object Court and use Web/worker.mjs as entry. The existing Worker is emberveil-fracture on fracture.iamfatness.us. Do not publish keys. Existing images from iamfatness/emberveil c32b228. 
@@ -31,5 +31,8 @@ Web/rig.js assembles the weighted character meshes and skeletons used by Web/sce
 
 For the simulation tests run node Tests/game.cjs and node Tests/combat.cjs from this directory. Rebuild the HTML and deployable module with python Web/build.py after any JS edit. The existing Cloudflare INVITE secret must remain private.
 
-## Emberveil Forge 0.10 alpha 1
+## Emberveil Forge 0.10 alpha 2
 Open Forge/PLAN.md for the product strategy, milestones and technical specification. Forge/README.md covers the local asset review pipeline. Its inspector and browser pilot run separately from the live game.
+
+## Browser playtest 0.05
+Vael uses the reference-driven mesh and sampled motion described in Forge/VAEL.md. The Windows build is unchanged.

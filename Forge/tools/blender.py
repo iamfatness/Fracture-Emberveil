@@ -25,7 +25,7 @@ for name,action in actions.items():
     action.use_fake_user=True
 rig.animation_data.action=actions['Idle']
 bpy.context.scene.frame_start=0
-bpy.context.scene.frame_end=72
+bpy.context.scene.frame_end=120
 bpy.context.scene.frame_set(0)
 bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'Vael.blend'))

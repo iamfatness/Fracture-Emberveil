@@ -8,7 +8,7 @@ h1{font:clamp(45px,6vw,108px) Georgia;margin:4px 0 1vh;letter-spacing:.035em;tex
 <select id=size><option value=3>3v3</option><option value=5>5v5</option><option value=6>6v6</option></select>
 <button id=invite hidden>Copy room link</button><div id=mode></div><div id=choices></div>
 <p>WASD move · Mouse or arrows turn · Click or F to cast · Space jump · E ability · M mute · Esc releases mouse</p>
-<div id=status>Solo with bots · Choose a hero</div></main><script>
+<div style="font-size:12px;color:#d9c9ad">VAEL  •  0.05   /   Motion from CMU Graphics Lab, NSF EIA-0196217 · BVH conversion by Bruce Hahne</div><div id=status>Solo with bots · Choose a hero</div></main><script>
 /*WORLD*/
 const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),menu=$('main'),size=$('#size'),msg=$('#status')
 let w,id=0,angle=0,keys={},sock,online=location.protocol==='https:',url=new URL(location.href)

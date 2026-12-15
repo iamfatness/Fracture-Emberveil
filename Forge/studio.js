@@ -54,4 +54,4 @@ renderer.setAnimationLoop(()=>{
  if(action&&playing){mixer.update(dt*Number($('#speed').value));$('#timeline').value=1000*action.time/action.getClip().duration}
  orbit.update();renderer.render(scene,camera)
 })
-openAsset(Uint8Array.from(atob('GLB_HERE'),c=>c.charCodeAt(0)),'Procedural baseline · Review only')
+openAsset(Uint8Array.from(atob('GLB_HERE'),c=>c.charCodeAt(0)),'Dawn Keeper · CMU motion')
