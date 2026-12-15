@@ -1,0 +1,93 @@
+const heroes=[
+ ['Vael','Tank','Close sweep','Silver Veil',320,3.4,39,.56,3.1,7],
+ ['Tala','DPS','Hitscan','Ash Surge',155,4.7,13,.12,24,4],
+ ['Sera','Healer','Heal ally / hit rival','Sanctuary',180,3.9,17,.24,22,8]
+]
+const blocks=[[-13,-10,13,-9],[-13,9,13,10],[-13,-9,-12,9],[12,-9,13,9]]
+for(let x of [-6,6])for(let y of [-4,4])blocks.push([x-1,y-1.65,x+1,y+1.65])
+for(let y of [-7,7])blocks.push([-1,y-1,1,y+1])
+function ray(x,y,u,v){
+ let d=60
+ for(let [a,b,c,e] of blocks){
+  let i=(a-x)/(u||1e-9),j=(c-x)/(u||1e-9),k=(b-y)/(v||1e-9),l=(e-y)/(v||1e-9)
+  let near=Math.max(Math.min(i,j),Math.min(k,l))
+  if(near>=0&&near<=Math.min(Math.max(i,j),Math.max(k,l)))d=Math.min(d,near)
+ }
+ return d
+}
+const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)
+function slide(p,x,y){
+ function free(u,v){return !blocks.some(([a,b,c,d])=>u>a-.33&&u<c+.33&&v>b-.33&&v<d+.33)}
+ if(free(p.x+x,p.y))p.x+=x
+ if(free(p.x,p.y+y))p.y+=y
+}
+function revive(p){
+ Object.assign(p,{x:p.team?10:-10,y:[0,-1.6,1.6,-.8,.8,2][p.slot],
+ a:p.team?Math.PI:0,hp:heroes[p.h][4],dead:0,cd:0,active:0,delay:0,flash:0,hit:0})
+}
+function match(n){
+ let w={n,score:[0,0],zone:0,players:[],win:-1,time:0}
+ for(let i=0;i<n*2;i++){
+  let p={team:i%2,slot:i>>1,h:([0,1,2,1,2,0])[i>>1],kills:0,heal:0}
+  revive(p);w.players.push(p)
+ }
+ return w
+}
+function join(w,h){
+ let i=w.players.findIndex(p=>!p.human&&p.h===h)
+ if(i>=0)w.players[i].human=true
+ return i
+}
+function bot(w,p){
+ let allies=p.h===2?w.players.filter(q=>q.team===p.team&&!q.dead&&q!==p&&q.hp<heroes[q.h][4]*.72):[]
+ let q=[...allies,...w.players.filter(q=>q.team!==p.team&&!q.dead).sort((a,b)=>dist(a,p)-dist(b,p))]
+ .find(q=>{let a=Math.atan2(q.y-p.y,q.x-p.x);return ray(p.x,p.y,Math.cos(a),Math.sin(a))>dist(p,q)})
+ let x=(p.team?1:-1)*(p.h===0?.6:1.65),y=[0,-1.2,1.2,-.55,.55,1.6][p.slot]
+ if(p.h===0&&q&&dist(p,q)<4){x=q.x;y=q.y}
+ let a=Math.atan2((q||{y}).y-p.y,(q||{x}).x-p.x)+Math.sin(w.time*4+p.slot*3)*.094
+ // Return through the central lane after displacement.
+ if(Math.abs(p.x)>7&&Math.abs(p.y)>2){x=p.x;y=0}
+ let b=Math.atan2(y-p.y,x-p.x)-a,s=Math.hypot(x-p.x,y-p.y)>.42?.68:0
+ return {a,f:s*Math.cos(b),r:s*Math.sin(b),fire:!!q,skill:!!q&&(p.h===1?Math.abs(p.x)>6:p.hp<heroes[p.h][4]*.75)}
+}
+function step(w,inputs,dt){
+ if(w.win>=0)return
+ w.time+=dt
+ let count=[0,0]
+ for(let [i,p] of w.players.entries()){
+  if(p.dead){if((p.dead-=dt)<=0)revive(p);continue}
+  for(let k of ['cd','active','delay','flash','hit'])p[k]=Math.max(0,p[k]-dt)
+  let m=p.human?inputs[i]:bot(w,p)
+  if(!m)continue
+  let [,,,,max,speed,power,rate,range,cool]=heroes[p.h]
+  p.a=m.a
+  let u=Math.cos(p.a),v=Math.sin(p.a),s=dt*speed/Math.max(1,Math.hypot(m.f,m.r))
+  slide(p,s*(m.f*u-m.r*v),s*(m.f*v+m.r*u))
+  if(m.skill&&!p.cd){
+   p.cd=cool;p.active=[2,.24,3][p.h]
+   if(p.h===1)for(let j=0;j<18;j++)slide(p,u*.18,v*.18)
+  }
+  function heal(q,n){let h=Math.min(n,heroes[q.h][4]-q.hp);q.hp+=h;p.heal+=h}
+  if(p.h===2&&p.active)for(let q of w.players)if(!q.dead&&q.team===p.team&&dist(p,q)<4)heal(q,23*dt)
+  if(!m.fire||p.delay)continue
+  p.delay=rate*(p.human?1:1.45);p.flash=.09
+  for(let q of w.players.filter(q=>q!==p&&!q.dead).sort((a,b)=>dist(p,a)-dist(p,b))){
+   let d=dist(p,q),dx=q.x-p.x,dy=q.y-p.y,along=u*dx+v*dy
+   if(d>range||along<=0||Math.abs(v*dx-u*dy)>(p.h===0?d*.78:.45)||ray(p.x,p.y,dx,dy)<1)continue
+   if(q.team===p.team){if(p.h!==2||q.hp>=heroes[q.h][4])continue;heal(q,32)}
+   else {
+    q.hp-=power*(q.h===0&&q.active?.25:1)
+    if(q.hp<=0){q.hp=0;q.dead=4;q.active=0;p.kills++}
+   }
+   p.hit=.12
+   if(p.h!==0)break
+  }
+ }
+ for(let p of w.players)if(!p.dead&&Math.hypot(p.x,p.y)<2.6)count[p.team]++
+ w.zone=count[0]?(count[1]?3:1):count[1]?2:0
+ if(w.zone===1||w.zone===2){
+  let t=w.zone-1
+  if((w.score[t]+=dt*3)>=100){w.score[t]=100;w.win=t}
+ }
+}
+if(typeof module!=='undefined')module.exports={match,step,join,ray,heroes}
