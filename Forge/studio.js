@@ -41,6 +41,7 @@ async function openAsset(bytes,name){
 }
 $('#file').onchange=async e=>{let f=e.target.files[0];if(!f)return;if(f.size>16777216){$('#status').textContent='Over 16 MiB';return}await openAsset(new Uint8Array(await f.arrayBuffer()),f.name)}
 $('#reset').onclick=front
+$("#face").onclick=()=>{camera.position.set(.055,1.646,1.005);orbit.target.set(0,1.635,.055);orbit.update()}
 $('#turn').onclick=e=>orbit.autoRotate=e.target.classList.toggle('on')
 $('#bones').onclick=e=>{if(helper)helper.visible=e.target.classList.toggle('on')}
 $('#wire').onclick=e=>{if(root){e.target.classList.toggle('on');wire()}}

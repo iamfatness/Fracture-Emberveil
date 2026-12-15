@@ -5,7 +5,15 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':1280,'height':720});errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.route('https://**/*',lambda r:r.abort())
- p.goto(Path(__file__).resolve().parents[1].joinpath('build/Emberveil-Competitive-v008.html').resolve().as_uri())
+ p.goto(Path(__file__).resolve().parents[1].joinpath('build/Emberveil-Competitive-v009.html').resolve().as_uri())
+ p.locator('#inspect').click()
+ p.locator('#freeze').click()
+ for name in ['Guard','Impact','Sweep','Run','Idle']:
+  p.select_option('#pose',name)
+  p.evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))')
+  assert p.evaluate("document.querySelector('#preview').getContext('2d').getImageData(640,360,1,1).data[3]")>0
+ p.locator('#distance').click()
+ p.locator('#leave').click()
  p.select_option('#size','6');p.select_option('#arena','forge');p.locator('.hero').nth(1).click()
  p.keyboard.press('p')
  p.keyboard.down('w');p.keyboard.press('Space');p.wait_for_function('keys.KeyW && w.players[id].lift>0');p.keyboard.up('w')

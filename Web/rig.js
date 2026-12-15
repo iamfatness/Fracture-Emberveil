@@ -22,11 +22,13 @@
     if(flex){
      blend=.48*Math.max(0,1-Math.abs(position.getY(k)-flex.y)/.092)
     }
+    const facial=obj.userData.faceWeights?.[k]
+    if(facial)blend=facial[1]
     v.fromBufferAttribute(position,k).applyMatrix4(matrix)
     b.pos.push(v.x,v.y,v.z)
-    b.ids.push(id,blend?bones.indexOf(flex?.joint??obj.userData.cloth):0,0,0);b.weights.push(1-blend,blend,0,0)
+    b.ids.push(id,blend?bones.indexOf(facial?.[0]??flex?.joint??obj.userData.cloth):0,0,0);b.weights.push(1-blend,blend,0,0)
     v.fromBufferAttribute(normal,k).applyNormalMatrix(normalMatrix)
-    b.normal.push(v.x,v.y,v.z);b.uv.push(uv.getX(k),uv.getY(k))
+    b.normal.push(v.x,v.y,v.z);b.uv.push(uv?.getX(k)??0,uv?.getY(k)??0)
     b.colors.push(mat.color.r,mat.color.g,mat.color.b)
    }
    let idx=obj.geometry.index
@@ -148,15 +150,14 @@
   oval(torso,0,.307,.166,.025,.035,.016,light,true)
   cyl(torso,0,.476,0,.072,.079,.153,skin)
   let head=joint(torso,0,.602,.017)
-  let face=loft(head,[[-.125,.034,.05,.038],[-.107,.065,.076,.024],[-.062,.087,.094,.009],[-.015,.103,.105],[.037,.106,.107],[.091,.094,.1],[.126,.062,.073],[.14,.014,.018]],skin,32)
   if(!h){
-   // A stronger jaw and swept crown keep the face readable under the halo.
    head.scale.set(1.19,1.13,1.13)
    head.position.y=.617
-   const p=face.geometry.attributes.position
-   for(let k=0;k<p.count;k++)if(p.getY(k)<-.05)p.setX(k,p.getX(k)*1.12)
+   sculptVael(head)
+  }else{
+    let face=loft(head,[[-.125,.034,.05,.038],[-.107,.065,.076,.024],[-.062,.087,.094,.009],[-.015,.103,.105],[.037,.106,.107],[.091,.094,.1],[.126,.062,.073],[.14,.014,.018]],skin,32)
+   paint(face,h,0)
   }
-  paint(face,h,0)
   oval(head,0,.034,-.034,.113,.127,.112,hair)
   for(let s of [-1,1])oval(head,s*.097,-.008,0,.019,.034,.016,skin)
   let locks=joint(head,0,.114,-.038)
@@ -170,10 +171,7 @@
    plume(locks,[[u*.037,.016,.041],[s*(.052+.052*k),.004-.034*k,.045-.094*k],[s*(.107+.029*k),-.098+.065*k,-.075],[u*.136,-.214+.102*k,z*.51],[u*.208,-.431+.231*k,z-.077*sin(i)]],.026+.013*k,h===1?(i%3?hair:0xd53e0c):(i%3?hair:0xffedcc))
   }
   if(!h){
-   for(let i=-3;i<=3;i++){
-    const u=i/3,v=Math.abs(u)
-    plume(locks,[[u*.076,-.018-.041*v,.087],[u*.089+.014,.049-.054*v,.061],[u*.118+.041,.078-.052*v,-.008],[u*.128+.027,.042-.14*v,-.102],[u*.124+.031,-.16,-.19]],.044,i%2?hair:0xfff3d7)
-   }
+   crownVael(locks)
    ring(torso,0,.64,-.185,.259,sun,.009)
    ring(torso,0,.64,-.187,.239,metal,.004)
    for(let j=0;j<20;j++){let a=j*pi/10;cyl(torso,.29*cos(a),.64+.29*sin(a),-.185,.0007,.014,j%5?.083:.183,sun,5,true).rotation.z=a-pi/2}

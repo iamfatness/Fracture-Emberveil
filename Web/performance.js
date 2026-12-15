@@ -20,6 +20,7 @@ function sweepPose(u){
 function performVael(rig,state){
  const {pelvis,torso,head,hips,arms,cape,tip,locks}=rig
  const {clock,phase,speed,forward,side,air,jump,guard,swing,pitch,impact,fall}=state
+ if(state.facial!==false)expressVael(head,state)
  const mix=(a,b,f)=>a+(b-a)*f
  let rest=sampleTake('idle',clock/4%1),walk=sampleTake('walk',phase),run=sampleTake('run',phase),leap=air?sampleTake('jump',jump):rest
  const movement=Math.min(1,speed/1.2),jog=Math.max(0,Math.min(1,(speed-1.2)/1.15))

@@ -2,14 +2,28 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#060b15;color:#f9e4bf;text-align:center;font:15px system-ui}canvas{width:100vw;height:100vh;display:block;object-fit:contain}main{position:absolute;inset:0;background:linear-gradient(90deg,#060b15ee,#060b1590 45%,transparent 80%),linear-gradient(0deg,#060b15 2%,transparent 65%),url(MURAL) center 24%/cover;overflow:auto;text-align:left;padding:6vh 6vw}
 h1{font:clamp(45px,6vw,108px) Georgia;margin:4px 0 1vh;letter-spacing:.035em;text-shadow:0 3px 18px #000}small{letter-spacing:.46em;color:#ffc879}button,select{font:inherit;color:inherit;background:#0b1422e6;border:1px solid #ac8960;padding:11px;cursor:pointer}select{line-height:1.4;height:44px;padding:3px 12px}button:hover,button:focus-visible{background:#44392d;border-color:#ffdf9d}img{width:100%;height:clamp(80px,19vh,220px);object-fit:cover;object-position:50% 22%}button.hero{width:min(25vw,210px);vertical-align:top;margin:3vh 10px 1vh 0;padding:0 0 14px;transition:.2s;font-size:13px}button.hero:hover{transform:translateY(-6px)}b{display:block;font:26px Georgia;margin:8px}p{color:#e1e6f2;text-shadow:0 1px 6px black}#status{color:#ffce89}#invite{background:#e8bc7e;color:#111b26;font-weight:bold}#mode{font-size:12px;letter-spacing:.15em;color:#90e8ff;margin-top:1rem}
+#portrait{padding:0;background:#0c1726;color:#f8e9cf;border:1px solid #b59158;width:min(92vw,935px);max-height:94dvh}
+#portrait::backdrop{background:#040912db}
+#portrait canvas{width:100%;height:auto;max-height:63vh;object-fit:contain;touch-action:none;cursor:grab}
+#portrait header,#portrait footer{padding:12px 18px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#portrait header{justify-content:space-between;font:22px Georgia}
+#portrait button,#portrait select{font-size:14px;padding:8px 12px;height:auto}
+#portrait label{display:flex;gap:10px;align-items:center;color:#f2d8ab}
+#portrait input{accent-color:#ffcb78;width:min(30vw,220px)}
 </style><canvas width="1280" height="720"></canvas><main><small>EMBERVEIL</small><h1>FRACTURE</h1>
 <p>Dominion &nbsp; / &nbsp; Hold the ring to reach 100%</p>
 <select id=arena aria-label="Arena"><option value="court">Basalt Court</option><option value="forge">Foundry Steps</option></select>
 <select id=size><option value=3>3v3</option><option value=5>5v5</option><option value=6>6v6</option></select>
 <select id=quality aria-label="Graphics preset"><option value="competitive">Competitive</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="epic">Epic</option></select>
-<button id=invite hidden>Copy room link</button><div id=mode></div><div id=choices></div>
+<button id=invite hidden>Copy room link</button><div id=mode></div><div id=choices></div><button hidden id=inspect>Inspect Vael</button>
 <p>WASD move · Mouse or arrows turn · Click or F to cast · Space jump · E ability · P performance · M mute · Esc releases mouse</p>
-<div style="font-size:12px;color:#d9c9ad">VAEL  •  0.08   /   Motion from CMU Graphics Lab, NSF EIA-0196217 · BVH conversion by Bruce Hahne</div><div id=status>Solo with bots · Choose a hero</div></main><script>
+<div style="font-size:12px;color:#d9c9ad">VAEL  •  0.09   /   Motion from CMU Graphics Lab, NSF EIA-0196217 · BVH conversion by Bruce Hahne</div><div id=status>Solo with bots · Choose a hero</div></main>
+<dialog id=portrait aria-label="Vael character viewer">
+<header>VAEL &nbsp; · &nbsp; DAWN KEEPER<button id=leave>Back to match setup</button></header>
+<canvas id=preview width=1280 height=720></canvas>
+<footer><select id=pose aria-label="Expression"><option>Idle</option><option>Guard</option><option>Sweep</option><option>Impact</option><option>Run</option></select>
+<button id=freeze>Pause</button><button id=distance>Full body</button><label>Rotate <input type=range id=spin min=-180 max=180 value=0></label></footer>
+</dialog><script>
 /*WORLD*/
 const quality=document.querySelector('#quality')
 let showStats=false,frameTimes=[],stats='',nextStats=0

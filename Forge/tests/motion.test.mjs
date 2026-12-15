@@ -48,3 +48,19 @@ test('sweep extends then recovers, landing compresses and guard absorbs impact',
  assert.ok(pose({landing:1})[2]>idle[2])
  assert.ok(pose({guard:1,impact:1})[1]>pose({guard:1})[1])
 })
+test('portrait expressions close eyelids, open the jaw and remain per actor',()=>{
+ const a=makeBody(0,new Group()),b=makeBody(0,new Group())
+ const controls=a.head.userData.expression
+ const state={clock:1.2,phase:0,speed:0,forward:1,side:0,air:0,jump:0,guard:0,swing:0,pitch:0,impact:0,fall:0}
+ performVael(a,state)
+ assert.ok(controls.lid_L.position.y<controls.lid_L.userData.rest.y-.005)
+ assert.ok(controls.lower_L.position.y>controls.lower_L.userData.rest.y+.005)
+ performVael(a,{...state,clock:2,swing:.25})
+ assert.ok(controls.jaw.rotation.x>.09)
+ assert.equal(b.head.userData.expression.jaw.rotation.x,0)
+ assert.ok(controls.lid_R.position.y<controls.lid_R.userData.rest.y)
+ performVael(a,{...state,clock:2})
+ assert.equal(controls.lid_R.position.y,controls.lid_R.userData.rest.y)
+ performVael(b,{...state,facial:false,swing:.25})
+ assert.equal(b.head.userData.expression.jaw.rotation.x,0)
+})

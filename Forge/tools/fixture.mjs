@@ -10,6 +10,7 @@ ${section(' let lod=', ' function texture(')}
 const enamel=new T.MeshStandardMaterial({name:'VaelAtlas',roughness:.49,metalness:.19,side:T.DoubleSide})
 const sunPlate=enamel
 ${section(' function dress(', ' const sunMap=')}
+${fs.readFileSync('../Web/face.js','utf8')}
 ${fs.readFileSync('../Web/vael.js','utf8')}
 ${fs.readFileSync('../Web/performance.js','utf8').replace('/*CAPTURES*/',fs.readFileSync('../Web/vael-motion.json','utf8'))}
 ${fs.readFileSync('../Web/rig.js','utf8')}
@@ -27,15 +28,16 @@ const {skinIndex,skinWeight}=b.geometry.attributes; for(let i=0;i<skinIndex.arra
 for(let i=0;i<a.count;i++)if(Math.hypot(a.getX(i),a.getY(i),a.getZ(i))<.001)a.setXYZ(i,0,1,0)
 b.geometry.normalizeNormals()}})
 function clip(name,duration){
- let count=Math.round(duration*30),times=[],values=bones.map(()=>[]),height=[]
+ let count=Math.round(duration*30),times=[],values=bones.map(()=>[]),height=[],face=Object.values(head.userData.expression),positions=face.map(()=>[])
  for(let i=0;i<=count;i++){
   let u=i/count
   times.push(u*duration)
   performVael(model,{clock:u*4,phase:u,speed:name==='Run'?3.4:name==='Walk'?1.2:0,forward:1,side:0,air:name==='Jump'?Math.min(1,Math.sin(Math.PI*u)*4):0,jump:u,guard:name==='Guard'?Math.sin(Math.PI*u)**2:0,swing:name==='Sweep'?u:0,pitch:0,impact:0,fall:0})
+  face.forEach((b,k)=>positions[k].push(...b.position.toArray()))
   height.push(0,pelvis.position.y,0)
   bones.forEach((b,k)=>values[k].push(...b.quaternion.toArray()))
  }
- return new T.AnimationClip(name,duration,[new T.VectorKeyframeTrack('pelvis.position',times,height),...bones.map((b,i)=>new T.QuaternionKeyframeTrack(b.name+'.quaternion',times,values[i]))])
+ return new T.AnimationClip(name,duration,[new T.VectorKeyframeTrack('pelvis.position',times,height),...face.map((b,i)=>new T.VectorKeyframeTrack(b.name+'.position',times,positions[i])),...bones.map((b,i)=>new T.QuaternionKeyframeTrack(b.name+'.quaternion',times,values[i]))])
 }
 const rest=bones.map(b=>b.quaternion.clone())
 const animations=[clip('Idle',4),clip('Walk',1.1),clip('Run',.75),clip('Jump',.7),clip('Guard',1.6),clip('Sweep',.56)]

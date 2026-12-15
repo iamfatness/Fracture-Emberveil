@@ -32,7 +32,7 @@ function buildCourt(T){
  function cyl(p,x,y,z,a,b,h,col,n=10,lit=false){
  if(lod)n=Math.min(n,lod===1?7:5)
  let m=mesh(p,geo([a,b,n].join(),()=>new T.CylinderGeometry(a,b,1,n)),col,x,y,z,lit);m.scale.y=h;return m}
- function ring(p,x,y,z,r,col,th=.018){return mesh(p,geo('r'+r+':'+th+':'+lod,()=>new T.TorusGeometry(r,th,[5,4,3][lod],[56,24,12][lod])),col,x,y,z,true)}
+ function ring(p,x,y,z,r,col,th=.018){return mesh(p,geo('r'+r+':'+th+':'+lod,()=>new T.TorusGeometry(r,th,[5,4,3][lod],[40,18,10][lod])),col,x,y,z,true)}
  function texture(size,fn){let c=document.createElement('canvas');c.width=c.height=size;fn(c.getContext('2d'),size);let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex}
  const fade=texture(128,(ctx,s)=>{let f=ctx.createRadialGradient(64,64,0,64,64,64);f.addColorStop(0,'white');f.addColorStop(.22,'#ffffff80');f.addColorStop(1,'#ffffff00');ctx.fillStyle=f;ctx.fillRect(0,0,s,s)})
  function glow(p,x,y,z,r,color){
@@ -165,6 +165,7 @@ function buildCourt(T){
  sunMap.colorSpace=T.SRGBColorSpace;sunMap.anisotropy=4
  const sunPlate=new T.MeshStandardMaterial({map:sunMap,roughness:.48,metalness:.19,side:T.DoubleSide})
  /*PERFORMANCE*/
+ /*FACE*/
  /*VAEL*/
  /*RIG*/
  const meshesByHero=new Map()
@@ -185,6 +186,7 @@ function buildCourt(T){
   meshesByHero.set(h,tiers)
  }
  const tiers=meshesByHero.get(h)
+ const faceOffset=(units.length*.731)%4
  let detail=-1
  shade(root,0,0,2.2,1.4)
  let cast=glow(arms[1].elbow,0,-.377,.02,.41,light)
@@ -219,6 +221,7 @@ function buildCourt(T){
  const distance=bounds.center.distanceTo(cam.position)
  const tier=distance>preset[4]+(detail===2?-.4:.4)?2:distance>preset[3]+(detail>=1?-.3:.3)?1:0
  if(detail!==tier){
+  if(h===0&&tier!==0)neutralFace(head)
   parts.forEach((o,i)=>o.geometry=tiers[tier][i])
   detail=tier
  }
@@ -276,7 +279,7 @@ function buildCourt(T){
   velocity+=(pace-velocity)*blend
   cycle=(cycle+dt*velocity/(1.36+.95*Math.min(1,Math.max(0,(velocity-1.2)/1.15))))%1
   block+=((q.active?1:0)-block)*blend
-  performVael({pelvis,torso,head,hips,arms,cape,tip,locks},{clock:t,phase:cycle,speed:velocity,forward:heading,side:lateral*Math.min(1,velocity),air,jump:Math.max(0,Math.min(1,(5.35-(q.vy||0))/10.7)),guard:block,swing:1-attack,pitch:q.pitch,impact,fall,landing})
+  performVael({pelvis,torso,head,hips,arms,cape,tip,locks},{clock:t,phase:cycle,speed:velocity,forward:heading,side:lateral*Math.min(1,velocity),air,jump:Math.max(0,Math.min(1,(5.35-(q.vy||0))/10.7)),guard:block,swing:1-attack,pitch:q.pitch,impact,fall,landing,faceOffset,facial:detail===0&&visible})
  }
  cast.scale.setScalar(.31+push*.9);spell.scale.setScalar(.045+push*.07)
  fx.visible=q.active>0
@@ -352,6 +355,49 @@ function buildCourt(T){
  for(let i=0;i<15;i++)glow(flames,0,0,0,.042,fire)
  const lamp=new T.PointLight(sun,0,2.2,2)
  hands.add(lamp)
+ // On-demand close-up. Use the same renderer, mesh and motion as a match.
+ const dialog=document.querySelector('#portrait'),preview=document.querySelector('#preview')
+ const inspect=document.querySelector('#inspect'),spin=document.querySelector('#spin')
+ const pose=document.querySelector('#pose'),freeze=document.querySelector('#freeze'),zoomBtn=document.querySelector('#distance')
+ let portraitRig,stage,lens,frameId,playhead=0,paused=false,wide=false,then=0
+ function drawPortrait(now){
+  if(!dialog.open)return
+  if(!paused)playhead+=Math.min(.1,(now-then)/1000)
+  then=now
+  const u=playhead%1.75,name=pose.value,run=name==='Run'
+  performVael(portraitRig,{clock:playhead,phase:playhead/.75%1,speed:run?3.4:0,forward:1,side:0,air:0,jump:0,
+   guard:name==='Guard'?.85+.15*Math.sin(4*playhead):0,
+   swing:name==='Sweep'?Math.min(1,u/.88):0,pitch:0,fall:0,
+   impact:name==='Impact'?easeWindow(u,.24,.33)*(1-easeWindow(u,.33,.76)):0})
+  portraitRig.body.rotation.y=Number(spin.value)*pi/180
+  const y=wide?1.02:1.66
+  lens.position.set(0,y,wide?3.93:1.08);lens.lookAt(0,y,0)
+  renderer.autoClear=true;renderer.info.reset();renderer.render(stage,lens)
+  preview.getContext('2d').drawImage(renderer.domElement,0,0,1280,720)
+  frameId=requestAnimationFrame(drawPortrait)
+ }
+ inspect.hidden=false
+ inspect.onclick=()=>{
+  if(!stage){
+   stage=new T.Scene();stage.background=new T.Color(0x111e33)
+   lens=new T.PerspectiveCamera(34,16/9,.015,10)
+   const fill=new T.HemisphereLight(0xfff6ef,0xb7cefc,1.47)
+   const main=new T.DirectionalLight(0xffebd1,2.25),edge=new T.DirectionalLight(0x8fc9ff,3.2)
+   main.position.set(4,5,6);edge.position.set(-5,2,-3)
+   stage.add(fill,main,edge)
+   portraitRig=makeBody(0,stage)
+  }
+  dialog.showModal();renderer.shadowMap.enabled=false
+  renderer.setSize(1280,720,false);preset=null
+  then=performance.now();frameId=requestAnimationFrame(drawPortrait)
+ }
+ dialog.onclose=()=>cancelAnimationFrame(frameId)
+ document.querySelector('#leave').onclick=()=>dialog.close()
+ pose.onchange=()=>{playhead=paused?({Sweep:.25,Impact:.33,Idle:1.2}[pose.value]??.42):0}
+ freeze.onclick=()=>{paused=!paused;freeze.textContent=paused?'Play':'Pause'}
+ zoomBtn.onclick=()=>{wide=!wide;zoomBtn.textContent=wide?'Face':'Full body'}
+ preview.onpointerdown=e=>preview.setPointerCapture(e.pointerId)
+ preview.onpointermove=e=>{if(preview.hasPointerCapture(e.pointerId))spin.value=+spin.value+e.movementX*.45}
  let units=[],pulse=0,lastTime=0,guardEase=0
  return (w,p,a)=>{
  if(preset!==presets[quality.value])configure()

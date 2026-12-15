@@ -1,6 +1,6 @@
 {
  "version":1,"hero":"vael","stage":"development","source":"Emberveil procedural rig, AI-assisted atlas and CMU motion plus authored guard",
  "format":"GLB","maxBytes":16777216,"maxTriangles":80000,"maxJoints":160,"maxTexture":2048,
- "joints":["pelvis","torso","head","hand_R","hand_L","foot_R","foot_L","shield"],
+ "joints":["pelvis","torso","head","hand_R","hand_L","foot_R","foot_L","shield","jaw","brow_R","brow_L","lid_R","lid_L","lower_R","lower_L","smile_R","smile_L"],
  "clips":["Idle","Walk","Run","Jump","Guard","Sweep"]
 }
