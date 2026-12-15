@@ -3,9 +3,16 @@ const heroes=[
  ['Tala','DPS','Hitscan','Ash Surge',155,4.7,13,.12,24,4],
  ['Sera','Healer','Heal ally / hit rival','Sanctuary',180,3.9,17,.24,22,8]
 ]
-const blocks=[[-13,-10,13,-9],[-13,9,13,10],[-13,-9,-12,9],[12,-9,13,9]]
+let blocks=[[-13,-10,13,-9],[-13,9,13,10],[-13,-9,-12,9],[12,-9,13,9]]
 for(let x of [-6,6])for(let y of [-4,4])blocks.push([x-1,y-1.65,x+1,y+1.65])
 for(let y of [-7,7])blocks.push([-1,y-1,1,y+1])
+const basalt=blocks
+const foundry=basalt.slice(0,4)
+for(const sign of [-1,1]){
+ for(const y of [-4.1,4.1])foundry.push([sign*4-1.5,y-.8,sign*4+1.5,y+.8])
+ foundry.push([-1.2,sign*5.5-1.3,1.2,sign*5.5+1.3])
+ for(const y of [-6,6])foundry.push([sign*8-1,y-1,sign*8+1,y+1])
+}
 function ray(x,y,u,v){
  let d=60
  for(let [a,b,c,e] of blocks){
@@ -25,8 +32,9 @@ function revive(p){
  Object.assign(p,{x:p.team?10:-10,y:[0,-1.6,1.6,-.8,.8,2][p.slot],
  a:p.team?Math.PI:0,hp:heroes[p.h][4],dead:0,cd:0,active:0,delay:0,flash:0,hit:0})
 }
-function match(n){
- let w={n,score:[0,0],zone:0,players:[],win:-1,time:0}
+function match(n,forge=false){
+ blocks=forge?foundry:basalt
+ let w={n,forge,score:[0,0],zone:0,players:[],win:-1,time:0}
  for(let i=0;i<n*2;i++){
   let p={team:i%2,slot:i>>1,h:([0,1,2,1,2,0])[i>>1],kills:0,heal:0}
   revive(p);w.players.push(p)
@@ -51,6 +59,7 @@ function bot(w,p){
  return {a,f:s*Math.cos(b),r:s*Math.sin(b),fire:!!q,skill:!!q&&(p.h===1?Math.abs(p.x)>6:p.hp<heroes[p.h][4]*.75)}
 }
 function step(w,inputs,dt){
+ blocks=w.forge?foundry:basalt
  if(w.win>=0)return
  w.time+=dt
  let count=[0,0]

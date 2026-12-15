@@ -17,3 +17,15 @@ step(w,input,.05);assert.equal(w.zone,3);assert.equal(w.score[0],0)
 w.players[1].x=9;step(w,input,.05);assert.ok(w.score[0]>0)
 w.players[0].hp=120;w.players[4].y=0;input[4].fire=true
 step(w,input,.05);assert.equal(w.players[0].hp,152)
+const court=match(3), forge=match(6,true)
+for(let round of [court,forge,court]){
+ step(round,{},1/60)
+ assert.equal(ray(0,4,1,0),round.forge?2.5:5)
+}
+for(let n of [3,5,6]){
+ const f=match(n,true)
+ for(let j=0;j<43200&&f.win<0;j++)step(f,{},1/60)
+ assert.ok(f.players.some(p=>p.kills))
+ assert.ok(f.score.some(x=>x>0))
+ console.log('Foundry',n,f.win,f.time)
+}
