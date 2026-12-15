@@ -37,7 +37,7 @@ main select:disabled{opacity:.75}
 @media(max-width:550px){.hero div{font-size:10px;padding:18px 4px 6px}.hero b{font-size:18px}#choices .hero{height:128px}#title span{display:none}}
 </style><canvas width="1280" height="720"></canvas><main>
 <section id=setup>
-<small>EMBERVEIL &nbsp; / &nbsp; 0.10</small>
+<small>EMBERVEIL &nbsp; / &nbsp; 0.11</small>
 <h1>FRACTURE</h1>
 <p class=lead>Dominion &nbsp;·&nbsp; Hold the ring to 100%</p>
 <div class=pair>
@@ -58,7 +58,7 @@ main select:disabled{opacity:.75}
 <div id=hint></div>
 <div class=help>WASD move · Mouse aim · Click or F cast · Space jump · E skill · Tab teams · P performance · M mute · Esc cursor · Q leave</div>
 </section>
-<footer>PRIVATE PLAYTEST &nbsp; / &nbsp; 0.10   /   Motion from CMU Graphics Lab, NSF EIA-0196217 · BVH conversion by Bruce Hahne</footer>
+<footer>PRIVATE PLAYTEST &nbsp; / &nbsp; 0.11   /   Motion from CMU Graphics Lab, NSF EIA-0196217 · BVH conversion by Bruce Hahne</footer>
 </main>
 <dialog id=portrait aria-label="Vael character viewer">
 <header>VAEL &nbsp; · &nbsp; DAWN KEEPER<button id=leave>Back to match setup</button></header>
@@ -117,7 +117,7 @@ for(let [i,h] of heroes.entries()){
  let btn=document.createElement('button');btn.className='hero'
  btn.style.order=role(i)*3+[1,0,2][Math.floor(i/3)]
  btn.innerHTML='<img alt="" src="'+h[0].toLowerCase()+'.webp"><em>'+h[1]+'</em><div><b>'+h[0]+'</b>'+h[3]+'</div>'
- const explain=()=>$('#hint').textContent=h[0]+'  /  '+h[4]+' HP  ·  '+h[2]+'  ·  E — '+advice[i]
+ const explain=()=>$('#hint').textContent=h[0]+'  /  '+h[4]+' HP  ·  '+h[2]+'  ·  E — '+advice[i]+(i===8?' +50% heals when no other healer is within 7m.':role(i)===1?' Hits reduce healing by 30% for 1.25s.':'')
  btn.onfocus=btn.onmouseenter=explain;btn.onclick=()=>start(i);$('#choices').append(btn)
 }
 setup()
@@ -129,6 +129,9 @@ function tickLocal(world,player,m,dt){
   fireTap=jumpTap=abilityTap=false
   m.fire=!!keys.Mouse||!!keys.KeyF;m.skill=!!keys.KeyE;m.jump=!!keys.Space
  }
+}
+function soloSupport(world,player){
+ return !world.players.some(q=>q!==player&&!q.dead&&q.team===player.team&&role(q.h)===2&&dist(player,q)<=7)
 }
 function start(i){
  if(sock)return
@@ -143,7 +146,7 @@ function start(i){
  }else{w=match(+size.value,arena.value==="forge",plans());id=join(w,i,+team.value);angle=w.players[id].a;menu.hidden=true}
  c.requestPointerLock()?.catch(()=>{})
 }
-function end(){menu.hidden=false;msg.textContent=(w.win===w.players[id].team?'Victory':'Defeat')+' • Choose a hero for another round';document.exitPointerLock();sock?.close()}
+function end(){menu.hidden=false;msg.textContent=(w.win===w.players[id].team?'Victory':'Defeat')+'  ·  '+Math.floor(w.score[w.players[id].team])+'–'+Math.floor(w.score[1-w.players[id].team])+'  ·  '+Math.round(w.time)+'s  ·  '+w.players[id].kills+' KO  ·  '+Math.round(w.players[id].heal)+' healed';document.exitPointerLock();sock?.close()}
 let fireTap=false,jumpTap=false,abilityTap=false,view=null
 onkeydown=e=>{
  if(e.code==='KeyM'&&!e.repeat)muted=!muted
@@ -263,17 +266,24 @@ function draw(state=w){
  box(979,676,245*(1-p.cd/H[9]),3,sky)
  text((w.forge?'FOUNDRY STEPS':'BASALT COURT')+'    /    '+w.n+'v'+w.n+'    /    '+p.kills+' KO    '+Math.floor(p.heal)+' HEALED',640,685,13)
  g.restore()
+ if(p.pressure>0){
+  plaque(40,555,306,32,'#ffac69')
+  text('HEALING −30%    '+p.pressure.toFixed(1)+'s',193,577,15,'#ffc482')
+ }
+ if(p.h===8&&soloSupport(w,p))text('SOLO HEALING +50%',1104,588,15,sky)
  if(p.slow)text('SLOWED',640,487,16,'#ff9764')
  if(keys.Tab){
   box(220,140,840,420,'#081323f5')
   for(let i=0;i<2;i++){
    const x=435+410*i
    text((i?'EAST':'WEST')+(i===p.team?'   /   YOUR TEAM':'')+'   ·   '+comps[w.plans?.[i]??0],x,188,19,i?red:sky)
-   w.players.filter(q=>q.team===i).forEach((q,k)=>text(heroes[q.h][0]+'   /   '+heroes[q.h][1]+'   ·   '+(q.human?'PLAYER':'BOT')+'   ·   '+q.kills+' KO',x,234+k*44,16))
+   w.players.filter(q=>q.team===i).forEach((q,k)=>text(heroes[q.h][0]+'   /   '+heroes[q.h][1]+'   ·   '+(q.human?'PLAYER':'BOT')+'   ·   '+(q.dead?'OUT '+Math.ceil(q.dead)+'s':Math.ceil(q.hp)+' HP')+'   ·   '+q.kills+' KO',x,234+k*44,14))
   }
   text('E   '+H[3]+'   /   '+advice[p.h],640,526,16,gold)
  }
- if(p.dead){box(0,0,1280,720,'#070a1dcc');text('RETURNING IN '+Math.ceil(p.dead),640,371,32)}
+ if(p.dead){box(0,0,1280,720,'#070a1dcc');text('RESPAWN WAVE   '+p.dead.toFixed(1)+'s',640,371,32)
+ const wave=w.players.filter(q=>q!==p&&q.team===p.team&&q.dead>0&&Math.abs(q.dead-p.dead)<.04)
+ text(wave.length?'Returning with '+wave.map(q=>heroes[q.h][0]).join(' · '):'Check your team with Tab before rejoining',640,410,18,gold)}
 }
 let last=0,sent=0
 function frame(now){

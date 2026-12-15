@@ -11,14 +11,14 @@ const heroes=[
 ]
 const advice=[
  'Reduce damage by 75% for 2s. Sweep grouped rivals.',
- 'Dash 3.24m forward. Save it to escape a dive.',
+ 'Dash 3.24m forward. Damage drops beyond 8m.',
  'Heal nearby allies for 3s within 4m and line of sight.',
  'Rush 4.5m and slow nearby enemies for 1.2s.',
  'Blink 3m and gain brief damage resistance.',
  'Heal the weakest visible ally within 9m for 62 HP, or yourself.',
  'Reduce damage to allies within 3.5m by 35% for 2.5s.',
- 'Gain 30% attack speed and movement speed for 2s.',
- 'Empower direct healing for 3s. Keep a long sightline.'
+ 'Gain 30% speed and attack rate for 2s. Fan hits two.',
+ 'Cleanse within 5m and enhance healing for 3s.'
 ]
 const comps=['Dive','Brawl','Poke']
 const lineups=[[3,4,5,1,2,0],[0,7,2,4,5,6],[6,1,8,7,2,3]]
@@ -51,7 +51,7 @@ function slide(p,x,y){
 }
 function revive(p){
  Object.assign(p,{x:p.team?10:-10,y:[0,-1.6,1.6,-.8,.8,2][p.slot],
- a:p.team?Math.PI:0,hp:heroes[p.h][4],lift:0,vy:0,pitch:0,jumping:false,slow:0,dead:0,cd:0,active:0,delay:0,flash:0,hit:0})
+ a:p.team?Math.PI:0,hp:heroes[p.h][4],lift:0,vy:0,pitch:0,jumping:false,slow:0,pressure:0,dead:0,cd:0,active:0,delay:0,flash:0,hit:0})
 }
 function match(n,forge=false,plans=null){
  blocks=forge?foundry:basalt
@@ -112,7 +112,7 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1){
    if(q.team===p.team){
     if(p.h%3===2&&hp<low){low=hp;ally=q}
    }else{
-    const cost=d+hp*1.2-(style===0&&q.h%3===2?4:0)+(style===2&&q.active&&q.h%3===0?4:0)
+    const cost=d+hp*1.2-(style===0&&q.h%3===2?2:0)+(style===2&&q.active&&q.h%3===0?4:0)
     if(cost<best||cost===best&&q.uid<target.uid){target=q;best=cost}
    }
   }
@@ -124,14 +124,25 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1){
    if(d<(p.h===3?6:3.9)&&Math.hypot(target.x,target.y)<3.6){x=target.x-sign*.97;y=target.y+lane*.45}
   }else if(style===0){
    if(p.h%3===1){
-    x=target?target.x-sign*1.1:sign*1.8
+    x=target?target.x-sign*(p.h===1?5.5:2.25):sign*1.8
     y=lane*(Math.abs(p.x)>5?1.5:2.55)+.65*wave
    }else{x=-sign*.92;y=lane*1.45+.54*wave}
   }else if(style===1){
    x=-sign*(p.h%3===1?.5:1.66);y=lane*(p.h%3===1?1.45:.82)+.35*wave
   }else{
-   x=-sign*(p.h%3===1?5.75:3.6)
+   x=-sign*(p.h%3===1?4.7:3.5)
    y=lane*(p.h%3===1?1.52:.78)+.38*wave
+  }
+  // On the approach, vary flank depth. Adapt to the objective every push.
+  const cycle=Math.floor(t/5)
+  const drift=Math.sin(seed*1.753+cycle*2.18+slot*4.7+style*1.62)
+  if(role(p.h)!==0&&p.h!==7){
+   x+=sign*drift*.8;y+=.67*Math.sin(t*2.7+phase)
+   if(w.zone===2-p.team&&t%5>1.5){x=-sign*.45;y=lane*1.05+wave*.55}
+  }
+  if(p.h===6){x=-sign*(w.n===3?1.15:.45);y=lane*.8+wave*.65}
+  if(melee(p.h)&&target&&d<5&&Math.hypot(target.x,target.y)<5){
+   x=target.x-sign*.85;y=target.y+lane*.45
   }
   // A living team must contest even when its tank is down.
   if(p.h%3!==0&&!w.players.some(q=>!q.dead&&q.team===p.team&&q.h%3===0)&&!control){
@@ -140,15 +151,16 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1){
   if(Math.abs(p.x)>6.6&&Math.abs(p.y)>1.94){x=p.x;y=0}
   const q=ally||target
   const aim=q?Math.atan2(q.y-p.y,q.x-p.x):Math.atan2(y-p.y,x-p.x)
-  const a=aim+spread*sign*(.082*Math.sin(t*4.7+phase)+.035*Math.sin(t*7.2+phase*3))
+  const a=aim+spread*(1+.45*drift)*sign*(.082*Math.sin(t*4.7+phase)+.035*Math.sin(t*7.2+phase*3))
   const delta=Math.atan2(y-p.y,x-p.x)-a,move=Math.hypot(x-p.x,y-p.y)>.28?.84:0
-  const skill=[d<4.2&&p.hp<275,d>4&&d<7.5&&style===0,!!ally||p.hp<125,
-    d>3.6&&d<7,d>3.4&&d<6.3,!!ally||p.hp<105,d<10&&p.hp<280,d<5,!!ally][p.h]
+  const skill=[d<4.2&&p.hp<275,d>7&&d<9&&style===0,!!ally||p.hp<125,
+    d>3.6&&d<7,d>3.4&&d<6.3,!!ally||p.hp<105,d<7&&p.hp<300,d<5,!!ally][p.h]
   orders.push({a,pitch:q?Math.atan2(q.lift-p.lift,Math.max(1,d)):0,f:move*Math.cos(delta),r:move*Math.sin(delta),fire:!!q&&(ally!==null||d<=heroes[p.h][8]),skill})
  }
  return orders
 }
 const cpuOrders=new WeakMap()
+function recovery(q,n){return q.pressure>0?n*.7:n}
 function step(w,inputs,dt){
  blocks=w.forge?foundry:basalt
  if(w.win>=0)return
@@ -157,10 +169,10 @@ function step(w,inputs,dt){
  if(w.plans&&live.some(p=>!p.human)&&(!cpuOrders.has(w)||w.tick%6===1))
   cpuOrders.set(w,decide(w,w.plans,17,Math.floor((w.tick-1)/6),ray,heroes))
  const commands=live.map((p,i)=>p.dead?null:p.human?inputs[i]:w.plans?cpuOrders.get(w)?.[i]:bot(w,p))
- function heal(p,q,n){let h=Math.min(n,heroes[q.h][4]-q.hp);q.hp+=h;p.heal+=h}
+ function heal(p,q,n){let h=Math.min(recovery(q,n),heroes[q.h][4]-q.hp);q.hp+=h;p.heal+=h}
  for(const [i,p] of live.entries()){
   if(p.dead){if((p.dead-=dt)<=0)revive(p);continue}
-  for(let k of ['cd','active','delay','flash','hit','slow'])p[k]=Math.max(0,p[k]-dt-1e-12)
+  for(let k of ['cd','active','delay','flash','hit','slow','pressure'])p[k]=Math.max(0,p[k]-dt-1e-12)
   const m=commands[i]||{a:p.a,pitch:p.pitch,f:0,r:0}
   p.a=m.a;p.pitch=Math.max(-1.2,Math.min(1.2,m.pitch||0))
   if(m.jump&&!p.jumping&&!p.lift)p.vy=5.35
@@ -179,6 +191,12 @@ function step(w,inputs,dt){
  for(const {p,cast} of ready)if(p.active){
   if(p.h===6)wards.push(p)
   if(p.h===3&&cast)for(const q of live)if(!q.dead&&q.team!==p.team&&dist(q,p)<3&&sight(p,q))q.slow=1.2
+ }
+ // A simultaneous blessing clears the crash before any recovery resolves.
+ for(const {p,cast} of ready)if(p.h===8&&cast){
+  for(const q of live)if(!q.dead&&q.team===p.team&&dist(p,q)<=5&&sight(p,q)){q.pressure=0;q.slow=0}
+ }
+ for(const {p,cast} of ready)if(p.active){
   if(p.h===2)for(const q of live)if(!q.dead&&q.team===p.team&&dist(p,q)<4&&sight(p,q))heal(p,q,23*dt)
   if(p.h===5&&cast){
    const ratio=q=>q.hp/heroes[q.h][4]
@@ -197,8 +215,10 @@ function step(w,inputs,dt){
    w.bolts.push({id:p.uid,h:p.h,x:p.x,y:p.y,z:1.42+p.lift,u,v,rise:Math.tan(p.pitch),left:p.beam})
    continue
   }
+  const isolated=p.h===8&&!live.some(q=>q!==p&&!q.dead&&q.team===p.team&&role(q.h)===2&&dist(p,q)<=7)?1.5:1
   const cleave=melee(p.h)
   let nearest=null
+  const fan=p.h===7?[]:null
   for(const q of live){
    if(q===p||q.dead)continue
    const friendly=q.team===p.team
@@ -207,15 +227,21 @@ function step(w,inputs,dt){
    if(d>range||along<=0||Math.abs(v*dx-u*dy)>(cleave?d*(p.h===7?.52:.78):.45)||!sight(p,q))continue
    const height=1.42+p.lift+along*Math.tan(p.pitch)-q.lift
    if(cleave?Math.abs(height-1)>1.46:height<.04||height>1.9)continue
-   const hit={p,q,along,healing:friendly,power:friendly?(p.h===2?32:p.h===5?21:p.active?56:34):power}
-   if(cleave)hits.push(hit)
+   const hit={p,q,along,healing:friendly,power:friendly?(p.h===2?32:p.h===5?21:(p.active?56:34)*isolated):p.h===1?power*Math.max(.65,1-Math.max(0,d-8)*.05):power}
+   if(fan)fan.push(hit)
+   else if(cleave)hits.push(hit)
    else if(!nearest||along<nearest.along||along===nearest.along&&q.uid<nearest.q.uid)nearest=hit
+  }
+  if(fan?.length){
+   fan.sort((a,b)=>dist(a.p,a.q)-dist(b.p,b.q)||a.q.uid-b.q.uid)
+   hits.push(fan[0])
+   if(fan[1])hits.push({...fan[1],power:fan[1].power*.5})
   }
   if(nearest)hits.push(nearest)
  }
  for(let i=w.bolts.length-1;i>=0;i--){
   const b=w.bolts[i],p=live.find(q=>q.uid===b.id)
-  const len=Math.min(b.left,dt*(b.h===4?31:20))
+  const len=Math.min(b.left,dt*(b.h===4?31:32))
   let target=null,best=Infinity
   for(const q of live){
    if(q.dead||q.team===p.team)continue
@@ -245,7 +271,7 @@ function step(w,inputs,dt){
     if(!best||h.power>best.power||h.power===best.power&&h.p.uid<best.p.uid)best=h
    }
   }
-  const gain=Math.min(heroes[q.h][4]-q.hp,restored),loss=Math.min(q.hp+gain,incoming*mitigation)
+  const gain=Math.min(heroes[q.h][4]-q.hp,recovery(q,restored)),loss=Math.min(q.hp+gain,incoming*mitigation)
   q.hp=Math.max(0,q.hp+gain-loss)
   for(const {p,healing,power,along} of list){
    const amount=healing?gain*power/restored:-loss*power/incoming
@@ -254,11 +280,12 @@ function step(w,inputs,dt){
    if(melee(p.h)){p.sweepCount++;p.sweepDamage-=amount}
   }
   if(best){
+   if(list.some(h=>!h.healing&&role(h.p.h)===1))q.pressure=1.25
    q.hurt++;q.from=Math.atan2(best.p.y-q.y,best.p.x-q.x)
    if(q.hp<=0){dead.push(q);best.p.kills++}
   }
  }
- for(const q of dead){q.dead=4;q.active=0}
+ for(const q of dead){q.dead=2.5+(3-w.time%3);q.active=0}
  const count=[0,0]
  for(let p of w.players)if(!p.dead&&Math.hypot(p.x,p.y)<2.6)count[p.team]++
  w.zone=count[0]?(count[1]?3:1):count[1]?2:0

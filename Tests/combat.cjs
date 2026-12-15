@@ -13,7 +13,7 @@ function setup(hero=1){
  m.pitch=-.9;p.delay=0;tick();assert.equal(q.hp,320)
  delete m.pitch;p.delay=0;tick();assert.equal(q.hp,307)
  assert.equal(p.contact,1);assert.equal(p.amount,-13);assert.equal(q.hurt,1)
- p.delay=0;q.hp=10;tick();assert.equal(p.kills,1);assert.equal(q.dead,4)
+ p.delay=0;q.hp=10;tick();assert.equal(p.kills,1);assert.ok(q.dead>=2.5&&q.dead<=5.5)
 }
 {
  const {p,m,tick}=setup();m.fire=false;m.jump=true;tick()

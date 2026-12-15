@@ -6,7 +6,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':1366,'height':768});errors=[]
  p.on('pageerror',lambda e:print(str(e)[:210]) or errors.append(str(e)))
  p.on('console',lambda m:print(m.text[:160]) if m.type=='error' else None)
- p.goto(Path('Forge/build/Emberveil-Competitive-v010.html').resolve().as_uri())
+ p.goto(Path('Forge/build/Emberveil-Competitive-v011.html').resolve().as_uri())
  p.screenshot(path='/tmp/roster10.jpg')
  print(p.evaluate('[typeof court3,document.querySelectorAll(".hero").length]'))
  print(p.evaluate("""()=>{const samples=[];for(let h=0;h<9;h++){

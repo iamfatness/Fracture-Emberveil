@@ -1,3 +1,5 @@
+For v0.11 see [counterplay](counterplay/README.md).
+
 Current nine-hero runs and instructions are in [roster](roster/README.md). This document covers the earlier three-hero experiment.
 
 # Fracture 0.09 • Scrim lab
