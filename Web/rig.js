@@ -41,6 +41,7 @@
  }
  // Profile rows run bottom to top. Radii and offsets allow tapered limbs, fitted plates and curved boots.
  function loft(parent,rows,col,detail=16){
+  if(lod)detail=Math.min(detail,lod===1?10:6)
   const geo=new T.BufferGeometry(),pts=[],uv=[],indices=[]
   rows.forEach(([y,rx,rz,z=0,x=0],i)=>{
    for(let k=0;k<=detail;k++){
@@ -54,9 +55,9 @@
  }
  function plume(parent,points,r,col){
   let path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
-  let geometry=new T.TubeGeometry(path,9,r,5,false),attr=geometry.attributes.position
+  let segments=[9,5,3][lod],sides=[5,4,3][lod],geometry=new T.TubeGeometry(path,segments,r,sides,false),attr=geometry.attributes.position
   for(let i=0;i<attr.count;i++){
-   let u=Math.floor(i/6)/9,center=path.getPointAt(u),v=new T.Vector3().fromBufferAttribute(attr,i)
+   let u=Math.floor(i/(sides+1))/segments,center=path.getPointAt(u),v=new T.Vector3().fromBufferAttribute(attr,i)
    v.lerp(center,Math.pow(u,2.4)*.98);attr.setXYZ(i,v.x,v.y,v.z)
   }
   return mesh(parent,geometry,col,0,0,0)
@@ -65,7 +66,7 @@
   let tip=joint(parent,0,-.38,0)
   let cloth=[ivory,0x9c1d14,0x155262][h],length=[1.24,.87,1.18][h]
   for(let side of [-1,1]){
-   let geo=new T.PlaneGeometry(1,1,10,14),pos=geo.attributes.position
+   let geo=new T.PlaneGeometry(1,1,[10,6,3][lod],[14,8,4][lod]),pos=geo.attributes.position
    for(let j=0;j<pos.count;j++){
     let u=pos.getX(j)+.5,v=.5-pos.getY(j)
     let x=(u-.5)*(.26+.19*v)+side*(.128+.084*v)
@@ -78,7 +79,7 @@
  }
  function makeBody(h,root){
   const paint=(m,k,row)=>h===0?sunSurface(m,row===0?0:1):dress(m,k,row)
-  const wide=[1.19,.89,1][h],skin=[0xb57651,0xcb855e,0x75432b][h],hair=[0xd7cdb9,0x891a0c,0x4e4442][h],armor=[0xbab7b0,0x562326,0x294456][h],light=palettes[h]
+  const wide=[1.34,.89,1][h],skin=[0xb57651,0xcb855e,0x75432b][h],hair=[0xd7cdb9,0x891a0c,0x4e4442][h],armor=[0xbab7b0,0x562326,0x294456][h],light=palettes[h]
   let body=group(root),pelvis=joint(body,0,.942,0),torso=joint(pelvis,0,.075,0),hips=[],arms=[]
   let cape=joint(torso,0,.423,-.135),tip=h===0?cloak(cape):mantle(cape,h)
   for(let s of [-1,1]){
@@ -96,10 +97,11 @@
    loft(shoulder,[[-.337,.057,.063],[-.219,.071,.084],[-.13,.086,.093],[.013,.098,.105]],coal)
    oval(shoulder,0,.006,0,.114*wide,.101,.123,armor)
    for(let j=0;j<3;j++){
-    let y=.037-j*.052,b=.117+j*.009
+    let y=.037-j*.052,b=(h?.117:.154)+j*.009
     let plate=loft(shoulder,[[y-.038,b,.128],[y,b*.91,.127],[y+.051,b*.54,.099]],armor)
     plate.rotation.z=s*.25
-    if(j!==1)paint(plate,h,1)
+    if(!h)plate.material=material(j===0?ivory:0x243455)
+    else if(j!==1)paint(plate,h,1)
     cyl(shoulder,s*.012,y-.035,0,b,b+.004,.014,metal).rotation.z=s*.25
    }
    paint(loft(elbow,[[-.27,.052,.052],[-.198,.064,.068],[-.091,.082,.09],[-.04,.081,.085],[.019,.063,.069]],armor),h,1)
@@ -125,14 +127,14 @@
     let a=i*2.4,b=.24+1.4*i/35
     oval(locks,.094*cos(a)*sin(b),-.062+.082*cos(b),.095*sin(a)*sin(b),.034,.035,.032,i%3?0x635754:0x958a81)
    }
-  }else for(let i=-10;i<=10;i++){
+  }else for(let i=-10;i<=10;i+=(h===0?2:1)){
    let s=Math.sign(i)||1,u=i/10,k=Math.abs(u),z=h===1?-.59:-.18
    plume(locks,[[u*.037,.016,.041],[s*(.052+.052*k),.004-.034*k,.045-.094*k],[s*(.107+.029*k),-.098+.065*k,-.075],[u*.136,-.214+.102*k,z*.51],[u*.208,-.431+.231*k,z-.077*sin(i)]],.026+.013*k,h===1?(i%3?hair:0xd53e0c):(i%3?hair:0xffedcc))
   }
   if(!h){
    ring(torso,0,.64,-.185,.259,sun,.006)
    ring(torso,0,.64,-.187,.239,metal,.004)
-   for(let j=0;j<40;j++){let a=j*pi/20;cyl(torso,.29*cos(a),.64+.29*sin(a),-.185,.0007,.008,j%5?.083:.183,sun,5,true).rotation.z=a-pi/2}
+   for(let j=0;j<20;j++){let a=j*pi/10;cyl(torso,.29*cos(a),.64+.29*sin(a),-.185,.0007,.014,j%5?.083:.183,sun,5,true).rotation.z=a-pi/2}
    let shield=joint(arms[0].hand,-.075,-.188,-.048);shield.rotation.x=1.46
    crest(shield).scale.set(.81,.94,1)
    cyl(shield,.075,.045,-.123,.016,.016,.205,coal,10)

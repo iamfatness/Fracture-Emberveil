@@ -6,7 +6,7 @@ const src=fs.readFileSync('../Web/scene.js','utf8')
 function section(a,b){let i=src.indexOf(a),j=src.indexOf(b,i);if(i<0||j<0)throw Error('Renderer source changed. Update the fixture adapter.');return src.slice(i,j)}
 fs.mkdirSync('generated',{recursive:true})
 fs.writeFileSync('generated/rig.mjs',`import * as T from 'three'
-${section(' const pi=', ' function texture(')}
+${section(' let lod=', ' function texture(')}
 const enamel=new T.MeshStandardMaterial({name:'VaelAtlas',roughness:.49,metalness:.19,side:T.DoubleSide})
 const sunPlate=enamel
 ${section(' function dress(', ' const sunMap=')}

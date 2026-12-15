@@ -105,3 +105,13 @@ Run matched seeds with side swaps, comparable bot skill and asymmetric lineups. 
 
 ### First friends session
 Ask six players to complete three rounds and swap roles. Record which effects they could read, which defeats they could explain and whether they want another round. The first release decision is whether to improve responsiveness, readability or roster depth next.
+
+### F04.5 • Competitive readability and performance
+
+The browser test defaults to Competitive. Vael keeps the captured movement and sun silhouette. Broader shoulders, grouped hair, fewer halo rays and navy armor panels are the first style pass. The face and engraved surfaces still need a stylized paint pass. The current three mesh tiers are distinct from the longer-term four gameplay tiers. Add a fourth only after measuring a representative outdoor sightline.
+
+Use the same team colors, hero identities, ability radii, input timing and simulation for every preset. Reduce decorative particles before touching vital cues. Check the edge of Sanctuary with its caster behind the camera. Watch for silhouette pops when crossing a distance boundary in both directions.
+
+Run python Web/build.py, then npm ci and npm run build inside Forge. From the repository root run python Tests/render.py with Playwright Chromium installed. This test measures submitted draw calls and triangles in one synthetic Basalt 6v6 frame. It does not measure hardware speed. The 0.05 baseline was 535 calls and 412,174 triangles. Competitive now uses 343 calls and 105,522 triangles. Different shadow, particle and mesh settings all contribute.
+
+For hardware review open Forge/build/Emberveil-Competitive-v006.html locally. Select 6v6, then press P. The overlay tracks up to 120 recent animation frame intervals and includes both world and first-person draw calls. Compare Competitive and Low after a warm-up on both maps. Record CPU, GPU, refresh rate, preset and 95th percentile frame time during three crowded fights. The initial 60 FPS goal requires 16.7 ms per frame. The 720p test and 540p Low preset do not establish 1080p or native Windows performance.

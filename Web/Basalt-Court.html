@@ -6,9 +6,10 @@ h1{font:clamp(45px,6vw,108px) Georgia;margin:4px 0 1vh;letter-spacing:.035em;tex
 <p>Dominion &nbsp; / &nbsp; Hold the ring to reach 100%</p>
 <select id=arena aria-label="Arena"><option value="court">Basalt Court</option><option value="forge">Foundry Steps</option></select>
 <select id=size><option value=3>3v3</option><option value=5>5v5</option><option value=6>6v6</option></select>
+<select id=quality aria-label="Graphics preset"><option value="competitive">Competitive</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="epic">Epic</option></select>
 <button id=invite hidden>Copy room link</button><div id=mode></div><div id=choices></div>
-<p>WASD move · Mouse or arrows turn · Click or F to cast · Space jump · E ability · M mute · Esc releases mouse</p>
-<div style="font-size:12px;color:#d9c9ad">VAEL  •  0.05   /   Motion from CMU Graphics Lab, NSF EIA-0196217 · BVH conversion by Bruce Hahne</div><div id=status>Solo with bots · Choose a hero</div></main><script>
+<p>WASD move · Mouse or arrows turn · Click or F to cast · Space jump · E ability · P performance · M mute · Esc releases mouse</p>
+<div style="font-size:12px;color:#d9c9ad">VAEL  •  0.06   /   Motion from CMU Graphics Lab, NSF EIA-0196217 · BVH conversion by Bruce Hahne</div><div id=status>Solo with bots · Choose a hero</div></main><script>
 const heroes=[
  ['Vael','Tank','Close sweep','Silver Veil',320,3.4,39,.56,3.1,7],
  ['Tala','DPS','Hitscan','Ash Surge',155,4.7,13,.12,24,4],
@@ -129,6 +130,22 @@ function step(w,inputs,dt){
  }
 }
 
+const quality=document.querySelector('#quality')
+let showStats=false,frameTimes=[],stats='',nextStats=0
+function performanceHUD(now,elapsed){
+ if(!showStats||!court3)return
+ if(elapsed>0&&elapsed<2000)frameTimes.push(elapsed)
+ if(frameTimes.length>120)frameTimes.shift()
+ if(now>=nextStats&&frameTimes.length){
+  const samples=frameTimes.slice().sort((a,b)=>a-b)
+  stats=Math.round(1000*samples.length/samples.reduce((a,b)=>a+b))+' FPS   P95 '+samples[Math.ceil(.95*samples.length)-1].toFixed(1)+' ms'
+  nextStats=now+400
+ }
+ g.save();g.fillStyle='#06101ee6';g.fillRect(16,16,252,55)
+ g.font='bold 15px monospace';g.fillStyle='#7fffe6';g.textAlign='left'
+ g.fillText(stats,27,38);g.fillStyle='#fff'
+ g.fillText(quality.value+' · '+renderStats.calls+' calls',27,58);g.restore()
+}
 const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),menu=$('main'),size=$('#size'),msg=$('#status')
 let w,id=0,angle=0,keys={},sock,online=location.protocol==='https:',url=new URL(location.href)
 const arena=$('#arena')
@@ -169,6 +186,7 @@ onkeydown=e=>{
  if(e.code==='KeyM'&&!e.repeat)muted=!muted
  if(menu.hidden)return
  if(!e.repeat){
+ if(e.code==='KeyP'){showStats=!showStats;frameTimes=[];nextStats=0}
  if(e.code==='KeyF')fireTap=true
  if(e.code==='Space'){e.preventDefault();jumpTap=true}
  if(e.code==='KeyE')abilityTap=true
@@ -280,12 +298,24 @@ function indicators(p,now){
 const whiteInk='#faf6ee'
 
 // Dimensions in court units. Horizontal simulation maps to world X,Z.
+const renderStats={}
+// Internal raster width, shadow size, decorative motes per skill, LOD thresholds in court units.
+const presets={low:[960,0,2,3,7],competitive:[1280,0,3,4,9],medium:[1280,512,5,5,10],high:[1280,1024,9,7,13],epic:[1280,2048,14,9,16]}
 function buildCourt(T){
  const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(63,16/9,.025,140)
- renderer.setSize(1280,720,false)
+ renderer.info.autoReset=false
+ let preset
+ function configure(){
+  preset=presets[quality.value]
+  renderer.setSize(preset[0],preset[0]*9/16,false)
+  renderer.shadowMap.enabled=!!preset[1]
+  if(key.shadow.map){key.shadow.map.dispose();key.shadow.map=null}
+  key.shadow.mapSize.set(preset[1]||512,preset[1]||512)
+ }
  scene.add(cam)
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFSoftShadowMap
+ let lod=0
  const pi=Math.PI,tau=2*pi,{sin,cos}=Math,coal=0x171d30,slate=0x384257,metal=0xe0a752,ivory=0xe9e0c8,fire=0xff762d,mint=0x45f9ff,sun=0xffdb78
  const palettes=[sun,fire,mint],geos=new Map(),mats=new Map()
  function group(p,x=0,y=0,z=0){let b=new T.Group();p.add(b);b.position.set(x,y,z);return b}
@@ -297,10 +327,11 @@ function buildCourt(T){
  return mats.get(k)}
  function mesh(p,geometry,col,x,y,z,glow=false){let m=new T.Mesh(geometry,material(col,glow));p.add(m);m.position.set(x,y,z);return m}
  function box(p,x,y,z,a,b,d,col,lit=false){let m=mesh(p,geo('box',()=>new T.BoxGeometry()),col,x,y,z,lit);m.scale.set(a,b,d);return m}
- function oval(p,x,y,z,a,b,d,col,lit=false){let m=mesh(p,geo('oval',()=>new T.SphereGeometry(1,12,9)),col,x,y,z,lit);m.scale.set(a,b,d);return m}
+ function oval(p,x,y,z,a,b,d,col,lit=false){let m=mesh(p,geo('oval'+lod,()=>new T.SphereGeometry(1,[12,8,5][lod],[9,5,3][lod])),col,x,y,z,lit);m.scale.set(a,b,d);return m}
  function cyl(p,x,y,z,a,b,h,col,n=10,lit=false){
+ if(lod)n=Math.min(n,lod===1?7:5)
  let m=mesh(p,geo([a,b,n].join(),()=>new T.CylinderGeometry(a,b,1,n)),col,x,y,z,lit);m.scale.y=h;return m}
- function ring(p,x,y,z,r,col,th=.018){return mesh(p,geo('r'+r+':'+th,()=>new T.TorusGeometry(r,th,5,56)),col,x,y,z,true)}
+ function ring(p,x,y,z,r,col,th=.018){return mesh(p,geo('r'+r+':'+th+':'+lod,()=>new T.TorusGeometry(r,th,[5,4,3][lod],[56,24,12][lod])),col,x,y,z,true)}
  function texture(size,fn){let c=document.createElement('canvas');c.width=c.height=size;fn(c.getContext('2d'),size);let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex}
  const fade=texture(128,(ctx,s)=>{let f=ctx.createRadialGradient(64,64,0,64,64,64);f.addColorStop(0,'white');f.addColorStop(.22,'#ffffff80');f.addColorStop(1,'#ffffff00');ctx.fillStyle=f;ctx.fillRect(0,0,s,s)})
  function glow(p,x,y,z,r,color){
@@ -511,7 +542,7 @@ function crest(parent,small=false){
  const outline=[[0,.55],[.23,.49],[.401,.388],[.39,.04],[.305,-.24],[.158,-.48],[0,-.7],[-.158,-.48],[-.305,-.24],[-.39,.04],[-.401,.388],[-.23,.49]]
  for(let [s,z,col] of [[1,0,metal],[.973,.021,coal],[.945,.036,metal],[.906,.055,ivory]]){
   const path=new T.Shape(outline.map(([x,y])=>new T.Vector2(x*s,y*s)))
-  let panel=mesh(shield,new T.ExtrudeGeometry(path,{depth:.02,bevelEnabled:true,bevelThickness:.008,bevelSize:.008,bevelSegments:2}),col,0,0,z)
+  let panel=mesh(shield,new T.ExtrudeGeometry(path,{depth:.02,bevelEnabled:lod===0,bevelThickness:.008,bevelSize:.008,bevelSegments:2}),col,0,0,z)
   let pos=panel.geometry.attributes.position
   for(let i=0;i<pos.count;i++)pos.setZ(i,pos.getZ(i)-.55*pos.getX(i)**2)
   panel.geometry.computeVertexNormals()
@@ -525,12 +556,12 @@ function crest(parent,small=false){
  ring(shield,0,.065,.103,.115,metal,.013)
  ring(shield,0,.065,.113,.094,sun,.004)
  mesh(shield,new T.OctahedronGeometry(.088),metal,0,.065,.129)
- for(let [x,y] of outline)oval(shield,x*.951,y*.951,.065-.49*x*x,.012,.012,.012,metal)
+ if(!lod)for(let [x,y] of outline)oval(shield,x*.951,y*.951,.065-.49*x*x,.012,.012,.012,metal)
  return shield
 }
 function cloak(parent){
  const tip=joint(parent,0,-.4,0)
- let g=new T.PlaneGeometry(1,1,32,24),p=g.attributes.position
+ let g=new T.PlaneGeometry(1,1,[32,14,7][lod],[24,10,5][lod]),p=g.attributes.position
  for(let i=0;i<p.count;i++){
   let u=p.getX(i)+.5,v=.5-p.getY(i)
   p.setXYZ(i,(u-.5)*(.46+.59*v)+.14+.2*v,-v*(1.35-.28*(1-u)**4)-.048*sin(12*u)*v,-.038-.21*v+.049*cos(u*31)*(.26+v))
@@ -549,15 +580,15 @@ function regalia(torso,hips,head,locks){
   for(let z of [.065,.117,.163])oval(foot,0,-.023,z,.081,.027,.013,metal)
   for(let i=0;i<3;i++){
    let plate=loft(hips[j].hip,[[-.316+i*.076,.12,.136,.02],[-.235+i*.076,.113,.13,.01],[-.202+i*.076,.084,.109]],metal)
-   sunSurface(plate,1)
+   plate.material=material(i===2?ivory:0x263553)
    cyl(hips[j].hip,0,-.301+i*.076,.018,.122,.125,.012,metal).scale.z=1.13
   }
   for(let i=0;i<5;i++){
    plume(torso,[[.035*s,.394,.141],[.18*s,.426+i*.012,.087],[.326*s,.465+i*.009,.04],[s*(.426-.018*i),.486+i*.015,-.06]],.023,i%2?ivory:metal)
   }
-  for(let i=0;i<12;i++){
+  for(let i=0;i<12;i+=2){
    let d=i*.008
-   plume(locks,[[.032*s,.008,.063],[.094*s,.003-d*.2,.052-d],[s*(.114+.024*sin(i)),-.135,.039-d],[s*(.159+.015*sin(i)),-.238,-.012-d],[s*(.173-d),-.355-d,-.152-d]],.013,i%3===0?0xa59583:ivory)
+   plume(locks,[[.032*s,.008,.063],[.094*s,.003-d*.2,.052-d],[s*(.114+.024*sin(i)),-.135,.039-d],[s*(.159+.015*sin(i)),-.238,-.012-d],[s*(.173-d),-.355-d,-.152-d]],.023,i%3===0?0xa59583:ivory)
   }
  }
  for(let i=0;i<6;i++)plume(torso,[[-.149,.435,.119],[.002,.384-i*.008,.164],[.207,.405-i*.011,.112],[.349,.425-i*.032,.084],[.44,.304-i*.032,-.157]],.024,i%4?ivory:metal)
@@ -609,6 +640,7 @@ function regalia(torso,hips,head,locks){
  }
  // Profile rows run bottom to top. Radii and offsets allow tapered limbs, fitted plates and curved boots.
  function loft(parent,rows,col,detail=16){
+  if(lod)detail=Math.min(detail,lod===1?10:6)
   const geo=new T.BufferGeometry(),pts=[],uv=[],indices=[]
   rows.forEach(([y,rx,rz,z=0,x=0],i)=>{
    for(let k=0;k<=detail;k++){
@@ -622,9 +654,9 @@ function regalia(torso,hips,head,locks){
  }
  function plume(parent,points,r,col){
   let path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
-  let geometry=new T.TubeGeometry(path,9,r,5,false),attr=geometry.attributes.position
+  let segments=[9,5,3][lod],sides=[5,4,3][lod],geometry=new T.TubeGeometry(path,segments,r,sides,false),attr=geometry.attributes.position
   for(let i=0;i<attr.count;i++){
-   let u=Math.floor(i/6)/9,center=path.getPointAt(u),v=new T.Vector3().fromBufferAttribute(attr,i)
+   let u=Math.floor(i/(sides+1))/segments,center=path.getPointAt(u),v=new T.Vector3().fromBufferAttribute(attr,i)
    v.lerp(center,Math.pow(u,2.4)*.98);attr.setXYZ(i,v.x,v.y,v.z)
   }
   return mesh(parent,geometry,col,0,0,0)
@@ -633,7 +665,7 @@ function regalia(torso,hips,head,locks){
   let tip=joint(parent,0,-.38,0)
   let cloth=[ivory,0x9c1d14,0x155262][h],length=[1.24,.87,1.18][h]
   for(let side of [-1,1]){
-   let geo=new T.PlaneGeometry(1,1,10,14),pos=geo.attributes.position
+   let geo=new T.PlaneGeometry(1,1,[10,6,3][lod],[14,8,4][lod]),pos=geo.attributes.position
    for(let j=0;j<pos.count;j++){
     let u=pos.getX(j)+.5,v=.5-pos.getY(j)
     let x=(u-.5)*(.26+.19*v)+side*(.128+.084*v)
@@ -646,7 +678,7 @@ function regalia(torso,hips,head,locks){
  }
  function makeBody(h,root){
   const paint=(m,k,row)=>h===0?sunSurface(m,row===0?0:1):dress(m,k,row)
-  const wide=[1.19,.89,1][h],skin=[0xb57651,0xcb855e,0x75432b][h],hair=[0xd7cdb9,0x891a0c,0x4e4442][h],armor=[0xbab7b0,0x562326,0x294456][h],light=palettes[h]
+  const wide=[1.34,.89,1][h],skin=[0xb57651,0xcb855e,0x75432b][h],hair=[0xd7cdb9,0x891a0c,0x4e4442][h],armor=[0xbab7b0,0x562326,0x294456][h],light=palettes[h]
   let body=group(root),pelvis=joint(body,0,.942,0),torso=joint(pelvis,0,.075,0),hips=[],arms=[]
   let cape=joint(torso,0,.423,-.135),tip=h===0?cloak(cape):mantle(cape,h)
   for(let s of [-1,1]){
@@ -664,10 +696,11 @@ function regalia(torso,hips,head,locks){
    loft(shoulder,[[-.337,.057,.063],[-.219,.071,.084],[-.13,.086,.093],[.013,.098,.105]],coal)
    oval(shoulder,0,.006,0,.114*wide,.101,.123,armor)
    for(let j=0;j<3;j++){
-    let y=.037-j*.052,b=.117+j*.009
+    let y=.037-j*.052,b=(h?.117:.154)+j*.009
     let plate=loft(shoulder,[[y-.038,b,.128],[y,b*.91,.127],[y+.051,b*.54,.099]],armor)
     plate.rotation.z=s*.25
-    if(j!==1)paint(plate,h,1)
+    if(!h)plate.material=material(j===0?ivory:0x243455)
+    else if(j!==1)paint(plate,h,1)
     cyl(shoulder,s*.012,y-.035,0,b,b+.004,.014,metal).rotation.z=s*.25
    }
    paint(loft(elbow,[[-.27,.052,.052],[-.198,.064,.068],[-.091,.082,.09],[-.04,.081,.085],[.019,.063,.069]],armor),h,1)
@@ -693,14 +726,14 @@ function regalia(torso,hips,head,locks){
     let a=i*2.4,b=.24+1.4*i/35
     oval(locks,.094*cos(a)*sin(b),-.062+.082*cos(b),.095*sin(a)*sin(b),.034,.035,.032,i%3?0x635754:0x958a81)
    }
-  }else for(let i=-10;i<=10;i++){
+  }else for(let i=-10;i<=10;i+=(h===0?2:1)){
    let s=Math.sign(i)||1,u=i/10,k=Math.abs(u),z=h===1?-.59:-.18
    plume(locks,[[u*.037,.016,.041],[s*(.052+.052*k),.004-.034*k,.045-.094*k],[s*(.107+.029*k),-.098+.065*k,-.075],[u*.136,-.214+.102*k,z*.51],[u*.208,-.431+.231*k,z-.077*sin(i)]],.026+.013*k,h===1?(i%3?hair:0xd53e0c):(i%3?hair:0xffedcc))
   }
   if(!h){
    ring(torso,0,.64,-.185,.259,sun,.006)
    ring(torso,0,.64,-.187,.239,metal,.004)
-   for(let j=0;j<40;j++){let a=j*pi/20;cyl(torso,.29*cos(a),.64+.29*sin(a),-.185,.0007,.008,j%5?.083:.183,sun,5,true).rotation.z=a-pi/2}
+   for(let j=0;j<20;j++){let a=j*pi/10;cyl(torso,.29*cos(a),.64+.29*sin(a),-.185,.0007,.014,j%5?.083:.183,sun,5,true).rotation.z=a-pi/2}
    let shield=joint(arms[0].hand,-.075,-.188,-.048);shield.rotation.x=1.46
    crest(shield).scale.set(.81,.94,1)
    cyl(shield,.075,.045,-.123,.016,.016,.205,coal,10)
@@ -716,9 +749,25 @@ function regalia(torso,hips,head,locks){
   return {body,pelvis,torso,hips,arms,cape,tip,locks,head,light}
  }
 
+ const meshesByHero=new Map()
+ const frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere()
  function figure(h){
  let root=group(scene),fx=group(root)
  let {body,pelvis,torso,hips,arms,cape,tip,locks,head,light}=makeBody(h,root)
+ // Only geometry is shared. Every actor keeps an independent skeleton.
+ const skins=b=>b.children.filter(o=>o.isSkinnedMesh)
+ const parts=skins(body)
+ if(!meshesByHero.has(h)){
+  const tiers=[parts.map(o=>o.geometry)]
+  for(lod=1;lod<=2;lod++){
+   const proxy=skins(makeBody(h,new T.Group()).body)
+   tiers.push(proxy.map(o=>o.geometry))
+  }
+  lod=0
+  meshesByHero.set(h,tiers)
+ }
+ const tiers=meshesByHero.get(h)
+ let detail=-1
  shade(root,0,0,2.2,1.4)
  let cast=glow(arms[1].elbow,0,-.377,.02,.41,light)
  let spell=oval(arms[1].elbow,0,-.375,0,.064,.069,.058,light,true)
@@ -744,6 +793,17 @@ function regalia(torso,hips,head,locks){
  fall=q.dead?Math.min(1,fall+dt*2.3):0
  root.visible=fall<1
  if(!root.visible)return
+ bounds.center.set(q.x,1+q.lift,q.y)
+ bounds.radius=1.85
+ const visible=frustum.intersectsSphere(bounds)
+ // Preserve support area cues and dash trails even when the caster is offscreen.
+ parts.forEach(o=>o.visible=visible)
+ const distance=bounds.center.distanceTo(cam.position)
+ const tier=distance>preset[4]+(detail===2?-.4:.4)?2:distance>preset[3]+(detail>=1?-.3:.3)?1:0
+ if(detail!==tier){
+  parts.forEach((o,i)=>o.geometry=tiers[tier][i])
+  detail=tier
+ }
  let alpha=1-Math.exp(-dt*18)
  if(snap||yaw===undefined)yaw=q.a
  yaw+=Math.atan2(sin(q.a-yaw),cos(q.a-yaw))*alpha
@@ -798,7 +858,7 @@ function regalia(torso,hips,head,locks){
  }
  cast.scale.setScalar(.31+push*.9);spell.scale.setScalar(.045+push*.07)
  fx.visible=q.active>0
- wisps.forEach((m,i)=>{let a=t*2+i*tau/14,r=h===2?3.84:.85;m.position.set(cos(a)*r,.19+((t+i*.43)%1)*1.4,sin(a)*r)})
+ wisps.forEach((m,i)=>{m.visible=i<preset[2];if(!m.visible)return;let a=t*2+i*tau/preset[2],r=h===2?3.84:.85;m.position.set(cos(a)*r,.19+((t+i*.43)%1)*1.4,sin(a)*r)})
  }
  }
  // First-person articulated gauntlet, rendered separately to avoid clipping the walls.
@@ -872,6 +932,7 @@ function regalia(torso,hips,head,locks){
  hands.add(lamp)
  let units=[],pulse=0,lastTime=0
  return (w,p,a)=>{
+ if(preset!==presets[quality.value])configure()
  let forge=+!!w.forge,t=performance.now()*.001,dt=Math.min(.08,t-lastTime);lastTime=t
  if(!levels[forge])levels[forge]=level(forge)
  levels.forEach((l,i)=>l.visible=i===forge)
@@ -884,6 +945,7 @@ function regalia(torso,hips,head,locks){
  cam.fov+=(zoom-cam.fov)*(1-Math.exp(-dt*17));cam.updateProjectionMatrix()
  cam.position.set(p.x,1.42+p.lift+.016*stride,p.y)
  cam.lookAt(p.x+cos(a),cam.position.y+Math.tan(pitch+shake*sin(73*t)),p.y+sin(a));cam.rotateZ(shake*cos(67*t));cam.updateMatrixWorld()
+ frustum.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
  castTrails(w,p,t)
  border.material.color.setHex([sun,0x53deef,0xff6251,0xffffff][w.zone])
  for(let j=1;j<dust.length;j+=3)dust[j]=(dust[j]+dt*(forge?.82:.32))%7
@@ -912,8 +974,9 @@ function regalia(torso,hips,head,locks){
  flames.position.copy(focus.position)
  flames.children.forEach((m,i)=>{let u=(t*1.6+i*.381)%1;m.position.set(sin(i*9+u*5)*.044,u*.154-.039,cos(i*7+u*5)*.035);m.scale.setScalar((1-u)*.117)})
  bands.forEach((m,i)=>{m.rotation.set(p.h===1?t*(i+1):.14*cos(t+i),p.h===1?t+i:.42*sin(t+i),0);m.material.color.setHex(color);m.scale.setScalar(.68+pulse*.28)})
-  renderer.autoClear=true;renderer.render(scene,cam);renderer.autoClear=false;renderer.clearDepth();renderer.render(hands,eye)
- g.drawImage(renderer.domElement,0,0)
+  renderer.info.reset();renderer.autoClear=true;renderer.render(scene,cam);renderer.autoClear=false;renderer.clearDepth();renderer.render(hands,eye)
+ Object.assign(renderStats,renderer.info.render)
+ g.drawImage(renderer.domElement,0,0,1280,720)
  if(pulse||p.active)effects(p,color,t,pulse)
  }
  function materialForLight(color){
@@ -1027,14 +1090,14 @@ function draw(state=w){
 }
 let last=0,sent=0
 function frame(now){
- let dt=Math.min(.05,(now-last)/1000);last=now
+ let elapsed=now-last,dt=Math.min(.05,elapsed/1000);last=now
  if(menu.hidden&&w){
  angle+=dt*2.5*((keys.ArrowRight||0)-(keys.ArrowLeft||0))
  let m={a:angle,pitch:court3?pitch:0,jump:jumpTap||!!keys.Space,f:(keys.KeyW||0)-(keys.KeyS||0),r:(keys.KeyD||0)-(keys.KeyA||0),fire:fireTap||!!keys.Mouse||!!keys.KeyF,skill:abilityTap||!!keys.KeyE}
  anticipate(w.players[id],m,now)
  if(!online){step(w,{[id]:m},dt);fireTap=jumpTap=abilityTap=false}
  else if(sock?.readyState===1&&now-sent>40){sock.send(JSON.stringify(m));sent=now;fireTap=jumpTap=abilityTap=false}
- let display=displayFrame(w,dt);trackCombat(display,id,now);draw(display);if(!online&&w.win>=0)end()
+ let display=displayFrame(w,dt);trackCombat(display,id,now);draw(display);performanceHUD(now,elapsed);if(!online&&w.win>=0)end()
  }
  requestAnimationFrame(frame)
 }

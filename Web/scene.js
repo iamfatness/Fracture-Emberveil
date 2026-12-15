@@ -1,10 +1,22 @@
 // Dimensions in court units. Horizontal simulation maps to world X,Z.
+const renderStats={}
+// Internal raster width, shadow size, decorative motes per skill, LOD thresholds in court units.
+const presets={low:[960,0,2,3,7],competitive:[1280,0,3,4,9],medium:[1280,512,5,5,10],high:[1280,1024,9,7,13],epic:[1280,2048,14,9,16]}
 function buildCourt(T){
  const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(63,16/9,.025,140)
- renderer.setSize(1280,720,false)
+ renderer.info.autoReset=false
+ let preset
+ function configure(){
+  preset=presets[quality.value]
+  renderer.setSize(preset[0],preset[0]*9/16,false)
+  renderer.shadowMap.enabled=!!preset[1]
+  if(key.shadow.map){key.shadow.map.dispose();key.shadow.map=null}
+  key.shadow.mapSize.set(preset[1]||512,preset[1]||512)
+ }
  scene.add(cam)
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFSoftShadowMap
+ let lod=0
  const pi=Math.PI,tau=2*pi,{sin,cos}=Math,coal=0x171d30,slate=0x384257,metal=0xe0a752,ivory=0xe9e0c8,fire=0xff762d,mint=0x45f9ff,sun=0xffdb78
  const palettes=[sun,fire,mint],geos=new Map(),mats=new Map()
  function group(p,x=0,y=0,z=0){let b=new T.Group();p.add(b);b.position.set(x,y,z);return b}
@@ -16,10 +28,11 @@ function buildCourt(T){
  return mats.get(k)}
  function mesh(p,geometry,col,x,y,z,glow=false){let m=new T.Mesh(geometry,material(col,glow));p.add(m);m.position.set(x,y,z);return m}
  function box(p,x,y,z,a,b,d,col,lit=false){let m=mesh(p,geo('box',()=>new T.BoxGeometry()),col,x,y,z,lit);m.scale.set(a,b,d);return m}
- function oval(p,x,y,z,a,b,d,col,lit=false){let m=mesh(p,geo('oval',()=>new T.SphereGeometry(1,12,9)),col,x,y,z,lit);m.scale.set(a,b,d);return m}
+ function oval(p,x,y,z,a,b,d,col,lit=false){let m=mesh(p,geo('oval'+lod,()=>new T.SphereGeometry(1,[12,8,5][lod],[9,5,3][lod])),col,x,y,z,lit);m.scale.set(a,b,d);return m}
  function cyl(p,x,y,z,a,b,h,col,n=10,lit=false){
+ if(lod)n=Math.min(n,lod===1?7:5)
  let m=mesh(p,geo([a,b,n].join(),()=>new T.CylinderGeometry(a,b,1,n)),col,x,y,z,lit);m.scale.y=h;return m}
- function ring(p,x,y,z,r,col,th=.018){return mesh(p,geo('r'+r+':'+th,()=>new T.TorusGeometry(r,th,5,56)),col,x,y,z,true)}
+ function ring(p,x,y,z,r,col,th=.018){return mesh(p,geo('r'+r+':'+th+':'+lod,()=>new T.TorusGeometry(r,th,[5,4,3][lod],[56,24,12][lod])),col,x,y,z,true)}
  function texture(size,fn){let c=document.createElement('canvas');c.width=c.height=size;fn(c.getContext('2d'),size);let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex}
  const fade=texture(128,(ctx,s)=>{let f=ctx.createRadialGradient(64,64,0,64,64,64);f.addColorStop(0,'white');f.addColorStop(.22,'#ffffff80');f.addColorStop(1,'#ffffff00');ctx.fillStyle=f;ctx.fillRect(0,0,s,s)})
  function glow(p,x,y,z,r,color){
@@ -154,9 +167,25 @@ function buildCourt(T){
  /*PERFORMANCE*/
  /*VAEL*/
  /*RIG*/
+ const meshesByHero=new Map()
+ const frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere()
  function figure(h){
  let root=group(scene),fx=group(root)
  let {body,pelvis,torso,hips,arms,cape,tip,locks,head,light}=makeBody(h,root)
+ // Only geometry is shared. Every actor keeps an independent skeleton.
+ const skins=b=>b.children.filter(o=>o.isSkinnedMesh)
+ const parts=skins(body)
+ if(!meshesByHero.has(h)){
+  const tiers=[parts.map(o=>o.geometry)]
+  for(lod=1;lod<=2;lod++){
+   const proxy=skins(makeBody(h,new T.Group()).body)
+   tiers.push(proxy.map(o=>o.geometry))
+  }
+  lod=0
+  meshesByHero.set(h,tiers)
+ }
+ const tiers=meshesByHero.get(h)
+ let detail=-1
  shade(root,0,0,2.2,1.4)
  let cast=glow(arms[1].elbow,0,-.377,.02,.41,light)
  let spell=oval(arms[1].elbow,0,-.375,0,.064,.069,.058,light,true)
@@ -182,6 +211,17 @@ function buildCourt(T){
  fall=q.dead?Math.min(1,fall+dt*2.3):0
  root.visible=fall<1
  if(!root.visible)return
+ bounds.center.set(q.x,1+q.lift,q.y)
+ bounds.radius=1.85
+ const visible=frustum.intersectsSphere(bounds)
+ // Preserve support area cues and dash trails even when the caster is offscreen.
+ parts.forEach(o=>o.visible=visible)
+ const distance=bounds.center.distanceTo(cam.position)
+ const tier=distance>preset[4]+(detail===2?-.4:.4)?2:distance>preset[3]+(detail>=1?-.3:.3)?1:0
+ if(detail!==tier){
+  parts.forEach((o,i)=>o.geometry=tiers[tier][i])
+  detail=tier
+ }
  let alpha=1-Math.exp(-dt*18)
  if(snap||yaw===undefined)yaw=q.a
  yaw+=Math.atan2(sin(q.a-yaw),cos(q.a-yaw))*alpha
@@ -236,7 +276,7 @@ function buildCourt(T){
  }
  cast.scale.setScalar(.31+push*.9);spell.scale.setScalar(.045+push*.07)
  fx.visible=q.active>0
- wisps.forEach((m,i)=>{let a=t*2+i*tau/14,r=h===2?3.84:.85;m.position.set(cos(a)*r,.19+((t+i*.43)%1)*1.4,sin(a)*r)})
+ wisps.forEach((m,i)=>{m.visible=i<preset[2];if(!m.visible)return;let a=t*2+i*tau/preset[2],r=h===2?3.84:.85;m.position.set(cos(a)*r,.19+((t+i*.43)%1)*1.4,sin(a)*r)})
  }
  }
  // First-person articulated gauntlet, rendered separately to avoid clipping the walls.
@@ -310,6 +350,7 @@ function buildCourt(T){
  hands.add(lamp)
  let units=[],pulse=0,lastTime=0
  return (w,p,a)=>{
+ if(preset!==presets[quality.value])configure()
  let forge=+!!w.forge,t=performance.now()*.001,dt=Math.min(.08,t-lastTime);lastTime=t
  if(!levels[forge])levels[forge]=level(forge)
  levels.forEach((l,i)=>l.visible=i===forge)
@@ -322,6 +363,7 @@ function buildCourt(T){
  cam.fov+=(zoom-cam.fov)*(1-Math.exp(-dt*17));cam.updateProjectionMatrix()
  cam.position.set(p.x,1.42+p.lift+.016*stride,p.y)
  cam.lookAt(p.x+cos(a),cam.position.y+Math.tan(pitch+shake*sin(73*t)),p.y+sin(a));cam.rotateZ(shake*cos(67*t));cam.updateMatrixWorld()
+ frustum.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
  castTrails(w,p,t)
  border.material.color.setHex([sun,0x53deef,0xff6251,0xffffff][w.zone])
  for(let j=1;j<dust.length;j+=3)dust[j]=(dust[j]+dt*(forge?.82:.32))%7
@@ -350,8 +392,9 @@ function buildCourt(T){
  flames.position.copy(focus.position)
  flames.children.forEach((m,i)=>{let u=(t*1.6+i*.381)%1;m.position.set(sin(i*9+u*5)*.044,u*.154-.039,cos(i*7+u*5)*.035);m.scale.setScalar((1-u)*.117)})
  bands.forEach((m,i)=>{m.rotation.set(p.h===1?t*(i+1):.14*cos(t+i),p.h===1?t+i:.42*sin(t+i),0);m.material.color.setHex(color);m.scale.setScalar(.68+pulse*.28)})
-  renderer.autoClear=true;renderer.render(scene,cam);renderer.autoClear=false;renderer.clearDepth();renderer.render(hands,eye)
- g.drawImage(renderer.domElement,0,0)
+  renderer.info.reset();renderer.autoClear=true;renderer.render(scene,cam);renderer.autoClear=false;renderer.clearDepth();renderer.render(hands,eye)
+ Object.assign(renderStats,renderer.info.render)
+ g.drawImage(renderer.domElement,0,0,1280,720)
  if(pulse||p.active)effects(p,color,t,pulse)
  }
  function materialForLight(color){
