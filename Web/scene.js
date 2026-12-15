@@ -198,7 +198,7 @@ function buildCourt(T){
  box(bar,0,0,0,1.1,.068,.01,coal,true)
  let life=box(bar,0,0,.012,1,.034,.012,light,true)
  life.material=life.material.clone()
- let sampleTime=0,pace=0,heading=1,lateral=0,cycle=0,velocity=0,block=0,phase=0,move=0,attack=0,oldX,oldZ,prevShot=0,prevHP=0,impact=0,fall=0,trail=[],yaw
+ let lastLift=0,landing=0,sampleTime=0,pace=0,heading=1,lateral=0,cycle=0,velocity=0,block=0,phase=0,move=0,attack=0,oldX,oldZ,prevShot=0,prevHP=0,impact=0,fall=0,trail=[],yaw
  if(h===1)for(let i=0;i<10;i++)trail.push(glow(scene,0,0,0,.7,fire))
  return (q,p,t,dt,simTime)=>{
  const hidden=q===p||q.x===undefined
@@ -233,10 +233,14 @@ function buildCourt(T){
  move+=(Math.min(1,travel/(dt*3+.0001))*(1-air)-move)*alpha
  phase+=Math.min(.62,travel*4.7)
  let forward=(dx*cos(yaw)+dz*sin(yaw))/(travel+.00001),strafe=(dx*sin(yaw)-dz*cos(yaw))/(travel+.00001)
+ if(!h){
+  landing=!snap&&lastLift>0&&!q.lift?1:landing*Math.exp(-dt*14)
+  lastLift=q.lift
+ }
  if(q.shot!==prevShot&&q.flash)attack=1
  if(q.hp<prevHP)impact=1
  prevShot=q.shot;prevHP=q.hp;impact*=Math.exp(-dt*10)
- attack=Math.max(0,attack-dt*[2.12,8.3,4.8][h])
+ attack=Math.max(0,attack-dt*[1/.56,8.3,4.8][h])
  let push=sin(Math.pow(1-attack,.59)*pi)
  body.position.y=q.lift-.58*fall
  pelvis.position.y=.93+.032*move*Math.cos(phase*2)-.065*air
@@ -272,7 +276,7 @@ function buildCourt(T){
   velocity+=(pace-velocity)*blend
   cycle=(cycle+dt*velocity/(1.36+.95*Math.min(1,Math.max(0,(velocity-1.2)/1.15))))%1
   block+=((q.active?1:0)-block)*blend
-  performVael({pelvis,torso,head,hips,arms,cape,tip,locks},{clock:t,phase:cycle,speed:velocity,forward:heading,side:lateral*Math.min(1,velocity),air,jump:Math.max(0,Math.min(1,(5.35-(q.vy||0))/10.7)),guard:block,swing:1-attack,pitch:q.pitch,impact,fall})
+  performVael({pelvis,torso,head,hips,arms,cape,tip,locks},{clock:t,phase:cycle,speed:velocity,forward:heading,side:lateral*Math.min(1,velocity),air,jump:Math.max(0,Math.min(1,(5.35-(q.vy||0))/10.7)),guard:block,swing:1-attack,pitch:q.pitch,impact,fall,landing})
  }
  cast.scale.setScalar(.31+push*.9);spell.scale.setScalar(.045+push*.07)
  fx.visible=q.active>0
@@ -348,7 +352,7 @@ function buildCourt(T){
  for(let i=0;i<15;i++)glow(flames,0,0,0,.042,fire)
  const lamp=new T.PointLight(sun,0,2.2,2)
  hands.add(lamp)
- let units=[],pulse=0,lastTime=0
+ let units=[],pulse=0,lastTime=0,guardEase=0
  return (w,p,a)=>{
  if(preset!==presets[quality.value])configure()
  let forge=+!!w.forge,t=performance.now()*.001,dt=Math.min(.08,t-lastTime);lastTime=t
@@ -359,6 +363,7 @@ function buildCourt(T){
  skyMat.color.setHex(forge?0xff9066:0xffffff)
  let stride=(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD)?sin(t*11):0
  shake*=Math.exp(-dt*12)
+ if(quality.value==="competitive"||quality.value==="low")shake=0
  const zoom=(p.h===1&&p.active?70:63)
  cam.fov+=(zoom-cam.fov)*(1-Math.exp(-dt*17));cam.updateProjectionMatrix()
  cam.position.set(p.x,1.42+p.lift+.016*stride,p.y)
@@ -374,18 +379,23 @@ function buildCourt(T){
  let item=units[i]??={h:q.h,update:figure(q.h)}
  item.update(q,p,t,dt,w.time)
  })
- let age=localCast?t-localCast*.001:1,cycle=Math.max(0,Math.min(1,age/[.48,.115,.227][p.h]))
- pulse=sin(Math.sqrt(cycle)*pi)
- let color=palettes[p.h],sweep=p.h===0?sin(cycle*pi)*(.46-.47*sampleTake('sweep',cycle)[8]):0,bob=.008*stride+.006*sin(t*2)
+ let age=localCast?t-localCast*.001:1,cycle=Math.max(0,Math.min(1,age/[.56,.115,.227][p.h]))
+ const {load,reach,follow}=sweepPose(cycle)
+ pulse=p.h?sin(Math.sqrt(cycle)*pi):reach
+ guardEase+=((!p.h&&p.active?1:0)-guardEase)*(1-Math.exp(-dt*20))
+ const elapsed=t*1000-(feedback.impactAt??-1000)
+ const recoil=!p.h&&elapsed>=0&&elapsed<155?Math.sin(elapsed*Math.PI/155)*(1-elapsed/155):0
+ const blockKick=!p.h&&p.active?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
+ let color=palettes[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.008*stride+.006*sin(t*2)
  guard.visible=p.h===0;rod.visible=p.h===2;flames.visible=p.h===1
- guard.position.set(p.active?-.59:-.77,-.382+bob+.071*sweep,-.793)
- guard.rotation.set(-.31,.58+.45*sweep,.11)
+ guard.position.set(-.77+.18*guardEase-.034*blockKick,-.382+bob+.044*sweep+.046*guardEase,-.793+.061*blockKick)
+ guard.rotation.set(-.31,.58+.26*sweep+.14*blockKick,.11)
  rod.position.set(-.488+.031*pulse,-.164+bob,-.665);rod.rotation.z=.17+.037*sin(t*2)
  sleeves.forEach((s,i)=>gloves[i].visible=s.visible=i===p.h)
- wrist.position.set(.351-pulse*.044-sweep*.54,-.253+bob+.096*sweep,-.486-pulse*.086)
- wrist.rotation.set(-.71-pulse*.58,.28-sweep*.85,-.48+pulse*.31)
+ wrist.position.set(.351-pulse*.044-sweep*.54,-.253+bob+.066*sweep-.047*load-.034*follow,-.486-pulse*.086+.062*recoil)
+ wrist.rotation.set(-.71-pulse*.58,.28-sweep*.85,-.48+pulse*.31+.21*follow-.19*load)
  fingers.forEach((j,i)=>j.rotation.x=-.63+pulse*.46+.07*sin(3*t+i))
- focus.position.set(.282-pulse*.055-sweep*.54,-.114+bob+.1*sweep,-.666)
+ focus.position.set(.282-pulse*.055-sweep*.54,-.114+bob+.064*sweep-.047*load-.034*follow,-.666+.062*recoil)
  lamp.color.setHex(color);lamp.position.copy(focus.position);lamp.position.z+=.08;lamp.intensity=.029+.088*pulse
  energy.material=materialForLight(color);energy.scale.setScalar(.27+pulse*.24)
  core.scale.setScalar(.019+.003*sin(5*t)+.018*pulse)
@@ -395,16 +405,18 @@ function buildCourt(T){
   renderer.info.reset();renderer.autoClear=true;renderer.render(scene,cam);renderer.autoClear=false;renderer.clearDepth();renderer.render(hands,eye)
  Object.assign(renderStats,renderer.info.render)
  g.drawImage(renderer.domElement,0,0,1280,720)
- if(pulse||p.active)effects(p,color,t,pulse)
+ if(pulse||p.active)effects(p,color,t,pulse,cycle)
  }
  function materialForLight(color){
  if(!mats.has('glow'+color)){let light=glow(scene,0,0,0,1,color);scene.remove(light)}
  return mats.get('glow'+color)}
- function effects(p,color,t,pulse){
+ function effects(p,color,t,pulse,cycle){
  g.save();g.globalCompositeOperation='lighter';g.lineWidth=3
  g.strokeStyle=g.shadowColor='#'+color.toString(16).padStart(6,'0');g.shadowBlur=14
  if(pulse>.12){g.globalAlpha=pulse*.75;g.beginPath()
- if(!p.h){g.lineWidth=6*pulse;g.arc(640,95,284,.35,2.85)}
+ if(!p.h){g.lineWidth=2+3*pulse
+ const travel=easeWindow(cycle,.06,.47)
+ g.ellipse(640,215,358,210,-.12,.22+travel*1.45,.62+travel*2.23)}
  else {g.moveTo(905-pulse*52,466);g.quadraticCurveTo(746,360+sin(t*50)*32,640,360)}
  g.stroke()}
  if(p.active){

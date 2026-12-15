@@ -87,6 +87,7 @@ function step(w,inputs,dt){
   if(!m.fire||p.delay)continue
   p.delay=rate*(p.human?1:1.45);p.flash=.09;p.shot++
   p.target=-1;p.amount=0
+  if(!p.h){p.sweepCount=0;p.sweepDamage=0}
   p.beam=Math.min(range,ray(p.x,p.y,u,v))
   if(p.pitch<0)p.beam=Math.min(p.beam,(1.42+p.lift)/-Math.tan(p.pitch))
   for(let q of w.players.filter(q=>q!==p&&!q.dead).sort((a,b)=>dist(p,a)-dist(p,b))){
@@ -106,6 +107,7 @@ function step(w,inputs,dt){
    p.contact++
    p.target=w.players.indexOf(q);p.beam=along
    p.amount=q.hp-before
+   if(!p.h){p.sweepCount++;p.sweepDamage+=before-q.hp}
    p.hit=.12
    if(p.h!==0)break
   }

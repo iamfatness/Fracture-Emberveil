@@ -30,6 +30,7 @@ function trackCombat(w,id,now){
  if(p.hurt!==prev.hurt){
   s.damage=now;s.from=p.from;shake=.015
   note(118,39,.19,.15,'triangle',Math.sin(p.from-angle))
+  if(!p.h&&p.active){note(932,650,.26,.064);note(1398,1040,.19,.04,'sine',0,.02)}
  }
  if(p.active>prev.active){note(147,440,.62,.12,'triangle');note(220,880,.55,.07,'sine',0,.09)}
  if(!p.lift&&prev.lift>0){note(92,26,.23,.13,'triangle');shake=.012}
@@ -40,7 +41,14 @@ function trackCombat(w,id,now){
   let healed=p.amount>0
   s.hit=now;s.heal=healed
   note(healed?660:1180,healed?990:690,.1,.055)
-  s.events.push({at:now,label:(healed?'+':'')+Math.round(Math.abs(p.amount)),good:healed})
+  if(!p.h&&p.amount<0){
+   s.impactAt=now
+   note(166,45,.22,.22,'triangle')
+   note(76,33,.19,.16,'sine',0,.018)
+   note(1620,890,.23,.047,'sine',0,.012)
+  }
+  const multi=!p.h&&p.sweepCount>1
+  s.events.push({at:now,label:multi?Math.round(p.sweepDamage)+'  /  '+p.sweepCount+' HIT':(healed?'+':'')+Math.round(Math.abs(p.amount)),good:healed})
  }
  if(p.kills>prev.kills){s.ko=now;note(330,440,.17,.09);note(660,990,.31,.09,'triangle',0,.09)}
  if(p.dead&&!prev.dead)note(280,38,.91,.12,'triangle')
@@ -65,6 +73,16 @@ function indicators(p,now){
   let a=s.from-angle-Math.PI/2;g.strokeStyle='#ff584c';g.lineWidth=5;g.beginPath();g.arc(640,360,93,a-.29,a+.29);g.stroke()
  }
  g.shadowColor='#000';g.shadowBlur=4
+ if(!p.h&&now-s.impactAt<188){
+  const age=Math.max(0,(now-s.impactAt)/188)
+  g.save();g.translate(640,360);g.globalAlpha=1-age
+  g.strokeStyle='#ffbf49';g.lineWidth=2.4;g.beginPath()
+  for(let i=0;i<8;i++){
+   const a=i*Math.PI/4+.18,r=20+30*age,d=r+(i%2?13:7)*(1-age)
+   g.moveTo(Math.cos(a)*r,Math.sin(a)*r);g.lineTo(Math.cos(a)*d,Math.sin(a)*d)
+  }
+  g.stroke();g.restore()
+ }
  if(now-s.hit<164){
   g.strokeStyle=s.heal?'#70ffcd':'#fff4cd';g.lineWidth=2.6;g.beginPath()
   for(let i of [-1,1])for(let j of [-1,1]){g.moveTo(640+i*7,360+j*7);g.lineTo(640+i*15,360+j*15)}

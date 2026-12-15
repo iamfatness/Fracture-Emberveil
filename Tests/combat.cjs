@@ -32,3 +32,20 @@ function setup(hero=1){
  assert.ok(p.active>0);assert.equal(q.hp,281)
 }
 console.log('PASS pitch, legacy aim, hit confirmation, elimination, jump, recovery, healing, cover and sweep')
+{
+ const {w,p,q,tick}=setup(0)
+ q.x=-1
+ Object.assign(w.players[3],{x:-1,y:.7,hp:12})
+ tick()
+ assert.equal(p.sweepCount,2)
+ assert.equal(p.sweepDamage,51)
+ assert.equal(p.kills,1)
+ p.delay=0;q.x=9;tick()
+ assert.equal(p.sweepCount,0);assert.equal(p.sweepDamage,0);assert.equal(p.contact,2)
+}
+{
+ const {p,q,tick}=setup(0)
+ q.x=-1;q.active=1;tick()
+ assert.equal(p.sweepDamage,9.75);assert.equal(p.sweepCount,1)
+}
+console.log('PASS sweep totals, overkill, miss reset and guard reduction')

@@ -17,10 +17,14 @@
    let normalMatrix=new T.Matrix3().getNormalMatrix(matrix)
    let {position,normal,uv}=obj.geometry.attributes,v=new T.Vector3()
    for(let k=0;k<position.count;k++){
+    const flex=obj.userData.flex
+    let blend=obj.userData.cloth?Math.min(1,Math.max(0,(-position.getY(k)-.12)*1.52)):0
+    if(flex){
+     blend=.48*Math.max(0,1-Math.abs(position.getY(k)-flex.y)/.092)
+    }
     v.fromBufferAttribute(position,k).applyMatrix4(matrix)
     b.pos.push(v.x,v.y,v.z)
-    let blend=obj.userData.cloth?Math.min(1,Math.max(0,(-position.getY(k)-.12)*1.52)):0
-    b.ids.push(id,blend?bones.indexOf(obj.userData.cloth):0,0,0);b.weights.push(1-blend,blend,0,0)
+    b.ids.push(id,blend?bones.indexOf(flex?.joint??obj.userData.cloth):0,0,0);b.weights.push(1-blend,blend,0,0)
     v.fromBufferAttribute(normal,k).applyNormalMatrix(normalMatrix)
     b.normal.push(v.x,v.y,v.z);b.uv.push(uv.getX(k),uv.getY(k))
     b.colors.push(mat.color.r,mat.color.g,mat.color.b)
@@ -85,6 +89,8 @@
   for(let s of [-1,1]){
    let hip=joint(pelvis,s*.108*wide,-.017,0),knee=joint(hip,0,-.424,0),foot=joint(knee,0,-.408,0)
    hips.push({hip,knee,foot})
+   if(!h)dawnLeg(hip,knee,foot,s)
+   else{
    loft(hip,[[-.443,.072,.068],[-.36,.077,.08],[-.21,.096,.11,.018],[-.08,.102,.118],[.032,.088,.095]],coal)
    paint(loft(knee,[[-.429,.053,.06],[-.361,.06,.069],[-.175,.077,.095,-.018],[-.09,.095,.11,-.023],[.024,.082,.078]] ,armor),h,2)
    oval(knee,0,.005,.075,.084,.094,.052,metal)
@@ -92,31 +98,41 @@
    for(let y of [-.091,-.319])cyl(knee,0,y,0,y<-.2?.067:.093,y<-.2?.069:.095,.024,metal).scale.z=1.26
    loft(foot,[[-.09,.078,.153,.062],[-.047,.084,.16,.063],[-.011,.079,.118,.029],[.063,.056,.062]],coal)
    oval(foot,0,-.044,.163,.075,.039,.068,armor)
+   }
    let shoulder=joint(torso,.243*wide*s,.397,0),elbow=joint(shoulder,0,-.312,0),hand=joint(elbow,0,-.257,0)
    arms.push({shoulder,elbow,hand})
+   if(!h)dawnArm(shoulder,elbow,s)
+   else{
    loft(shoulder,[[-.337,.057,.063],[-.219,.071,.084],[-.13,.086,.093],[.013,.098,.105]],coal)
    oval(shoulder,0,.006,0,.114*wide,.101,.123,armor)
    for(let j=0;j<3;j++){
-    let y=.037-j*.052,b=(h?.117:.162)+j*.009
+    let y=.037-j*.052,b=.117+j*.009
     let plate=loft(shoulder,[[y-.038,b,.128],[y,b*.91,.127],[y+.051,b*.54,.099]],armor)
     plate.rotation.z=s*.25
-    if(!h){
-     plate.material=material(j===0?ivory:0x142652)
-     plate.scale.set(1.08,1.26,1.18)
-    }
-    else if(j!==1)paint(plate,h,1)
+    if(j!==1)paint(plate,h,1)
     cyl(shoulder,s*.012,y-.035,0,b,b+.004,.014,metal).rotation.z=s*.25
    }
    paint(loft(elbow,[[-.27,.052,.052],[-.198,.064,.068],[-.091,.082,.09],[-.04,.081,.085],[.019,.063,.069]],armor),h,1)
    for(let y of [-.06,-.24])cyl(elbow,0,y,0,y<-.15?.064:.089,y<-.15?.063:.09,.018,metal)
+   }
    oval(hand,0,-.046,0,.056,.072,.045,coal)
    for(let j=-1;j<3;j++)oval(hand,(j-.5)*.025,-.093,.015,.013,.046,.019,armor)
    oval(hand,-s*.042,-.048,.037,.019,.04,.021,skin)
   }
   let chest=paint(loft(torso,[[-.028,.166,.105],[.09,.148,.099],[.176,.159,.113],[.29,.207,.149,.016],[.37,.236,.146,.012],[.423,.209,.114],[.471,.084,.091]],armor,24),h,1)
   chest.scale.x=wide
-  const belt=loft(pelvis,[[-.187,.223,.156],[-.105,.21,.147],[-.032,.19,.137],[.076,.162,.114]],armor)
-  belt.scale.x=wide
+  if(!h){
+   const geo=chest.geometry,p=geo.attributes.position
+   for(let i=0;i<p.count;i++){
+    const x=Math.abs(p.getX(i)),y=p.getY(i),z=p.getZ(i)
+    const pec=Math.exp(-(((x-.106)/.084)**2+((y-.324)/.077)**2))
+    const taper=Math.exp(-(((y-.112)/.103)**2))
+    p.setXYZ(i,p.getX(i)*(1-.111*taper),y+Math.min(x,.17)*.19,z+Math.max(0,z)*.24*pec)
+   }
+   geo.computeVertexNormals()
+  }
+  const belt=loft(pelvis,[[h?-.187:-.123,.223,.156],[-.105,.21,.147],[-.032,.19,.137],[.076,.162,.114]],armor)
+  belt.scale.x=h?wide:1.14
   if(h)paint(belt,h,2);else belt.material=material(0x152447)
   cyl(pelvis,0,.051,0,.179*wide,.181*wide,.022,metal).scale.z=.69
   if(!h){

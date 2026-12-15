@@ -23,3 +23,28 @@ test('mixed guard, cast, strafing and airborne poses stay finite and preserve gr
   assert.ok(shield.position.equals(origin))
  }
 })
+test('Vael bends at elbows and knees while armor stays rigid',()=>{
+ const {body}=makeBody(0,new Group())
+ const joints=new Set()
+ body.traverse(o=>{
+  if(!o.isSkinnedMesh)return
+  const {skinWeight:w,skinIndex:i}=o.geometry.attributes
+  for(let k=0;k<w.count;k++){
+   assert.ok(Math.abs(w.getX(k)+w.getY(k)-1)<1e-5)
+   if(w.getY(k)>0)joints.add(i.getY(k))
+  }
+ })
+ assert.ok(joints.size>=9)
+})
+test('sweep extends then recovers, landing compresses and guard absorbs impact',()=>{
+ const rig=makeBody(0,new Group())
+ function pose(extra){
+  performVael(rig,{phase:0,clock:0,speed:0,forward:1,side:0,air:0,jump:0,guard:0,swing:0,pitch:0,impact:0,fall:0,...extra})
+  return [rig.arms[1].shoulder.rotation.x,rig.arms[0].shoulder.rotation.x,rig.hips[0].knee.rotation.x]
+ }
+ const idle=pose({})
+ assert.ok(pose({swing:.25})[0]<idle[0]-.5)
+ assert.deepEqual(pose({swing:1}),idle)
+ assert.ok(pose({landing:1})[2]>idle[2])
+ assert.ok(pose({guard:1,impact:1})[1]>pose({guard:1})[1])
+})

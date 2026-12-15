@@ -62,18 +62,8 @@ function cloak(parent){
 function regalia(torso,hips,head,locks){
  for(let j=0;j<2;j++){
   let s=j?1:-1
-  const {knee,foot}=hips[j]
-  oval(knee,0,.018,.109,.07,.098,.044,0x16295a)
-  mesh(knee,new T.OctahedronGeometry(.042),metal,0,.018,.148).scale.set(.75,1.4,.42)
-  oval(foot,0,-.04,.155,.08,.05,.085,ivory)
-  for(let z of [.065,.117,.163])oval(foot,0,-.023,z,.081,.027,.013,metal)
   for(let i=0;i<3;i++){
-   let plate=loft(hips[j].hip,[[-.316+i*.076,.12,.136,.02],[-.235+i*.076,.113,.13,.01],[-.202+i*.076,.084,.109]],metal)
-   plate.material=material(i===2?ivory:0x263553)
-   cyl(hips[j].hip,0,-.301+i*.076,.018,.122,.125,.012,metal).scale.z=1.13
-  }
-  for(let i=0;i<5;i++){
-   plume(torso,[[.035*s,.394,.141],[.18*s,.426+i*.012,.087],[.326*s,.465+i*.009,.04],[s*(.51-.018*i),.535+i*.014,-.06]],.023,i%2?ivory:metal)
+   plume(torso,[[.035*s,.394,.141],[.18*s,.426+i*.012,.087],[.326*s,.465+i*.009,.04],[s*(.483-.021*i),.495+i*.016,-.06]],.023,i%2?ivory:metal)
   }
   for(let i=0;i<12;i+=3){
    let d=i*.008
@@ -84,4 +74,62 @@ function regalia(torso,hips,head,locks){
  oval(torso,-.149,.432,.139,.064,.064,.018,metal)
  ring(torso,-.149,.432,.158,.052,sun,.005)
  for(let i=0;i<20;i++){let a=i*pi/10;box(torso,-.149+.081*sin(a),.432+.081*cos(a),.161,.007,i%2?.038:.083,.006,metal).rotation.z=-a}
+}
+
+// Each section gives height, half width, depth, forward offset and lateral offset.
+// Shape ridges directly in the surface so each LOD retains the same silhouette.
+function forgeShape(parent,rows,color,shape,n=16){
+ const obj=loft(parent,rows,color,n),g=obj.geometry,p=g.attributes.position
+ const count=p.count/rows.length
+ for(let i=0;i<p.count;i++){
+  const a=tau*(i%count)/(count-1)
+  const [dx,dy,dz]=shape(sin(a),cos(a),Math.floor(i/count))
+  p.setXYZ(i,p.getX(i)+dx,p.getY(i)+dy,p.getZ(i)+dz)
+ }
+ g.computeVertexNormals()
+ return obj
+}
+function dawnLeg(hip,knee,foot,s){
+ // Quadriceps roll forward into the patella. Keep the inside of the thigh clear.
+ const thigh=loft(hip,[[-.45,.065,.067],[-.385,.083,.087,.008],[-.303,.099,.113,.017,s*.009],[-.21,.12,.126,.019,s*.012],[-.119,.125,.122,0,s*.008],[.032,.115,.117,-.016]],coal)
+ thigh.userData.flex={joint:knee,y:-.425}
+ const calf=loft(knee,[[-.427,.052,.057],[-.337,.059,.071,-.003],[-.214,.081,.098,-.03,s*.007],[-.135,.09,.106,-.034],[-.066,.077,.083,-.009],[.031,.071,.075]],0x142449)
+ calf.userData.flex={joint:hip,y:0}
+ const ridge=(x,z)=>[0,.028*Math.abs(x),.024*Math.max(0,z)**6]
+ forgeShape(knee,[[-.38,.064,.074],[-.302,.07,.082],[-.168,.091,.107,-.015],[-.074,.096,.103],[-.051,.073,.078]],ivory,ridge)
+ forgeShape(knee,[[-.36,.065,.076],[-.334,.069,.081]],metal,ridge)
+ const point=(x,z)=>[0,.052*Math.abs(x),.03*Math.max(0,z)**4]
+ forgeShape(knee,[[-.132,.083,.109,.007],[-.106,.105,.12,.012],[-.026,.108,.129,.014],[.017,.087,.103],[.021,.025,.03]],metal,point,12)
+ forgeShape(knee,[[-.108,.093,.116,.021],[-.041,.106,.129,.025],[.001,.08,.108,.009]],0x183367,point,12)
+ mesh(knee,new T.OctahedronGeometry(.041),sun,0,-.03,.181).scale.set(.61,1.29,.29)
+ // Broad squared toe, inset instep and separate heel and sole profiles.
+ const toe=(x,z)=>[.019*x*Math.max(0,z),0,.029*z*(1-Math.abs(z))]
+ forgeShape(foot,[[-.096,.084,.156,.064],[-.069,.095,.166,.064],[-.041,.092,.16,.064]],coal,toe)
+ forgeShape(foot,[[-.064,.098,.168,.066],[-.045,.098,.166,.066]],metal,toe)
+ forgeShape(foot,[[-.047,.094,.165,.067],[-.008,.092,.151,.06],[.019,.074,.097,.02],[.083,.068,.071],[.088,.044,.045]],ivory,toe)
+ for(let i=0;i<2;i++){
+  const trim=loft(foot,[[-.012,.093,.039,.128-i*.044],[.008,.087,.034,.128-i*.044]],i?0x233a73:metal,10)
+  trim.rotation.x=.125
+ }
+ for(let i=0;i<2;i++){
+  const y=-.274+i*.092
+  const edge=(x,z)=>[0,.038*Math.abs(x)+.035*s*x,.015*Math.max(0,z)]
+  forgeShape(hip,[[y,.136,.153,.01],[y+.085,.125,.135],[y+.118,.101,.12]],i?0x233a73:0x142554,edge)
+  forgeShape(hip,[[y-.012,.137,.155,.01],[y+.006,.139,.155,.011]],metal,edge)
+ }
+}
+function dawnArm(shoulder,elbow,s){
+ const upper=loft(shoulder,[[-.343,.058,.068],[-.273,.072,.076],[-.209,.092,.101,.019],[-.162,.102,.114,.018],[-.104,.094,.1],[-.038,.133,.13],[.034,.096,.104]],coal)
+ upper.userData.flex={joint:elbow,y:-.312}
+ const fore=loft(elbow,[[-.273,.054,.052],[-.176,.069,.084,.013],[-.079,.091,.098,.006],[.022,.067,.071]],0x13213c)
+ fore.userData.flex={joint:shoulder,y:0}
+ for(let i=0;i<2;i++){
+  const y=-.16+i*.082,r=.161+i*.018
+  const wing=(x,z,k)=>[s*.021,(.084*s*x+.027*Math.abs(x)-.028*Math.max(0,z))*(k<3?1:k===3?.34:0),0]
+  forgeShape(shoulder,[[y,r,.158],[y+.078,r*.96,.143],[y+.126,r*.65,.108],[y+.14,.045,.055],[y+.142,.002,.002]],i?ivory:0x253e78,wing)
+  forgeShape(shoulder,[[y-.015,r-.013,.144],[y-.008,r+.006,.166],[y+.013,r+.004,.165]],metal,wing)
+ }
+ const cuff=(x,z)=>[0,.042*s*x,.012*Math.max(z,0)]
+ forgeShape(elbow,[[-.247,.071,.073],[-.174,.086,.089],[-.094,.107,.11],[-.059,.106,.105]],ivory,cuff)
+ for(const [y,r] of [[-.246,.076],[-.084,.112]])forgeShape(elbow,[[y,r,r],[y+.021,r+.003,r+.003]],metal,cuff,12)
 }

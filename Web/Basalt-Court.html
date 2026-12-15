@@ -9,7 +9,7 @@ h1{font:clamp(45px,6vw,108px) Georgia;margin:4px 0 1vh;letter-spacing:.035em;tex
 <select id=quality aria-label="Graphics preset"><option value="competitive">Competitive</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="epic">Epic</option></select>
 <button id=invite hidden>Copy room link</button><div id=mode></div><div id=choices></div>
 <p>WASD move · Mouse or arrows turn · Click or F to cast · Space jump · E ability · P performance · M mute · Esc releases mouse</p>
-<div style="font-size:12px;color:#d9c9ad">VAEL  •  0.07   /   Motion from CMU Graphics Lab, NSF EIA-0196217 · BVH conversion by Bruce Hahne</div><div id=status>Solo with bots · Choose a hero</div></main><script>
+<div style="font-size:12px;color:#d9c9ad">VAEL  •  0.08   /   Motion from CMU Graphics Lab, NSF EIA-0196217 · BVH conversion by Bruce Hahne</div><div id=status>Solo with bots · Choose a hero</div></main><script>
 const heroes=[
  ['Vael','Tank','Close sweep','Silver Veil',320,3.4,39,.56,3.1,7],
  ['Tala','DPS','Hitscan','Ash Surge',155,4.7,13,.12,24,4],
@@ -99,6 +99,7 @@ function step(w,inputs,dt){
   if(!m.fire||p.delay)continue
   p.delay=rate*(p.human?1:1.45);p.flash=.09;p.shot++
   p.target=-1;p.amount=0
+  if(!p.h){p.sweepCount=0;p.sweepDamage=0}
   p.beam=Math.min(range,ray(p.x,p.y,u,v))
   if(p.pitch<0)p.beam=Math.min(p.beam,(1.42+p.lift)/-Math.tan(p.pitch))
   for(let q of w.players.filter(q=>q!==p&&!q.dead).sort((a,b)=>dist(p,a)-dist(p,b))){
@@ -118,6 +119,7 @@ function step(w,inputs,dt){
    p.contact++
    p.target=w.players.indexOf(q);p.beam=along
    p.amount=q.hp-before
+   if(!p.h){p.sweepCount++;p.sweepDamage+=before-q.hp}
    p.hit=.12
    if(p.h!==0)break
   }
@@ -245,6 +247,7 @@ function trackCombat(w,id,now){
  if(p.hurt!==prev.hurt){
   s.damage=now;s.from=p.from;shake=.015
   note(118,39,.19,.15,'triangle',Math.sin(p.from-angle))
+  if(!p.h&&p.active){note(932,650,.26,.064);note(1398,1040,.19,.04,'sine',0,.02)}
  }
  if(p.active>prev.active){note(147,440,.62,.12,'triangle');note(220,880,.55,.07,'sine',0,.09)}
  if(!p.lift&&prev.lift>0){note(92,26,.23,.13,'triangle');shake=.012}
@@ -255,7 +258,14 @@ function trackCombat(w,id,now){
   let healed=p.amount>0
   s.hit=now;s.heal=healed
   note(healed?660:1180,healed?990:690,.1,.055)
-  s.events.push({at:now,label:(healed?'+':'')+Math.round(Math.abs(p.amount)),good:healed})
+  if(!p.h&&p.amount<0){
+   s.impactAt=now
+   note(166,45,.22,.22,'triangle')
+   note(76,33,.19,.16,'sine',0,.018)
+   note(1620,890,.23,.047,'sine',0,.012)
+  }
+  const multi=!p.h&&p.sweepCount>1
+  s.events.push({at:now,label:multi?Math.round(p.sweepDamage)+'  /  '+p.sweepCount+' HIT':(healed?'+':'')+Math.round(Math.abs(p.amount)),good:healed})
  }
  if(p.kills>prev.kills){s.ko=now;note(330,440,.17,.09);note(660,990,.31,.09,'triangle',0,.09)}
  if(p.dead&&!prev.dead)note(280,38,.91,.12,'triangle')
@@ -280,6 +290,16 @@ function indicators(p,now){
   let a=s.from-angle-Math.PI/2;g.strokeStyle='#ff584c';g.lineWidth=5;g.beginPath();g.arc(640,360,93,a-.29,a+.29);g.stroke()
  }
  g.shadowColor='#000';g.shadowBlur=4
+ if(!p.h&&now-s.impactAt<188){
+  const age=Math.max(0,(now-s.impactAt)/188)
+  g.save();g.translate(640,360);g.globalAlpha=1-age
+  g.strokeStyle='#ffbf49';g.lineWidth=2.4;g.beginPath()
+  for(let i=0;i<8;i++){
+   const a=i*Math.PI/4+.18,r=20+30*age,d=r+(i%2?13:7)*(1-age)
+   g.moveTo(Math.cos(a)*r,Math.sin(a)*r);g.lineTo(Math.cos(a)*d,Math.sin(a)*d)
+  }
+  g.stroke();g.restore()
+ }
  if(now-s.hit<164){
   g.strokeStyle=s.heal?'#70ffcd':'#fff4cd';g.lineWidth=2.6;g.beginPath()
   for(let i of [-1,1])for(let j of [-1,1]){g.moveTo(640+i*7,360+j*7);g.lineTo(640+i*15,360+j*15)}
@@ -471,46 +491,61 @@ function sampleTake(name,u){
  let pos=Math.max(0,Math.min(1,u))*(frames.length-1),i=Math.floor(pos),j=Math.min(frames.length-1,i+1)
  return frames[i].map((x,k)=>(x+(frames[j][k]-x)*(pos-i))*.001)
 }
+// Local and remote animation use the same normalized timing. No simulation pauses.
+function easeWindow(t,start,end){
+ const x=Math.min(1,Math.max(0,(t-start)/(end-start)))
+ return x*x*(3-2*x)
+}
+function sweepPose(u){
+ const load=Math.sin(Math.PI*Math.min(1,u/.19))**2
+ const reach=easeWindow(u,.04,.24)*(1-easeWindow(u,.31,.88))
+ const follow=easeWindow(u,.19,.44)*(1-easeWindow(u,.44,1))
+ return {load,reach,follow}
+}
 function performVael(rig,state){
  const {pelvis,torso,head,hips,arms,cape,tip,locks}=rig
  const {clock,phase,speed,forward,side,air,jump,guard,swing,pitch,impact,fall}=state
  const mix=(a,b,f)=>a+(b-a)*f
- let rest=sampleTake('idle',clock/4%1),walk=sampleTake('walk',phase),run=sampleTake('run',phase),leap=sampleTake('jump',jump),strike=sampleTake('sweep',swing)
+ let rest=sampleTake('idle',clock/4%1),walk=sampleTake('walk',phase),run=sampleTake('run',phase),leap=air?sampleTake('jump',jump):rest
  const movement=Math.min(1,speed/1.2),jog=Math.max(0,Math.min(1,(speed-1.2)/1.15))
  const v=walk.map((a,i)=>mix(mix(rest[i],mix(a,run[i],jog),movement),leap[i],air))
- let reach=swing>0&&swing<1?Math.sin(Math.PI*swing)**.65:0
- let yaw=v[1]*.75
+ const {load,reach,follow}=sweepPose(swing)
+ const strike=reach?sampleTake('sweep',Math.min(1,Math.max(0,(swing-.17)*1.5))):rest
+ const brace=guard*impact,settle=state.landing||0
+ const shift=(.1*guard+.1*settle+.052*load)*(1-air)*(1-movement*.68)
+ const breath=.012*Math.sin(clock*Math.PI*.5)*(1-movement)
+ let yaw=v[1]*.75+.075*load-.12*reach-.065*follow
  pelvis.rotation.set(-fall*1.4,yaw,.12*fall)
- torso.rotation.set(.065+v[3]*.68+.1*guard-.11*impact-.22*pitch,v[2]-yaw-reach*(.39+strike[2]*.65),v[4]*.43-.11*side)
+ torso.rotation.set(.065+v[3]*.68+.077*guard+.08*settle+.09*reach+breath-.13*impact+.075*brace-.22*pitch,v[2]-yaw+.24*load-reach*(.29+strike[2]*.5)-.38*follow,v[4]*.43-.11*side+.08*reach-.055*brace)
  head.rotation.set(-.08-.25*v[3]-.7*pitch,-.66*torso.rotation.y,-.4*torso.rotation.z)
  let base=0
  for(let j=0;j<2;j++){
   const s=j?1:-1,k=5+5*j,{hip,knee,foot}=hips[j],{shoulder,elbow,hand}=arms[j]
-  let flex=v[k+1],thigh=v[k]
+  let flex=v[k+1]+2*shift,thigh=v[k]-shift
   if(!air&&movement>.02){
    // Preserve bend while steering the sagittal excursion for lateral and backward travel.
    let sweep=thigh+.5*flex
    thigh=sweep*forward-.5*flex
    hip.rotation.z=s*.056+v[k+2]*.38-sweep*side*.75
-  }else hip.rotation.z=s*.082+v[k+2]*.42
+  }else hip.rotation.z=s*(.122+.075*guard)+v[k+2]*.42
   hip.rotation.x=thigh;knee.rotation.x=flex
   foot.rotation.x=-(thigh+flex)*.78
   base=Math.max(base,.425*Math.cos(thigh)+.408*Math.cos(thigh+flex))
   shoulder.rotation.z=s*(.194+.06*movement+(j?0:.255*(1-guard)))
-  shoulder.rotation.y=j?.08-.4*reach:-.05+.17*guard
+  shoulder.rotation.y=j?.08+.24*load-.46*reach-.24*follow:-.05+.17*guard-.09*brace
   if(j){
-   shoulder.rotation.x=mix(-.24+.75*v[k+3]-.46*pitch,Math.min(-.32,strike[8]-.28)-.56*pitch,reach)
-   elbow.rotation.x=-mix(.39+.63*v[k+4],.76*strike[9],reach)
+   shoulder.rotation.x=mix(-.34+.69*v[k+3]-.46*pitch+.31*load-.19*follow,Math.min(-.41,strike[8]-.21)-.56*pitch,reach)
+   elbow.rotation.x=-mix(.58+.57*v[k+4]+.36*load,.69*strike[9],reach)
   }else{
-   shoulder.rotation.x=-.19+.14*v[k+3]-.47*guard
+   shoulder.rotation.x=-.19+.14*v[k+3]-.47*guard+.17*brace+.08*load
    elbow.rotation.x=-1.04+.24*guard-.115*v[k+3]
   }
-  hand.rotation.x=j?.11*reach:.06
+  hand.rotation.x=j?.21*reach-.18*follow:.06+.06*brace
  }
- pelvis.position.y=mix(.112+base+Math.max(0,v[0])*.58,.916,air)-guard*.024
- cape.rotation.x=.19+movement*.53+.07*Math.sin(clock*3.4)
- tip.rotation.x=.14*Math.sin(clock*4.6)+.18*movement;tip.rotation.z=-.25*side+.053*Math.sin(6*clock)
- locks.rotation.x=.32*movement+v[3]*.24;locks.rotation.z=.082*Math.sin(clock*5)*movement
+ pelvis.position.y=mix(.112+base+Math.max(0,v[0])*.58,.916,air)-.014*settle
+ cape.rotation.x=.19+movement*.53+.07*Math.sin(clock*Math.PI)+.17*follow+.17*settle
+ tip.rotation.x=.14*Math.sin(clock*1.5*Math.PI)+.18*movement;tip.rotation.z=-.25*side+.053*Math.sin(2*Math.PI*clock)+.27*follow
+ locks.rotation.x=.32*movement+v[3]*.24;locks.rotation.z=.082*Math.sin(clock*1.5*Math.PI)*movement-.09*follow
 }
 
  // F04. Vael-specific surface atlas, shield profile and sun mantle.
@@ -577,18 +612,8 @@ function cloak(parent){
 function regalia(torso,hips,head,locks){
  for(let j=0;j<2;j++){
   let s=j?1:-1
-  const {knee,foot}=hips[j]
-  oval(knee,0,.018,.109,.07,.098,.044,0x16295a)
-  mesh(knee,new T.OctahedronGeometry(.042),metal,0,.018,.148).scale.set(.75,1.4,.42)
-  oval(foot,0,-.04,.155,.08,.05,.085,ivory)
-  for(let z of [.065,.117,.163])oval(foot,0,-.023,z,.081,.027,.013,metal)
   for(let i=0;i<3;i++){
-   let plate=loft(hips[j].hip,[[-.316+i*.076,.12,.136,.02],[-.235+i*.076,.113,.13,.01],[-.202+i*.076,.084,.109]],metal)
-   plate.material=material(i===2?ivory:0x263553)
-   cyl(hips[j].hip,0,-.301+i*.076,.018,.122,.125,.012,metal).scale.z=1.13
-  }
-  for(let i=0;i<5;i++){
-   plume(torso,[[.035*s,.394,.141],[.18*s,.426+i*.012,.087],[.326*s,.465+i*.009,.04],[s*(.51-.018*i),.535+i*.014,-.06]],.023,i%2?ivory:metal)
+   plume(torso,[[.035*s,.394,.141],[.18*s,.426+i*.012,.087],[.326*s,.465+i*.009,.04],[s*(.483-.021*i),.495+i*.016,-.06]],.023,i%2?ivory:metal)
   }
   for(let i=0;i<12;i+=3){
    let d=i*.008
@@ -599,6 +624,64 @@ function regalia(torso,hips,head,locks){
  oval(torso,-.149,.432,.139,.064,.064,.018,metal)
  ring(torso,-.149,.432,.158,.052,sun,.005)
  for(let i=0;i<20;i++){let a=i*pi/10;box(torso,-.149+.081*sin(a),.432+.081*cos(a),.161,.007,i%2?.038:.083,.006,metal).rotation.z=-a}
+}
+
+// Each section gives height, half width, depth, forward offset and lateral offset.
+// Shape ridges directly in the surface so each LOD retains the same silhouette.
+function forgeShape(parent,rows,color,shape,n=16){
+ const obj=loft(parent,rows,color,n),g=obj.geometry,p=g.attributes.position
+ const count=p.count/rows.length
+ for(let i=0;i<p.count;i++){
+  const a=tau*(i%count)/(count-1)
+  const [dx,dy,dz]=shape(sin(a),cos(a),Math.floor(i/count))
+  p.setXYZ(i,p.getX(i)+dx,p.getY(i)+dy,p.getZ(i)+dz)
+ }
+ g.computeVertexNormals()
+ return obj
+}
+function dawnLeg(hip,knee,foot,s){
+ // Quadriceps roll forward into the patella. Keep the inside of the thigh clear.
+ const thigh=loft(hip,[[-.45,.065,.067],[-.385,.083,.087,.008],[-.303,.099,.113,.017,s*.009],[-.21,.12,.126,.019,s*.012],[-.119,.125,.122,0,s*.008],[.032,.115,.117,-.016]],coal)
+ thigh.userData.flex={joint:knee,y:-.425}
+ const calf=loft(knee,[[-.427,.052,.057],[-.337,.059,.071,-.003],[-.214,.081,.098,-.03,s*.007],[-.135,.09,.106,-.034],[-.066,.077,.083,-.009],[.031,.071,.075]],0x142449)
+ calf.userData.flex={joint:hip,y:0}
+ const ridge=(x,z)=>[0,.028*Math.abs(x),.024*Math.max(0,z)**6]
+ forgeShape(knee,[[-.38,.064,.074],[-.302,.07,.082],[-.168,.091,.107,-.015],[-.074,.096,.103],[-.051,.073,.078]],ivory,ridge)
+ forgeShape(knee,[[-.36,.065,.076],[-.334,.069,.081]],metal,ridge)
+ const point=(x,z)=>[0,.052*Math.abs(x),.03*Math.max(0,z)**4]
+ forgeShape(knee,[[-.132,.083,.109,.007],[-.106,.105,.12,.012],[-.026,.108,.129,.014],[.017,.087,.103],[.021,.025,.03]],metal,point,12)
+ forgeShape(knee,[[-.108,.093,.116,.021],[-.041,.106,.129,.025],[.001,.08,.108,.009]],0x183367,point,12)
+ mesh(knee,new T.OctahedronGeometry(.041),sun,0,-.03,.181).scale.set(.61,1.29,.29)
+ // Broad squared toe, inset instep and separate heel and sole profiles.
+ const toe=(x,z)=>[.019*x*Math.max(0,z),0,.029*z*(1-Math.abs(z))]
+ forgeShape(foot,[[-.096,.084,.156,.064],[-.069,.095,.166,.064],[-.041,.092,.16,.064]],coal,toe)
+ forgeShape(foot,[[-.064,.098,.168,.066],[-.045,.098,.166,.066]],metal,toe)
+ forgeShape(foot,[[-.047,.094,.165,.067],[-.008,.092,.151,.06],[.019,.074,.097,.02],[.083,.068,.071],[.088,.044,.045]],ivory,toe)
+ for(let i=0;i<2;i++){
+  const trim=loft(foot,[[-.012,.093,.039,.128-i*.044],[.008,.087,.034,.128-i*.044]],i?0x233a73:metal,10)
+  trim.rotation.x=.125
+ }
+ for(let i=0;i<2;i++){
+  const y=-.274+i*.092
+  const edge=(x,z)=>[0,.038*Math.abs(x)+.035*s*x,.015*Math.max(0,z)]
+  forgeShape(hip,[[y,.136,.153,.01],[y+.085,.125,.135],[y+.118,.101,.12]],i?0x233a73:0x142554,edge)
+  forgeShape(hip,[[y-.012,.137,.155,.01],[y+.006,.139,.155,.011]],metal,edge)
+ }
+}
+function dawnArm(shoulder,elbow,s){
+ const upper=loft(shoulder,[[-.343,.058,.068],[-.273,.072,.076],[-.209,.092,.101,.019],[-.162,.102,.114,.018],[-.104,.094,.1],[-.038,.133,.13],[.034,.096,.104]],coal)
+ upper.userData.flex={joint:elbow,y:-.312}
+ const fore=loft(elbow,[[-.273,.054,.052],[-.176,.069,.084,.013],[-.079,.091,.098,.006],[.022,.067,.071]],0x13213c)
+ fore.userData.flex={joint:shoulder,y:0}
+ for(let i=0;i<2;i++){
+  const y=-.16+i*.082,r=.161+i*.018
+  const wing=(x,z,k)=>[s*.021,(.084*s*x+.027*Math.abs(x)-.028*Math.max(0,z))*(k<3?1:k===3?.34:0),0]
+  forgeShape(shoulder,[[y,r,.158],[y+.078,r*.96,.143],[y+.126,r*.65,.108],[y+.14,.045,.055],[y+.142,.002,.002]],i?ivory:0x253e78,wing)
+  forgeShape(shoulder,[[y-.015,r-.013,.144],[y-.008,r+.006,.166],[y+.013,r+.004,.165]],metal,wing)
+ }
+ const cuff=(x,z)=>[0,.042*s*x,.012*Math.max(z,0)]
+ forgeShape(elbow,[[-.247,.071,.073],[-.174,.086,.089],[-.094,.107,.11],[-.059,.106,.105]],ivory,cuff)
+ for(const [y,r] of [[-.246,.076],[-.084,.112]])forgeShape(elbow,[[y,r,r],[y+.021,r+.003,r+.003]],metal,cuff,12)
 }
 
   // Build bind-pose vertices once, then skin armor and cloth on the GPU.
@@ -620,10 +703,14 @@ function regalia(torso,hips,head,locks){
    let normalMatrix=new T.Matrix3().getNormalMatrix(matrix)
    let {position,normal,uv}=obj.geometry.attributes,v=new T.Vector3()
    for(let k=0;k<position.count;k++){
+    const flex=obj.userData.flex
+    let blend=obj.userData.cloth?Math.min(1,Math.max(0,(-position.getY(k)-.12)*1.52)):0
+    if(flex){
+     blend=.48*Math.max(0,1-Math.abs(position.getY(k)-flex.y)/.092)
+    }
     v.fromBufferAttribute(position,k).applyMatrix4(matrix)
     b.pos.push(v.x,v.y,v.z)
-    let blend=obj.userData.cloth?Math.min(1,Math.max(0,(-position.getY(k)-.12)*1.52)):0
-    b.ids.push(id,blend?bones.indexOf(obj.userData.cloth):0,0,0);b.weights.push(1-blend,blend,0,0)
+    b.ids.push(id,blend?bones.indexOf(flex?.joint??obj.userData.cloth):0,0,0);b.weights.push(1-blend,blend,0,0)
     v.fromBufferAttribute(normal,k).applyNormalMatrix(normalMatrix)
     b.normal.push(v.x,v.y,v.z);b.uv.push(uv.getX(k),uv.getY(k))
     b.colors.push(mat.color.r,mat.color.g,mat.color.b)
@@ -688,6 +775,8 @@ function regalia(torso,hips,head,locks){
   for(let s of [-1,1]){
    let hip=joint(pelvis,s*.108*wide,-.017,0),knee=joint(hip,0,-.424,0),foot=joint(knee,0,-.408,0)
    hips.push({hip,knee,foot})
+   if(!h)dawnLeg(hip,knee,foot,s)
+   else{
    loft(hip,[[-.443,.072,.068],[-.36,.077,.08],[-.21,.096,.11,.018],[-.08,.102,.118],[.032,.088,.095]],coal)
    paint(loft(knee,[[-.429,.053,.06],[-.361,.06,.069],[-.175,.077,.095,-.018],[-.09,.095,.11,-.023],[.024,.082,.078]] ,armor),h,2)
    oval(knee,0,.005,.075,.084,.094,.052,metal)
@@ -695,31 +784,41 @@ function regalia(torso,hips,head,locks){
    for(let y of [-.091,-.319])cyl(knee,0,y,0,y<-.2?.067:.093,y<-.2?.069:.095,.024,metal).scale.z=1.26
    loft(foot,[[-.09,.078,.153,.062],[-.047,.084,.16,.063],[-.011,.079,.118,.029],[.063,.056,.062]],coal)
    oval(foot,0,-.044,.163,.075,.039,.068,armor)
+   }
    let shoulder=joint(torso,.243*wide*s,.397,0),elbow=joint(shoulder,0,-.312,0),hand=joint(elbow,0,-.257,0)
    arms.push({shoulder,elbow,hand})
+   if(!h)dawnArm(shoulder,elbow,s)
+   else{
    loft(shoulder,[[-.337,.057,.063],[-.219,.071,.084],[-.13,.086,.093],[.013,.098,.105]],coal)
    oval(shoulder,0,.006,0,.114*wide,.101,.123,armor)
    for(let j=0;j<3;j++){
-    let y=.037-j*.052,b=(h?.117:.162)+j*.009
+    let y=.037-j*.052,b=.117+j*.009
     let plate=loft(shoulder,[[y-.038,b,.128],[y,b*.91,.127],[y+.051,b*.54,.099]],armor)
     plate.rotation.z=s*.25
-    if(!h){
-     plate.material=material(j===0?ivory:0x142652)
-     plate.scale.set(1.08,1.26,1.18)
-    }
-    else if(j!==1)paint(plate,h,1)
+    if(j!==1)paint(plate,h,1)
     cyl(shoulder,s*.012,y-.035,0,b,b+.004,.014,metal).rotation.z=s*.25
    }
    paint(loft(elbow,[[-.27,.052,.052],[-.198,.064,.068],[-.091,.082,.09],[-.04,.081,.085],[.019,.063,.069]],armor),h,1)
    for(let y of [-.06,-.24])cyl(elbow,0,y,0,y<-.15?.064:.089,y<-.15?.063:.09,.018,metal)
+   }
    oval(hand,0,-.046,0,.056,.072,.045,coal)
    for(let j=-1;j<3;j++)oval(hand,(j-.5)*.025,-.093,.015,.013,.046,.019,armor)
    oval(hand,-s*.042,-.048,.037,.019,.04,.021,skin)
   }
   let chest=paint(loft(torso,[[-.028,.166,.105],[.09,.148,.099],[.176,.159,.113],[.29,.207,.149,.016],[.37,.236,.146,.012],[.423,.209,.114],[.471,.084,.091]],armor,24),h,1)
   chest.scale.x=wide
-  const belt=loft(pelvis,[[-.187,.223,.156],[-.105,.21,.147],[-.032,.19,.137],[.076,.162,.114]],armor)
-  belt.scale.x=wide
+  if(!h){
+   const geo=chest.geometry,p=geo.attributes.position
+   for(let i=0;i<p.count;i++){
+    const x=Math.abs(p.getX(i)),y=p.getY(i),z=p.getZ(i)
+    const pec=Math.exp(-(((x-.106)/.084)**2+((y-.324)/.077)**2))
+    const taper=Math.exp(-(((y-.112)/.103)**2))
+    p.setXYZ(i,p.getX(i)*(1-.111*taper),y+Math.min(x,.17)*.19,z+Math.max(0,z)*.24*pec)
+   }
+   geo.computeVertexNormals()
+  }
+  const belt=loft(pelvis,[[h?-.187:-.123,.223,.156],[-.105,.21,.147],[-.032,.19,.137],[.076,.162,.114]],armor)
+  belt.scale.x=h?wide:1.14
   if(h)paint(belt,h,2);else belt.material=material(0x152447)
   cyl(pelvis,0,.051,0,.179*wide,.181*wide,.022,metal).scale.z=.69
   if(!h){
@@ -810,7 +909,7 @@ function regalia(torso,hips,head,locks){
  box(bar,0,0,0,1.1,.068,.01,coal,true)
  let life=box(bar,0,0,.012,1,.034,.012,light,true)
  life.material=life.material.clone()
- let sampleTime=0,pace=0,heading=1,lateral=0,cycle=0,velocity=0,block=0,phase=0,move=0,attack=0,oldX,oldZ,prevShot=0,prevHP=0,impact=0,fall=0,trail=[],yaw
+ let lastLift=0,landing=0,sampleTime=0,pace=0,heading=1,lateral=0,cycle=0,velocity=0,block=0,phase=0,move=0,attack=0,oldX,oldZ,prevShot=0,prevHP=0,impact=0,fall=0,trail=[],yaw
  if(h===1)for(let i=0;i<10;i++)trail.push(glow(scene,0,0,0,.7,fire))
  return (q,p,t,dt,simTime)=>{
  const hidden=q===p||q.x===undefined
@@ -845,10 +944,14 @@ function regalia(torso,hips,head,locks){
  move+=(Math.min(1,travel/(dt*3+.0001))*(1-air)-move)*alpha
  phase+=Math.min(.62,travel*4.7)
  let forward=(dx*cos(yaw)+dz*sin(yaw))/(travel+.00001),strafe=(dx*sin(yaw)-dz*cos(yaw))/(travel+.00001)
+ if(!h){
+  landing=!snap&&lastLift>0&&!q.lift?1:landing*Math.exp(-dt*14)
+  lastLift=q.lift
+ }
  if(q.shot!==prevShot&&q.flash)attack=1
  if(q.hp<prevHP)impact=1
  prevShot=q.shot;prevHP=q.hp;impact*=Math.exp(-dt*10)
- attack=Math.max(0,attack-dt*[2.12,8.3,4.8][h])
+ attack=Math.max(0,attack-dt*[1/.56,8.3,4.8][h])
  let push=sin(Math.pow(1-attack,.59)*pi)
  body.position.y=q.lift-.58*fall
  pelvis.position.y=.93+.032*move*Math.cos(phase*2)-.065*air
@@ -884,7 +987,7 @@ function regalia(torso,hips,head,locks){
   velocity+=(pace-velocity)*blend
   cycle=(cycle+dt*velocity/(1.36+.95*Math.min(1,Math.max(0,(velocity-1.2)/1.15))))%1
   block+=((q.active?1:0)-block)*blend
-  performVael({pelvis,torso,head,hips,arms,cape,tip,locks},{clock:t,phase:cycle,speed:velocity,forward:heading,side:lateral*Math.min(1,velocity),air,jump:Math.max(0,Math.min(1,(5.35-(q.vy||0))/10.7)),guard:block,swing:1-attack,pitch:q.pitch,impact,fall})
+  performVael({pelvis,torso,head,hips,arms,cape,tip,locks},{clock:t,phase:cycle,speed:velocity,forward:heading,side:lateral*Math.min(1,velocity),air,jump:Math.max(0,Math.min(1,(5.35-(q.vy||0))/10.7)),guard:block,swing:1-attack,pitch:q.pitch,impact,fall,landing})
  }
  cast.scale.setScalar(.31+push*.9);spell.scale.setScalar(.045+push*.07)
  fx.visible=q.active>0
@@ -960,7 +1063,7 @@ function regalia(torso,hips,head,locks){
  for(let i=0;i<15;i++)glow(flames,0,0,0,.042,fire)
  const lamp=new T.PointLight(sun,0,2.2,2)
  hands.add(lamp)
- let units=[],pulse=0,lastTime=0
+ let units=[],pulse=0,lastTime=0,guardEase=0
  return (w,p,a)=>{
  if(preset!==presets[quality.value])configure()
  let forge=+!!w.forge,t=performance.now()*.001,dt=Math.min(.08,t-lastTime);lastTime=t
@@ -971,6 +1074,7 @@ function regalia(torso,hips,head,locks){
  skyMat.color.setHex(forge?0xff9066:0xffffff)
  let stride=(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD)?sin(t*11):0
  shake*=Math.exp(-dt*12)
+ if(quality.value==="competitive"||quality.value==="low")shake=0
  const zoom=(p.h===1&&p.active?70:63)
  cam.fov+=(zoom-cam.fov)*(1-Math.exp(-dt*17));cam.updateProjectionMatrix()
  cam.position.set(p.x,1.42+p.lift+.016*stride,p.y)
@@ -986,18 +1090,23 @@ function regalia(torso,hips,head,locks){
  let item=units[i]??={h:q.h,update:figure(q.h)}
  item.update(q,p,t,dt,w.time)
  })
- let age=localCast?t-localCast*.001:1,cycle=Math.max(0,Math.min(1,age/[.48,.115,.227][p.h]))
- pulse=sin(Math.sqrt(cycle)*pi)
- let color=palettes[p.h],sweep=p.h===0?sin(cycle*pi)*(.46-.47*sampleTake('sweep',cycle)[8]):0,bob=.008*stride+.006*sin(t*2)
+ let age=localCast?t-localCast*.001:1,cycle=Math.max(0,Math.min(1,age/[.56,.115,.227][p.h]))
+ const {load,reach,follow}=sweepPose(cycle)
+ pulse=p.h?sin(Math.sqrt(cycle)*pi):reach
+ guardEase+=((!p.h&&p.active?1:0)-guardEase)*(1-Math.exp(-dt*20))
+ const elapsed=t*1000-(feedback.impactAt??-1000)
+ const recoil=!p.h&&elapsed>=0&&elapsed<155?Math.sin(elapsed*Math.PI/155)*(1-elapsed/155):0
+ const blockKick=!p.h&&p.active?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
+ let color=palettes[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.008*stride+.006*sin(t*2)
  guard.visible=p.h===0;rod.visible=p.h===2;flames.visible=p.h===1
- guard.position.set(p.active?-.59:-.77,-.382+bob+.071*sweep,-.793)
- guard.rotation.set(-.31,.58+.45*sweep,.11)
+ guard.position.set(-.77+.18*guardEase-.034*blockKick,-.382+bob+.044*sweep+.046*guardEase,-.793+.061*blockKick)
+ guard.rotation.set(-.31,.58+.26*sweep+.14*blockKick,.11)
  rod.position.set(-.488+.031*pulse,-.164+bob,-.665);rod.rotation.z=.17+.037*sin(t*2)
  sleeves.forEach((s,i)=>gloves[i].visible=s.visible=i===p.h)
- wrist.position.set(.351-pulse*.044-sweep*.54,-.253+bob+.096*sweep,-.486-pulse*.086)
- wrist.rotation.set(-.71-pulse*.58,.28-sweep*.85,-.48+pulse*.31)
+ wrist.position.set(.351-pulse*.044-sweep*.54,-.253+bob+.066*sweep-.047*load-.034*follow,-.486-pulse*.086+.062*recoil)
+ wrist.rotation.set(-.71-pulse*.58,.28-sweep*.85,-.48+pulse*.31+.21*follow-.19*load)
  fingers.forEach((j,i)=>j.rotation.x=-.63+pulse*.46+.07*sin(3*t+i))
- focus.position.set(.282-pulse*.055-sweep*.54,-.114+bob+.1*sweep,-.666)
+ focus.position.set(.282-pulse*.055-sweep*.54,-.114+bob+.064*sweep-.047*load-.034*follow,-.666+.062*recoil)
  lamp.color.setHex(color);lamp.position.copy(focus.position);lamp.position.z+=.08;lamp.intensity=.029+.088*pulse
  energy.material=materialForLight(color);energy.scale.setScalar(.27+pulse*.24)
  core.scale.setScalar(.019+.003*sin(5*t)+.018*pulse)
@@ -1007,16 +1116,18 @@ function regalia(torso,hips,head,locks){
   renderer.info.reset();renderer.autoClear=true;renderer.render(scene,cam);renderer.autoClear=false;renderer.clearDepth();renderer.render(hands,eye)
  Object.assign(renderStats,renderer.info.render)
  g.drawImage(renderer.domElement,0,0,1280,720)
- if(pulse||p.active)effects(p,color,t,pulse)
+ if(pulse||p.active)effects(p,color,t,pulse,cycle)
  }
  function materialForLight(color){
  if(!mats.has('glow'+color)){let light=glow(scene,0,0,0,1,color);scene.remove(light)}
  return mats.get('glow'+color)}
- function effects(p,color,t,pulse){
+ function effects(p,color,t,pulse,cycle){
  g.save();g.globalCompositeOperation='lighter';g.lineWidth=3
  g.strokeStyle=g.shadowColor='#'+color.toString(16).padStart(6,'0');g.shadowBlur=14
  if(pulse>.12){g.globalAlpha=pulse*.75;g.beginPath()
- if(!p.h){g.lineWidth=6*pulse;g.arc(640,95,284,.35,2.85)}
+ if(!p.h){g.lineWidth=2+3*pulse
+ const travel=easeWindow(cycle,.06,.47)
+ g.ellipse(640,215,358,210,-.12,.22+travel*1.45,.62+travel*2.23)}
  else {g.moveTo(905-pulse*52,466);g.quadraticCurveTo(746,360+sin(t*50)*32,640,360)}
  g.stroke()}
  if(p.active){
