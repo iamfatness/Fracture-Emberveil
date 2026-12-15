@@ -65,7 +65,7 @@ function end(){menu.hidden=false;msg.textContent=(w.win===w.players[id].team?'Vi
 let fireTap=false,jumpTap=false,abilityTap=false,view=null
 onkeydown=e=>{
  if(e.code==='KeyM'&&!e.repeat)muted=!muted
- if(menu.hidden)return
+ if(!menu.hidden)return
  if(!e.repeat){
  if(e.code==='KeyP'){showStats=!showStats;frameTimes=[];nextStats=0}
  if(e.code==='KeyF')fireTap=true
