@@ -1,11 +1,11 @@
-# Vael • Dawn Keeper | 0.05
+# Vael • Dawn Keeper | 0.07
 
-Open Emberveil-Forge.html after extracting the review ZIP. Drag around Vael, click the concept sheet to enlarge it and scrub each clip from the side. Open Vael-A.glb to compare the wider shield. Reload to restore B. Forge-Playtest.html runs offline with bots and the exported clips. Choose Tala to see Vael. Cloudflare instead layers the motion at runtime so the guard can blend into a run.
+Open Emberveil-Forge.html after extracting the review archive. Drag to rotate and scrub each of the six clips. Inspector.png shows the 0.07 model. The concept sheet remains the original painting. The standalone Emberveil-Competitive-v007.html uses the browser renderer and runs locally with bots. Choose Tala to watch Vael from the outside. Press P in a match to display frame timing.
 
-## F04 • Two local variants
-Both derive from assets/reference.jpg and the same code-built mesh. The reference shows a silver-haired elder, a sunburst clasp, a pale trailing mantle and a long pointed shield. Both keep the existing shield socket on the character's right. The brief for the AI-assisted atlas was to preserve the face and render ornate bronze-gold armor, ivory fabric and the radial shield as separate surfaces. The source tree preserves the JPEG and runtime WebP. No paid sculpt service was used. Image model revision, seed, exact generation cost and duration were not recorded.
+## F04.5 • Competitive art pass
+Vael has a stronger jaw, grouped silver locks, broader ivory shoulders and a cobalt mantle. His shield has one central sun with shorter relief. The generated texture atlas reinterprets the original reference as painted fantasy art. The mesh is code-built and uses the same skeleton as 0.06. The browser uses three distance tiers. The exported model is the near tier. This revision does not change gameplay collision, ability timing or health.
 
-A.png shows the wider shield close to the chest. It conveys mass but obscures the clasp and part of the breastplate. Inspector.png shows B with the shield at 81% width and 94% height, held farther out until guard. B is the playtest choice. Collision and skill range remain identical. Both share one topology, so an independent sculpt comparison remains open. The face relies on a texture, the boots are rounded and the layered skirt and hair need more sculpting. Materials still need separate normal and roughness maps.
+The staged Basalt 6v6 test on Competitive recorded 328 draw calls and 103,028 submitted triangles compared with 343 and 105,522 in 0.06. The model dropped from 22,006 to 20,642 triangles. Render submissions do not establish a frame rate. Check sustained frame times on target PCs and look for shield clipping, sliding feet, silhouette changes and team identification in crowded fights. The face is painted and has no expression rig.
 
 ## F05 • Motion review
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne. See READMEFIRST.txt. BVHs came from https://github.com/una-dinosauria/cmu-mocap/tree/09a07f54f3bbb58797325f009282d0b2048a2871/data in directories 002 and 111.

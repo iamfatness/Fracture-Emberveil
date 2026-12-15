@@ -5,7 +5,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':1280,'height':720});errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.route('https://**/*',lambda r:r.abort())
- p.goto(Path(__file__).resolve().parents[1].joinpath('build/Emberveil-Competitive-v006.html').resolve().as_uri())
+ p.goto(Path(__file__).resolve().parents[1].joinpath('build/Emberveil-Competitive-v007.html').resolve().as_uri())
  p.select_option('#size','6');p.select_option('#arena','forge');p.locator('.hero').nth(1).click()
  p.keyboard.press('p')
  p.keyboard.down('w');p.keyboard.press('Space');p.wait_for_function('keys.KeyW && w.players[id].lift>0');p.keyboard.up('w')

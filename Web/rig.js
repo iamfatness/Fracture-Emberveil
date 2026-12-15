@@ -79,7 +79,7 @@
  }
  function makeBody(h,root){
   const paint=(m,k,row)=>h===0?sunSurface(m,row===0?0:1):dress(m,k,row)
-  const wide=[1.34,.89,1][h],skin=[0xb57651,0xcb855e,0x75432b][h],hair=[0xd7cdb9,0x891a0c,0x4e4442][h],armor=[0xbab7b0,0x562326,0x294456][h],light=palettes[h]
+  const wide=[1.42,.89,1][h],skin=[0xd4875e,0xcb855e,0x75432b][h],hair=[0xece8fa,0x891a0c,0x4e4442][h],armor=[0xd7dcf6,0x562326,0x294456][h],light=palettes[h]
   let body=group(root),pelvis=joint(body,0,.942,0),torso=joint(pelvis,0,.075,0),hips=[],arms=[]
   let cape=joint(torso,0,.423,-.135),tip=h===0?cloak(cape):mantle(cape,h)
   for(let s of [-1,1]){
@@ -97,10 +97,13 @@
    loft(shoulder,[[-.337,.057,.063],[-.219,.071,.084],[-.13,.086,.093],[.013,.098,.105]],coal)
    oval(shoulder,0,.006,0,.114*wide,.101,.123,armor)
    for(let j=0;j<3;j++){
-    let y=.037-j*.052,b=(h?.117:.154)+j*.009
+    let y=.037-j*.052,b=(h?.117:.162)+j*.009
     let plate=loft(shoulder,[[y-.038,b,.128],[y,b*.91,.127],[y+.051,b*.54,.099]],armor)
     plate.rotation.z=s*.25
-    if(!h)plate.material=material(j===0?ivory:0x243455)
+    if(!h){
+     plate.material=material(j===0?ivory:0x142652)
+     plate.scale.set(1.08,1.26,1.18)
+    }
     else if(j!==1)paint(plate,h,1)
     cyl(shoulder,s*.012,y-.035,0,b,b+.004,.014,metal).rotation.z=s*.25
    }
@@ -112,12 +115,31 @@
   }
   let chest=paint(loft(torso,[[-.028,.166,.105],[.09,.148,.099],[.176,.159,.113],[.29,.207,.149,.016],[.37,.236,.146,.012],[.423,.209,.114],[.471,.084,.091]],armor,24),h,1)
   chest.scale.x=wide
-  paint(loft(pelvis,[[-.187,.223,.156],[-.105,.21,.147],[-.032,.19,.137],[.076,.162,.114]],armor),h,2).scale.x=wide
+  const belt=loft(pelvis,[[-.187,.223,.156],[-.105,.21,.147],[-.032,.19,.137],[.076,.162,.114]],armor)
+  belt.scale.x=wide
+  if(h)paint(belt,h,2);else belt.material=material(0x152447)
   cyl(pelvis,0,.051,0,.179*wide,.181*wide,.022,metal).scale.z=.69
+  if(!h){
+   for(let s of [-1,1]){
+    for(let n=0;n<2;n++){
+     let wing=box(pelvis,s*.124,-.028-.049*n,.128,.249,.035,.036,n?metal:ivory)
+     wing.rotation.set(0,s*.21,s*.22)
+    }
+   }
+   mesh(pelvis,new T.OctahedronGeometry(.074),metal,0,-.064,.165).scale.set(1,1.3,.42)
+   mesh(pelvis,new T.OctahedronGeometry(.046),0x2456ba,0,-.064,.187).scale.set(.92,1.29,.42)
+  }
   oval(torso,0,.307,.166,.025,.035,.016,light,true)
   cyl(torso,0,.476,0,.072,.079,.153,skin)
   let head=joint(torso,0,.602,.017)
   let face=loft(head,[[-.125,.034,.05,.038],[-.107,.065,.076,.024],[-.062,.087,.094,.009],[-.015,.103,.105],[.037,.106,.107],[.091,.094,.1],[.126,.062,.073],[.14,.014,.018]],skin,32)
+  if(!h){
+   // A stronger jaw and swept crown keep the face readable under the halo.
+   head.scale.set(1.19,1.13,1.13)
+   head.position.y=.617
+   const p=face.geometry.attributes.position
+   for(let k=0;k<p.count;k++)if(p.getY(k)<-.05)p.setX(k,p.getX(k)*1.12)
+  }
   paint(face,h,0)
   oval(head,0,.034,-.034,.113,.127,.112,hair)
   for(let s of [-1,1])oval(head,s*.097,-.008,0,.019,.034,.016,skin)
@@ -127,16 +149,20 @@
     let a=i*2.4,b=.24+1.4*i/35
     oval(locks,.094*cos(a)*sin(b),-.062+.082*cos(b),.095*sin(a)*sin(b),.034,.035,.032,i%3?0x635754:0x958a81)
    }
-  }else for(let i=-10;i<=10;i+=(h===0?2:1)){
+  }else if(h===1)for(let i=-10;i<=10;i++){
    let s=Math.sign(i)||1,u=i/10,k=Math.abs(u),z=h===1?-.59:-.18
    plume(locks,[[u*.037,.016,.041],[s*(.052+.052*k),.004-.034*k,.045-.094*k],[s*(.107+.029*k),-.098+.065*k,-.075],[u*.136,-.214+.102*k,z*.51],[u*.208,-.431+.231*k,z-.077*sin(i)]],.026+.013*k,h===1?(i%3?hair:0xd53e0c):(i%3?hair:0xffedcc))
   }
   if(!h){
-   ring(torso,0,.64,-.185,.259,sun,.006)
+   for(let i=-3;i<=3;i++){
+    const u=i/3,v=Math.abs(u)
+    plume(locks,[[u*.076,-.018-.041*v,.087],[u*.089+.014,.049-.054*v,.061],[u*.118+.041,.078-.052*v,-.008],[u*.128+.027,.042-.14*v,-.102],[u*.124+.031,-.16,-.19]],.044,i%2?hair:0xfff3d7)
+   }
+   ring(torso,0,.64,-.185,.259,sun,.009)
    ring(torso,0,.64,-.187,.239,metal,.004)
    for(let j=0;j<20;j++){let a=j*pi/10;cyl(torso,.29*cos(a),.64+.29*sin(a),-.185,.0007,.014,j%5?.083:.183,sun,5,true).rotation.z=a-pi/2}
    let shield=joint(arms[0].hand,-.075,-.188,-.048);shield.rotation.x=1.46
-   crest(shield).scale.set(.81,.94,1)
+   crest(shield).scale.set(.86,.94,1)
    cyl(shield,.075,.045,-.123,.016,.016,.205,coal,10)
    for(let y of [-.047,.137])cyl(shield,.075,y,-.063,.018,.018,.134,metal,10).rotation.x=pi/2
    regalia(torso,hips,head,locks)

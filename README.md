@@ -1,5 +1,5 @@
 # Emberveil • Fracture
-Friends playtest 0.05. The browser experiment is playable. Unreal is a separate early source project.
+Friends playtest 0.07. The browser experiment is playable. Unreal is a separate early source project.
 
 ## Browser
 Open Web/Basalt-Court.html directly on desktop for offline bots. For hosted sessions use the private HTTPS invite. Choose team size and copy the room link BEFORE selecting a role. Anyone with the link can play and create rooms. Keep the link private and rotate INVITE to revoke. Slots alternate by hero, not by party. A full role requires choosing another hero. Reload to leave. All players should leave before a fresh rematch. Rooms are ephemeral. The server closes rounds after 12 minutes. WebSocket snapshots run at 20Hz with three simulation steps each. Expect latency, prototype visuals, no persistence and no competitive security guarantees.
@@ -36,3 +36,6 @@ Open Forge/PLAN.md for the product strategy, milestones and technical specificat
 
 ## Browser playtest 0.05
 Vael uses the reference-driven mesh and sampled motion described in Forge/VAEL.md. The Windows build is unchanged.
+
+## Competitive 0.07
+Use the private Cloudflare room or run Forge/build/Emberveil-Competitive-v007.html offline after building Forge. Choose Competitive and press P during play to display frame timing. See Forge/VAEL.md for the current art direction and measured draw counts. Run CHROMIUM=/path/to/chromium python Forge/tests/competitive.py to exercise the keyboard controls and offline match. Native Windows is unchanged.
