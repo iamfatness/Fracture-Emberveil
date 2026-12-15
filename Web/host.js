@@ -26,13 +26,23 @@ export class Court {
  s.addEventListener('message',e=>{
  let now=Date.now();if(now-last<20||typeof e.data!=='string'||e.data.length>200)return
  last=now
- try{let {a,f,r,fire,skill}=JSON.parse(e.data)
- if([a,f,r].every(Number.isFinite)&&Math.abs(f)<=1&&Math.abs(r)<=1){this.inputs[id]={a,f,r,fire:!!fire,skill:!!skill};seen=now}
+ try{let {a,f,r,fire,skill,pitch=0,jump}=JSON.parse(e.data)
+ if([a,f,r,pitch].every(Number.isFinite)&&Math.abs(pitch)<=1.21&&Math.abs(f)<=1&&Math.abs(r)<=1){let prev=this.inputs[id]
+ this.inputs[id]={a,f,r,pitch,jump:!!jump||!!prev?.tapJump,fire:!!fire||!!prev?.tapFire,skill:!!skill||!!prev?.tapSkill,
+ tapJump:!!jump||!!prev?.tapJump,tapFire:!!fire||!!prev?.tapFire,tapSkill:!!skill||!!prev?.tapSkill,
+ held:[!!jump,!!fire,!!skill],seenAt:now};seen=now}
  }catch{}
  })
  s.stale=()=>Date.now()-seen>20000
  if(!this.timer)this.timer=setInterval(()=>{
+ for(const m of Object.values(this.inputs))if(Date.now()-m.seenAt>450){
+  m.f=m.r=0;m.fire=m.jump=m.skill=false;m.held=[false,false,false]
+ }
  for(let j=0;j<3;j++)step(this.w,this.inputs,1/60)
+ for(const m of Object.values(this.inputs)){
+  ;[m.jump,m.fire,m.skill]=m.held
+  m.tapFire=m.tapSkill=m.tapJump=false
+ }
  const state=JSON.stringify(this.w,(k,v)=>typeof v==='number'?Math.round(v*1000)/1000:v)
  for(let [peer,i] of this.peers){
  try{peer.send('{"id":'+i+',"w":'+state+'}')

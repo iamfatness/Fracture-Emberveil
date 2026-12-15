@@ -23,3 +23,10 @@ Run go test -v there. ROOM can contain a private test URL for the optional two-c
 The browser uses the original mural for selection, a new eclipse panorama and a three-column texture atlas on articulated mesh characters. See Web/scene.js for the renderer and Web/world.js for simulation. Build with python Web/build.py. Run node Tests/game.cjs from the project root. Three.js 0.171.0 loads from jsDelivr. A WebGL failure or ?classic falls back to the 2D renderer. Use hardware acceleration on desktop.
 
 Basalt Court remains compatible with the Windows 0.02 client. Choose Foundry Steps before copying a room to use the separate browser-only Dominion layout. The Windows client ignores map parameters, so only share Foundry links with browser players. Both layouts use horizontal aiming and the same server ability rules. Floor height, stairs, gear, embers and skyline are decorative. Do not distribute the invite secret in source archives.
+
+## Cloudflare browser playtest 0.04
+Primary desktop controls are mouse look including vertical aim, WASD, left click or F to cast, Space to jump, E for the hero skill and M to mute. Escape releases the cursor. Reload to return to hero selection. Use a fresh invite to start a new room. The old Windows client can still send horizontal-only input. Its offline game and renderer do not include the new mechanics.
+
+Web/rig.js assembles the weighted character meshes and skeletons used by Web/scene.js. Web/feedback.js synthesizes audio, shows server contact events and handles immediate casting feedback. The match host accepts optional pitch and jump fields, holds short presses through the next tick, and expires stale input. Playback uses local casting animation and smoothing between WebSocket snapshots. Health, positions and contacts still come from the server in online matches. Arena collision uses the two-dimensional wall footprints, so jumping cannot vault cover.
+
+For the simulation tests run node Tests/game.cjs and node Tests/combat.cjs from this directory. Rebuild the HTML and deployable module with python Web/build.py after any JS edit. The existing Cloudflare INVITE secret must remain private.
