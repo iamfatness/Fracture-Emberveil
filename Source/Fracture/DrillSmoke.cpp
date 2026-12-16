@@ -214,7 +214,7 @@ void ACourtState::SampleDrill()
                     F.Id,F.Seconds,F.Location.X,F.Location.Y,F.Mesh.X,F.Mesh.Y,F.Velocity.X,F.Velocity.Y);
             FFileHelper::SaveStringToFile(Rows,*(SmokePath+TEXT(".visual")),
                 FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
-            if (FParse::Param(FCommandLine::Get(),TEXT("CourtContinuity")))
+            if (UCourtMovement::UsesContinuity())
             {
                 Rows.Reset();
                 for (const FProxyFrame& F : ProxyFrames)

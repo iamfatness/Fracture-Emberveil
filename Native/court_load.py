@@ -447,7 +447,11 @@ def sweep_alignment(server, logs, sides, expected=38):
             counts["poseFlips"] += sum(b[3]!=b[4] and b[0] and b[1] and alive=="1" for b in samples.values())
     if not counts["hits"]:
         raise ValueError("No actual sweep contacts")
-    return dict(**counts,paths=paths,medianInputMs=median(delays),maxInputMs=max(delays))
+    delays.sort()
+    return dict(**counts,paths=paths,medianInputMs=median(delays),maxInputMs=delays[-1],
+                p95InputMs=delays[math.ceil(.95*len(delays))-1],
+                p99InputMs=delays[math.ceil(.99*len(delays))-1],
+                over100Ms=sum(d>100 for d in delays),over200Ms=sum(d>200 for d in delays))
 
 
 def finish_events(log, owner=None):
@@ -853,7 +857,7 @@ def report_court(session):
         views = stats["streams"] = streams(evidence(name,"updates"),sides,own,frames,movement_traces)
         visuals = group(evidence(name,"visual"))
         stats["continuity"] = session.uses_continuity(name)
-        if ("Court proxy window 0.042" in log)!=bool(session.split_continuity and stats["continuity"]):
+        if ("Court proxy window 0.042" in log)!=bool(not session.legacy_window and stats["continuity"]):
             raise ValueError(f"Unexpected smoothing window for {name}")
         if ("Court proxy continuity active" in log)!=stats["continuity"]:
             raise ValueError(f"Unexpected continuity state for {name}")
@@ -1154,7 +1158,8 @@ if __name__ == "__main__":
     filters = parser.add_mutually_exclusive_group()
     filters.add_argument("--split-continuity",choices=("first","second"),
                          help="Compare 42 ms plus bounded smoothing against the default 60 ms")
-    filters.add_argument("--continuity",action="store_true",help="Compare bounded remote pose correction to the same frames before adjustment")
+    filters.add_argument("--baseline",action="store_true",help="Use the previous 60 ms engine-only window")
+    filters.add_argument("--continuity",action="store_true",help="Legacy 60 ms plus bounded visual correction")
     filters.add_argument("--remainder",action="store_true",help="Bound extra mesh displacement to 0.5 cm on build 49+")
     filters.add_argument("--split-remainder",choices=("first","second"),
                          help="Apply the bounded visual correction to four balanced observers")
@@ -1225,7 +1230,10 @@ if __name__ == "__main__":
     session.pairs = session.report["pairs"] = args.pairs
     session.taps = session.report["taps"] = args.taps
     session.split_continuity = session.report["splitContinuity"] = args.split_continuity
-    session.continuity = session.report["continuity"] = args.continuity
+    session.legacy_window = session.report["legacyWindow"] = args.continuity
+    session.continuity = session.report["continuity"] = not any((
+        args.baseline,args.split_continuity,args.spring,args.remainder,args.split_remainder,
+        args.catchup,args.split_catchup))
     session.remainder = session.report["remainder"] = args.remainder
     session.split_remainder = session.report["splitRemainder"] = args.split_remainder
     session.split_catchup = session.report["splitCatchup"] = args.split_catchup

@@ -7,16 +7,30 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
-void UCourtMovement::SmoothClientPosition(float DeltaSeconds)
+bool UCourtMovement::UsesContinuity()
 {
 #if !UE_BUILD_SHIPPING
-    // In the paired trial, reserve part of the normal 60 ms smoothing
-    // window for the final mesh adjustment. Keep owner prediction untouched.
-    static const bool ShortWindow=FParse::Param(FCommandLine::Get(),TEXT("CourtShortWindow")) &&
-        FParse::Param(FCommandLine::Get(),TEXT("CourtContinuity")) &&
+    static const bool Baseline=FParse::Param(FCommandLine::Get(),TEXT("CourtBaseline")) &&
         FParse::Param(FCommandLine::Get(),TEXT("FullCourt")) &&
         FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
         FParse::Param(FCommandLine::Get(),TEXT("unattended"));
+    return !Baseline;
+#else
+    return true;
+#endif
+}
+
+void UCourtMovement::SmoothClientPosition(float DeltaSeconds)
+{
+    // Reserve part of the 60 ms window for the final visual adjustment.
+    // Only remote proxies use this window. Leave owner replay untouched.
+#if !UE_BUILD_SHIPPING
+    static const bool ShortWindow=UsesContinuity() &&
+        (!FParse::Param(FCommandLine::Get(),TEXT("CourtContinuity")) ||
+         FParse::Param(FCommandLine::Get(),TEXT("CourtShortWindow")));
+#else
+    constexpr bool ShortWindow=true;
+#endif
     if (ShortWindow && HasValidData() && GetNetMode()==NM_Client &&
         CharacterOwner->GetLocalRole()==ROLE_SimulatedProxy &&
         NetworkSmoothingMode==ENetworkSmoothingMode::Exponential)
@@ -24,14 +38,17 @@ void UCourtMovement::SmoothClientPosition(float DeltaSeconds)
         auto* Data=GetPredictionData_Client_Character();
         TGuardValue<float> Window(Data->SmoothNetUpdateTime,.042f);
         Super::SmoothClientPosition(DeltaSeconds);
+#if !UE_BUILD_SHIPPING
         static bool Logged=false;
         if (!Logged)
         {
             UE_LOG(LogTemp,Display,TEXT("Court proxy window %.3f"),Data->SmoothNetUpdateTime);
             Logged=true;
         }
+#endif
         return;
     }
+#if !UE_BUILD_SHIPPING
     static const bool TestSpring = FParse::Param(FCommandLine::Get(),TEXT("CourtSpring"));
     static const bool TestCatchup = FParse::Param(FCommandLine::Get(),TEXT("CourtCatchup"));
     static const bool TestRemainder = FParse::Param(FCommandLine::Get(),TEXT("CourtRemainder"));
@@ -185,12 +202,7 @@ void UCourtMovement::TickComponent(float DeltaTime, ELevelTick TickType, FActorC
     Super::TickComponent(DeltaTime,TickType,TickFunction);
     AVaelPawn* Pawn = Cast<AVaelPawn>(CharacterOwner);
     if (!Pawn || !Pawn->Eye) return;
-#if !UE_BUILD_SHIPPING
-    static const bool TrialContinuity = FParse::Param(FCommandLine::Get(),TEXT("CourtContinuity")) &&
-        FParse::Param(FCommandLine::Get(),TEXT("FullCourt")) &&
-        FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
-        FParse::Param(FCommandLine::Get(),TEXT("unattended"));
-    if (TrialContinuity && HasValidData() && GetNetMode()==NM_Client &&
+    if (UsesContinuity() && HasValidData() && GetNetMode()==NM_Client &&
         Pawn->GetLocalRole()==ROLE_SimulatedProxy && NetworkSmoothingMode==ENetworkSmoothingMode::Exponential)
     {
         auto* Data=GetPredictionData_Client_Character();
@@ -207,14 +219,16 @@ void UCourtMovement::TickComponent(float DeltaTime, ELevelTick TickType, FActorC
             SmoothClientPosition_UpdateVisuals();
             Data->MeshTranslationOffset=EngineOffset;
         }
+#if !UE_BUILD_SHIPPING
         static bool Reported=false;
         if (!Reported && (Continuity.DX || Continuity.DY))
         {
             UE_LOG(LogTemp,Display,TEXT("Court proxy continuity active"));
             Reported=true;
         }
-    }
 #endif
+    }
+    else Continuity={};
     if (Pawn->GetLocalRole()!=ROLE_AutonomousProxy || !Pawn->IsLocallyControlled() || Pawn->HP<=0)
     {
         if (Offset.X || Offset.Y || Offset.Z) Pawn->Eye->SetRelativeLocation(FVector(0,0,46));

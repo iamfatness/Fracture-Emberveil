@@ -430,7 +430,11 @@ Only the offscreen null-RHI listen host receives -CourtBurst. The first arrival 
 
 The server timestamp probe samples in GameMode before some movement component ticks. Use the receiving stream rates for delivery and separate them from how often the timestamp changed at this probe. Neither indicates how closely the displayed character matches the server during a hit. No change to normal movement is enabled.
 
-### Remote model continuity trial
+### Remote model motion from build 84
+
+On a native client, other players use a 42 ms exponential correction window followed by a horizontal adjustment bounded to 1.5 cm. The adjustment leaves the owner's view and movement and the server's simulation alone. This setting does not increase the update rate. The default packaged court test verifies both the window and the correction. It passes no smoothing switch to the game. Use `--baseline` for the previous 60 ms engine-only behavior or `--continuity` for the earlier 60 ms trial with the same final adjustment. These two diagnostic switches are mutually exclusive. When testing earlier packages choose the corresponding mode explicitly.
+
+### Earlier 60 ms remote model continuity trial
 
 Run a packaged Development build (72 or later) with the following command. Repeat without the last two options for fixed delay.
 

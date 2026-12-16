@@ -346,6 +346,14 @@ Build 43 sets that limit to twelve in Config/DefaultGame.ini, keeping the existi
 
 ## First-person sweep response
 
-The remote owner can begin drawing the wrist back and closing the fingers on a fresh Enhanced Input press while alive and outside the last known swing cooldown. The existing reliable input and release path still drives the server ability. No new packet or replicated state is required. Holding attack leaves subsequent swings on the replicated timeline. The listen host takes the existing local authority path.
+The remote owner can begin drawing the wrist back and closing the fingers on a fresh Enhanced Input press while alive and approaching the end of recovery. From build 82 a recent confirmed press can also use locally elapsed time to begin preparation within the final 80 ms, with at most 160 ms allowance for the age of the replicated swing. The existing reliable input and release path still drives the server ability. No new packet or replicated state is required. Holding attack leaves subsequent swings on the replicated timeline. The listen host takes the existing local authority path.
 
 The local load reaches 65 percent after 47 ms. Without a newer swing it fades from 160 to 300 ms. A newer LastSwing releases that load at a fixed rate while the larger of the two wrist and grip weights wins. Only the server timeline can extend the hand across the screen, trigger the arc, or register contact. A late update can still skip part of the authored strike. Local preparation cannot correct remote motion gaps. Reproduce the two timing measurements with --require-windup in Native/README.md.
+
+The native server can remember one new press during the last 80 ms before the next sweep becomes legal. Releasing the button ends continuous fire while preserving that single press. Activation still goes through the ability with current aim and visibility. A defeat, round reset, bot handoff or delay more than 50 ms past readiness clears the request. The browser prototype uses its own input handling.
+
+## Remote movement in build 84
+
+For simulated pawns on native clients, exponential smoothing uses a 42 ms location time during the smoothing call. The final horizontal mesh adjustment follows the previous visible position at the current velocity, with a 16 ms decay constant and at most 1.5 cm of extra displacement. A turn or stop releases the adjustment. A gap of 60 ms or more or a large discontinuity resets it. The engine's original offsets are restored after updating the visible mesh. Authority, locally controlled pawns, collision and input replay keep their existing paths.
+
+The 42 ms value is a smoothing parameter. It is independent of the server tick rate and the arrival interval between movement updates. Compare the default with the engine-only 60 ms baseline via the paired observer protocol in Native/README.md. Track visual step changes, position relative to local collision, distance to the latest sampled authoritative position and raw delivery separately. The last measure continues to fail under variable delay and loss.

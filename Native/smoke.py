@@ -270,10 +270,20 @@ class Session:
     split_remainder = None
     remainder = False
     centered = False
-    continuity = False
+    continuity = True
+    legacy_window = False
     split_continuity = None
     taps = False
     pairs = False
+
+    def smoothing_args(self, name):
+        if name=="server":
+            return []
+        if not self.uses_continuity(name):
+            return ["-CourtBaseline"]
+        if self.split_continuity:
+            return ["-CourtContinuity","-CourtShortWindow"]
+        return ["-CourtContinuity"] if self.legacy_window else []
 
     def uses_continuity(self, name):
         if self.split_continuity:
@@ -380,10 +390,7 @@ class Session:
                 index = command.index(f"-ExecCmds=t.MaxFPS {self.fps_for(name)}")
                 if not self.film:
                     command[index] += ",p.NetShowCorrections 1"
-                if self.uses_continuity(name):
-                    command.append("-CourtContinuity")
-                    if self.split_continuity:
-                        command.append("-CourtShortWindow")
+                command.extend(self.smoothing_args(name))
                 if self.spring:
                     command.append("-CourtSpring")
                 if self.uses_remainder(name):

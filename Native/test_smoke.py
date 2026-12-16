@@ -38,6 +38,19 @@ class SmokeJudge(unittest.TestCase):
             with self.assertRaises(ValueError):
                 footwork(bad,60)
 
+    def test_smoothing_switches(self):
+        session = Court.__new__(Court)
+        self.assertTrue(session.uses_continuity("seat9"))
+        self.assertEqual(session.smoothing_args("seat9"),[])
+        session.legacy_window = True
+        self.assertEqual(session.smoothing_args("seat1"),["-CourtContinuity"])
+        session.legacy_window = session.continuity = False
+        self.assertEqual(session.smoothing_args("seat1"),["-CourtBaseline"])
+        session.split_continuity = "first"
+        self.assertEqual(session.smoothing_args("seat1"),["-CourtContinuity","-CourtShortWindow"])
+        self.assertEqual(session.smoothing_args("seat2"),["-CourtBaseline"])
+        self.assertEqual(session.smoothing_args("server"),[])
+
     def test_pose_alignment(self):
         ticks = [1.,1.015,1.030,1.130]
         host = pose_alignment.samples(ticks,["0,0,0,3,4,340","1,0,0,0,0,340","2,0,0,5,5,340"])
@@ -69,6 +82,10 @@ class SmokeJudge(unittest.TestCase):
         self.assertEqual(r["paths"]["reference"]["matches"],1)
         self.assertEqual((r["poseFlips"],r["down"],r["aliveDisagreement"]),(2,1,1))
         self.assertAlmostEqual(r["medianInputMs"],50)
+        late = compare(host.replace("10.05","10.32"),log)
+        self.assertAlmostEqual(late["p99InputMs"],320)
+        self.assertAlmostEqual(late["p95InputMs"],320)
+        self.assertEqual((late["over100Ms"],late["over200Ms"]),(1,1))
         for bad in (host*2,host.replace("1 2\n","2 2\n"),host.replace("10.05","9.9"),
                     host.replace("1 2\n","1 1\n"),host+"Court repeated tap",host.splitlines()[0]):
             with self.assertRaises(ValueError):
