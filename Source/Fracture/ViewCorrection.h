@@ -3,6 +3,32 @@
 
 namespace CourtView
 {
+    // Carry a small part of the engine's horizontal correction into the
+    // next visual frame. Do not feed it back into the network prediction data.
+    struct VisualRemainder
+    {
+        double X = 0, Y = 0;
+
+        void Advance(double Dt, double DX, double DY, double Distance)
+        {
+            if (!(Dt>0 && Dt<.060 && Distance>=0 && Distance<20.))
+            {
+                X = Y = 0;
+                return;
+            }
+            const double Memory = std::exp(-Dt/.012);
+            X = (X+DX)*Memory;
+            Y = (Y+DY)*Memory;
+            const double Limit = Distance>19.5 ? 20.-Distance : .5;
+            const double Length = std::sqrt(X*X+Y*Y);
+            if (Length>Limit)
+            {
+                X *= Limit/Length;
+                Y *= Limit/Length;
+            }
+        }
+    };
+
     // Suppress frame-to-frame variation in horizontal correction speed.
     // As separation grows, discard velocity history and return to the capsule faster.
     struct ProxyCatchup

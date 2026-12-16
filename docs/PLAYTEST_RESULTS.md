@@ -239,3 +239,26 @@ The next three runs used two clients per cap at 60, 120, 144 and 240 FPS plus a 
 | 96 variable | 95.99 / 11.05 | 143.98 / 7.54 | 0/72 | 53.27 / 45.00 | 66.68 | 20735 |
 
 The original checks use raw callbacks. Host-origin streams passed 9/9, 1/9 and 9/9 respectively. The faster trial saw 1205 remote gaps above 50 ms compared with 1901 at 64 Hz under variation. Median reported inbound traffic rose 32% for about 6% higher fresh cadence. Retain 64 Hz and standard scheduling. A game-thread frame without a new callback can still display interpolated motion. Internet routes, display timing and perceived responsiveness remain unverified.
+
+### Build 49 bounded visual corrections
+
+Windows Development archive Fracture-Win64-Basalt-014-49.zip, 315750375 bytes. SHA-256 6c370e11796391bc0f859da34f6e1c68731e735468ccc6bb8f25663ae56c8741. The verified extraction contained 44 staged files.
+
+Two local 5v5 runs used 40 ms requested lag per direction, +/-12 ms variation and 1% loss. Mixed observer caps were 60, 120, 144 and 240 FPS. Each row below combines four observers and 32 remote streams. Distances are medians of stream P99 values on steady motion segments. Large steps count deviations above 5 cm from velocity-based displacement.
+
+| Split / filter | Frames | Mesh cm | Step change cm | Offset cm | Large steps |
+|---|---|---|---|---|---|
+| First / standard | 96254 | 1.455 | 1.539 | 8.048 | 26 |
+| First / bounded | 95201 | 1.257 | 0.907 | 8.553 | 16 |
+| Second / standard | 90660 | 1.355 | 1.468 | 7.983 | 22 |
+| Second / bounded | 91204 | 1.208 | 0.968 | 8.564 | 17 |
+
+Pairing the seven common movers seen by each same-cap pair gave 56 comparisons across both runs. The filtered observer had lower P99 step change in 56, lower P99 mesh error in 46 and lower P99 offset in 13. Independent packet draws and frame timing can make differences between clients exceed the filter's 0.5 cm cap on its own local contribution. Both trials held 63.98 Hz authority. Median fresh delivery from other clients was 42.81 and 42.89 Hz. Raw movement checks failed for 80/81 and 81/81 streams. These results do not establish hit registration or perceived visual quality.
+
+At fixed 40 ms each way with the filter on all nine clients, all 81 raw delivery checks passed. Authority 64.00 Hz, P99 16.34 ms. Rendered client 143.99 FPS, game-thread P99 7.56 ms. Remote median P99 step change 0.593 cm and offset 4.757 cm. The separate build 48 standard run measured 0.845 cm and 4.420 cm respectively. Retain the filter as an experiment pending player review.
+
+### Build 50 rendered full-court capture
+
+Fracture-Win64-Basalt-014-50.zip, 315752380 bytes, SHA-256 0bb22272324427dffa91c905942c186a4f05d02ef26d6290aa96ca16519173f9, 44 files verified. Build 49's initial PNG capture averaged just 9.54 FPS by file timestamps, with visible debug lines and severe stalls. Build 50 uses a separate local raw-frame recording mode. The first run reached 59.95 Hz. Its debug overlay and unnecessary repeated frames prompted changes to the Python recorder.
+
+The second capture used ten scripted players, mixed caps, the bounded correction filter and requested 40 ms delay, +/-12 ms variation and 1% loss each way. The 720p offscreen Moon client recorded 731 frames in 12.210 seconds at 59.79 Hz. The longest interval was 33.64 ms. The silent MP4 contains 734 frames at 60 FPS, including ten repeats and seven skipped source frames. Its duration is 12.233 seconds. This run is excluded from performance judgments. Twelve sampled images show the approach and close engagement. In both runs nearby teammates could occlude the reticle and obscure opponents. Group movement and ally visibility require further work. No player acceptance was collected.

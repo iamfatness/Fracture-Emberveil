@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import Court, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import Court, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 from online_round import check_results
@@ -289,12 +289,61 @@ class SmokeJudge(unittest.TestCase):
         self.assertIn("-CourtCatchup",launch.call_args.args[0])
         self.assertNotIn("-CourtSpring",launch.call_args.args[0])
 
+        session.catchup = False
+        session.remainder = True
+        session.film = True
+        session.rendered_peer = "seat8"
+        session.start("seat8")
+        args = launch.call_args.args[0]
+        for flag in ("-CourtFilm","-RenderOffScreen","-unattended","-ResX=1280","-ResY=720"):
+            self.assertIn(flag,args)
+        self.assertNotIn("-nullrhi",args)
+        self.assertFalse(any("p.NetShowCorrections" in flag for flag in args))
+        self.assertIn("-CourtRemainder",launch.call_args.args[0])
+        self.assertNotIn("-CourtCatchup",launch.call_args.args[0])
+
+    def test_mixed_observers(self):
+        session = Court.__new__(Court)
+        session.last_seat = "seat9"
+        session.mixed_fps = True
+        for phase, ids in (("first",[1,4,5,8]),("second",[2,3,6,7])):
+            session.split_remainder = phase
+            self.assertFalse(session.uses_remainder("server"))
+            seats = [i for i in range(10) if session.uses_remainder(f"seat{i}")]
+            self.assertEqual(seats,ids)
+            self.assertEqual(sum(i%2 for i in seats),2)
+            self.assertEqual([session.fps_for(f"seat{i}") for i in seats],[60,120,144,240])
+
     def test_balanced_observers(self):
         session = Session.__new__(Session)
         for phase, ids in (("first",[1,2,5,6]),("second",[3,4,7,8])):
             session.split_catchup = phase
             self.assertFalse(session.uses_catchup("server"))
             self.assertEqual([i for i in range(10) if session.uses_catchup(f"seat{i}")],ids)
+
+    def test_film_clock(self):
+        self.assertEqual(film_counts([1,1.01,1.012,1.049,11]),[1,0,2,597,1])
+        self.assertEqual(film_counts([5+i/60 for i in range(601)]),[1]*601)
+        self.assertEqual(film_counts([5+i/60+(i%2)*.01 for i in range(601)]),[1]*601)
+        with self.assertRaises(ValueError):
+            film_counts([1,1,11])
+        with self.assertRaises(ValueError):
+            film_counts([1,1.02,3])
+
+    def test_shared_movers(self):
+        clients = {}
+        for i in range(1,10):
+            value = dict(p99Cm=1 if i%2 else 2)
+            samples = dict(steady=dict(mesh=value,stepChange=value,offset=value))
+            clients[f"seat{i}"] = dict(id=i,fpsCap=60,remainder=bool(i%2),
+                                      streams={j:samples for j in range(10) if j!=i})
+        result = paired_motion(clients)
+        self.assertEqual(result["pair1"]["origins"],list(range(3,10)))
+        self.assertEqual(result["pair7"]["mesh"]["lower"],7)
+        self.assertEqual(result["pair3"]["offset"]["medianChangeCm"],-1)
+        clients["seat2"]["fpsCap"] = 120
+        with self.assertRaises(ValueError):
+            paired_motion(clients)
 
     def test_origin(self):
         good = dict(meanHz=55,p99Ms=35,maxMs=40,above50Ms=0,movingSeconds=5)

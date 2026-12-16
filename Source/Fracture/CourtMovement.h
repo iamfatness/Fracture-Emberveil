@@ -22,4 +22,5 @@ private:
     CourtView::Correction Offset;
     CourtView::ProxySpring Spring;
     CourtView::ProxyCatchup Catchup;
+    CourtView::VisualRemainder Remainder;
 };

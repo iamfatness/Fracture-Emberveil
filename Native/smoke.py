@@ -255,6 +255,7 @@ class Session:
     full_court = False
     team_size = 5
     rendered_peer = None
+    film = False
     uncombined = False
     spring = False
     catchup = False
@@ -264,6 +265,16 @@ class Session:
     variation = 'both'
 
     split_catchup = None
+    split_remainder = None
+    remainder = False
+
+    def uses_remainder(self, name):
+        if self.split_remainder:
+            # One seat at each frame cap and two on each team.
+            group = ("seat1","seat4","seat5","seat8") if self.split_remainder=="first" else (
+                "seat2","seat3","seat6","seat7")
+            return name in group
+        return self.remainder and name!="server"
 
     def uses_catchup(self, name):
         if name=="server":
@@ -332,14 +343,21 @@ class Session:
                 command.append("-CourtTwelve")
         if name == self.rendered_peer:
             command.remove("-nullrhi")
-            command.extend(["-CourtRenderTest","-d3d11","-ResX=1920","-ResY=1080","-CourtStats"])
+            command.extend(["-CourtRenderTest","-d3d11","-CourtStats"])
+            if self.film:
+                command.extend(["-CourtFilm","-ResX=1280","-ResY=720"])
+            else:
+                command.extend(["-ResX=1920","-ResY=1080"])
         if self.motion:
             command.append("-FractureMotion")
             if name != "server":
                 index = command.index(f"-ExecCmds=t.MaxFPS {self.fps_for(name)}")
-                command[index] += ",p.NetShowCorrections 1"
+                if not self.film:
+                    command[index] += ",p.NetShowCorrections 1"
                 if self.spring:
                     command.append("-CourtSpring")
+                if self.uses_remainder(name):
+                    command.append("-CourtRemainder")
                 if self.uses_catchup(name):
                     command.append("-CourtCatchup")
                 if self.uncombined:

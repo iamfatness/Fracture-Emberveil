@@ -7,6 +7,7 @@ import math
 from statistics import median
 from pathlib import Path
 import re
+import shutil
 import time
 import subprocess
 
@@ -44,6 +45,19 @@ def seated(rows, sides, listen, size=5):
         if max(abs(r.sun_score-host.sun_score), abs(r.moon_score-host.moon_score)) > 3:
             return False
     return ("server" in sides) == listen
+
+
+def film_counts(stamps):
+    # Place frames at their nearest video timestamp. Hold during pauses.
+    if tick_report(stamps,10)["seconds"]>20:
+        raise ValueError("Unexpected film duration")
+    # Choose the common clock phase that keeps every source frame when
+    # sub-frame jitter alone would create duplicate/drop pairs.
+    errors = [(t-stamps[0])*60-i for i,t in enumerate(stamps)]
+    if max(errors)-min(errors)<1:
+        return [1]*len(stamps)
+    indices = [round((t-stamps[0])*60) for t in stamps]
+    return [b-a for a,b in zip(indices,indices[1:])]+[1]
 
 
 def slowest_window(stamps, rate):
@@ -458,6 +472,31 @@ def summarize_delivery(groups):
     return summary
 
 
+def paired_motion(clients):
+    # Compare the same seven remote origins at the same observer cap.
+    # Exclude host and the two observers' own movement from each pair.
+    origins = {c["id"] for c in clients.values()}
+    result = {}
+    for seat in (1,3,5,7):
+        a,b = (clients[f"seat{i}"] for i in (seat,seat+1))
+        if a["remainder"]:
+            a,b = b,a
+        if a["remainder"] or not b["remainder"] or a["fpsCap"]!=b["fpsCap"]:
+            raise ValueError("Unmatched visual observers")
+        shared = origins-{a["id"],b["id"]}
+        if len(shared)!=7:
+            raise ValueError("Expected seven shared remote origins")
+        row = result[f"pair{seat}"] = dict(fps=a["fpsCap"],origins=sorted(shared))
+        for metric in ("mesh","stepChange","offset"):
+            pairs = [(a["streams"][i]["steady"][metric]["p99Cm"],
+                      b["streams"][i]["steady"][metric]["p99Cm"]) for i in shared]
+            row[metric] = dict(engineCm=median(x for x,y in pairs),
+                               remainderCm=median(y for x,y in pairs),
+                               medianChangeCm=median(y-x for x,y in pairs),
+                               lower=sum(y<x for x,y in pairs))
+    return result
+
+
 def model_motion(clients, observers=None):
     # Compare only remote-origin streams with the same upstream leg.
     ids = {str(c["id"]) for c in clients.values()}
@@ -534,6 +573,9 @@ def report_court(session):
         for key, value in expected.items():
             if f']{key} = "{value}"' not in log:
                 raise ValueError(f"Missing console setting for {name} {key}")
+        stats["remainder"] = session.uses_remainder(name)
+        if ("Court proxy remainder active" in log)!=stats["remainder"]:
+            raise ValueError(f"Unexpected remainder state for {name}")
         stats["catchup"] = session.uses_catchup(name)
         if ("Court proxy catchup active" in log)!=stats["catchup"]:
             raise ValueError(f"Unexpected catchup state for {name}")
@@ -587,16 +629,21 @@ def report_court(session):
         raise ValueError("Missing listen host")
     report["modelMotion"] = model_motion(clients)
     print("Remote model motion", report["modelMotion"],flush=True)
-    if session.split_catchup:
+    if session.split_catchup or session.split_remainder:
+        method = "remainder" if session.split_remainder else "catchup"
         # Balance both teams, hold out the rendered observer, retain all remote origins.
         groups = report["observerGroups"] = {}
         for enabled in (False,True):
-            observers = sorted(k for k,v in clients.items() if k!="seat9" and v["catchup"]==enabled)
+            observers = sorted(k for k,v in clients.items() if k!="seat9" and v[method]==enabled)
             if len(observers)!=4 or sum(session.full[k] for k in observers)!=2:
                 raise ValueError("Invalid observer assignment")
-            key = "catchup" if enabled else "engine"
+            if session.mixed_fps and sorted(clients[k]["fpsCap"] for k in observers)!=[60,120,144,240]:
+                raise ValueError("Unequal observer frame caps")
+            key = method if enabled else "engine"
             groups[key] = dict(observers=observers, **model_motion(clients, observers))
             print(key,groups[key],flush=True)
+    if session.split_remainder:
+        report["pairedMotion"] = paired_motion(clients)
     report["delivery"] = delivery_by_origin(clients)
     report["deliveryByFps"] = delivery_by_fps(clients)
     print("Movement by origin",report["delivery"],flush=True)
@@ -679,6 +726,32 @@ class Court(Session):
                 return rows
         raise TimeoutError(f"{label} failed {rows}")
 
+    def encode(self):
+        stem = self.directory/str(self.report[self.rendered_peer])
+        stamps = list(map(float,stem.with_suffix(".film").read_text().splitlines()))
+        counts = film_counts(stamps)
+        raw = stem.with_suffix(".bgra")
+        size = 1280*720*4
+        if not 120<=len(stamps)<=900 or raw.stat().st_size!=size*len(stamps):
+            raise ValueError("Invalid frame capture")
+        log = (self.directory/f"{self.rendered_peer}.log").read_text(encoding="utf8", errors="replace")
+        if self.uses_remainder(self.rendered_peer)!=("Court proxy remainder active" in log):
+            raise ValueError("Unexpected visual filter in capture")
+        self.report["film"] = dict(source=tick_report(stamps,10),frames=sum(counts),
+                                   repeated=sum(max(0,c-1) for c in counts),skipped=counts.count(0))
+        command = ["ffmpeg","-loglevel","error","-n","-f","rawvideo","-pixel_format","bgra",
+                   "-video_size","1280x720","-framerate","60","-i","pipe:0",
+                   "-c:v","libx264","-crf","17","-pix_fmt","yuv420p","-movflags","+faststart",self.film]
+        with raw.open("rb") as source, subprocess.Popen(command,stdin=subprocess.PIPE) as encoder:
+            for count in counts:
+                frame = source.read(size)
+                for _ in range(count):
+                    encoder.stdin.write(frame)
+            encoder.stdin.close()
+            if encoder.wait()!=0:
+                raise RuntimeError("Court video encoding failed")
+        print("Visual capture only",self.film,self.report["film"],flush=True)
+
     def run(self):
         try:
             if self.listen:
@@ -698,7 +771,7 @@ class Court(Session):
             self.full = dict(self.sides)
             for peer in self.peers.values():
                 self.path(peer,"drive").touch()
-            deadline = time.monotonic()+(48 if self.extended else 31)
+            deadline = time.monotonic()+(12 if self.film else 48 if self.extended else 31)
             scores = []
             while time.monotonic()<deadline:
                 time.sleep(.25)
@@ -726,6 +799,10 @@ class Court(Session):
                     del self.peers[name], self.sides[name]
             self.await_seats("one host" if self.listen else "empty court")
             self.stop("server")
+            if self.film:
+                self.encode()
+                self.report["result"] = "visual capture only"
+                return
             report_court(self)
             self.report["result"] = "passed"
         except BaseException as error:
@@ -752,10 +829,14 @@ if __name__ == "__main__":
     parser.add_argument("--dawn",action="store_true",help="Drive for 48 seconds and use naturally charged ultimates")
     parser.add_argument("--require-hud",action="store_true",help="Require Dominion and damage indicator samples")
     parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
+    parser.add_argument("--film",type=Path,help="Separate 720p visual run only, no timing verdict")
     parser.add_argument("--render",action="store_true",help="Render the last client offscreen at 1080p D3D11")
     parser.add_argument("--mixed-fps",action="store_true",help="5v5 listen test with paired 60/120/144/240 FPS clients and last seat at --client-fps")
     parser.add_argument("--client-fps",type=int,choices=(60,120,144,240),default=144)
     filters = parser.add_mutually_exclusive_group()
+    filters.add_argument("--remainder",action="store_true",help="Bound extra mesh displacement to 0.5 cm on build 49+")
+    filters.add_argument("--split-remainder",choices=("first","second"),
+                         help="Apply the bounded visual correction to four balanced observers")
     filters.add_argument("--spring",action="store_true",help="Use experimental remote mesh spring on build 34+")
     filters.add_argument("--catchup",action="store_true",help="Filter small remote mesh corrections on build 41+")
     filters.add_argument("--split-catchup",choices=("first","second"),
@@ -769,8 +850,23 @@ if __name__ == "__main__":
     parser.add_argument("--loss",type=int,default=0,help="Requested packet loss percent per direction")
     parser.add_argument("--uncombined",action="store_true",help="Measure the cost of sending each move separately")
     args = parser.parse_args()
+    if args.film:
+        if args.film.exists() or args.film.suffix.lower()!=".mp4" or not args.film.parent.is_dir():
+            parser.error("Choose an unused .mp4 in an existing folder")
+        if args.require_hud or args.require_eye:
+            parser.error("Use a separate performance run for HUD and camera checks")
+        if args.dawn or args.editor or args.twelve or args.split_catchup or args.split_remainder:
+            parser.error("Film requires a short 5v5 listen run without split filters")
+        if not shutil.which("ffmpeg") or shutil.disk_usage(args.game.resolve().parent).free<4_000_000_000:
+            parser.error("Court footage requires ffmpeg and 4 GB of space on the game drive")
+        args.client_fps = 60
+        args.render = True
     if args.mixed_fps and (args.twelve or args.editor or args.dawn):
         parser.error("Mixed FPS requires a 31 second 5v5 listen test")
+    if args.split_remainder and (args.twelve or args.editor):
+        parser.error("Balanced remainder groups require a 5v5 listen host")
+    if args.split_catchup and args.mixed_fps:
+        parser.error("Catchup groups require uniform observer frame caps")
     if args.split_catchup and args.twelve:
         parser.error("Balanced catchup groups require 5v5")
     if args.editor and (args.split_catchup or args.fast_replication or args.host_hz!=64):
@@ -784,10 +880,14 @@ if __name__ == "__main__":
     if not args.game.is_file() or (args.editor and not args.editor.is_file()) or not 0<=args.lag<=100:
         parser.error("Check executable paths and one-way delay (0-100 ms)")
     session = Court(args.game.resolve(),args.editor.resolve() if args.editor else None,args.lag,args.client_fps)
+    if args.film:
+        session.film = args.film.resolve()
     session.team_size = session.report["teamSize"] = 6 if args.twelve else 5
     session.mixed_fps = session.report["mixedFps"] = args.mixed_fps
     session.last_seat = f"seat{2*session.team_size-1}"
     session.jitter, session.loss = args.jitter, args.loss
+    session.remainder = session.report["remainder"] = args.remainder
+    session.split_remainder = session.report["splitRemainder"] = args.split_remainder
     session.split_catchup = session.report["splitCatchup"] = args.split_catchup
     session.catchup = session.report["catchup"] = args.catchup
     session.spring = session.report["spring"] = args.spring

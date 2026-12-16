@@ -300,3 +300,24 @@ python -B Native/court_load.py $game --render --require-eye --require-hud --mixe
 Seats 1-8 form Sun/Moon pairs at 60, 120, 144 and 240 FPS respectively. Seat 9 uses --client-fps (144 by default) and renders offscreen with --render. This mode covers the short 5v5 run because the high frame rates can overflow the longer capture. Compare each client's fpsCap with gameLoopHz in court.json.
 
 deliveryByFps groups streams by source cap then observer cap. Host movement skips the upload path. medianHz counts every movement callback. medianFreshHz counts intervals between distinct game-thread probes that received movement during a continuous moving run. Additional callbacks between the same two probes count toward batched. worstFreshP99Ms is the largest stream P99 between these occupied probes. These diagnostics retain the existing delivery thresholds. A frame can still show predicted movement without receiving a new sample. The probe does not measure monitor presentation.
+
+### Paired visual correction trial (build 49)
+
+```powershell
+python -B Native/court_load.py $game --render --require-eye --require-hud --mixed-fps --jitter 12 --loss 1 --split-remainder first
+python -B Native/court_load.py $game --render --require-eye --require-hud --mixed-fps --jitter 12 --loss 1 --split-remainder second
+```
+
+The first run applies the visual filter on seats 1, 4, 5 and 8. The second run swaps in seats 2, 3, 6 and 7. Seat 9 runs standard smoothing and renders offscreen. Use --remainder without a split to include every remote observer. The visual flags are mutually exclusive. This experiment is limited to non-shipping FullCourt offscreen clients.
+
+Read pairedMotion in court.json for seven common remote players per pair. Each medianChangeCm is the median of per-player differences in P99 displacement, filtered minus standard. The lower count gives the number with a smaller filtered P99. Separate network draws and observer frame timing still vary between paired observers. Delivery and pacing failures continue to return a failing exit code.
+
+### Full court film (build 50)
+
+```powershell
+python -B Native/court_load.py $game --mixed-fps --jitter 12 --loss 1 --remainder --film output/network.mp4
+```
+
+Use an unused output filename and a drive with at least 4 GB free. This runs ten local scripted players with a 60 FPS cap on the recording client. Without --mixed-fps the other clients also use 60 FPS. The offscreen 1280x720 client records about 12 seconds after all ten players join. The Unreal screenshot delegate writes raw BGRA and a monotonic time trace into the isolated smoke directory. Up to 900 raw frames occupy 3.32 GB. After the match ffmpeg maps the frames to the nearest 60 Hz video timestamp. The report lists skipped and repeated frames. Raw data remains available in the run directory.
+
+Capture includes game UI and excludes audio. Frame readback and file output affect the game loop. This mode has no performance verdict. Use a separate run without --film to assess timing, input and camera behavior.

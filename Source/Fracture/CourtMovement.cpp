@@ -11,7 +11,8 @@ void UCourtMovement::SmoothClientPosition(float DeltaSeconds)
 #if !UE_BUILD_SHIPPING
     static const bool TestSpring = FParse::Param(FCommandLine::Get(),TEXT("CourtSpring"));
     static const bool TestCatchup = FParse::Param(FCommandLine::Get(),TEXT("CourtCatchup"));
-    static const bool TestFilter = (TestCatchup != TestSpring) &&
+    static const bool TestRemainder = FParse::Param(FCommandLine::Get(),TEXT("CourtRemainder"));
+    static const bool TestFilter = (int(TestCatchup)+int(TestSpring)+int(TestRemainder)==1) &&
         FParse::Param(FCommandLine::Get(),TEXT("FullCourt")) &&
         FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen"));
     if (TestFilter && HasValidData() && GetNetMode()==NM_Client &&
@@ -21,6 +22,24 @@ void UCourtMovement::SmoothClientPosition(float DeltaSeconds)
     {
         auto* Data = GetPredictionData_Client_Character();
         FVector Next = Data->MeshTranslationOffset;
+        if (TestRemainder)
+        {
+            SmoothClientPosition_Interpolate(DeltaSeconds);
+            const FVector EngineOffset = Data->MeshTranslationOffset;
+            if (bNetworkSmoothingComplete || Next.SizeSquared2D()>1600.) Remainder = {};
+            else Remainder.Advance(DeltaSeconds,Next.X-EngineOffset.X,Next.Y-EngineOffset.Y,
+                                   EngineOffset.Size2D());
+            Data->MeshTranslationOffset += FVector(Remainder.X,Remainder.Y,0.);
+            SmoothClientPosition_UpdateVisuals();
+            Data->MeshTranslationOffset = EngineOffset;
+            static bool Logged = false;
+            if (!Logged)
+            {
+                UE_LOG(LogTemp,Display,TEXT("Court proxy remainder active"));
+                Logged = true;
+            }
+            return;
+        }
         if (TestCatchup) Catchup.Advance(DeltaSeconds,Next.X,Next.Y);
         else Spring.Advance(DeltaSeconds,Next.X,Next.Y);
         // Keep engine rotation, vertical displacement and completion handling.
@@ -37,6 +56,7 @@ void UCourtMovement::SmoothClientPosition(float DeltaSeconds)
         }
         return;
     }
+    Remainder = {};
     Spring = {};
     Catchup = {};
 #endif

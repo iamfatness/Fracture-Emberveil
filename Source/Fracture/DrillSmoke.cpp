@@ -4,6 +4,8 @@
 #include "CourtMode.h"
 #include "VaelRules.h"
 #include "EngineUtils.h"
+#include "Engine/GameViewportClient.h"
+#include "UnrealClient.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/NetDriver.h"
 #include "Engine/NetConnection.h"
@@ -97,6 +99,20 @@ void ACourtState::RecordRemoteMove(bool bMoving,int32 PlayerId)
     }
 }
 
+// Keep PNG compression off the game thread during dedicated visual runs.
+void ACourtState::SaveFilmFrame(int32 Width, int32 Height, const TArray<FColor>& Pixels)
+{
+    if (!Film || bSamplingEnded || FilmTimes.Num()>=900) return;
+    if (Width!=1280 || Height!=720 || Pixels.Num()!=Width*Height || Film->IsError())
+    {
+        UE_LOG(LogTemp,Error,TEXT("Court film size or write failure"));
+        Film.Reset();
+        return;
+    }
+    FilmTimes.Add(FPlatformTime::Seconds());
+    Film->Serialize(const_cast<FColor*>(Pixels.GetData()),Pixels.Num()*sizeof(FColor));
+}
+
 // Compare the proxy capsule to the smoothed model at the same point in every pawn tick.
 void ACourtState::RecordProxyFrame(const AVaelPawn& Pawn)
 {
@@ -106,6 +122,7 @@ void ACourtState::RecordProxyFrame(const AVaelPawn& Pawn)
     if (LastProbeFrame != GFrameCounter && ClientFrames.Num()<16384)
     {
         ClientFrames.Add(FPlatformTime::Seconds());
+        if (Film && FilmTimes.Num()<900) FScreenshotRequest::RequestScreenshot(false);
         LastProbeFrame = GFrameCounter;
     }
     if (const APlayerState* PS = Pawn.GetPlayerState())
@@ -127,6 +144,18 @@ void ACourtState::SampleDrill()
     if (IFileManager::Get().FileExists(*(SmokePath+TEXT(".quit"))))
     {
         GetWorldTimerManager().ClearTimer(SmokeTimer);
+        if (Film)
+        {
+            UGameViewportClient::OnScreenshotCaptured().RemoveAll(this);
+            if (Film->Close())
+            {
+                FString Times;
+                for (double T : FilmTimes) Times.Appendf(TEXT("%.9f\n"),T);
+                FFileHelper::SaveStringToFile(Times,*(SmokePath+TEXT(".film")),
+                    FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+            }
+            Film.Reset();
+        }
         const TArray<double>& Stamps = HasAuthority() ? DuelTimes : RemoteMoveTimes;
         if (!Stamps.IsEmpty())
         {
@@ -187,6 +216,13 @@ void ACourtState::SampleDrill()
         {
             for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
                 if (It->IsPlayerControlled()) It->SetNetUpdateFrequency(160.f);
+        }
+        if (bFullCourt && GetNetMode()==NM_Client &&
+            FParse::Param(FCommandLine::Get(),TEXT("CourtRenderTest")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("CourtFilm")))
+        {
+            Film.Reset(IFileManager::Get().CreateFileWriter(*(SmokePath+TEXT(".bgra")),FILEWRITE_NoReplaceExisting));
+            if (Film) UGameViewportClient::OnScreenshotCaptured().AddUObject(this,&ACourtState::SaveFilmFrame);
         }
         DriveStart = FPlatformTime::Seconds();
     }

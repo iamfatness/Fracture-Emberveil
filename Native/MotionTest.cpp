@@ -64,6 +64,19 @@ int main()
         assert(Face(0,.25f,1,.20f,false).Tension==1);
         VaelHand::Motion Hand;
         const float Dt = 1.f/Hz;
+        CourtView::VisualRemainder Visual;
+        Visual.Advance(Dt,3,-4,8);
+        assert(std::hypot(Visual.X,Visual.Y)<=.500001);
+        assert(std::abs(4.*Visual.X+3.*Visual.Y)<1e-6);
+        const double Prev = Visual.X;
+        Visual.Advance(Dt,0,0,8);
+        assert(Prev>0 && std::abs(Visual.X-Prev*std::exp(-Dt/.012))<1e-6);
+        Visual.Advance(Dt,10,12,19.9);
+        assert(std::abs(std::hypot(Visual.X,Visual.Y)-.1)<1e-6);
+        Visual.Advance(Dt,1,1,20);
+        assert(Visual.X==0 && Visual.Y==0);
+        Visual.Advance(.061,1,1,0);
+        assert(Visual.X==0 && Visual.Y==0);
         CourtView::ProxySpring Spring;
         double X = 6., Y = -8.;
         for (int I=0; I<Hz; ++I)
