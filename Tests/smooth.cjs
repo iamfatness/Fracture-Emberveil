@@ -57,3 +57,35 @@ assert.equal(stats.deliveryStats(3010),'SIM 60.0 Hz  NET 30.0 Hz  P95 34 ms')
 assert.equal(stats.deliveryStats(3250),'Waiting for server')
 stats.resetPrediction()
 assert.match(stats.deliveryStats(3260),/Measuring/)
+// A suspended transport can release more packets than the history holds in
+// one render frame. Never run a negative interpolation fraction or stay behind.
+resetPrediction()
+acceptRemote(frame(0),0)
+for(let i=2;i<=32;i+=2)acceptRemote(frame(i),550+i*.01)
+const burst=remotePair(551)
+assert.ok(burst&&burst.t>=0&&burst.t<=1,'backlog outside interpolation interval')
+const actor={...frame(32).players[0]}
+sampleRemote(actor,0,burst)
+assert.ok(actor.x>=frame(28).players[0].x&&actor.x<=frame(32).players[0].x)
+for(const hz of [60,144,240]){
+ resetPrediction()
+ let packet=0,last=0,latest
+ for(let i=0;i<hz*5;i++){
+  const now=i*1000/hz
+  if(now<1500||now>=1941){
+   while(packet*1000/60<=now){
+    latest=frame(packet)
+    acceptRemote(latest,now)
+    packet+=2
+   }
+  }
+  const pair=remotePair(now)
+  const player={...latest.players[0]}
+  if(pair)assert.ok(pair.t>=0&&pair.t<=1)
+  sampleRemote(player,0,pair)
+  assert.ok(player.x>=last-1e-8)
+  if(now>2000)assert.ok(now-player.x*1000/3<90,'stale backlog persisted')
+  last=player.x
+ }
+}
+console.log('PASS recovered from a 441 ms delivery gap at 60, 144 and 240 Hz')

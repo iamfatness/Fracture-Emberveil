@@ -1256,7 +1256,10 @@ function acceptRemote(world,received){
   remoteFrames.length=0;remoteEpoch=epoch;remoteCursor=tick;remoteAt=received
  }else{
   // A single late message must not change the direction or speed of every hero.
-  remoteEpoch+=Math.max(-1,Math.min(1,(epoch-remoteEpoch)*.08))
+  // Queued messages can arrive almost together after a stall. If the old
+  // timeline trails by over two extra snapshots, rebase on fresh evidence.
+  if(epoch<remoteEpoch-70)remoteEpoch=epoch
+  else remoteEpoch+=Math.max(-1,Math.min(1,(epoch-remoteEpoch)*.08))
  }
  remoteFrames.push({tick,received,players:world.players})
  if(remoteFrames.length>8)remoteFrames.shift()
@@ -1266,6 +1269,11 @@ function remotePair(now){
  if(!latest||now-latest.received>150)return null
  // Spread phase correction across frames so a 1 ms packet adjustment
  // cannot add 24% to the apparent speed on a 240 Hz display.
+ if(remoteCursor<remoteFrames[0].tick||latest.tick-remoteCursor>7){
+  remoteCursor=Math.min(latest.tick,Math.max(remoteFrames[0].tick,latest.tick-3))
+  remoteAt=now
+  remoteEpoch=latest.received-latest.tick*1000/60
+ }
  const target=(now-remoteEpoch)*.06-3
  const elapsed=Math.max(0,now-remoteAt)*.06
  remoteAt=Math.max(remoteAt,now)
