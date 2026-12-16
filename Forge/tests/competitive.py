@@ -5,7 +5,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':1280,'height':720});errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.route('https://**/*',lambda r:r.abort())
- p.goto(Path(__file__).resolve().parents[1].joinpath('build/Emberveil-Competitive-v013.html').resolve().as_uri())
+ p.goto(Path(__file__).resolve().parents[1].joinpath('build/Emberveil-Competitive-v014.html').resolve().as_uri())
  p.locator('#inspect').click()
  p.locator('#freeze').click()
  for name in ['Guard','Impact','Sweep','Run','Idle']:

@@ -3,7 +3,7 @@ export default {async fetch(req,env){
  if(q.get('key')!==env.INVITE||!env.INVITE)return new Response('Private Emberveil playtest. Use your invite link.',{status:403})
  if(url.pathname==='/')return new Response(page,{headers:{'Content-Type':'text/html;charset=utf-8','Referrer-Policy':'no-referrer','Cache-Control':'no-store'}})
  if(url.pathname!='/play'||req.headers.get('Upgrade')!=='websocket'||req.headers.get('Origin')!==url.origin||!/^[-a-f0-9]{36}$/.test(q.get('room'))||!/^([356])$/.test(q.get('n'))||!/^([0-8])$/.test(q.get('hero'))||!['west','east','team'].every(k=>q.get(k)===null||(k==='team'?/^[01]$/:/^[012]$/).test(q.get(k))))return new Response('Invalid room',{status:400})
- return env.COURT.get(env.COURT.idFromName('v13-'+q.get('room')+q.get('n')+'-'+(q.get('west')||0)+(q.get('east')||2)+(q.get('map')==='forge'?'-forge':''))).fetch(req)
+ return env.COURT.get(env.COURT.idFromName('v14-'+q.get('room')+q.get('n')+'-'+(q.get('west')||0)+(q.get('east')||2)+(q.get('map')==='forge'?'-forge':''))).fetch(req)
 }}
 export class Court {
  constructor(){this.peers=new Map();this.inputs={}}

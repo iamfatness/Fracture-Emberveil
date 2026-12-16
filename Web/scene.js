@@ -228,7 +228,7 @@ function buildCourt(T){
  let bar=group(root,0,2.23,0)
  const pip=mesh(bar,new T.OctahedronGeometry(.064),sun,0,.12,0,true)
  box(bar,0,0,0,1.1,.068,.01,coal,true)
- let life=box(bar,0,0,.012,1,.034,.012,light,true)
+ let life=box(bar,0,0,.012,1,.05,.012,light,true)
  life.material=life.material.clone()
  let lastLift=0,landing=0,sampleTime=0,pace=0,heading=1,lateral=0,cycle=0,velocity=0,block=0,phase=0,move=0,attack=0,oldX,oldZ,prevShot=0,prevHP=0,impact=0,fall=0,trail=[],yaw
  if(h===1)for(let i=0;i<10;i++)trail.push(glow(scene,0,0,0,.7,fire))
@@ -263,7 +263,10 @@ function buildCourt(T){
  root.position.set(q.x,0,q.y);root.rotation.y=pi/2-yaw
  bar.visible=!q.dead;bar.position.y=2.18+q.lift
  bar.scale.setScalar(Math.min(1.5,Math.max(.52,distance*.131)))
- pip.material=material(q.team===p.team?0x50e9ff:0xff5449,true)
+ const friend=q.team===p.team,urgent=friend&&role(p.h)===2&&q.hp<heroes[code][4]*.5
+ pip.material=material(q.wind?0xffce48:urgent?0x5affb2:friend?0x50e9ff:0xff5449,true)
+ pip.scale.set(friend?1.8:1,q.wind?2+sin(t*28):friend?.68:1.55,1)
+ pip.position.y=q.wind?.23:.16
  bar.quaternion.copy(root.quaternion).invert().multiply(cam.quaternion)
  life.material.color.setHex(q.team===p.team?0x50e9ff:0xff5449);life.scale.x=Math.max(.01,q.hp/heroes[code][4]);life.position.x=(life.scale.x-1)/2
  let air=Math.min(1,Math.abs(q.vy)*.32)
@@ -487,7 +490,7 @@ function fieldsView(w,p,t){
  let stride=(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD)?sin(t*11):0
  shake*=Math.exp(-dt*12)
  if(quality.value==="competitive"||quality.value==="low")shake=0
- const zoom=73
+ const zoom=verticalFov
  cam.fov+=(zoom-cam.fov)*(1-Math.exp(-dt*17));cam.updateProjectionMatrix()
  cam.position.set(p.x,1.42+p.lift+.008*stride,p.y)
  cam.lookAt(p.x+cos(a),cam.position.y+Math.tan(pitch+shake*sin(73*t)),p.y+sin(a));cam.rotateZ(shake*cos(67*t));cam.updateMatrixWorld()
@@ -526,7 +529,7 @@ function fieldsView(w,p,t){
  const blockKick=!p.h&&p.active?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
  let color=tones[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.008*stride+.006*sin(t*2)
  guard.visible=p.h===0;rod.visible=role(p.h)===2;flames.visible=role(p.h)===1
- guard.position.set(-.77+.18*guardEase-.034*blockKick,-.51+bob+.044*sweep+.046*guardEase,-.793+.061*blockKick)
+ guard.position.set(-.83+.16*guardEase-.034*blockKick,-.56+bob+.044*sweep+.046*guardEase,-.793+.061*blockKick)
  guard.rotation.set(-.31,.58+.26*sweep+.14*blockKick,.11)
  rod.position.set(-.488+.031*pulse,-.275+bob,-.665);rod.rotation.z=.17+.037*sin(t*2)
  sleeves.forEach((s,i)=>gloves[i].visible=s.visible=i===role(p.h))

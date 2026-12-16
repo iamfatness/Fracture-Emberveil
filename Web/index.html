@@ -38,9 +38,14 @@ main select:disabled{opacity:.75}
 #analysis{width:min(920px,96vw);border:1px solid #cdae76;background:#101e31;color:#ffdc98}
 #analysis::backdrop{background:#050911ee}#analysis canvas{width:100%;height:auto;max-height:60vh;object-fit:contain}
 #analysis input{width:96%;accent-color:#f4cb81}#analysis header{display:flex;align-items:center;justify-content:space-between}#analysis button,#review{padding:7px 10px;font-size:13px}
+#aim{display:flex;align-items:center;gap:9px;font-size:12px;color:#d0dcee;margin-top:12px}
+#aim input{min-width:0;flex:1;width:60px;accent-color:#fad18b}
+.hero.fit em:before{content:'✓  '}
+#choices .hero:is(:hover,:focus-visible){outline-color:#ffdf9c;box-shadow:0 0 18px #ffbd5538}
+#choices .hero:is(:hover,:focus-visible) img{object-position:50% 38%}
 </style><canvas width="1280" height="720"></canvas><main>
 <section id=setup>
-<small>EMBERVEIL &nbsp; / &nbsp; 0.13</small>
+<small>EMBERVEIL &nbsp; / &nbsp; 0.14-dev</small>
 <h1>FRACTURE</h1>
 <p class=lead>Dominion · Outnumber rivals on the ring to score</p>
 <div class=pair>
@@ -50,6 +55,8 @@ main select:disabled{opacity:.75}
 <label>Join team<select id=team><option value=0>West</option><option value=1>East</option></select></label>
 <label>Graphics<select id=quality aria-label="Graphics preset"><option value="competitive">Competitive</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="epic">Epic</option></select></label>
 </div>
+<div id=aim><label for=sense>Aim <output id=mult></output></label><input id=sense type=range min=25 max=200 step=5 value=100>
+<label for=fov>FOV <output id=degrees></output></label><input id=fov type=range min=60 max=90 value=73></div>
 <div id=mode></div>
 <div id=lineup></div>
 <button hidden id=review>Review round</button> <button id=practice hidden>Solo practice</button> <button id=invite hidden>Copy room link</button> <button id=inspect hidden>Inspect Vael</button>
@@ -61,7 +68,7 @@ main select:disabled{opacity:.75}
 <div id=hint></div>
 <div class=help>WASD move · Mouse aim · [ ] sensitivity · Click or F cast · Space jump · E skill · R secondary · X ultimate · Tab kit · P performance · M mute · Esc cursor · Q leave</div>
 </section>
-<footer>PRIVATE PLAYTEST &nbsp; / &nbsp; 0.13   /   Motion from CMU Graphics Lab, NSF EIA-0196217 · BVH conversion by Bruce Hahne</footer>
+<footer>PRIVATE PLAYTEST &nbsp; / &nbsp; 0.14-dev   /   Motion from CMU Graphics Lab, NSF EIA-0196217 · BVH conversion by Bruce Hahne</footer>
 </main>
 <dialog id=analysis><header><b id=clock></b><button onclick="this.closest('dialog').close()">Back to lobby</button></header>
 <canvas id=mapView width=900 height=460></canvas><input id=seek type=range min=0 value=0 aria-label="Replay time">
@@ -103,9 +110,9 @@ for(const [k,select] of [west,east].entries()){
 }
 const plans=()=>[+west.value,+east.value]
 function setup(){
- blocks=arena.value==='forge'?foundry:basalt
+ blocks=courtBlocks(arena.value==='forge',+size.value)
  for(const control of [arena,size,west,east])url.searchParams.set(control.id==='arena'?'map':control.id==='size'?'n':control.id,control.value)
- $('#mode').textContent=(pointRadius(+size.value)*2).toFixed(1)+' m RING   /   '+({3:'1 TANK · 1 DPS · 1 HEALER',5:'1 TANK · 2 DPS · 2 HEALERS',6:'2 TANK · 2 DPS · 2 HEALERS'})[size.value]
+ $('#mode').textContent=(pointRadius(+size.value,arena.value==='forge')*2).toFixed(1)+' m RING   /   '+({3:'1 TANK · 1 DPS · 1 HEALER',5:'1 TANK · 2 DPS · 2 HEALERS',6:'2 TANK · 2 DPS · 2 HEALERS'})[size.value]
  $('#lineup').innerHTML=plans().map((k,i)=>'<span class="'+(i?'east':'west')+'">'+(i?'East':'West')+'</span> &nbsp;'+lineups[k].slice(0,+size.value).map(h=>heroes[h][0]).join(' · ')).join('<br>')
  document.querySelectorAll('.hero').forEach((button,i)=>button.classList.toggle('fit',lineups[plans()[+team.value]].slice(0,+size.value).includes(i)))
  $('#hint').textContent='Pick a highlighted hero to keep the lineup, or replace a bot of the same role. One of each hero per team.'
@@ -134,7 +141,11 @@ for(let [i,h] of heroes.entries()){
  let btn=document.createElement('button');btn.className='hero'
  btn.style.order=role(i)*3+[1,0,2][Math.floor(i/3)]
  btn.innerHTML='<img alt="" src="'+h[0].toLowerCase()+'.webp"><em>'+h[1]+'</em><div><b>'+h[0]+'</b>'+h[3]+'</div>'
- const explain=()=>$('#hint').textContent=h[0]+'  /  '+h[4]+' HP  ·  '+h[2] +'  ·  R '+kits[i][0]+'  ·  X '+kits[i][3]+'  ·  Hold Tab for kit'+(i===8?' +50% heals when no other healer is within 7m.':role(i)===1?' Hits reduce healing by 30% for 1.25s.':'')
+ const explain=()=>{
+ const side=lineups[plans()[+team.value]].slice(0,+size.value)
+ const slot=side.includes(i)?'On plan':'Swap for '+heroes[side.find(j=>role(j)===role(i))][0]
+ $('#hint').textContent=slot+'  ·  '+h[0]+'  /  '+h[4]+' HP  ·  '+h[2] +'  ·  R '+kits[i][0]+'  ·  X '+kits[i][3]+'  ·  Hold Tab for kit'+(i===8?' +50% heals when no other healer is within 7m.':role(i)===1?' Hits reduce healing by 30% for 1.25s.':'')
+ }
  btn.onfocus=btn.onmouseenter=explain;btn.onclick=()=>start(i);$('#choices').append(btn)
 }
 setup()
@@ -166,7 +177,20 @@ function start(i){
  c.requestPointerLock()?.catch(()=>{})
 }
 function end(){menu.hidden=false;msg.textContent=(w.win===w.players[id].team?'Victory':'Defeat')+'  ·  '+Math.floor(w.score[w.players[id].team])+'–'+Math.floor(w.score[1-w.players[id].team])+'  ·  '+Math.round(w.time)+'s  ·  '+w.players[id].kills+' KO  ·  '+Math.round(w.players[id].heal)+' healed';document.exitPointerLock();sock?.close()}
-let sensitivity=1,wasDead=false
+let sensitivity=1,wasDead=false,verticalFov=73
+function setAim(save){
+ sensitivity=Number($('#sense').value)/100
+ verticalFov=Number($('#fov').value)
+ $('#mult').value=Math.round(sensitivity*100)+'%'
+ $('#degrees').value=verticalFov+'°'
+ if(save)try{localStorage.setItem('fracture.aim',JSON.stringify([sensitivity,verticalFov]))}catch{}
+}
+try{
+ const [s,f]=JSON.parse(localStorage.getItem('fracture.aim')||'[1,73]')
+ if(Number.isFinite(s)&&Number.isFinite(f)){$('#sense').value=s*100;$('#fov').value=f}
+}catch{}
+$('#sense').oninput=$('#fov').oninput=()=>setAim(true)
+setAim(false)
 let altTap=false,ultTap=false,fireTap=false,jumpTap=false,abilityTap=false,view=null
 onkeydown=e=>{
  if(e.code==='KeyM'&&!e.repeat){muted=!muted;if(muted)window.speechSynthesis?.cancel()}
@@ -174,7 +198,7 @@ onkeydown=e=>{
  if(!e.repeat){
  if(e.code==='Tab')e.preventDefault()
  if(e.code==='KeyQ'){if(w)capture(w,true);window.speechSynthesis?.cancel();menu.hidden=false;document.exitPointerLock();const old=sock;sock=null;old?.close();msg.textContent="Left court. Choose a hero to rejoin.";return}
- if(e.code==='BracketLeft'||e.code==='BracketRight'){sensitivity=Math.min(2,Math.max(.25,sensitivity+(e.code==='BracketLeft'?-.125:.125)));feedback.sensAt=performance.now()}
+ if(e.code==='BracketLeft'||e.code==='BracketRight'){$('#sense').value=sensitivity*100+(e.code==='BracketLeft'?-10:10);setAim(true);feedback.sensAt=performance.now()}
  if(e.code==='KeyP'){showStats=!showStats;frameTimes=[];nextStats=0}
  if(e.code==='KeyF')fireTap=true
  if(e.code==='Space'){e.preventDefault();jumpTap=true}
@@ -299,7 +323,7 @@ function draw(state=w){
   const x=806+i*149,color=active?sky:left?'#bdc8df':gold
   plaque(x,619,144,68,active?sky:left?'#455267':gold)
   text(key,x+28,646,18,color)
-  text(i===2&&p.wind?'CAST':active?active.toFixed(1)+'s':!left?'READY':i===2?Math.floor(p.charge)+'%':left.toFixed(1)+'s',x+87,646,15,color)
+  text(i===2&&p.wind?'CAST':active?Math.max(.1,active).toFixed(1)+'s':!left?'READY':i===2?Math.floor(p.charge)+'%':Math.max(.1,left).toFixed(1)+'s',x+87,646,15,color)
   text(name.toUpperCase(),x+72,669,12)
   box(x+10,680,123*(1-left/full),3,color)
  }
@@ -307,10 +331,18 @@ function draw(state=w){
  g.restore()
  if(performance.now()-feedback.sensAt<1500)text('Aim sensitivity   '+Math.round(sensitivity*100)+'%',640,533,16,gold)
  if(!document.pointerLockElement&&!p.dead&&!keys.Tab)text('Click to capture mouse',640,601,16,gold)
- blocks=w.forge?foundry:basalt
+ blocks=courtBlocks(w.forge,w.n)
  const threats=w.players.filter(q=>!q.dead&&q.team!==p.team&&(q.wind||q.ult)&&dist(p,q)<14&&sight(p,q))
- if(threats.length)text(threats.slice(0,3).map(q=>heroes[q.h][0]+' / '+kits[q.h][3]+(q.wind?'  IN '+q.wind.toFixed(1)+'s':' '+q.ult.toFixed(1)+'s')).join('    ·    '),640,143,16,'#ff9284')
- if(p.returning&&!p.dead)text('REGROUP   +33%    /    ATTACKING ENDS BOOST',640,570,14,sky)
+ if(threats.length&&!p.dead&&!keys.Tab){
+  threats.sort((a,b)=>Number(!!b.wind)-Number(!!a.wind)||dist(p,a)-dist(p,b))
+  const q=threats[0],az=Math.atan2(q.y-p.y,q.x-p.x)-angle
+  const dir=Math.cos(az)>.76?'AHEAD':Math.cos(az)<-.76?'BEHIND':Math.sin(az)>0?'RIGHT ▶':'◀ LEFT'
+  plaque(416,119,448,36,red)
+  text(dir+'   /   '+heroes[q.h][0]+' · '+kits[q.h][3]+'   '+(q.wind?'IN '+q.wind.toFixed(1):q.ult.toFixed(1))+'s'+(threats.length>1?'   +'+(threats.length-1):''),640,142,15,'#ffae94')
+  if(q.wind)box(430,151,420*q.wind*2,2,red)
+ }
+ if(p.shelter&&!p.dead)text('PROTECTED  '+p.shelter.toFixed(1)+'s   /   CAST OR LEAVE TO BREAK',640,570,14,sky)
+ else if(p.returning&&!p.dead)text('REGROUP   +33%    /    ATTACKING ENDS BOOST',640,570,14,sky)
  else if(floorAt(w.forge,p.x,p.y)>.4&&!p.dead)text(p.h===1?'HIGH GROUND    +15% FIRE RATE':'HIGH GROUND',640,570,14,gold)
  if(keys.Tab){
   box(185,140,910,460,'#081323f5')
@@ -344,7 +376,7 @@ function draw(state=w){
   text('RESPAWN WAVE   '+p.dead.toFixed(1)+'s',640,442,27,sky)
   const wave=w.players.filter(q=>q!==p&&q.team===p.team&&q.dead>0&&Math.abs(q.dead-p.dead)<.04)
   text(wave.length?'Returning with '+wave.map(q=>heroes[q.h][0]).join(' · '):'Hold Tab to check who can regroup',640,478,16,gold)
-  text('Direct run to ring  ~'+((p.home-w.radius-(p.home-8.5)*.25)/H[5]+.06).toFixed(1)+'s    /    Leave together for cover',640,514,15)
+  text('Unobstructed estimate  ~'+((p.home-w.radius-(p.home-8.5)*.25)/H[5]+.06).toFixed(1)+'s    /    Leave together for cover',640,514,15)
  }
 }
 let last=0,sent=0
@@ -358,7 +390,7 @@ function frame(now){
  let m={a:angle,pitch:court3?pitch:0,jump:jumpTap||!!keys.Space,f:(keys.KeyW||0)-(keys.KeyS||0),r:(keys.KeyD||0)-(keys.KeyA||0),fire:fireTap||!!keys.Mouse||!!keys.KeyF,alt:altTap,ultimate:ultTap,skill:abilityTap||!!keys.KeyE}
  anticipate(w.players[id],m,now)
  if(!online){tickLocal(w,id,m,dt);capture(w)}
- else if(sock?.readyState===1&&now-sent>40){sock.send(JSON.stringify(m));sent=now;altTap=ultTap=false;fireTap=jumpTap=abilityTap=false}
+ else if(sock?.readyState===1&&now-sent>=1000/30){sock.send(JSON.stringify(m));sent=now;altTap=ultTap=false;fireTap=jumpTap=abilityTap=false}
  let display=displayFrame(w,dt);trackCombat(display,id,now);draw(display);performanceHUD(now,elapsed);if(!online&&w.win>=0)end()
  }
  requestAnimationFrame(frame)
