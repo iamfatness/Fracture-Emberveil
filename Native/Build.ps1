@@ -3,7 +3,9 @@ param(
     [ValidateSet("Rules","Editor","Game","Server","Package","Smoke","Drill","Host","Join")]
     [string]$Action = "Rules",
     [string]$EngineRoot = $env:UE_ROOT,
-    [string]$Address = "127.0.0.1:7777"
+    [string]$Address = "127.0.0.1:7777",
+    [switch]$VaelReview,
+    [int]$VaelReviewYaw = -90
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot
@@ -15,7 +17,7 @@ try {
         $vs = & $locator -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
         if (!$vs) { throw "MSVC x64 workload missing" }
         $out = New-Item -ItemType Directory -Force Intermediate/Rules
-        foreach ($test in "Tests/round.cpp","Native/RulesTest.cpp","Native/RoutesTest.cpp") {
+        foreach ($test in "Tests/round.cpp","Native/RulesTest.cpp","Native/RoutesTest.cpp","Native/MotionTest.cpp") {
             $exe = Join-Path $out ([IO.Path]::GetFileNameWithoutExtension($test) + ".exe")
             $obj = [IO.Path]::ChangeExtension($exe,"obj")
             $command = 'call "{0}\Common7\Tools\VsDevCmd.bat" -arch=x64 -no_logo && cl.exe /nologo /W4 /WX /EHsc /std:c++17 "{1}" /Fo"{2}" /Fe"{3}"' -f $vs,$test,$obj,$exe
@@ -49,12 +51,14 @@ try {
         & "$batch/RunUAT.bat" BuildCookRun "-project=$project" -nop4 -platform=Win64 -clientconfig=Development -build -cook -map=/Engine/Maps/Entry -stage -pak -archive "-archivedirectory=$root/Saved/WindowsDev"
     } elseif ($Action -in "Drill","Host","Join") {
         $editor = "$EngineRoot/Engine/Binaries/Win64/UnrealEditor.exe"
+        $reviewArgs = @()
+        if ($VaelReview) { $reviewArgs = @("-VaelReview","-VaelReviewYaw=$VaelReviewYaw") }
         if ($Action -eq "Drill") {
-            & $editor $project /Engine/Maps/Entry -game -windowed -ResX=1280 -ResY=720 "-trace=cpu,frame,gpu"
+            & $editor $project /Engine/Maps/Entry -game -windowed -ResX=1280 -ResY=720 "-trace=cpu,frame,gpu" @reviewArgs
         } elseif ($Action -eq "Host") {
             & $editor $project /Engine/Maps/Entry -server -port=7777 -log "-trace=cpu,frame,net"
         } else {
-            & $editor $project $Address -game -windowed -ResX=1280 -ResY=720 "-trace=cpu,frame,gpu,net"
+            & $editor $project $Address -game -windowed -ResX=1280 -ResY=720 "-trace=cpu,frame,gpu,net" @reviewArgs
         }
     } else {
         $target = if ($Action -eq "Game") {"Fracture"} else {"Fracture$Action"}

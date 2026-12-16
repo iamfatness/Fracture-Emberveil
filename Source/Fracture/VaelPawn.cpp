@@ -6,6 +6,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
@@ -79,6 +80,7 @@ void AVaelPawn::BeginPlay()
 {
     Super::BeginPlay();
     Abilities->InitAbilityActorInfo(this,this);
+    LoadReview();
     if (HasAuthority())
         for (int32 I = 0; I < FractureRules::Count; ++I)
             Abilities->GiveAbility(FGameplayAbilitySpec(UVaelAction::StaticClass(),1,I,this));
@@ -323,9 +325,11 @@ void AVaelPawn::Tick(float DeltaSeconds)
     {
         bWasDead = HP <= 0;
         SetActorEnableCollision(!bWasDead);
-        Body->SetVisibility(!bWasDead);
+        Body->SetVisibility(!bWasDead && ReviewClips.IsEmpty());
+        if (!ReviewClips.IsEmpty()) GetMesh()->SetVisibility(!bWasDead);
         Arm->SetVisibility(!bWasDead);
     }
+    if (!bWasDead && !ReviewClips.IsEmpty()) UpdateReview(Now);
     GetCharacterMovement()->MaxWalkSpeed = MovementSpeed;
     const float Phase = FMath::Clamp((Now-LastSwing)/.34f,0.f,1.f);
     const float Arc = FMath::Sin(Phase*PI);

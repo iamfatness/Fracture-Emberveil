@@ -62,6 +62,10 @@ private:
     UPROPERTY() TObjectPtr<class UEnhancedInputLocalPlayerSubsystem> LocalInput;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Arm;
+    UPROPERTY(Transient) TArray<TObjectPtr<class UAnimSequence>> ReviewClips;
+    int32 ReviewClip = INDEX_NONE;
+    void LoadReview();
+    void UpdateReview(float Now);
     void RunDrill(float Now);
     void ActivateSlot(uint8 Slot);
     float NextDecision = 0.f;
