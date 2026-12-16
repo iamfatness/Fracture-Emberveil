@@ -571,3 +571,11 @@ Build 117 retains the normal nearest-visible target selection. An outer-lane bot
 Use `python -B Native/capture.py output/verified117 --review --fight --measure --hz 30` on the unpacked Development game. Repeat with --straight-guard to remove the lateral preference in the offscreen comparison. Repeat both from --moon and at 45 and 60 Hz. The six pairs should each reach 320, 480 or 640 samples according to rate. FightRate maps the original 30 Hz action sequence onto simulated steps for the same 10.67 second duration. Frame numbers need dividing by the selected rate for time comparisons. Movies and Dawn fixtures still use 30 Hz. The --advance probe is unchanged.
 
 Guard contests counts bot contacts against a live Veil on both teams. Opportunities are decision samples, including repeated decisions on a single approach. flankAfterOpportunity counts a bypass by the same attacker on the same opposing lane within 1.5 seconds of such a sample. A turn by the defender or changing traffic can also produce a bypass. Compare this count alongside all flanks, frontal reductions, player survival and sightline obstruction.
+
+## Bot decisions across simulation rates
+
+Build 118 anchors each bot's decisions to the first decision of its life at 100 ms intervals. A delay of a full period or more skips missed decisions and starts a fresh schedule. This affects the drill AI. Human input, movement speed and ability cooldowns are unchanged.
+
+Run `python -B Native/capture.py output/verified118 --review --fight --measure --hz 64` on an extracted Development build. Add --sliding-clock for the previous schedule that counted 100 ms from the last actual decision. The comparison flag only works in unattended offscreen standalone fight captures. Repeat both from --moon and at 30, 45, 60 and 144 Hz. The 64 Hz sequence runs for 683 frames and the 144 Hz sequence for 1536. Keep movie capture at 30 Hz.
+
+Decision timing combines complete intervals across the nine bots, excluding respawn waits. maxDriftMs measures accumulated lateness against each life's schedule. longestMs measures a single interval. A run can improve accumulated drift while retaining the same longest interval. These fixed simulation steps do not measure real-time server throughput or client frame pacing.

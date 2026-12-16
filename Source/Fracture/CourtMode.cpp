@@ -461,7 +461,7 @@ void ACourtHUD::DrawHUD()
         {
             int32 Rate=30;
             if (FParse::Param(FCommandLine::Get(),TEXT("CaptureFight")) &&
-                FParse::Value(FCommandLine::Get(),TEXT("FightRate="),Rate) && (Rate==45 || Rate==60))
+                FParse::Value(FCommandLine::Get(),TEXT("FightRate="),Rate) && (Rate==45 || Rate==60 || Rate==64 || Rate==144))
                 return Rate;
             return 30;
         }();
@@ -600,7 +600,7 @@ void ACourtHUD::DrawHUD()
             ProbeRound(Frames);
         else if (Frames==45 || Frames==150 || Frames==300)
             FScreenshotRequest::RequestScreenshot(true, true);
-        else if (Frames==320*FightRate/30) FPlatformMisc::RequestExit(false);
+        else if (Frames==(320*FightRate+29)/30) FPlatformMisc::RequestExit(false);
     }
 #endif
     ACourtState* State = GetWorld()->GetGameState<ACourtState>();

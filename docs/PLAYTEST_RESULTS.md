@@ -816,3 +816,19 @@ Each row below compares one offscreen scripted 5v5 opening per setting, same bui
 First point entry and first damage matched within each pair. First damage ranged from 3.18 to 3.33 seconds. At 30 Hz Sun, close frontal occupancy below 1.5 m dropped from 32 frames to six. All other pairs were unchanged on this measure. Survival and bypass counts vary by simulation rate. These fixed steps are local simulation rates, not network benchmarks. No conclusion about human win rates. Inspected six frames of Basalt117.mp4 including the defeat recap. Equipment, leg and face evaluation, stereo and Sweep checks passed.
 
 Separate automated Dominion rounds with guided returns. The 720p Sun player lost 94.732 to 100, with 11 point entries following 11 respawns. The 1080p Moon player lost 68.492 to 100 with nine returns in ten respawns. The final respawn occurred 15 frames before the result, compared with 82-100 frames for its previous returns. Both result holds, pointer release checks, return arrows and ten-pawn replay resets passed. The scripted input is predictable and does not react to the new pressure.
+
+## Basalt 118 - scheduled bot decisions
+
+One scripted 5v5 opening per spawn, clock and fixed simulation rate in the same packaged executable. Nine bots, about 10.67 seconds each. Old measured from the previous actual decision. New advances the scheduled deadline. Each cell lists old / new. Drift is the greatest accumulated lateness in one life across either spawn.
+
+| Step Hz | Sun decisions/s | Moon decisions/s | Drift ms | Sun bypasses | Moon bypasses |
+| --- | --- | --- | --- | --- | --- |
+| 30 | 9.537 / 10.000 | 9.506 / 10.000 | 700.001 / 0.001 | 4 / 4 | 4 / 4 |
+| 45 | 9.000 / 9.997 | 9.000 / 9.997 | 1055.556 / 11.112 | 4 / 5 | 3 / 5 |
+| 60 | 9.798 / 10.000 | 9.813 / 10.000 | 283.334 / 0.001 | 4 / 10 | 6 / 8 |
+| 64 | 9.143 / 9.991 | 9.143 / 9.993 | 909.375 / 12.500 | 2 / 5 | 5 / 3 |
+| 144 | 9.600 / 9.996 | 9.600 / 9.996 | 425.000 / 5.556 | 16 / 4 | 12 / 4 |
+
+At 64 Hz the longest single interval stayed 109.375 ms. First damage moved from 3.22 to 3.16 seconds. Sun survival dropped from 7.55 to 6.14 seconds and Moon from 7.14 to 6.14. At 60 Hz Moon survived the entire new opening after lasting 6.82 seconds with the old clock. The schedule is more consistent while positioning and combat outcomes remain sensitive to simulation rate. No Wi-Fi or network transport in these runs. Six native test programs and 94 Python tests passed including a synthetic 60-second check at nine rates and a missed-deadline check.
+
+Two 30 Hz guided rounds passed route arrows, result, pointer release and replay reset checks. The scripted Sun player lost 73.150 to 100 at 720p, returning to the point after all 11 respawns. Moon lost 71.117 to 100 at 1080p with 12 returns in 12 respawns. Both recorded 12 defeats. The 720p Basalt118.mp4 capture passed stereo, stride, equipment, face and Sweep checks. Six inspected frames show close shields filling much of the lower view and the defeat recap after the opening. No human playtest.

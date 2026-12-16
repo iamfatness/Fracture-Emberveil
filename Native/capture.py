@@ -198,6 +198,39 @@ def check_livery(text, moon):
                 raise ValueError(f"Unexpected livery count for {viewer=} {side=} {rival=} {count=}")
 
 
+def decision_timing(text,hz,sliding=False):
+    """Measure scheduled decisions per active life, excluding respawn waits."""
+    lives = {}
+    elapsed = []
+    drift = []
+    for row in re.findall(r"Drill decision ([^\r\n]+)",text):
+        side,lane,stamp,first,old = row.split()
+        key = int(side),int(lane)
+        t = float(stamp)
+        if (key[0] not in (0,1) or not 0<=key[1]<5 or not 0<=t<math.inf
+                or first not in ("0","1") or int(old)!=int(sliding)):
+            raise ValueError("Invalid decision identity or clock")
+        if first=="1":
+            if key in lives and t<=lives[key][1]:
+                raise ValueError("Nonmonotonic decision reset")
+            lives[key] = t,t,0
+            continue
+        if key not in lives:
+            raise ValueError("Missing first decision")
+        start,previous,n = lives[key]
+        if t<=previous:
+            raise ValueError("Repeated decision")
+        elapsed.append(t-previous)
+        drift.append(t-start-.1*(n+1))
+        lives[key] = start,t,n+1
+    if len(lives)!=9 or len(elapsed)<90:
+        raise ValueError("Incomplete decision coverage")
+    if not sliding and (min(drift)<-.0002 or max(drift)>1/hz+.0002):
+        raise ValueError(f"Decision drift outside one step: {min(drift)}, {max(drift)}")
+    return dict(bots=len(lives),intervals=len(elapsed),effectiveHz=len(elapsed)/sum(elapsed),
+                maxDriftMs=1000*max(drift),longestMs=1000*max(elapsed))
+
+
 def guard_contests(text,straight=False):
     """Count actual Veil contacts separately from opportunities to circle."""
     steps = []
@@ -632,7 +665,7 @@ def check_seal(screens, pair=False, sun=False, wide=False, trace=None):
             raise ValueError("Mismatched Dominion transition")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False, crossfire=False, straight_guard=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False, crossfire=False, straight_guard=False, sliding_clock=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -684,6 +717,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         args.extend(["-CaptureFight",f"-FightRate={hz}"])
         if straight_guard:
             args.append("-StraightGuard")
+        if sliding_clock:
+            args.append("-SlidingClock")
         if close_pass:
             args.append("-CaptureClosePass")
     if dawn:
@@ -702,6 +737,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
     subprocess.run(args, cwd=exe.parent, timeout=180, check=True,
                    creationflags=subprocess.CREATE_NO_WINDOW)
     text = log.read_text(encoding="utf8", errors="replace")
+    if fight and ("Drill decision " in text or sliding_clock or hz in (64,144)):
+        print("Decision timing",decision_timing(text,hz,sliding_clock))
     if fight and ("Guard step " in text or "Guard contest " in text or straight_guard):
         print("Guard contests",guard_contests(text,straight_guard))
     if ally_spacing and "Court opposing slide active allies 1" not in text:
@@ -744,7 +781,7 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             print('Evaluated facial poses',check_face(text))
     if measure:
         print("Approach trace",log,flush=True)
-        print(approach_stats(text,moon,320*hz//30 if fight else 320),flush=True)
+        print(approach_stats(text,moon,(320*hz+29)//30 if fight else 320),flush=True)
     if rival:
         samples = [tuple(map(float,line.split())) for line in re.findall(r"Dawn rival ([^\r\n]+)",text)]
         if (not any(t>4 for _,t,_ in samples) or not any(0<t<=4 for _,t,_ in samples) or
@@ -831,13 +868,14 @@ if __name__ == "__main__":
     spacing.add_argument("--capsule-only",action="store_true",help="Earlier ground movement for the Moon transition")
     spacing.add_argument("--ally-spacing",action="store_true",help="Enable spacing on trial builds")
     parser.add_argument("--check-sun-seal",action="store_true",help="Check the spaced Sun approach and floor timing")
+    parser.add_argument("--sliding-clock",action="store_true",help="Compare the build 117 bot decision timer")
     parser.add_argument("--straight-guard",action="store_true",help="Baseline without outer lane guard footwork")
     parser.add_argument("--fight", action="store_true", help="Run a fixed-step opening fight")
     parser.add_argument("--rival-dawn",action="store_true",help="Cast Dawn from the nearest visible opposing bot")
     parser.add_argument("--dawn", action="store_true",help="Give the local player one full charge in the offline fight")
     parser.add_argument("--sound", action="store_true", help="Record generated stereo offline for the clip")
     parser.add_argument("--measure",action="store_true",help="Run with fixed steps and summarize spacing")
-    parser.add_argument("--hz",type=int,choices=(30,45,60),default=30)
+    parser.add_argument("--hz",type=int,choices=(30,45,60,64,144),default=30)
     args = parser.parse_args()
     if args.fall and (args.round or args.fight or args.movie or args.measure or args.controls or
                       args.advance or args.sound or args.hz!=30 or not args.review):
@@ -850,9 +888,11 @@ if __name__ == "__main__":
         parser.error("Use --round alone with optional --review, --height and --moon")
     if args.controls and (args.measure or args.fight or args.advance or args.sound or args.stats):
         parser.error("Use --controls separately from gameplay and audio tests")
+    if (args.hz in (64,144) or args.sliding_clock) and not (args.fight and args.measure):
+        parser.error("64/144 Hz or --sliding-clock requires --fight --measure")
     if args.hz != 30 and (not args.measure or not (args.advance or args.fight) or args.movie
                           or args.dawn or args.rival_dawn):
-        parser.error("Use 45 or 60 with --measure and --advance or --fight without a movie or Dawn fixture")
+        parser.error("Use non-default rates with --measure and --advance or --fight without a movie or Dawn fixture")
     if (args.sound or (args.fight and not args.measure)) and not args.movie:
         parser.error("--sound requires --movie and --fight needs --movie or --measure")
     if args.advance and args.fight:
@@ -894,6 +934,6 @@ if __name__ == "__main__":
         raise SystemExit(0)
     if args.close_pass and not args.check_sun_seal:
         parser.error("--close-pass requires --check-sun-seal")
-    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment,fall=args.fall,close_pass=args.close_pass,straight_guard=args.straight_guard)
+    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment,fall=args.fall,close_pass=args.close_pass,straight_guard=args.straight_guard,sliding_clock=args.sliding_clock)
     if args.check_seal or args.check_sun_seal:
         check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows",args.check_sweep,args.check_sun_seal,wide=True,trace=trace)

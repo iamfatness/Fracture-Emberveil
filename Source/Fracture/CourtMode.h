@@ -170,7 +170,7 @@ private:
     void UpdateReview(float Now);
     void RunDrill(float Now);
     void ActivateSlot(uint8 Slot);
-    float NextDecision = 0.f;
+    double NextDecision = 0.;
     FVector Steering = FVector::ZeroVector;
     float NextSwing = 0.f;
     VaelHand::SweepBuffer PendingSweep;

@@ -9,7 +9,7 @@ import pose_alignment
 import reversals
 from markers import focused_strip
 from court_load import incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from footwork import measure as footwork, contact as ground_contact
 from archive import verify_extraction
 from online_round import check_results
@@ -893,9 +893,20 @@ class SmokeJudge(unittest.TestCase):
         with self.assertRaises(ValueError):
             approach_stats("\n".join(lines),False)
 
+    def test_decision_timing(self):
+        def trace(rate,old=0):
+            return "".join(f"Drill decision {i//5} {i%5} {j/rate:.6f} {int(j==0)} {old}\n"
+                           for i in range(1,10) for j in range(12))
+        self.assertAlmostEqual(decision_timing(trace(10),45)["effectiveHz"],10)
+        self.assertAlmostEqual(decision_timing(trace(9,1),45,True)["effectiveHz"],9,places=5)
+        self.assertEqual(decision_timing(trace(10)+"Drill decision 1 4 3.5 1 0\n",64)["intervals"],99)
+        for bad in ("",trace(9),trace(10,1),trace(10)[30:],trace(10)+trace(10)):
+            with self.assertRaises(ValueError):
+                decision_timing(bad,45)
+
     def test_fixed_fight_rate(self):
-        for hz in (45,60):
-            count = hz*320//30
+        for hz in (45,60,64,144):
+            count = (hz*320+29)//30
             rows = [f"Court approach {n} 0 -900 0 320 105 500 500 0" for n in range(1,count+1)]
             self.assertEqual(approach_stats("\n".join(rows),False,count)["alive"],count)
             with self.assertRaises(ValueError):

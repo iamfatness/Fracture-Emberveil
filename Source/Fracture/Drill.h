@@ -83,6 +83,18 @@ namespace FractureRules
         return {-X[Lane]*Sign,Y[Lane]*Sign,Sign,(Y[Lane]>0 ? -1.f : 1.f)*Slope[Lane]*Sign};
     }
 
+    // Keep the ten decisions per second on their original schedule.
+    // After a hitch take one fresh decision and drop missed turns.
+    inline bool DecisionDue(double& Deadline,float Now)
+    {
+        constexpr double Period=.10;
+        constexpr double Tolerance=.0001;
+        if (Now+Tolerance<Deadline) return false;
+        if (Deadline<=0. || Now+Tolerance>=Deadline+Period) Deadline=Now;
+        Deadline+=Period;
+        return true;
+    }
+
     struct DrillInput
     {
         bool Attack, Defend, RallyTeam, CastDawn;

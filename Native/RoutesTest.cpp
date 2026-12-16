@@ -130,8 +130,38 @@ static void GuardPressure(float Sign,int Lane,bool Turn)
     else assert(Bypassed>=5);
 }
 
+static void DecisionTiming()
+{
+    for (const int Hz : {30,45,60,64,96,120,128,144,240})
+    {
+        double Deadline=0;
+        int Decisions=0;
+        for (int Frame=0; Frame<Hz*60; ++Frame)
+        {
+            const float Now=200.f+float(Frame)/Hz;
+            if (!DecisionDue(Deadline,Now)) continue;
+            const double Lag=Now-(200.+.1*Decisions);
+            assert(Lag>=-.0001 && Lag<=1./Hz+.0001);
+            assert(!DecisionDue(Deadline,Now));
+            ++Decisions;
+        }
+        assert(Decisions==600);
+    }
+    double Deadline=0;
+    assert(DecisionDue(Deadline,0.f));
+    assert(!DecisionDue(Deadline,.097f));
+    assert(DecisionDue(Deadline,.12f));
+    assert(DecisionDue(Deadline,.20f));
+    assert(DecisionDue(Deadline,2.39f));
+    assert(!DecisionDue(Deadline,2.4f));
+    assert(DecisionDue(Deadline,2.49f));
+    Deadline=0.;
+    assert(DecisionDue(Deadline,2.50f));
+}
+
 int main()
 {
+    DecisionTiming();
     for (float Sign : {-1.f,1.f}) for (int Lane : {3,4})
     {
         GuardPressure(Sign,Lane,false);

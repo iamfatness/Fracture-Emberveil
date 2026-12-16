@@ -724,9 +724,30 @@ void AVaelPawn::RunDrill(float Now)
 {
     using namespace FractureRules;
     if (!HasAuthority() || GetController()) return;
-    if (Now >= NextDecision)
+    bool Due;
+#if UE_BUILD_DEVELOPMENT
+    static const bool ClockProbe=FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("CaptureFight")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("unattended"));
+    static const bool PreviousClock=FParse::Param(FCommandLine::Get(),TEXT("SlidingClock"));
+    const bool MeasureClock=ClockProbe && GetNetMode()==NM_Standalone;
+    const bool Starting=NextDecision==0.;
+    if (MeasureClock && PreviousClock)
     {
-        NextDecision = Now + .10f;
+        Due=Now>=NextDecision;
+        if (Due) NextDecision=Now+.10f;
+    }
+    else
+#endif
+        Due=DecisionDue(NextDecision,Now);
+    if (Due)
+    {
+#if UE_BUILD_DEVELOPMENT
+        if (MeasureClock)
+            UE_LOG(LogTemp,Display,TEXT("Drill decision %d %d %.6f %d %d"),
+                Team,Lane,Now,int32(Starting),int32(PreviousClock));
+#endif
         const FVector Position = GetActorLocation();
         const bool OnPoint = Position.Size2D() < Radius;
         FractureRules::Point Neighbors[2*StressSize]{};
