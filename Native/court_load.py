@@ -376,6 +376,23 @@ def sweep_response(log):
                 medianObservedMs=median(observed) if observed else None)
 
 
+def buffered_sweeps(server, seats):
+    last, delays = {}, []
+    for line in re.findall(r"Court buffered ([^\r\n]+)",server):
+        seat, ready, now, swing = line.split()
+        seat = int(seat)
+        ready, now, swing = map(float,(ready,now,swing))
+        if (seat not in seats or not 0 <= now-ready <= .05001 or now != swing
+                or not swing-last.get(seat,-1) >= .6222):
+            raise ValueError("Invalid buffered sweep")
+        last[seat] = swing
+        delays.append((now-ready)*1000)
+    if not delays:
+        raise ValueError("No released taps consumed")
+    return dict(seats=len(last), consumed=len(delays), medianAfterReadyMs=median(delays),
+                maxAfterReadyMs=max(delays))
+
+
 def sweep_alignment(server, logs, sides, expected=38):
     """Join reliable individual presses to the authoritative damage list on one machine."""
     if "Court repeated tap" in server:
@@ -857,6 +874,9 @@ def report_court(session):
                 if session.require_windup and (response["windups"] != response["presses"] or
                         response["confirmed"] < 1 or response["maxPrepMs"] > 2000/cap):
                     failed.append(f"{name} sweep windup")
+                # A run that acknowledges only the first of each pair cannot pass.
+                if session.pairs and session.require_windup and not 19 < response["confirmed"] <= response["presses"] <= 38:
+                    failed.append(f"{name} paired follow-up coverage")
             timing = stats["clientFrames"] = rendered_timing(
                 log, evidence(name,"frames").read_text().splitlines(),visuals,size)
             timing["slowestWindow"] = slowest_window(frames, cap)
@@ -874,6 +894,9 @@ def report_court(session):
               round(min(v["meanHz"] for v in views.values()),2),
               round(max(v["p99Ms"] for v in views.values()),2),
               stats["medianPingMs"], stats["corrections"]["maxCm"],flush=True)
+    if session.pairs:
+        report["buffered"] = buffered_sweeps(server_log,sides)
+        print("Released sweep taps",report["buffered"],flush=True)
     if session.taps:
         logs = {c["id"]:(root/f"{name}.log").read_text(encoding="utf8",errors="replace")
                 for name,c in clients.items()}
@@ -1113,6 +1136,7 @@ if __name__ == "__main__":
     parser.add_argument("--require-hud",action="store_true",help="Require Dominion and damage indicator samples")
     parser.add_argument("--require-windup",action="store_true",
                         help="Require local glove response within two frame budgets on a delayed rendered peer")
+    parser.add_argument("--pairs",action="store_true",help="Test tap pairs 580 ms apart")
     parser.add_argument("--taps",action="store_true",help="Match individual client sweep attempts against server damage")
     parser.add_argument("--require-finishes",action="store_true",help="Match each remote final blow to its owner and server time")
     parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
@@ -1142,6 +1166,8 @@ if __name__ == "__main__":
     parser.add_argument("--loss",type=int,default=0,help="Requested packet loss percent per direction")
     parser.add_argument("--uncombined",action="store_true",help="Measure the cost of sending each move separately")
     args = parser.parse_args()
+    if args.pairs and (args.taps or args.film or args.editor or args.dawn or args.twelve):
+        parser.error("--pairs requires a separate packaged 5v5 test")
     if args.taps and (args.film or args.editor or args.dawn or args.twelve):
         parser.error("--taps requires the 31 second 5v5 listen test")
     if args.burst and (args.film or args.editor):
@@ -1189,6 +1215,7 @@ if __name__ == "__main__":
     session.last_seat = f"seat{2*session.team_size-1}"
     session.jitter, session.loss = args.jitter, args.loss
     session.centered = session.report["centered"] = args.centered
+    session.pairs = session.report["pairs"] = args.pairs
     session.taps = session.report["taps"] = args.taps
     session.continuity = session.report["continuity"] = args.continuity
     session.remainder = session.report["remainder"] = args.remainder

@@ -69,7 +69,28 @@ int main()
         VaelHand::Motion Hand;
         const float Dt = 1.f/Hz;
         VaelHand::Motion Preview, ReferenceHand;
-        assert(!Preview.Begin(1.60f,1.f));
+        VaelHand::SweepBuffer Buffer;
+        Buffer.Press(.91f,1.f);
+        assert(!Buffer.Consume(1.f,1.f));
+        Buffer.Press(.925f,1.f);
+        Buffer.Press(.99f,1.f);
+        assert(Buffer.Pressed==.925f && !Buffer.Consume(.999f,1.f));
+        assert(Buffer.Consume(1.015f,1.f) && !Buffer.Consume(1.016f,1.f));
+        Buffer.Press(1.95f,2.f);
+        assert(!Buffer.Consume(2.060f,2.f));
+        Buffer.Press(2.95f,3.f);
+        Buffer={};
+        assert(!Buffer.Consume(3.f,3.f));
+        VaelHand::Motion Remote;
+        assert(!Remote.Begin(1.44f,1.f));
+        assert(Remote.Begin(2.f,1.f));
+        for (int I=0; I<int(.58f*Hz); ++I)
+            Remote.Update(Dt,2.f+I*Dt,0,0,false,0,2.10f,0,0,0);
+        assert(!Remote.Begin(2.58f,2.32f));
+        assert(Remote.Begin(2.58f,2.10f));
+        VaelHand::Motion Early;
+        assert(!Early.Begin(1.54f,1.f) && Early.Begin(1.56f,1.f));
+        assert(!Preview.Begin(1.54f,1.f));
         assert(Preview.Begin(1.7f,1.f));
         assert(!Preview.Begin(1.71f,1.f));
         for (int I=0; I<Hz; ++I)

@@ -149,6 +149,7 @@ private:
     float NextDecision = 0.f;
     FVector Steering = FVector::ZeroVector;
     float NextSwing = 0.f;
+    VaelHand::SweepBuffer PendingSweep;
     bool bReturning = false;
     bool bHeld = false;
     bool bWasDead = false;

@@ -21,6 +21,26 @@ namespace VaelHand
         float X,Y,Z,Pitch,Yaw,Roll,Open;
     };
 
+    constexpr float SweepPeriod = .56f/.9f;
+    constexpr float BufferWindow = .080f;
+
+    struct SweepBuffer
+    {
+        float Pressed = -1.f;
+        void Press(float Now, float Ready)
+        {
+            if (Pressed < 0 && Now < Ready && Ready-Now <= BufferWindow)
+                Pressed = Now;
+        }
+        bool Consume(float Now, float Ready)
+        {
+            if (Pressed < 0 || Now < Ready) return false;
+            const bool Fresh = Now-Ready <= .05f && Now >= Pressed;
+            Pressed = -1.f;
+            return Fresh;
+        }
+    };
+
     struct Motion
     {
         float Step = 0, Blend = 0, Landing = 0, Fall = 0, Lean = 0;
@@ -28,7 +48,13 @@ namespace VaelHand
         float PressAge = 1.f, PriorSwing = -1.f, Prep = 0.f;
         bool Begin(float Now, float LastSwing)
         {
-            if (PressAge < .32f || (LastSwing >= 0 && Now-LastSwing < .56f/.9f)) return false;
+            // Use local elapsed time for a follow-up to a confirmed press.
+            // The replicated swing can be younger by a full network round trip.
+            const float Open = SweepPeriod-BufferWindow;
+            const float Age = Now-LastSwing;
+            const bool Follow = PressAge >= Open && PressAge < .75f &&
+                LastSwing > PriorSwing && Age >= Open-.160f;
+            if (PressAge < .32f || (LastSwing >= 0 && Age < Open && !Follow)) return false;
             PriorSwing = LastSwing;
             PressAge = 0;
             return true;

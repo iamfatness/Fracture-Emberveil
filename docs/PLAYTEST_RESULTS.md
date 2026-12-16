@@ -484,3 +484,33 @@ A diagonal step against another player used to cancel both axes during local pre
 When a WebSocket callback ran between the browser's animation timestamp and drawing, the arrival-time check could show the unpredicted pose for a single frame. Replaying from the echoed input removes this jump. In Tests/frame-arrival.cjs a one-second walk at 3.4 m/s with 60 ms echo age and 1.5 ms arrival offset produced 26, 11 and 26 backward steps after warm-up at 60, 144 and 240 Hz. The fixed replay produced zero at each rate, peak step error below 0.001 cm. This is controlled timing, not field telemetry. The stale snapshot and death guards remain.
 
 All 21 Node suites, 20 Forge tests, Worker dry run and 12-client loopback passed. 60.00 Hz host over 10 seconds, 29.9 snapshots/s, p95 echo age 35 ms and zero gaps above 75 ms.
+
+### Private browser preview 8 - a18fcff
+
+Private CI run 49791693548 passed regression, transport and offline archive. The optional court views job was skipped. The extracted offline HTML matched Forge/build byte-for-byte. Draft v0.14.0-dev.8 ZIP SHA-256 e525673a92c1b09781a49eae73523ae54432a81cfbb0693eb1660d368377e264. The automated Vael match lost 2 to 100, reviewed and restarted. The scripted input is not a balance test.
+
+Worker 080d3051-f7c9-4e17-a8cd-465593273347 replaced 9a3c0824-2b60-4553-98ab-a849661418bd. Missing and invalid invitations returned 403. The existing guest shortcut returned 200 with the sliding and frame arrival changes. The first hosted 12-client sample overlapped local compilation. It recorded 60.00 Hz server and 30.00 snapshots/s in 59.96 s. Delivery p95 36.7 ms, p99 45.09 ms, 46 of 21588 gaps above 75 ms, worst 187.69 ms. Input echo age p95 59 ms. Modeled motion had no backward frames but a hold as long as 131.9 ms. Recheck without simultaneous builds before interpreting the tail.
+
+The second 12-client hosted test without a simultaneous build recorded 60.00 Hz and 30.00 snapshots/s for 60.01 s. Delivery p95 37.24 ms, p99 46.05 ms, 25 of 21600 gaps above 75 ms, worst 420.98 ms. P95 echo age 61 ms. The host interval never exceeded 34 ms on the first peer. A steady host alone does not ensure steady delivery.
+
+### Native builds 80 to 82 - Follow-up presses
+
+One server-side slot holds a sweep press during the last 80 ms of recovery. Releasing a quick tap preserves that one action. Death, round restart and bot change cancel it. Late activation beyond 50 ms after readiness is discarded. The existing ability checks and current server aim apply. The client can begin preparation but never declare a hit.
+
+The offscreen 5v5 pair test drives 19 pairs of single-frame presses per seat, separated by 580 ms. Build 80 consumed 181 released follow-ups across ten seats but the rendered observer submitted only 19 windups and five of 81 delivery streams missed the timing checks. Build 81 passed 81 streams but even allowing half of reported ping for animation left 19 windups. The pair test now requires more confirmations than the number of first presses.
+
+Build 82 uses elapsed time since local input for a recent confirmed follow-up, bounded by the age of the replicated strike. At fixed 40 ms each way, 38/38 rendered windups were confirmed. Median time to the first measured glove displacement 7.17 ms, maximum 7.80 ms, median observation of the authoritative strike 114.87 ms. These are engine submissions, not display latency. Server consumed 179 released taps across ten seats at median 2.785 ms past readiness. 64.00 Hz over 30.99 s, p99 interval 16.36 ms, rendered peer 143.99 Hz. All 81 delivery streams passed with zero moving gaps above 50 ms. Six C++ suites and 73 Python tests passed. Verified Windows archive SHA-256 c838ed0000b5870b7ea7084e496da4b8e3b6b670d5dcbab4ca19656f3f1becae.
+
+### Hosted 5v5 - Private preview 8
+
+Ops/hosted.cjs now accepts --private-5v5 and --private-6v6, with the invitation still read only from stdin. A separate 10 ms timer checks for long local scheduling intervals. Each delivery gap above 75 ms samples overlapping long gaps on other sockets at its midpoint. Counts are per connection and do not represent distinct incidents.
+
+The 60.02 s private 5v5 run recorded 60.00 Hz host and 30.01 snapshots/s. Delivery p95 37.0 ms, p99 47.89 ms, echo age p95 60 ms. Of 18010 intervals, 58 exceeded 75 ms. At 50 of their midpoints all ten sockets were in a long delivery gap and at two only one was. No long gap had a reported host interval over 75 ms or a local timer interval over 25 ms covering its midpoint. The worst gap was 237.62 ms across all ten with a 34 ms host interval. The single test location and shared client network cannot isolate the delayed hop or establish cross-state playability.
+
+### Build 82 - Stress and visual checks
+
+With 40 ms one-way delay, 12 ms variation and 1 percent loss, the host held 64.00 Hz with p99 16.42 ms. The rendered client confirmed 38 of 38 inputs, median preparation 7.27 ms and median observed strike 118.45 ms. The server processed 170 released taps. The run FAILED movement delivery on 80 of 81 streams. The 72 remote-origin streams had a median 48.59 Hz, with worst p99 gap 66.67 ms. Median p99 change between consecutive visible movement steps rose from 0.93 cm to 1.44 cm. The thresholds remain 55 Hz and 35 ms p99.
+
+Separate scripted 720p capture passed stride, facial pose, stereo, sweep and floor warning checks. Sampled frames show cyan on miss and gold on contact. The first-person glove and large shields overlap nearby bodies and all participants still share the same Vael model in this drill. Reviewing the footage cannot establish feel, impact satisfaction or human readability.
+
+A separate --continuity stress run failed 81/81 delivery streams. On the same recorded frames, experimental smoothing lowered median p99 change in movement step from 1.522 cm to 0.695 cm. Median p99 offset from collision rose from 8.31 cm to 9.26 cm. The rendered peer logged and confirmed 33 windups out of 38 scheduled presses. The log does not distinguish all reasons for a missing windup. Keep the adjustment restricted to offscreen tests.

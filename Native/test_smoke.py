@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from footwork import measure as footwork
 from archive import verify_extraction
@@ -36,6 +36,14 @@ class SmokeJudge(unittest.TestCase):
                     text.replace("footwork 12 ","footwork 13 ")):
             with self.assertRaises(ValueError):
                 footwork(bad,60)
+
+    def test_buffered_sweeps(self):
+        row = "Court buffered 5 1.000 1.012 1.012"
+        self.assertAlmostEqual(buffered_sweeps(row,{5})["maxAfterReadyMs"],12)
+        for bad in ("",row+"\n"+row,row.replace("1.000","1.014"),
+                    row.replace("1.000","0.940"),row[:-1]+"1",row.replace("5 ","6 ")):
+            with self.assertRaises(ValueError):
+                buffered_sweeps(bad,{5})
 
     def test_sweep_alignment(self):
         host = "Court verdict 1 1 10.05 swing 1 2\nCourt verdict 1 2 10.85 down 0\n"

@@ -213,6 +213,14 @@ void AVaelPawn::Look(const FInputActionValue& V, bool bHorizontal)
 #if !UE_BUILD_SHIPPING
 namespace
 {
+    bool PairTrial()
+    {
+        static const bool Enabled=FParse::Param(FCommandLine::Get(),TEXT("CourtPairs")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("FullCourt")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("unattended"));
+        return Enabled;
+    }
     bool SweepTrial()
     {
         static const bool Enabled=FParse::Param(FCommandLine::Get(),TEXT("CourtTaps")) &&
@@ -299,7 +307,16 @@ void AVaelPawn::ServerInput_Implementation(uint8 Slot)
     }
 #endif
     if (HP <= 0 || Slot >= FractureRules::Count) return;
-    if (Slot == FractureRules::Sweep) bHeld = true;
+    if (Slot == FractureRules::Sweep)
+    {
+        if (!bHeld && !bDrillBot)
+        {
+            const ACourtState* State = GetWorld()->GetGameState<ACourtState>();
+            if (State && State->Winner < 0)
+                PendingSweep.Press(State->GetServerWorldTimeSeconds(),NextSwing);
+        }
+        bHeld = true;
+    }
     ActivateSlot(Slot);
 #if !UE_BUILD_SHIPPING
     if (Probe)
@@ -360,10 +377,11 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             return;
         case Sweep:
             if (Now < NextSwing) return;
+            PendingSweep = {};
             LastSwing = Now;
             ShelterUntil = 0;
             LastCount = 0;
-            NextSwing = Now+.56f/.9f;
+            NextSwing = Now+VaelHand::SweepPeriod;
             bReturning = false;
             break;
         default: return;
@@ -406,6 +424,7 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             It->RecapSources = It->DamageHistory.Sources;
             It->RecapDuration = FMath::Max(0.f,Now-It->DamageHistory.First);
             It->bHeld = false;
+            It->PendingSweep = {};
             It->ReviveAt = Now+WaveWait(Now);
             It->VeilUntil = It->RallyUntil = -10.f;
             It->GuardUntil = It->DawnUntil = 0;
@@ -426,6 +445,7 @@ void AVaelPawn::ResetForRound()
     LastCount = 0;
     MovementSpeed = 340.f;
     bHeld = false;
+    PendingSweep = {};
     SpawnAtHome();
 }
 
@@ -495,8 +515,9 @@ void AVaelPawn::Tick(float DeltaSeconds)
     if (LocalInput && Mapping && IsLocallyControlled() && IsPlayerControlled() && State->DriveTime() >= 0)
     {
         const float Time=State->DriveTime();
-        const int32 Window=FMath::FloorToInt((Time-.4f)/.8f);
-        const bool Tap=SweepTrial() && Window>LastTapWindow && Window<38;
+        const int32 Pair=FMath::FloorToInt((Time-.4f)/1.6f);
+        const int32 Window=PairTrial() ? Pair*2+int32(Time>=.98f+1.6f*Pair) : FMath::FloorToInt((Time-.4f)/.8f);
+        const bool Tap=(PairTrial() || SweepTrial()) && Window>LastTapWindow && Window<38;
         if (Tap) LastTapWindow=Window;
         const float PhaseSeconds = FMath::Fmod(Time,4.f);
         const float Cast = FMath::Fmod(State->DriveTime(),10.f);
@@ -511,7 +532,7 @@ void AVaelPawn::Tick(float DeltaSeconds)
                 (K==EKeys::X && Charge>=100 && HP>0 && State->DriveTime()>=33.f) ||
                 (K==EKeys::E && Cast>1.f && Cast<1.15f) ||
                 (K==EKeys::R && Cast>3.f && Cast<3.15f) ||
-                (K==EKeys::LeftMouseButton && (SweepTrial() ? Tap : PhaseSeconds<3.4f));
+                (K==EKeys::LeftMouseButton && ((PairTrial() || SweepTrial()) ? Tap : PhaseSeconds<3.4f));
             if (bPress) LocalInput->InjectInputForAction(Binding.Action,FInputActionValue(1.f),{},{});
         }
     }
@@ -529,6 +550,20 @@ void AVaelPawn::Tick(float DeltaSeconds)
             Charge = FMath::Min(100.f,Charge+3*DeltaSeconds);
             if (bDrillBot) RunDrill(Now);
             else if (bHeld && Now >= NextSwing) ServerInput_Implementation(FractureRules::Sweep);
+            else if (!bHeld && PendingSweep.Consume(Now,NextSwing))
+            {
+                // A released tap gets one normal activation using current aim.
+                // Calling ServerInput here would incorrectly latch held fire.
+#if !UE_BUILD_SHIPPING
+                const float Ready = NextSwing;
+#endif
+                ActivateSlot(FractureRules::Sweep);
+#if !UE_BUILD_SHIPPING
+                if (PairTrial() && GetPlayerState())
+                    UE_LOG(LogTemp,Display,TEXT("Court buffered %d %.6f %.6f %.6f"),
+                        GetPlayerState()->GetPlayerId(),Ready,Now,LastSwing);
+#endif
+            }
             if (FMath::Abs(GetActorLocation().X) < 850) bReturning = false;
             if (IsPlayerControlled()) GuardUntil = FieldEnd(true,Now);
             MovementSpeed = FractureRules::Speed(0,HasField(false,Now),bReturning);
@@ -563,6 +598,7 @@ void AVaelPawn::SetDrillBot(bool bEnabled)
     if (!HasAuthority()) return;
     if (bDrillBot!=bEnabled) Record = Result = {};
     bDrillBot = bEnabled;
+    PendingSweep = {};
     bHeld = false;
     Steering = FVector::ZeroVector;
     NextDecision = 0;
