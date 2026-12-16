@@ -7,10 +7,12 @@ parser=argparse.ArgumentParser()
 parser.add_argument('out',type=Path)
 parser.add_argument('--build',type=Path,default=root/'Forge/build/Emberveil-Competitive-v014.html')
 parser.add_argument('--quality',default='competitive')
+parser.add_argument('--software',action='store_true')
 args=parser.parse_args()
 args.out.mkdir(exist_ok=True,parents=True)
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(channel='chrome',args=['--enable-gpu','--use-angle=d3d11'])
+    browser=(pw.chromium.launch(args=['--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+             if args.software else pw.chromium.launch(channel='chrome',args=['--enable-gpu','--use-angle=d3d11']))
     page=browser.new_page(offline=True,viewport=dict(width=1280,height=720))
     page.add_init_script("Object.defineProperty(Element.prototype,'requestPointerLock',{value:async()=>{},configurable:false})")
     errors=[]
@@ -22,6 +24,7 @@ with sync_playwright() as pw:
         quality.value=qualityName
         court3.prepare(w,id);feedback={};menu.hidden=false
     }""",args.quality)
+    page.wait_for_function('renderStats.courtReady===true',timeout=90000)
     page.wait_for_timeout(700)
     for name in ['approach','flank','rivals','lineup','point']:
         result=page.evaluate("""name=>{
@@ -50,7 +53,8 @@ with sync_playwright() as pw:
         }""",name)
         page.wait_for_timeout(180)
         page.evaluate('()=>{menu.hidden=true;draw();menu.hidden=false}')
-        page.screenshot(path=args.out/(name+'.jpg'),quality=95)
+        page.screenshot(path=args.out/(name+'.jpg'),quality=95,timeout=90000)
+        assert result[0]>0 and result[1]>10000,result
         print(name,result)
     assert not errors,errors
     browser.close()

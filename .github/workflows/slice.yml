@@ -82,3 +82,30 @@ jobs:
         run: node smoke.mjs
       - name: Opposing browsers with jitter and a delivery pause
         run: python Tests/room.py --transport --delay
+  court-views:
+    if: github.event.repository.private && contains(github.event.head_commit.message, '[court]')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build offline review client
+        run: |
+          npm --prefix Forge ci
+          npm --prefix Forge run build
+          python -m pip install playwright==1.66.0
+          python -m playwright install --only-shell chromium
+          node Tests/pointer.cjs
+      - name: Capture comparable 5v5 views
+        run: python Tests/court.py output/court --quality high --software
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Court-views-${{ github.sha }}
+          path: output/court/*.jpg
+          if-no-files-found: error
+          retention-days: 7

@@ -112,6 +112,11 @@
    for(const [x,z,x2,z2] of courtBlocks(forge,n))ctx.fillRect(x-.24,z-.24,x2-x+.48,z2-z+.48)
    ctx.globalAlpha=.32;ctx.filter='blur(3px)'
    for(const [x,z,w,d,h] of terraces(forge))shade(x-w/2,z-d/2,w,d,h)
+   if(!forge&&n===5){
+    for(let j=-4;j<=4;j++)shade(j*4.4-.48,13,.96,.75,5.25+(Math.abs(j)%2)*1.24)
+    for(let j=-3;j<=3;j++)if(j)shade(18,j*4.4-.48,.73,.96,4.15+(Math.abs(j)%2)*1.24)
+    return
+   }
    for(let j=-6;j<=6;j++)shade(j*3-.37,13,.74,.75,5.45)
    for(let j=-4;j<=4;j++)if(j)shade(18,j*3-.37,.73,.74,4.45)
   })
@@ -119,10 +124,36 @@
   plane.rotation.x=-pi/2;plane.renderOrder=-3
   return plane
  }
+ // Two joined arches rise to the same point on both sides of a bay. Use
+ // continuous curves so the open sky cannot bleed between rectangular blocks.
+ function lancet(inset,width,depth){
+  return geo('lancet'+[inset,width,depth].join(),()=>{
+   const path=new T.Shape()
+   const outer=2.24-inset,inner=outer-width
+   const rise=3.18-inset
+   path.moveTo(-outer,0)
+   path.bezierCurveTo(-outer,rise*.57,-outer*.53,rise*.8,0,rise)
+   path.bezierCurveTo(outer*.53,rise*.8,outer,rise*.57,outer,0)
+   path.lineTo(inner,0)
+   const y=rise-width
+   path.bezierCurveTo(inner,y*.57,inner*.53,y*.8,0,y)
+   path.bezierCurveTo(-inner*.53,y*.8,-inner,y*.57,-inner,0)
+   path.closePath()
+   const arch=new T.ExtrudeGeometry(path,{depth,curveSegments:7,bevelEnabled:false})
+   arch.translate(0,0,-depth/2)
+   // Keep the masonry tile size independent of the span of the opening.
+   const uv=arch.attributes.uv
+   for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*.42,uv.getY(i)*.42)
+   return arch
+  })
+ }
  function gallery(b,s,axis){
   const wall=group(b,axis?0:s*18.65,0,axis?s*13.65:0)
   if(!axis)wall.rotation.y=pi/2
   const count=axis?4:3
+  const stone=lancet(0,.48,.71),lip=lancet(.405,.093,.81),ridge=lancet(.052,.045,.76)
+  const kite=geo('facet',()=>new T.OctahedronGeometry(1))
+  const y=axis?3.54:2.77
   for(let j=-count;j<=count;j++){
    if(!axis&&!j)continue
    const x=j*4.4,h=(axis?5.25:4.15)+(Math.abs(j)%2)*1.24
@@ -131,23 +162,28 @@
     cyl(wall,x+.4*sign,h*.49,0,.24,.32,h*.98,coal,8)
     box(wall,x,h*.51,sign*.51,.47,h*.72,.05,0x143856)
     box(wall,x,h*.5,sign*.55,.045,h*.62,.04,metal)
+    mesh(wall,kite,metal,x,y-.17,sign*.55).scale.set(.21,.45,.1)
+    mesh(wall,kite,ivory,x,y-.17,sign*.62).scale.set(.103,.29,.08)
    }
-   for(const y of [1.57,h-.41,h])box(wall,x,y,0,1.43,.12,1.23,metal)
+   for(const band of [1.57,y+.18,h-.41,h])box(wall,x,band,0,1.43,.09,1.23,metal)
    box(wall,x,h-.2,0,1.38,.29,1.17,ashlar)
-   cyl(wall,x,h+.51,0,.43,.84,1.04,coal,4).rotation.y=pi/4
-   cyl(wall,x,h+1.76,0,.026,.43,1.62,metal,5)
+   // Slate bell roofs, eaves and slim gilt finials recall the distant citadel.
+   for(const [base,top,bottom,height,mat] of [
+    [.02,.63,.93,.24,coal],[.26,.46,.63,.45,0x253250],
+    [.71,.45,.49,.058,metal],[.768,.13,.45,1.05,0x192744],
+    [1.818,.11,.16,.13,metal],[1.948,.013,.106,.59,metal]
+   ])cyl(wall,x,h+base+height/2,0,top,bottom,height,mat,6)
    if(j===count||(!axis&&j===-1))continue
-   const y=axis?3.68:2.84
-   for(const k of [-1,1]){
-    for(let i=0;i<7;i++){
-     const a=(i+.5)*pi/19
-     const u=x+2.2+k*(2.28*cos(a)-.13),v=y+2.72*sin(a)
-     box(wall,u,v,0,.44,.51,.77,ashlar).rotation.z=k*a
-     box(wall,u-.21*k*cos(a),v-.21*sin(a),0,.067,.473,.82,metal).rotation.z=k*a
-    }
-   }
-   box(wall,x+2.2,y+2.54,0,1.65,.39,.84,ashlar)
-   mesh(wall,geo('facet',()=>new T.OctahedronGeometry(1)),metal,x+2.2,y+2.47,0).scale.set(.29,.68,.65)
+   const u=x+2.2
+   mesh(wall,stone,ashlar,u,y,0)
+   mesh(wall,lip,metal,u,y,0)
+   mesh(wall,ridge,metal,u,y,0)
+   mesh(wall,kite,metal,u,y+2.88,0).scale.set(.24,.51,.58)
+   // A pierced tracery pendant leaves the distant skyline visible.
+   const circle=geo('gallery-ring',()=>new T.TorusGeometry(.348,.032,5,24))
+   mesh(wall,circle,metal,u,y+2.14,0)
+   mesh(wall,kite,metal,u,y+2.14,0).scale.set(.142,.41,.16)
+   mesh(wall,kite,metal,u,y+2.14,0).scale.set(.38,.072,.12)
   }
   wall.updateMatrix()
   for(const obj of [...wall.children]){obj.applyMatrix4(wall.matrix);b.add(obj)}
