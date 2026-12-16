@@ -142,12 +142,13 @@ public:
     UPROPERTY(Replicated) FCourtResult Result;
     int32 Lane = 0;
     // The optional standalone support drill never replaces a network seat.
-    bool bSera = false, bPulseFinal = false;
+    bool bSera = false, bPulseFinal = false, bCass=false, bFanFinal=false;
+    float ForgeUntil=-10, TemperUntil=-10, CrucibleUntil=-10;
     float PulseAt=-10;
     bool bMending=false;
     float SanctuaryUntil = -10.f, GraceUntil=-10.f, DaybreakUntil=-10.f;
     float PressureUntil=0.f;
-    float MaxHealth() const { return bSera ? FractureRules::Sera::MaxHealth : FractureRules::Health; }
+    float MaxHealth() const { return bSera ? FractureRules::Sera::MaxHealth : bCass ? FractureRules::Cass::MaxHealth : FractureRules::Health; }
     void SetDrillBot(bool bEnabled);
     void ExecuteAction(int32 Slot);
     void SpawnAtHome();

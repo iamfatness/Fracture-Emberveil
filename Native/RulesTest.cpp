@@ -7,6 +7,14 @@
 int main()
 {
     using namespace FractureRules;
+    assert(Cass::InsideFan(460,0,0,0) && !Cass::InsideFan(461,0,0,0));
+    assert(!Cass::InsideFan(-30,0,0,0) && !Cass::InsideFan(200,160,0,0));
+    assert(Cass::InsideFan(350,160,0,0) && !Cass::InsideFan(200,0,200,0));
+    assert(Cass::Period(107.5f,false)==.36f && Cass::Period(107,false)<.33f);
+    assert(std::abs(Cass::Period(100,true)-.36f/1.43f)<.001f);
+    assert(Cass::Damage(0,false,false,false)==35 && Cass::Damage(1,false,false,false)==17.5f);
+    assert(Cass::Damage(2,false,false,false)==0 && Cass::Damage(4,true,false,false)==35);
+    assert(Cass::Damage(1,false,true,false)==4.375f && Cass::Damage(1,true,false,true)==19.25f);
     assert(Sera::Mend(0,320)==0 && Sera::Mend(310,320)==10 && Sera::Mend(320,320)==0);
     assert(Sera::Mend(128,320)==32 && Sera::Mend(127,320)==36.8f);
     assert(Sera::Within(400,true,false) && !Sera::Within(400.1f,true,false));

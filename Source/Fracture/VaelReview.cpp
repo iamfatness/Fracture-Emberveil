@@ -220,7 +220,7 @@ void AVaelPawn::UpdateReview(float Now)
         {
             ReviewRelation = Relation;
             static const FName FreeHand(TEXT("hand_L"));
-            if (!bSera && FApp::CanEverRender() && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) &&
+            if (!bSera && !bCass && FApp::CanEverRender() && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) &&
                 GetMesh()->GetBoneIndex(FreeHand)!=INDEX_NONE)
             {
                 if (!CarriedEdge)

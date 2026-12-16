@@ -11,6 +11,13 @@ fs.writeFileSync('generated/rig.mjs',`import * as T from 'three'
 ${section(' let lod=', ' function texture(')}
 const enamel=new T.MeshStandardMaterial({name:'VaelAtlas',roughness:.49,metalness:.19,side:T.DoubleSide})
 const sunPlate=enamel
+${fs.readFileSync('../Web/world.js','utf8').match(/^const tones=.*$/m)[0]}
+const harness=new T.MeshStandardMaterial({name:'Regalia'})
+harness.userData.champion=9
+const portrait=new T.MeshStandardMaterial({name:'Portrait'})
+portrait.userData.champion=7
+const championMats={7:portrait,9:harness}
+${section(' function championSurface(', ' /*PERFORMANCE*/')}
 const brocade=color=>new T.MeshStandardMaterial({color,side:T.DoubleSide})
 ${section(' function dress(', ' const sunMap=')}
 ${fs.readFileSync('../Web/face.js','utf8')}
@@ -19,6 +26,11 @@ ${fs.readFileSync('../Web/performance.js','utf8').replace('/*CAPTURES*/',fs.read
 ${fs.readFileSync('../Web/rig.js','utf8')}
 export {makeBody,performVael}`)
 const {makeBody,performVael}=await import('../generated/rig.mjs')
+if(process.argv.includes('--cass')){
+ const {exportSera}=await import('./sera.mjs')
+ await exportSera(makeBody(7,new T.Group(),7),'Cass')
+ process.exit(0)
+}
 if(process.argv.includes('--sera')){
  const {exportSera}=await import('./sera.mjs')
  await exportSera(makeBody(2,new T.Group(),2))

@@ -16,6 +16,7 @@
 #include "Animation/AnimSequence.h"
 #include "Materials/MaterialInterface.h"
 #include "EngineUtils.h"
+#include "Misc/PackageName.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -462,6 +463,22 @@ void AVaelPawn::ExecuteAction(int32 Slot)
     if (!HasAuthority() || !State || State->Winner >= 0 || HP <= 0) return;
     const float Now = State->GetServerWorldTimeSeconds();
     if (bSera && (Slot!=Sweep || !PulseTarget.IsValid())) return;
+    if (bCass && Slot!=Sweep)
+    {
+        if (Slot==Veil && Now>=ForgeUntil+4) ForgeUntil=Now+2;
+        else if (Slot==Rally && Now>=TemperUntil+5) TemperUntil=Now+2;
+        else if (Slot==Dawn && Charge>=100 && Now>=CrucibleUntil)
+        {
+            Charge=0;
+            CrucibleUntil=Now+DawnDuration;
+        }
+        else return;
+        bReturning=false;
+        ShelterUntil=0;
+        if (FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")))
+            UE_LOG(LogTemp,Display,TEXT("Court Cass cast %d %d %.4f"),Team,Slot,Now);
+        return;
+    }
     switch (Slot)
     {
         case Veil:
@@ -479,7 +496,7 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             LastSwing = Now;
             ShelterUntil = 0;
             LastCount = ContactFlags = 0;
-            NextSwing = Now+(bSera ? Sera::Period : VaelHand::SweepPeriod);
+            NextSwing = Now+(bSera ? Sera::Period : bCass ? Cass::Period(HP,ForgeUntil>Now) : VaelHand::SweepPeriod);
             bReturning = false;
             break;
         default: return;
@@ -497,12 +514,34 @@ void AVaelPawn::ExecuteAction(int32 Slot)
                 Guards.Add(*G);
     }
     const float Pitch = bDrillBot ? 0.f : FMath::DegreesToRadians(float(GetControlRotation().GetNormalized().Pitch));
+    const bool FullFan=bCass && CrucibleUntil>Now && CrucibleUntil-Now<=4.f;
+    TArray<AVaelPawn*,TInlineAllocator<5>> Fan;
+    if (bCass)
+    {
+        for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+        {
+            if (It->Team==Team || It->HP<=0 || Sheltered(It->Team,float(It->GetActorLocation().X),It->ShelterUntil,Now)) continue;
+            const FVector D=GetActorTransform().InverseTransformPosition(It->GetActorLocation());
+            if (Cass::InsideFan(D.X,D.Y,D.Z,Pitch) && VisibleTo(*It)) Fan.Add(*It);
+        }
+        Fan.Sort([this](const AVaelPawn& A,const AVaelPawn& B)
+        {
+            const double AD=FVector::DistSquared2D(GetActorLocation(),A.GetActorLocation());
+            const double BD=FVector::DistSquared2D(GetActorLocation(),B.GetActorLocation());
+            return AD==BD ? A.Lane<B.Lane : AD<BD;
+        });
+    }
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
     {
         if (It->Team == Team || It->HP <= 0) continue;
         if (Sheltered(It->Team,float(It->GetActorLocation().X),It->ShelterUntil,Now)) continue;
         const FVector D = GetActorTransform().InverseTransformPosition(It->GetActorLocation());
-        if (bSera)
+        const int32 Rank=bCass ? Fan.IndexOfByKey(*It) : INDEX_NONE;
+        if (bCass)
+        {
+            if (Rank<0 || (!FullFan && Rank>1)) continue;
+        }
+        else if (bSera)
         {
             if (*It!=PulseTarget.Get() || D.Size()>Sera::Range || !VisibleTo(*It)) continue;
         }
@@ -577,7 +616,18 @@ void AVaelPawn::ExecuteAction(int32 Slot)
         It->Impact.HurtOutcome = ContactType(It->VeilUntil>Now,Veiled,Protected);
         ContactFlags |= It->Impact.HurtOutcome;
         It->bPulseFinal=bSera;
-        It->LastLoss = FMath::Min(It->HP,bSera ? Sera::PulseDamage(Veiled,Protected) : SweepDamage(Veiled,Protected));
+        It->bFanFinal=bCass;
+        It->LastLoss=FMath::Min(It->HP,bCass ? Cass::Damage(Rank,FullFan,Veiled,Protected) :
+            bSera ? Sera::PulseDamage(Veiled,Protected) : SweepDamage(Veiled,Protected));
+        if (bCass)
+        {
+            It->PressureUntil=Now+1.25f;
+            const float Gain=TemperUntil>Now ? Sera::Recovery(HP,MaxHealth(),.3f*It->LastLoss,PressureUntil>Now) : 0.f;
+            HP+=Gain;
+            if (FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")))
+                UE_LOG(LogTemp,Display,TEXT("Court fan %d %.4f %d %d %d %.4f %.4f %.3f %.4f"),
+                    Team,Now,It->Lane,Rank,int32(FullFan),It->LastLoss,Gain,D.Size2D(),It->PressureUntil);
+        }
 #if !UE_BUILD_SHIPPING
         if (It->VeilUntil>Now && ProbeTap)
             UE_LOG(LogTemp,Display,TEXT("Veil contact front %d field %d loss %.3f"),int32(Veiled),int32(Protected),It->LastLoss);
@@ -629,6 +679,7 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             It->ReviveAt = Now+WaveWait(Now);
             It->VeilUntil = It->RallyUntil = -10.f;
             It->DaybreakUntil=It->GraceUntil=It->SanctuaryUntil=-10.f;
+            It->ForgeUntil=It->TemperUntil=It->CrucibleUntil=-10.f;
             It->GuardUntil = It->DawnUntil = 0;
             It->Abilities->SetLooseGameplayTagCount(TAG_Defeated,1);
             It->GetCharacterMovement()->DisableMovement();
@@ -723,7 +774,8 @@ void AVaelPawn::SpawnAtHome()
     LastLoss = LastRange = 0.f;
     ReviveAt = 0;
     HP = MaxHealth();
-    bPulseFinal=bMending=false;
+    bFanFinal=bPulseFinal=bMending=false;
+    ForgeUntil=TemperUntil=CrucibleUntil=-10;
     PulseTarget.Reset();
     NextPulse=0;
     DaybreakUntil=GraceUntil=SanctuaryUntil=PulseAt=-10.f;
@@ -859,7 +911,7 @@ void AVaelPawn::Tick(float DeltaSeconds)
             }
             if (FMath::Abs(GetActorLocation().X) < 850) bReturning = false;
             if (IsPlayerControlled()) GuardUntil = FieldEnd(true,Now);
-            MovementSpeed = FractureRules::Speed(0,HasField(false,Now),bReturning)*(bSera ? 390.f/340.f : 1.f);
+            MovementSpeed = FractureRules::Speed(0,HasField(false,Now),bReturning)*(bSera ? 390.f/340.f : bCass ? 415.f/340.f*(ForgeUntil>Now ? 1.3f : 1.f) : 1.f);
         }
     }
     if (bWasDead != (HP <= 0))
@@ -901,6 +953,25 @@ void AVaelPawn::SetDrillBot(bool bEnabled)
     bDrillBot = bEnabled;
 #if UE_BUILD_DEVELOPMENT
     const auto* ViewportClient=Cast<UCourtViewport>(GetWorld()->GetGameViewport());
+    if (bEnabled && !bCass && Lane==3 && GetNetMode()==NM_Standalone && CourtTeamSize()==5 &&
+        ((ViewportClient && ViewportClient->CanChoose()) || FParse::Param(FCommandLine::Get(),TEXT("CourtBrawl"))) &&
+        !ReviewClips.IsEmpty() && FPackageName::DoesPackageExist(TEXT("/Game/Review/Cass/Cass")))
+    {
+        auto* Skin=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Review/Cass/Cass.Cass"));
+        auto* Friendly=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Cass/M_AllyClose.M_AllyClose"));
+        auto* Rival=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Cass/M_Rival.M_Rival"));
+        if (Skin && Friendly && Rival && Skin->GetSkeleton()==ReviewClips[0]->GetSkeleton())
+        {
+            GetMesh()->SetSkeletalMesh(Skin);
+            GetMesh()->SetRelativeScale3D(FVector(.91,.93,1.055));
+            AllySurface=Friendly;
+            RivalSurface=Rival;
+            ReviewRelation=-1;
+            bCass=true;
+            UE_LOG(LogTemp,Display,TEXT("Court Cass seat %d %d"),Team,Lane);
+        }
+        else UE_LOG(LogTemp,Error,TEXT("Missing Cass review content"));
+    }
     if (!bSera && Lane==4 && GetNetMode()==NM_Standalone && CourtTeamSize()==5 &&
         ((ViewportClient && ViewportClient->CanChoose()) || FParse::Param(FCommandLine::Get(),TEXT("PlaySera")) ||
          (bEnabled && FParse::Param(FCommandLine::Get(),TEXT("CourtSupport")))) && !ReviewClips.IsEmpty())
@@ -1071,6 +1142,8 @@ void AVaelPawn::CastPulse(AVaelPawn* Target,float Now)
     const float Before=Target->HP;
     if (bMending) Target->HP+=Sera::Mend(Before,Target->MaxHealth(),Target->PressureUntil>Now);
     else ActivateSlot(Sweep);
+    if (FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")) && bMending && Target->PressureUntil>Now)
+        UE_LOG(LogTemp,Display,TEXT("Court reduced mend %d %d %.4f %.4f %.4f %.4f"),Team,Target->Lane,Now,Before,Target->HP,Target->MaxHealth());
     if (FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")))
         UE_LOG(LogTemp,Display,TEXT("Court pulse %.4f %d %d %d %.3f %.3f %.3f %.3f"),
             Now,Team,Target->Team,Target->Lane,Before,Target->HP,Target->MaxHealth(),GetDistanceTo(Target));
@@ -1097,6 +1170,16 @@ void AVaelPawn::RunDrill(float Now)
     else
 #endif
         Due=DecisionDue(NextDecision,Now);
+    // Keep attack cadence independent of the slower navigation clock.
+    if (bCass && !Due && Now>=NextSwing && Now-LastSwing<.46f)
+    {
+        for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+        {
+            if (It->Team==Team || It->HP<=0 || Sheltered(It->Team,float(It->GetActorLocation().X),It->ShelterUntil,Now)) continue;
+            const FVector D=GetActorTransform().InverseTransformPosition(It->GetActorLocation());
+            if (Cass::InsideFan(D.X,D.Y,D.Z,0) && VisibleTo(*It)) { ActivateSlot(Sweep); break; }
+        }
+    }
     if (Due)
     {
 #if UE_BUILD_DEVELOPMENT
@@ -1175,6 +1258,25 @@ void AVaelPawn::RunDrill(float Now)
                                      {float(Incoming.X),float(Incoming.Y)},Tangent);
             Steering = FVector(Step.X,Step.Y,0);
         }
+        if (bCass)
+        {
+            if (Target && Range<540 && Now>=ForgeUntil+4) ActivateSlot(Veil);
+            if (Target && Range<=Cass::Range)
+            {
+                if (HP<180 && Now>=TemperUntil+5) ActivateSlot(Rally);
+                if (Charge>=100) ActivateSlot(Dawn);
+                if (Now>=NextSwing) ActivateSlot(Sweep);
+                // Hold the edge of the fan, outside an unsupported tank's sweep.
+                const Point Here{float(Position.X),float(Position.Y)};
+                const FVector Away=(Position-Target->GetActorLocation()).GetSafeNormal2D();
+                const Point Back{float(Away.X),float(Away.Y)};
+                if (OnPoint && Range<340 && (Here+Back*90.f).Length()<Radius && Clear(Here,Here+Back*90.f,44))
+                    Steering=Away;
+                else if (OnPoint && Range>=340 && Range<410) Steering=FVector::ZeroVector;
+            }
+            AddMovementInput(Steering,1.f,true);
+            return;
+        }
         const auto Input = Decide(Range,HP,OnPoint,bReturning,HasField(false,Now),bDawnCommitted,Charge);
         if (Input.CastDawn) ActivateSlot(Dawn);
         if (Input.Defend && Now >= VeilUntil+5) ActivateSlot(Veil);
@@ -1248,9 +1350,10 @@ void AVaelPawn::CaptureFight(int32 Frame)
         FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")))
     {
         const bool Kit=FParse::Param(FCommandLine::Get(),TEXT("CaptureSupportKit"));
+        const bool CloseField=FParse::Param(FCommandLine::Get(),TEXT("CloseField"));
         if (Kit && Frame==174) Charge=100;
         // Simulate the browser damage-role debuff during the warning.
-        if (Kit && Frame==187) PressureUntil=GetWorld()->GetTimeSeconds()+1.25f;
+        if (Kit && Frame==187 && !FParse::Param(FCommandLine::Get(),TEXT("CourtBrawl"))) PressureUntil=GetWorld()->GetTimeSeconds()+1.25f;
         FRotator Turn=FRotator::ZeroRotator;
         if (Frame>=85 && HP>0)
         {
@@ -1270,7 +1373,7 @@ void AVaelPawn::CaptureFight(int32 Frame)
         for (const auto& Binding : Mapping->GetMappings())
         {
             const FKey& Key=Binding.Key;
-            if ((Key==EKeys::W && Frame<61) || (Key==EKeys::E && (Frame==119 || Frame==145)) ||
+            if ((Key==EKeys::W && Frame<(CloseField ? 76 : 61)) || (Key==EKeys::E && (Frame==119 || Frame==145)) ||
                 (Kit && Key==EKeys::R && (Frame==133 || Frame==153)) ||
                 (Kit && Key==EKeys::X && (Frame==91 || Frame==175 || Frame==201)) ||
                 (Key==EKeys::LeftMouseButton && Frame>=87 && Frame<290))

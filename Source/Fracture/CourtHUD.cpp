@@ -194,7 +194,12 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
     Life.Box(60,37,184*HP,12,Color);
     for (int I=1; I<8; ++I) Life.Box(59+23*I,37,2,12,Night);
 
-    if (FractureRules::RecentImpact(Now,Hero.CoverAt))
+    if (Hero.PressureUntil>Now)
+    {
+        Life.Box(0,-52,195,23,Night);
+        Life.Center(97,-41,TEXT("HEALING   -30%"),Ember,1.15f);
+    }
+    else if (FractureRules::RecentImpact(Now,Hero.CoverAt))
     {
         Life.Box(0,-52,165,23,Night);
         Life.Center(82,-41,TEXT("ALLY COVERED"),Ice,1.13f);

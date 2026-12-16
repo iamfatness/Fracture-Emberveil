@@ -101,6 +101,8 @@ def check_hero_menu(text):
         phase = text.split(f"Court pick {start} ",1)[1].split(f"Court pick {end} ",1)[0]
         if sorted(re.findall(r"Court Sera seat (\d+) (\d+)",phase))!=[("0","4"),("1","4")]:
             raise ValueError("Expected one Sera on each side after switching")
+        if "Court Cass seat" in text and sorted(re.findall(r"Court Cass seat (\d+) (\d+)",phase))!=[("0","3"),("1","3")]:
+            raise ValueError("Expected one Cass on each side after switching")
     if "Ensure condition failed" in text or "Sera first person prism ready" not in text or "Vael first person equipment ready" not in text:
         raise ValueError("Check hero swap errors and first person equipment")
     return len(rows)
@@ -264,20 +266,65 @@ def check_support_kit(text,player):
     return dict(graceAllies=burst,daybreak=dict(totals),duration=elapsed[4])
 
 
-def check_sera(text,player=None):
+def check_cass(text):
+    if sorted(re.findall(r"Court Cass seat (\d+) (\d+)",text))!=[("0","3"),("1","3")]:
+        raise ValueError("Expected one Cass per team")
+    groups={}
+    pressure={}
+    summary=Counter()
+    for row in re.findall(r"Court fan ([^\r\n]+)",text):
+        team,now,lane,rank,full,damage,gain,distance,expiry=map(float,row.split())
+        if (team not in (0,1) or lane not in range(5) or full not in (0,1) or
+                rank not in range(5 if full else 2) or not 0<distance<=460.001 or
+                not 0<damage<=(35 if full or rank==0 else 17.5) or not 0<=gain<=damage*.3+.001 or
+                not abs(expiry-now-1.25)<.001):
+            raise ValueError(f"Invalid Cass contact {row}")
+        groups.setdefault((team,now),[]).append((rank,distance,lane))
+        pressure.setdefault((1-team,lane),[]).append((now,expiry))
+        summary["contacts",int(team)]+=1
+        if rank: summary["secondary"]+=1
+        if distance>310: summary["outsideSweep"]+=1
+        summary["temper"]+=gain
+    for row in re.findall(r"Court reduced mend ([^\r\n]+)",text):
+        team,lane,now,before,after,maximum=map(float,row.split())
+        if not any(begin<=now<=end for begin,end in pressure.get((team,lane),())):
+            raise ValueError("Mend reduction without a recent enemy fan hit")
+        base=36.8 if before<maximum*.4 else 32
+        if abs(after-min(maximum,before+.7*base))>.002:
+            raise ValueError("Incorrect pressure reduction")
+        if after<maximum: summary["uncappedReducedHeals"]+=1
+    for group in groups.values():
+        order=sorted(group)
+        if ([rank for rank,_,_ in order]!=list(range(len(group))) or
+                len({lane for _,_,lane in group})!=len(group) or
+                any(a[1]>b[1]+.001 for a,b in zip(order,order[1:]))):
+            raise ValueError("Fan order or duplicate target")
+    if not all(summary["contacts",team] for team in range(2)) or not summary["outsideSweep"]:
+        raise ValueError(f"Missing fan coverage {summary}")
+    return summary
+
+
+def check_sera(text,player=None,brawl=False):
     if sorted(re.findall(r"Court Sera seat (\d+) (\d+)",text))!=[("0","4"),("1","4")]:
         raise ValueError("Missing Sera seats")
     counts=Counter()
+    reduced=set()
+    if brawl:
+        for row in re.findall(r"Court reduced mend ([^\r\n]+)",text):
+            team,lane,t,before,after,maximum=map(float,row.split())
+            reduced.add((team,lane,t))
     last={}
     for row in re.findall(r"Court pulse ([^\r\n]+)",text):
         t,team,other,lane,before,after,maximum,distance=map(float,row.split())
         if (team not in (0,1) or other not in (0,1) or lane not in range(5) or
                 not 0<distance<=2200 or not 0<before<=maximum or not 0<=after<=maximum or
-                maximum!=(180 if lane==4 else 320) or not 0<=t<math.inf or t-last.get(team,-1)<.2399):
+                maximum!=(180 if lane==4 else 215 if brawl and lane==3 else 320) or not 0<=t<math.inf or t-last.get(team,-1)<.2399):
             raise ValueError("Invalid Sera pulse")
         last[team]=t
         if team==other:
-            expected=min(maximum,before+(36.8 if before<maximum*.4 else 32))
+            factor=.7 if (team,lane,t) in reduced else 1
+            expected=min(maximum,before+factor*(36.8 if before<maximum*.4 else 32))
+            if factor<1: counts["pressured",int(team)]+=1
             if team==player and before==after==maximum and lane!=4:
                 counts["full",int(team)]+=1
                 continue
@@ -590,10 +637,18 @@ def interrupted_contact(text):
     if len(cues)!=3:
         return 0
     (t,swing),(hit,confirm),(end,down) = cues
-    if swing!="2" or confirm not in ("6","12") or down!="8" or t!=hit or int(end)!=int(t)+1:
+    if swing!="2" or confirm not in ("6","12") or down!="8" or t!=hit or int(end)-int(t) not in (1,2):
         return 0
     health = {int(f):float(hp) for f,hp in re.findall(
         r"\[\s*(\d+)\]LogTemp: Display: Court approach \d+ [01] \S+ \S+ (\S+)",tail)}
+    if int(end)==int(t)+2:
+        # At 30 Hz the first visual opportunity is two frames after contact
+        # (35 ms minimum). Require proof of the intermediate live frame.
+        if not re.search(r"LogInit: Command Line: [^\r\n]*-BENCHMARK -FPS=30(?:\s|$)",text):
+            return 0
+        if health.get(int(t)+1,0)<=0 or not re.search(
+                rf"\[\s*{int(t)}\]LogTemp: Display: Court owner swing [1-5]\b",tail):
+            return 0
     return int(health.get(int(t),0)>0 and health.get(int(end))==0)
 
 
@@ -720,9 +775,9 @@ def escort_results(text):
     return [r[2] for r in rows]
 
 
-def check_dawn_arc(text,support=False,play_sera=False):
+def check_dawn_arc(text,support=False,play_sera=False,brawl=False):
     rows = re.findall(r"Dawn Arc attached owner (\d+) scale ([^\s]+)",text)
-    if sorted(rows)!=[("0","1.000")]*(8 if support else 10)+([] if play_sera else [("1","0.480")]):
+    if sorted(rows)!=[("0","1.000")]*(6 if brawl else 8 if support else 10)+([] if play_sera else [("1","0.480")]):
         raise ValueError("Dawn Arc attachment count or scale mismatch")
 
 
@@ -866,7 +921,7 @@ def check_seal(screens, pair=False, sun=False, wide=False, trace=None):
             raise ValueError("Mismatched Dominion transition")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False, crossfire=False, straight_guard=False, sliding_clock=False, escort=None, counter=False, support=False, weave=False, play_sera=False, hero_menu=False, support_kit=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False, crossfire=False, straight_guard=False, sliding_clock=False, escort=None, counter=False, support=False, weave=False, play_sera=False, hero_menu=False, support_kit=False, brawl=False, close_field=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -940,6 +995,10 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
                 args.append("-CaptureSupportKit")
         if weave:
             args.append("-CaptureFightWeave")
+        if close_field:
+            args.append("-CloseField")
+        if brawl:
+            args.append("-CourtBrawl")
         if support:
             args.append("-CourtSupport")
         if straight_guard:
@@ -1009,10 +1068,10 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         check_livery(text, moon)
         if require_equipment:
             counts = tuple(text.count("Vael "+label+" ready") for label in ("carried edge","first person equipment"))
-            if counts != (8 if support else 10,0 if play_sera else 1):
+            if counts != (6 if brawl else 8 if support else 10,0 if play_sera else 1):
                 raise ValueError(f"Equipment attachment count mismatch {counts}")
             if "Dawn Arc attached" in text:
-                check_dawn_arc(text,support,play_sera)
+                check_dawn_arc(text,support,play_sera,brawl)
             print("Carried and first person equipment",counts)
         if require_stride:
             print('Evaluated leg poses',check_stride(text))
@@ -1054,7 +1113,9 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
                 check_crossfire_arcs(screens)
         encode_fight(screens,inputs,movie)
         if support:
-            print("Sera",check_sera(text,int(moon) if play_sera else None))
+            if brawl:
+                print("Cass",check_cass(text))
+            print("Sera",check_sera(text,int(moon) if play_sera else None,brawl))
             if support_kit:
                 print("Support kit",check_support_kit(text,int(moon)))
             if sound and not play_sera and not all(f"Court cue {i} local 0" in text for i in (14,15,16)):
@@ -1118,6 +1179,8 @@ if __name__ == "__main__":
     parser.add_argument("--sliding-clock",action="store_true",help="Compare the build 117 bot decision timer")
     parser.add_argument("--straight-guard",action="store_true",help="Baseline without outer lane guard footwork")
     parser.add_argument("--weave",action="store_true",help="Alternate strafes and countersteer through player input")
+    parser.add_argument("--close-field",action="store_true",help="Advance an extra half-second as Sera in the mixed fight")
+    parser.add_argument("--brawl",action="store_true",help="Add Cass and Sera to both teams")
     parser.add_argument("--support-kit",action="store_true",help="Check Grace and Daybreak with scripted ultimate charge")
     parser.add_argument("--play-sera",action="store_true",help="Exercise the player support seat and local cues")
     parser.add_argument("--support",action="store_true",help="Check Sera on both teams in the offline opening")
@@ -1129,6 +1192,11 @@ if __name__ == "__main__":
     parser.add_argument("--hz",type=int,choices=(30,45,60,64,144),default=30)
     parser.add_argument("--hero-menu",action="store_true",help="Exercise both offline hero choices in a textured package")
     args = parser.parse_args()
+    if args.close_field and not (args.brawl and args.play_sera):
+        parser.error("--close-field needs --brawl --play-sera")
+    if args.brawl:
+        args.support=True
+        if args.support_kit: parser.error("Run --support-kit in the isolated Sera roster")
     if args.support_kit:
         args.play_sera=True
     if args.hero_menu:
@@ -1204,6 +1272,6 @@ if __name__ == "__main__":
         raise SystemExit(0)
     if args.close_pass and not args.check_sun_seal:
         parser.error("--close-pass requires --check-sun-seal")
-    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment,fall=args.fall,close_pass=args.close_pass,straight_guard=args.straight_guard,sliding_clock=args.sliding_clock,support=args.support,weave=args.weave,play_sera=args.play_sera,hero_menu=args.hero_menu,support_kit=args.support_kit)
+    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment,fall=args.fall,close_pass=args.close_pass,straight_guard=args.straight_guard,sliding_clock=args.sliding_clock,support=args.support,weave=args.weave,play_sera=args.play_sera,hero_menu=args.hero_menu,support_kit=args.support_kit,brawl=args.brawl,close_field=args.close_field)
     if args.check_seal or args.check_sun_seal:
         check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows",args.check_sweep,args.check_sun_seal,wide=True,trace=trace)

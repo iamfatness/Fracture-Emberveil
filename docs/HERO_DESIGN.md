@@ -28,6 +28,12 @@ The push travels up to 1.6 m over 240 ms with ordinary collision and steering. I
 
 Sera can aim through a gap in the frontline to hit an opponent for 17 or heal the first wounded ally in her line of fire for 32. An intervening full-health teammate still intercepts the cast. Mercy boosts direct healing to 36.8 below 40 percent. Her 22 m reach lets her stay behind cover between casts. Moving within 4 m enables Sanctuary and Grace. Sanctuary sustains the group at 23 HP per second for three seconds. Grace restores up to 38 HP immediately. Both include Sera, need line of sight and have separate eight-second cooldowns.
 
-Daybreak spends a full meter, warns for half a second, then clears healing pressure and restores 30 HP per second to visible teammates within 6 m for three seconds. The field follows Sera. Breaking sight or pulling a target away from the group prevents subsequent ticks. Pressure reduces healing by 30 percent in the browser after damage from the DPS role. The native roster currently lacks that role. The private test harness can simulate pressure to exercise Daybreak.
+Daybreak spends a full meter, warns for half a second, then clears healing pressure and restores 30 HP per second to visible teammates within 6 m for three seconds. The field follows Sera. Breaking sight or pulling a target away from the group prevents subsequent ticks. Pressure reduces healing by 30 percent in the browser after damage from the DPS role. The mixed native drill uses Cass to apply pressure. The isolated Sera harness simulates pressure to exercise Daybreak.
 
 Playtest whether waiting for Grace to save a low ally rewards judgment more than stacking it immediately with Sanctuary, and whether opponents distinguish the mint Daybreak field from Vael's protection.
+
+### Cass | Basalt 5v5 standalone bot
+
+The mixed review seats Cass in lane 3 on each side. Cass has 215 HP, moves at 4.15 m/s and aims a visible cone out to 4.6 m. The nearest target takes 35 base damage and the second takes 17.5. Equal distances use the lane as a stable tie breaker. A hit applies 1.25 seconds of pressure, reducing incoming healing by 30 percent. Sera can clear it with Daybreak. A personal or shared Veil and Dawn Wall mitigate the fan.
+
+Forge Heart boosts travel and attack speed by 30 percent for two seconds. Bellows adds 10 percent attack speed below half health. Temper restores 30 percent of actual damage for two seconds, also subject to pressure. Crucible has a half-second warning followed by four seconds of full damage against all eligible targets. The bot tries to keep 3.4 to 4.1 m from a nearby opponent on the point. Test whether this spacing leaves enough chances to close the gap. The current native input menu offers Vael and Sera only.

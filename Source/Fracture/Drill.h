@@ -95,6 +95,26 @@ namespace FractureRules
         return true;
     }
 
+    namespace Cass
+    {
+        constexpr float MaxHealth=215.f, Range=460.f;
+        inline bool InsideFan(float Forward,float Side,float Height,float Pitch)
+        {
+            const float D2=Forward*Forward+Side*Side;
+            return Forward>0 && D2<=Range*Range && Side*Side<=D2*.52f*.52f &&
+                std::abs(42.f+Forward*std::tan(Pitch)-Height)<=146.f;
+        }
+        inline float Period(float Current,bool Forge)
+        {
+            return .36f/(Current<MaxHealth*.5f ? 1.1f : 1.f)/(Forge ? 1.3f : 1.f);
+        }
+        inline float Damage(int Rank,bool Crucible,bool Guard,bool Field)
+        {
+            const float Power=Crucible || Rank==0 ? 35.f : Rank==1 ? 17.5f : 0.f;
+            return Power*(Guard ? .25f : Field ? .55f : 1.f);
+        }
+    }
+
     namespace Sera
     {
         constexpr float MaxHealth=180.f, Range=2200.f, Period=.24f, Radius=400.f;

@@ -10,7 +10,7 @@ from proxy_trial import alternate
 import reversals
 from markers import focused_strip
 from court_load import authority_floor, push_windows, counter_outcomes, incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import check_support_kit, check_lineup, check_hero_menu, check_weave, interrupted_miss, check_sera, counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import check_cass, check_support_kit, check_lineup, check_hero_menu, check_weave, interrupted_miss, check_sera, counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from shuttle import check_directions, check_support, support_motion
 from footwork import cloth_motion, measure as footwork, contact as ground_contact
 from archive import verify_extraction
@@ -645,6 +645,13 @@ class SmokeJudge(unittest.TestCase):
                 "Court cue 8 local 1","Court approach 222 0 1 2 0"]
         text = "\n".join(f"[{219+int(i>2)}]LogTemp: Display: {line}" for i,line in enumerate(rows))
         self.assertEqual(interrupted_contact(text),1)
+        second=("LogInit: Command Line: -BENCHMARK -FPS=30\n[219]LogTemp: Display: Court owner swing 1\n"
+                +text.replace("[220]","[221]").replace("[221]LogTemp: Display: Court cue",
+                "[220]LogTemp: Display: Court approach 222 0 1 2 27.5\n[221]LogTemp: Display: Court cue"))
+        self.assertEqual(interrupted_contact(second),1)
+        for bad in (second.replace("FPS=30","FPS=20"),second.replace("swing 1","swing 0"),
+                    second.replace("[220]","[222]")):
+            self.assertFalse(interrupted_contact(bad))
         for bad in [text.replace("[220]","[221]"),text.replace("27.5","0"),
                     text+"1",text.replace("cue 6","cue 5"),text+"Sweep arc "]:
             self.assertFalse(interrupted_contact(bad))
@@ -713,6 +720,21 @@ class SmokeJudge(unittest.TestCase):
                 read.side_effect = bad
                 with self.assertRaises(ValueError):
                     check_seal(Path("test"),pair)
+
+    def test_cass(self):
+        log="\n".join(["Court Cass seat 0 3","Court Cass seat 1 3",
+             "Court fan 0 3 4 0 0 35 10.5 316 4.25","Court fan 0 3 2 1 0 17.5 0 400 4.25",
+             "Court fan 1 3 0 0 0 35 0 300 4.25"])
+        self.assertEqual(check_cass(log)["secondary"],1)
+        reduced=log+"\nCourt reduced mend 0 0 3.2 200 222.4 320"
+        self.assertEqual(check_cass(reduced)["uncappedReducedHeals"],1)
+        for bad in (reduced.replace("3.2 ","4.3 "),reduced.replace("222.4","232")):
+            with self.assertRaises(ValueError):
+                check_cass(bad)
+        for old,new in [("17.5","35"),(" 400 "," 200 "),("4.25","4.1"),("10.5","15"),
+                        ("2 1 0","4 1 0"),("316","480"),("seat 1","seat 0")]:
+            with self.assertRaises(ValueError):
+                check_cass(log.replace(old,new))
 
     def test_support_kit(self):
         rows=["Court support cast 0 1 4 12","Court support cast 0 2 4.6 14","Court support cast 0 3 5.9 0",

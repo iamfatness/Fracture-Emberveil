@@ -542,7 +542,7 @@ void ACourtHUD::ProbeRound(int32 Frame)
     {
         int32 Reset = 0;
         for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
-            if (It->HP==FractureRules::Health && It->Charge==0 && !It->Result.Ready &&
+            if (It->HP==It->MaxHealth() && It->Charge==0 && !It->Result.Ready &&
                 It->Record.Damage==0 && It->Record.Defeats==0 && It->Record.FinalBlows==0 &&
                 It->Record.OnPoint==0 && It->GetActorEnableCollision() &&
                 It->GetActorLocation().Size2D()>1200) ++Reset;
@@ -789,7 +789,7 @@ void ACourtHUD::DrawHUD()
                 Hero->RecapSources,Hero->RecapSources==1 ? TEXT("opponent") : TEXT("opponents"),
                 Hero->RecapDuration),FLinearColor::White,X-184,Top+84,nullptr,1.25f);
             DrawText(FString::Printf(TEXT("Final hit    %s    %.1f HP at %.1f m"),
-                Hero->bPulseFinal ? TEXT("Sera pulse") : TEXT("Vael sweep"),Hero->LastLoss,
+                Hero->bFanFinal ? TEXT("Cass fan") : Hero->bPulseFinal ? TEXT("Sera pulse") : TEXT("Vael sweep"),Hero->LastLoss,
                 Hero->LastRange),FLinearColor(1.f,.72f,.46f),X-184,Top+111,nullptr,1.1f);
             const uint8 Fall=Hero->RecapPosition;
             static const TCHAR* const Bearings[] = {TEXT("Front"),TEXT("Front right"),TEXT("Right"),
@@ -882,6 +882,9 @@ void ACourtHUD::DrawMarkers(AVaelPawn* Hero,float Now,float Scale)
         else if (It->VeilUntil > Now && (It->Team==Hero->Team || It->FacesSource(Hero->GetActorLocation())))
             Label = TEXT("VEIL");
         else if (It->SanctuaryUntil > Now) Label=TEXT("SANCTUARY");
+        else if (It->PressureUntil>Now && It->Team==Hero->Team && Hero->bSera) Label=TEXT("HEAL -30%");
+        else if (It->bCass) Label=It->CrucibleUntil>Now ? (It->CrucibleUntil-Now>4 ? TEXT("CRUCIBLE SOON") : TEXT("CRUCIBLE")) :
+            It->TemperUntil>Now ? TEXT("TEMPER") : It->ForgeUntil>Now ? TEXT("FORGE") : TEXT("CASS");
         else if (It->bSera) Label=TEXT("SERA");
         else if (It->RallyUntil > Now) Label = TEXT("RALLY");
         Plates.Add(FPlate{*It,Pos,Distance,MoveTemp(Label),0});
