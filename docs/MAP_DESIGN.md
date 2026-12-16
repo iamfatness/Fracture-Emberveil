@@ -17,3 +17,26 @@ Run node Tests/basin.cjs at the repository root. With no enemies, jumping or abi
 Run node Balance/tempo/routes.cjs for the direct center run. Vael entered at 2.75 s from opening spawn and 2.33 s after revival. Tala took 2.03 and 1.73 s. The expected Vael death-to-point time of 6.78 s assumes uniform wave timing and an uninterrupted return. Entry and first damage are different events.
 
 Human validation remains open. Record the route, first contact, life lost, next wave, first return damage and when at least three allies can contest together. Compare both spawn sides. Watch for repeated deaths before reaching the first pillar, shoulder snags, unreadable damage sources, and whether the longer stair route earns enough advantage to justify leaving the team.
+
+## Route and revival study on d5a14bf
+
+Run node Balance/slice/lanes.cjs. Each triple gives time to first entry, time with a clear ray from point center and longest continuous cover, in seconds. The paths use Brawl slots, including substitutions, so Tala starts in the outer damage slot here. The earlier tempo script uses Dive slots. All nine heroes completed all three approaches from both sides with identical mirrored timing, without jumps or abilities.
+
+| Hero | Main | Detour behind inner pier | Diagonal stair route |
+| --- | --- | --- | --- |
+| Vael | 2.75 / 2.75 / 0 | 5.07 / 4.12 / 0.95 | 6.20 / 3.27 / 2.93 |
+| Tala | 2.20 / 2.20 / 0 | 3.70 / 2.93 / 0.77 | 3.95 / 1.82 / 2.13 |
+| Sera | 2.62 / 2.62 / 0 | 4.33 / 3.47 / 0.87 | 4.73 / 2.17 / 2.57 |
+
+The pocket is a place to wait for a wave. A solo detour there adds exposure. For Tala the diagonal stair path spent less time exposed to center than main while trading 1.75 s of entry time for elevation.
+
+Run node Balance/slice/returns.cjs and .venv/Scripts/python Tests/slots.py for a separate revival experiment. Sample 341 positions at half-metre intervals inside the point. The center slot is visible from every sample in the current layout. From 177 positions an opponent can see all five. The alternatives move the wave behind existing piers, with the tank 1.5 m farther back. In each condition eight seeds, three lineups and both sides supply 48 waves. The same exit steering applies to all layouts. The probe stops at the first death, the third distinct arrival or six seconds. The harassment case uses a stationary Tala at the near rim, perfect aim toward the lowest-health visible unshielded target and no return fire or abilities from the wave.
+
+| Lateral offset | Mean slots visible | Positions seeing any | Quiet shield mean | Third arrival, quiet | Third before loss under fire |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Current | 4.501 | 341 | 0.541 s | 2.910 s | 2/48 |
+| 3.60 m | 1.026 | 255 | 0.919 s | 3.179 s | 10/48 |
+| 4.15 m | 0.358 | 109 | 0.998 s | 3.283 s | 10/48 |
+| 4.65 m | 0.129 | 44 | 1.069 s | 3.366 s | 6/48 |
+
+All 192 quiet waves achieved three arrivals. The 4.15 m candidate hides the group from center. Fixed camera views show the tank partly exposed from the near rim and the route indicator pointing right at revival. Deeper cover alone does not resolve exit pressure. Preserve current live rules while evaluating split exits and active defense in whole rounds. The static camera study excludes movement, other players and active ability effects.
