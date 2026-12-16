@@ -9,6 +9,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -92,6 +93,8 @@ void AVaelPawn::LoadReview()
     if (UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/Review/Finish/M_VaelAtlas.M_VaelAtlas")))
         for (int32 Slot=0; Slot<Visual->GetNumMaterials(); ++Slot) Visual->SetMaterial(Slot,Surface);
+    AllySurface = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Livery/M_Ally.M_Ally"));
+    RivalSurface = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Livery/M_Rival.M_Rival"));
     UStaticMesh* Grip = LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Review/Grip/Grip.Grip"));
     UMaterialInterface* Paint = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Grip/M_Grip.M_Grip"));
     if (Grip && Paint && Grip->GetBounds().BoxExtent.GetMax() < 50)
@@ -113,6 +116,20 @@ void AVaelPawn::LoadReview()
 void AVaelPawn::UpdateReview(float Now)
 {
 #if UE_BUILD_DEVELOPMENT
+    // Possession and replicated team assignment can both arrive after BeginPlay.
+    const auto* Viewer = GetWorld()->GetFirstPlayerController();
+    const auto* Local = Viewer ? Cast<AVaelPawn>(Viewer->GetPawn()) : nullptr;
+    if (Local && AllySurface && RivalSurface)
+    {
+        const int32 Relation = Local->Team == Team ? 0 : 1;
+        if (Relation != ReviewRelation)
+        {
+            ReviewRelation = Relation;
+            for (int32 Slot=0; Slot<GetMesh()->GetNumMaterials(); ++Slot)
+                GetMesh()->SetMaterial(Slot,Relation ? RivalSurface.Get() : AllySurface.Get());
+            UE_LOG(LogTemp,Display,TEXT("Vael livery viewer=%d side=%d rival=%d"),Local->Team,Team,Relation);
+        }
+    }
     const FVector MotionVelocity = GetVelocity();
     const auto Previous = ReviewClip == INDEX_NONE ? VaelMotion::Count : static_cast<VaelMotion::Clip>(ReviewClip);
     const auto Pose = VaelMotion::Select(Now,LastSwing,VeilUntil,GetCharacterMovement()->IsFalling(),

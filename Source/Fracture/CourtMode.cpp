@@ -63,7 +63,12 @@ void ACourtMode::RestartPlayer(AController* Player)
 {
     if (!IsValid(Player) || Player->GetPawn() || !Player->IsPlayerController()) return;
     const auto Roster = ReadRoster(GetWorld());
-    const int32 Side = Roster.JoinSide();
+    int32 Side = Roster.JoinSide();
+#if UE_BUILD_DEVELOPMENT
+    if (GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("CaptureMoon"))) Side = 1;
+#endif
     const int32 Lane = Roster.FreeLane(Side,true);
     if (Lane < 0) return;
     // Transfer the existing pawn, including defeat timer, charge and position.
@@ -140,6 +145,9 @@ void ACourtHUD::DrawHUD()
 #endif
         static int32 Frames = 0;
         ++Frames;
+        if (FParse::Param(FCommandLine::Get(),TEXT("CaptureAdvance")) && Frames < 205)
+            if (APawn* Subject = GetOwningPawn())
+                Subject->AddMovementInput(Subject->GetActorForwardVector(),1.f);
         if (Frames==45 || Frames==150 || Frames==300)
             FScreenshotRequest::RequestScreenshot(true, true);
         if (Frames==320) FPlatformMisc::RequestExit(false);
@@ -152,11 +160,13 @@ void ACourtHUD::DrawHUD()
     const float X = Canvas->ClipX*.5f, Y = Canvas->ClipY*.5f;
     auto Side = [](int32 Team){ return Team ? TEXT("Moon") : TEXT("Sun"); };
     const FLinearColor Plate(.004f,.009f,.023f,.93f), Sun(.1f,.78f,1.f), Moon(1.f,.16f,.1f);
+    const FLinearColor West = Hero->Team == 0 ? Sun : Moon;
+    const FLinearColor East = Hero->Team == 0 ? Moon : Sun;
     DrawRect(Plate,X-168,15,336,58);
-    DrawRect(Sun,X-168,70,168*State->SunScore*.01f,3);
-    DrawRect(Moon,X+168-168*State->MoonScore*.01f,70,168*State->MoonScore*.01f,3);
-    DrawText(FString::Printf(TEXT("%.0f%%"),State->SunScore),Sun,X-148,28,nullptr,1.7f);
-    DrawText(FString::Printf(TEXT("%.0f%%"),State->MoonScore),Moon,X+102,28,nullptr,1.7f);
+    DrawRect(West,X-168,70,168*State->SunScore*.01f,3);
+    DrawRect(East,X+168-168*State->MoonScore*.01f,70,168*State->MoonScore*.01f,3);
+    DrawText(FString::Printf(TEXT("%.0f%%"),State->SunScore),West,X-148,28,nullptr,1.7f);
+    DrawText(FString::Printf(TEXT("%.0f%%"),State->MoonScore),East,X+102,28,nullptr,1.7f);
     DrawText(TEXT("DOMINION"),FLinearColor(1.f,.66f,.22f),X-42,22,nullptr,1.35f);
     int32 Members[2]{};
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
@@ -182,10 +192,10 @@ void ACourtHUD::DrawHUD()
     if (Hero->LastCount && Now-Hero->LastContact < .25f)
         DrawText(FString::Printf(TEXT("%d HIT"),Hero->LastCount),FLinearColor::Yellow,X+20,Y-25,nullptr,1.2f);
     DrawText(TEXT("+"),FLinearColor::White,X-5,Y-10,nullptr,1.5f);
-    const FLinearColor TeamInk = Hero->Team ? Moon : Sun;
+    const FLinearColor TeamInk = Sun;
     const float Bottom = 2*Y-76;
     DrawRect(Plate,22,Bottom,224,56);
-    DrawText(TEXT("VAEL"),TeamInk,36,Bottom+9,nullptr,1.5f);
+    DrawText(Hero->Team ? TEXT("MOON  /  VAEL") : TEXT("SUN  /  VAEL"),TeamInk,36,Bottom+12,nullptr,1.f);
     DrawText(FString::Printf(TEXT("%.0f / 320"),Hero->HP),FLinearColor::White,140,Bottom+10,nullptr,1.25f);
     DrawRect(FLinearColor(.06f,.09f,.13f),36,Bottom+36,196,7);
     DrawRect(TeamInk,36,Bottom+36,196*FMath::Clamp(Hero->HP/320.f,0.f,1.f),7);

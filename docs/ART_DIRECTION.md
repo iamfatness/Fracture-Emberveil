@@ -31,3 +31,11 @@ The static model uses the 5v5 placement functions from Web. It includes the floo
 On Windows, the Khronos validator reported no errors or warnings. Repeated GLBs had SHA-256 4c35ebcc78ecbdab0962c487fd1ee87486621ef41956f821c86494dcfb25cabd. Blender reimport recovered all 51,458 triangles and 21 material slots. Four distinct packed image hashes matched across all five textured assignments. The source and FBX audits also check bounds and pivot. Other FFmpeg versions may encode the textures differently.
 
 By default the last command only prepares a copy. With an installed licensed engine and legacy FBX import enabled, add --engine "$env:UE_ROOT" using a new destination to build and import. The court importer checks source hashes, dimensions, texture count, project-local materials and absence of simple collision before writing Saved/CourtReview.json. The runtime disables collision on the art component. Native/README.md covers the two review switches, fallback and exterior boundary mismatch. The current combined mesh uses one origin for alignment review. Assess partitioning, lighting, surface response, collision fit and draw cost in Unreal before production use.
+
+## Native team readability study
+
+In the private Vael drill, blue enamel and fabric indicate allies. Red enamel and crimson fabric indicate opponents. The health display names the local team. Sun stays left and Moon stays right on the scoreboard. The score colors follow the viewer, just like the overhead bars. This treatment assumes one local player per viewport.
+
+The 014-06 rig combines an atlas with three vertex-painted sections. The new material recolors pale plate and blue fabric on the atlas and keeps warm trim. Vertex-painted pieces use their own color without sampling the atlas corner. The cape needs a two-sided material because its outward-facing surface uses the back of the cloth mesh. The first test showed only thin strips from behind. The second restored the woven blue field and sun insignia. Check fill cost and overdraw on lower-end hardware.
+
+Identical silhouettes, synchronized attacks, occasional cape intersections and occlusion by nearby characters still need work. Test with players who have difficulty distinguishing team hues. A material assignment check cannot establish recognition speed or acceptable color contrast.

@@ -66,6 +66,9 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Arm;
     UPROPERTY(Transient) TArray<TObjectPtr<class UAnimSequence>> ReviewClips;
+    UPROPERTY(Transient) TObjectPtr<class UMaterialInterface> AllySurface;
+    UPROPERTY(Transient) TObjectPtr<class UMaterialInterface> RivalSurface;
+    int32 ReviewRelation = INDEX_NONE;
     int32 ReviewClip = INDEX_NONE;
     void LoadReview();
     void UpdateReview(float Now);

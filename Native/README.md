@@ -134,3 +134,14 @@ The motion probe needs a smoke ID, offscreen rendering, null RHI, unattended mod
 The optional one-way delay is applied to both incoming and outgoing traffic on remote clients only. The judge checks that the engine acknowledged all three settings and that measured median ping reflects the delay. Logs contain local and per-process details. Only share aggregate results. Motion evidence includes sampled velocities, horizontal travel, ability timestamps, server tick timing, correction distances and movement notification gaps. A passing functional test is separate from the measured frequency and jitter.
 
 Add `--client-fps 144` to raise the remote process frame cap independently of the server. Add `--check-pacing` to require at least 60 Hz authority, P99 at most 20 ms, zero server intervals over 50 ms, and per remote client at least five seconds of moving samples averaging 55 Hz or better with P99 gap at most 35 ms and positive median traffic counters. These are provisional loopback regression thresholds. Keep separate records for real routes and player feedback.
+
+### Side-by-side team review
+
+The current finish script adds M_Ally and M_Rival after importing the Vael atlas. Use a fresh review project for these assets. The new capture check expects a ten-slot drill with five material assignments per side from the selected viewpoint. It rejects missing assignments and wrong-side colors. It cannot verify the pixels produced by the material.
+
+~~~powershell
+python -B Native/capture.py output/UE7verified/Saved/WindowsDev --review --advance
+python -B Native/capture.py output/UE7verified/Saved/WindowsDev --review --advance --moon
+~~~
+
+Both switches affect only standalone offscreen Development capture. The optional advance sends movement to the local pawn for the first 204 capture frames. It never sends input to the operating system. The optional Moon switch starts on the east side. Compare the score, health display, friendly and opposing armor from both views. Check that the colors remain distinguishable against the eclipse, in shade and during close encounters.

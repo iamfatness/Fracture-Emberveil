@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+from capture import check_livery
 from smoke import pacing_failures, remote_updates, wave_returns, correction_stats, motion_metrics, movement_warnings, tick_report, Sample, Session, progressed, replicated
 
 
@@ -26,6 +27,19 @@ class SmokeJudge(unittest.TestCase):
                          "-MULTIHOME=127.0.0.1"):
                 self.assertIn(flag, args)
             self.assertEqual(launch.call_args.kwargs["creationflags"], 0x08000000)
+
+    def test_relative_livery(self):
+        for viewer in (0, 1):
+            friend = f"Vael livery viewer={viewer} side={viewer} rival=0"
+            opponent = f"Vael livery viewer={viewer} side={1-viewer} rival=1"
+            valid = (friend + "\n" + opponent + "\n") * 5
+            check_livery(valid, viewer)
+            for text in (valid + friend, valid.replace(opponent, "", 1),
+                         valid.replace("rival=1", "rival=0"), ""):
+                with self.assertRaises(ValueError):
+                    check_livery(text, viewer)
+            with self.assertRaises(ValueError):
+                check_livery(valid, 1-viewer)
 
     def test_package_layout(self):
         with tempfile.TemporaryDirectory() as folder:
