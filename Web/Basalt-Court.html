@@ -2520,7 +2520,8 @@ function dawnGlove(hand,s){
  oldX=q.x;oldZ=q.y
  let travel=Math.hypot(dx,dz)
  if(trail.length)trail.forEach((m,i)=>{m.visible=!!q.active&&!q.dead&&i<3;if(m.visible)m.position.set(q.x-i*.29*cos(q.a),.55+.38*sin(i*12+t*15),q.y-i*.29*sin(q.a))})
- fall=q.dead?Math.min(1,fall+dt*2.3):0
+ // A late join or a freshly allocated actor has no defeat to animate.
+ fall=q.dead?(snap?1:Math.min(1,fall+dt*2.3)):0
  root.visible=fall<1
  if(!root.visible)return
  bounds.center.set(q.x,1+q.lift,q.y)
@@ -3213,10 +3214,13 @@ function fieldsView(w,p,t){
    }
    render(previewState,camera,0,true)
   }
-  for(const item of units)item.update({dead:1},camera,0,0)
+  render.resetActors(camera)
   for(const f of trails){f.at=-5;f.shot=0}
   guardEase=lastTime=0;carry.hero=-1
   renderStats.prepareMs=performance.now()-started
+ }
+ render.resetActors=camera=>{
+  for(const item of units)item.update({dead:1},camera,0,0)
  }
  return render
  function materialForLight(color){

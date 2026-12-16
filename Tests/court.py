@@ -31,6 +31,7 @@ with sync_playwright() as pw:
           menu.hidden=true
           for(const q of w.players)if(q.uid!==id)q.dead=15
           const p=w.players[id]
+          court3.resetActors(p)
           Object.assign(p,{x:-7,y:0})
           const put=(i,h,x,y,a=Math.PI)=>Object.assign(w.players[i],{h,x,y,a,dead:0,hp:heroes[h][4]})
           pitch=angle=0

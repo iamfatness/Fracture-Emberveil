@@ -35,7 +35,7 @@ try:
                '--disable-backgrounding-occluded-windows']
         # Avoid sending thousands of classic canvas strips through software GL.
         if transport:
-            b=pw.chromium.launch(args=[*flags,'--disable-accelerated-2d-canvas'])
+            b=pw.chromium.launch(args=[*flags,'--disable-accelerated-2d-canvas','--disable-gpu'])
         else:
             b=pw.chromium.launch(channel='chrome',args=[*flags,'--use-angle=d3d11'])
         errors=[]
@@ -53,15 +53,28 @@ try:
         print('Starting opposing client sessions',flush=True)
         a=client(delayed)
         z=client()
-        a.locator('.hero').nth(0).click()
+        a.locator('.hero').nth(0).click(timeout=90000)
         wait(a, 'menu.hidden&&w.players[id].h===0&&ackMs>0')
         z.locator('#team').select_option('1')
-        z.locator('.hero').nth(1).click()
+        z.locator('.hero').nth(1).click(timeout=90000)
         for p in [a,z]:
             wait(p, 'menu.hidden && w.players.filter(q=>q.human).length===2 && ackMs>0')
         assert a.evaluate('id')!=z.evaluate('id')
         wait(a, "deliveryStats(performance.now()).startsWith('SIM ')")
         print(a.evaluate('deliveryStats(performance.now())'),flush=True)
+        # Keep a record of what each client actually decoded. A slow test
+        # coordinator can otherwise miss a crossing or a two-second guard.
+        for p in (a,z):
+            p.evaluate('''()=>{
+              const track=acceptRemote
+              window.seen={crossed:0,guard:0}
+              acceptRemote=(state,at)=>{
+                track(state,at)
+                const sun=state.players.find(q=>q.team===0&&q.human&&q.h===0)
+                if(sun&&!sun.dead&&Math.abs(sun.x)<12)seen.crossed=state.tick
+                if(sun&&!sun.dead&&sun.active>0)seen.guard=state.tick
+              }
+            }''')
         a.keyboard.down('w')
         z.keyboard.down('f')
         if delayed:
@@ -74,12 +87,14 @@ try:
             a.evaluate('net.resume()')
             wait(a, 'w.tick>'+str(before)+' && !renderStats.waiting && performance.now()-poseAt<100')
             print('PASS predicted advance, stale pose freeze and recovery after delayed delivery')
-        wait(a, 'Math.abs(w.players[id].x)<12')
-        wait(z, 'w.players.some(q=>q.human&&q.team===0&&Math.abs(q.x)<12)')
+        wait(a, 'seen.crossed>0')
+        wait(z, 'seen.crossed>0')
         a.keyboard.up('w')
         z.keyboard.up('f')
+        wait(a, 'w.win<0 && !w.players[id].dead && !w.players[id].cd')
+        after=z.evaluate('w.tick')
         a.keyboard.press('e')
-        wait(z, 'w.players.some(q=>q.human&&q.team===0&&q.active>0)')
+        wait(z, 'seen.guard>'+str(after))
         def export(page):
             page.locator('#review').click()
             with page.expect_download() as d:page.locator('#saveTrace').click()
@@ -91,7 +106,7 @@ try:
         z.keyboard.press('q')
         east=export(z)
         wait(a, 'w.players.filter(q=>q.human).length===1')
-        z.locator('.hero').nth(1).click()
+        z.locator('.hero').nth(1).click(timeout=90000)
         wait(a, 'w.players.filter(q=>q.human).length===2')
         a.keyboard.press('q')
         data=export(a)
