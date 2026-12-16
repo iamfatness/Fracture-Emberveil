@@ -1,0 +1,56 @@
+# 5v5 balance trials
+
+## Pilot evidence
+
+Node 24.13 on Windows, 60 simulation steps/s, two isolated CPU workers. The browser, network and human experience are outside this experiment. Compare c941ace with 70f8a1d using eight phases each, both maps, all three distinct pairings and both spawns. Each run has 96 games. The independent candidate holdout uses eight other phases. A 288-game intervention smoke test repeats 24 of the candidate controls. This makes 576 rows, 552 unique engine and scenario combinations, prior to regression checks. Each JSON report in Balance/slice contains the SHA-256 of the loaded world.js bytes. Line endings affect this hash.
+
+| Basalt Court, seconds unless specified | v0.13 | Candidate | Candidate holdout |
+|---|---:|---:|---:|
+| Mean round |102.23|106.00|107.25|
+| Opening contact |1.48|1.68|1.65|
+| Opening ring entry |3.62|3.81|4.07|
+| First elimination |4.85|4.47|4.57|
+| Death to revival |4.46|4.44|4.45|
+| Death to renewed contact |5.46|5.58|5.65|
+| Death to ring |7.65|7.63|7.67|
+| Three down to three on ring |12.76|10.68|11.94|
+| Completed team recoveries / breaks |214/258|250/289|242/278|
+| West wins / 48 |23|21|24|
+| First elimination team wins / 48 |25|20|22|
+| Dive wins / 32 |19|20|27|
+| Brawl wins / 32 |16|21|14|
+| Poke wins / 32 |13|7|7|
+
+Poke's decline reproduced on the holdout. Foundry was unchanged in the matched control, where Poke also won just 8/32. Test the same groups on both sides, first with default plans and then allowing free off-angle choices. Check whether the long-range players can see from cover, return safely and contest without abandoning all range. Human observations should drive the next map revision. The small pilot cannot separate all effects of the simultaneous map, movement and protection changes.
+
+## Repeatable runs
+
+Run at repository root in PowerShell. Use fresh output paths in the local temporary directory. The runner refuses to overwrite data. To reproduce baseline.json, run the same harness with the c941ace Web/world.js in a separate checkout. Use 8 pilot holdout for holdout.json and 2 full train for variants.json.
+
+~~~powershell
+node Balance/slice/check.cjs
+python -B Balance/slice/test_replay.py
+node Balance/slice/run.cjs "$env:TEMP/pilot.jsonl" 8 pilot train
+python Balance/slice/report.py "$env:TEMP/pilot.jsonl"
+~~~
+
+For a major pass freeze the candidate and record the engine hash. Use 8,640 training games, then 1,728 unseen reserve games. Keep reserve results sealed until decisions are fixed and retire that seed block after inspecting it. Never combine these with the eight exposed pilot holdout phases.
+
+~~~powershell
+node Balance/slice/run.cjs "$env:TEMP/train.jsonl" 60 full train
+python Balance/slice/report.py "$env:TEMP/train.jsonl"
+node Balance/slice/run.cjs "$env:TEMP/reserve.jsonl" 12 full reserve
+python Balance/slice/report.py "$env:TEMP/reserve.jsonl"
+~~~
+
+## Interpretation
+
+- Each phase gives three matchup pairs per map. The treatment alternates between the two rosters by phase and follows its roster across sides. Use even seed counts. Compare each variant win indicator against its matching reference, excluding timeouts after 720 seconds. Worker scheduling changes line order only. Treat phase as the unit for uncertainty. Two mirrored games are correlated.
+- Shared tactics applies Brawl orders to both rosters. Five substitutions replace one slot at a time with the unused same-role hero. Outcomes include hero-specific bot decisions. Inspect raw rows grouped by original composition before attributing a change to an individual hero.
+- Noisy DPS adds sinusoidal yaw error to the first DPS. Slow DPS holds its decisions for 200 ms. Team novice combines both effects across all five players. Delayed skills allow signature and secondary commands for 0.5 s every 1.5 s. Staggered ultimates suppress simultaneous team casts. These probes are sensitivity checks. They do not model human skill distributions.
+- Contact means dealing a primary hit, receiving damage or landing a direct heal. Opening contact starts at match start. A returning projectile can count after revival. Opening ring entry counts first life only. Back and ring measure time since death to first contact or entry after revival. Unfinished intervals are omitted and sample counts reported. A team break starts with three dead and stays open until three allies occupy the point simultaneously. This is a regroup proxy. No voice coordination is inferred.
+- Contacts per shot includes multi-target sweeps and heals. Healing per living minute uses realized recovery including self-heals. It cannot estimate overheal. Elevation and point time are fractions of living ticks. Ultimate overlap counts activations while another ally is active. First-elimination wins exclude simultaneous cross-team trades. Statistics use means and nearest-rank 90th percentiles.
+
+## Human evidence
+
+With consent, export a local replay and run python -B Balance/slice/replay.py followed by one or more local file paths. The tool prints only aggregate local-slot data, rejects controller and hero changes and labels partial rounds. Sample spacing and late joins affect durations. Check that the local slot belonged to a real participant. Keep raw files out of Git. Record map, build, team, input device, latency, confusion at first death, preferred route and willingness to replay separately. No human results were supplied for this pilot.
