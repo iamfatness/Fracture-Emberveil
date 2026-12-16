@@ -109,6 +109,29 @@ int main()
         Flow.Advance(Dt,0,0,340,0,0);
         Flow.Advance(Dt,0,0,0,0,2);
         assert(!Flow.DX && !Flow.DY);
+        for (int Turn : {0,1})
+        {
+            CourtView::ProxyContinuity Release;
+            Release.Advance(Dt,0,0,340,0,0);
+            Release.Advance(Dt,340*Dt+13,0,340,0,5);
+            assert(Release.DX<-1.49);
+            double Before=Release.DX;
+            for (int I=0; I<Hz/10+2; ++I)
+            {
+                Release.Advance(Dt,340*Dt+13,0,0,Turn*340,5);
+                if (!I || !Turn)
+                {
+                    assert(!Release.DY && Release.DX<=0 && Release.DX>=Before);
+                    assert(Release.DX-Before<=.450001);
+                }
+                if (!I) assert(Release.DX<-1.);
+                Before=Release.DX;
+                if (Turn) break;
+            }
+            if (!Turn) assert(Release.DX==0);
+            Release.Advance(Dt,0,0,0,0,-1);
+            assert(!Release.DX && !Release.DY);
+        }
         CourtView::VisualRemainder Visual;
         Visual.Advance(Dt,3,-4,8);
         assert(std::hypot(Visual.X,Visual.Y)<=.500001);

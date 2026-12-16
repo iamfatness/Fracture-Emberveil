@@ -11,17 +11,30 @@ namespace CourtView
 
         void Advance(double Dt,double MX,double MY,double VX,double VY,double Distance)
         {
-            DX=DY=0;
-            if (!(Dt>0 && Dt<.060 && Distance>=0 && Distance<20. && VX*VX+VY*VY>=10000.))
+            if (!(Dt>0 && Dt<.060 && Distance>=0 && Distance<20.))
             {
                 *this={};
                 return;
             }
             const double A=X+VX*Dt-MX, B=Y+VY*Dt-MY;
             const double Error=std::hypot(A,B);
-            if (std::hypot(VX-U,VY-V)<=40. && Error>0 && Error<20.)
+            if (Error>=20.)
             {
-                const double Weight=std::fmin(std::exp(-Dt/.016),std::fmin(1.5,20.-Distance)/Error);
+                DX=DY=0;
+            }
+            else if (VX*VX+VY*VY<10000. || std::hypot(VX-U,VY-V)>40.)
+            {
+                // On a turn or stop, release only the visual displacement.
+                // Never project the previous velocity into the new direction.
+                const double Length=std::hypot(DX,DY);
+                const double Release=std::fmin(.45,Dt*60.);
+                const double Scale=Length>Release ? std::fmin(Length-Release,20.-Distance)/Length : 0.;
+                DX*=Scale;
+                DY*=Scale;
+            }
+            else
+            {
+                const double Weight=Error>0 ? std::fmin(std::exp(-Dt/.016),std::fmin(1.5,20.-Distance)/Error) : 0.;
                 DX=A*Weight;
                 DY=B*Weight;
             }

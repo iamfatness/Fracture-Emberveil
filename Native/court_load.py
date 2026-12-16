@@ -178,7 +178,8 @@ def continuity_reference(lines, shifts):
     raw = []
     peak = 0.
     previous = None
-    transitions = []
+    transitions, following = [], []
+    until = -math.inf
     for line,shift in zip(lines,shifts):
         t,x,y,m,n,u,v = map(float,line.split(","))
         stamp,dx,dy = map(float,shift.split(","))
@@ -191,12 +192,20 @@ def continuity_reference(lines, shifts):
         raw.append(f"{t},{x},{y},{m-dx},{n-dy},{u},{v}")
         if previous:
             a,b,pu,pv,pdx,pdy = previous
-            if math.hypot(u-pu,v-pv)>40 and math.hypot(m-a,n-b)<40:
-                transitions.append(math.hypot(m-a,n-b)-math.hypot(m-a-dx+pdx,n-b-dy+pdy))
+            step = math.hypot(m-a,n-b)
+            extra = step-math.hypot(m-a-dx+pdx,n-b-dy+pdy)
+            if step>=40:
+                until = -math.inf
+            elif math.hypot(u-pu,v-pv)>40:
+                transitions.append(extra)
+                until = t+.05
+            elif t<=until:
+                following.append(extra)
         previous = m,n,u,v,dx,dy
     return displacement(raw),dict(maxShiftCm=peak,turns=len(transitions),
                                   maxAddedStepCm=max([0.]+transitions),
-                                  largerSteps=sum(d>.5 for d in transitions))
+                                  largerSteps=sum(d>.5 for d in transitions),
+                                  following=len(following),largerFollowing=sum(d>.5 for d in following))
 
 
 def displacement(lines):
@@ -665,6 +674,8 @@ def continuity_by_fps(clients):
                             adjusted=model_motion(clients,names),
                             transitions=sum(r["turns"] for r in shifts),
                             largerSteps=sum(r["largerSteps"] for r in shifts),
+                            following=sum(r["following"] for r in shifts),
+                            largerFollowing=sum(r["largerFollowing"] for r in shifts),
                             maxAddedStepCm=max(r["maxAddedStepCm"] for r in shifts),
                             maxShiftCm=max(r["maxShiftCm"] for r in shifts))
     return summary

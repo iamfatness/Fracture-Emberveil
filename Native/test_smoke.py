@@ -738,7 +738,12 @@ class SmokeJudge(unittest.TestCase):
         result = continuity_by_fps(clients)
         self.assertEqual(result[60]["largerSteps"],1)
         self.assertEqual(result[144]["adjusted"]["streams"],1)
-        self.assertEqual(stats,dict(maxShiftCm=1,turns=1,maxAddedStepCm=1,largerSteps=1))
+        self.assertEqual(stats,dict(maxShiftCm=1,turns=1,maxAddedStepCm=1,largerSteps=1,
+                                    following=0,largerFollowing=0))
+        _,later = continuity_reference(rows+["2.01,398,0,399,0,0,0","2.02,397,0,397,0,0,0",
+                                            "2.08,396,0,396,0,0,0"],
+                                        shifts+["2.01,1,0","2.02,0,0","2.08,0,0"])
+        self.assertEqual((later["largerSteps"],later["following"],later["largerFollowing"]),(0,1,1))
         for bad in ([],["0.5,0,0"],["0,1.1,1.1"],["0,nan,0"]):
             with self.assertRaises(ValueError):
                 continuity_reference(rows,bad+shifts[1:])
