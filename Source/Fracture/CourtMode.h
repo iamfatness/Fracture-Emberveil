@@ -87,7 +87,8 @@ public:
     UPROPERTY(Replicated) float HurtAt = -10.f;
     UPROPERTY(Replicated) uint8 HurtSector = 0;
     bool FacesSource(const FVector& Source) const;
-    UPROPERTY(Replicated) bool bVeilHit = false;
+    UPROPERTY(Replicated) uint8 HurtOutcome = 0;
+    bool VeilHit() const { return HurtOutcome==FractureRules::VeilReduced; }
     UPROPERTY(Replicated) float LastLoss = 0.f;
     UPROPERTY(Replicated) float LastRange = 0.f;
     UPROPERTY(Replicated) float LastContact = -1.f;
@@ -112,6 +113,9 @@ public:
     void ResetForRound();
 
 private:
+#if UE_BUILD_DEVELOPMENT
+    friend class ACourtHUD;
+#endif
     friend class UCourtMovement;
     friend class UCourtViewport;
     CourtAim::Settings Aim;

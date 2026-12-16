@@ -368,7 +368,7 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
     if (SunCrest)
     {
         const float Brace=VaelHand::Pulse(Now-VeilUntil+2,.14f,1.82f,2.f);
-        const float Kick=bVeilHit ? VaelHand::Pulse(Now-HurtAt,.04f,.05f,.21f) : 0.f;
+        const float Kick=VeilHit() ? VaelHand::Pulse(Now-HurtAt,.04f,.05f,.21f) : 0.f;
         SunCrest->SetRelativeLocationAndRotation(
             FVector(53-3*Kick,-55+9*Brace+.12f*Pose.Y,-31+8*Brace+.16f*Pose.Z),
             FRotator(-8,-34+6*Brace,8+4*Kick));

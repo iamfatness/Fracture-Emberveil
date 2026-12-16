@@ -9,7 +9,7 @@ import pose_alignment
 import reversals
 from markers import focused_strip
 from court_load import contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from footwork import measure as footwork, contact as ground_contact
 from archive import verify_extraction
 from online_round import check_results
@@ -383,6 +383,16 @@ class SmokeJudge(unittest.TestCase):
         for row in (mixed,front*2,front.replace("1 2","1 8"),front.replace("1 2","1 9")):
             with self.assertRaises(ValueError):
                 contact_outcomes(server,{5:row,6:mixed})
+
+    def test_defense(self):
+        trace = "".join(f"Defense contact {frame} {int(frame!=35)} {int(frame!=85)} 316 302 {kind} {kind} {loss} 1\n"
+                        for frame,kind,loss in zip(range(35,320,50),(0,0,2,8,4,1),(0,0,9.75,39,21.45,39)))
+        self.assertEqual(defense_results(trace),[0,0,9.75,39,21.45,39])
+        for bad in (trace*2,trace.replace("35 0 1","35 1 1"),trace.replace("85 1 0","85 1 1"),
+                    trace.replace("316","309"),trace.replace("302","312"),trace.replace("2 2 9.75","8 2 9.75"),
+                    trace.replace("0 0 0 1","0 0 0 0"),trace.replace("21.45","39")):
+            with self.assertRaises(ValueError):
+                defense_results(bad)
 
     def test_corner(self):
         text = "".join(f"Corner focus {int(65<=i<258)}\n" for i in range(320))

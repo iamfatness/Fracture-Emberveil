@@ -141,7 +141,7 @@ void UCourtSynth::Listen(APlayerController* Viewer,float Delta)
         };
         if (Old.Ready)
         {
-            if (Self && Old.HP>0 && P->HP<Old.HP) Emit(P->HP<=0 ? Cue::Down : P->bVeilHit ? Cue::VeilImpact : Cue::Hurt);
+            if (Self && Old.HP>0 && P->HP<Old.HP) Emit(P->HP<=0 ? Cue::Down : P->VeilHit() ? Cue::VeilImpact : Cue::Hurt);
             if (Self && Old.HP<=0 && P->HP>0) Emit(Cue::Return);
             if (P->HP>0 && Old.HP>0)
             {

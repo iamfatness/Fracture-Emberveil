@@ -263,6 +263,32 @@ def encode_fight(screens, inputs, movie):
     verify_movie(movie,320)
 
 
+def check_defense_panel(screens):
+    # Native 720p, before video compression. Check the dark plate, accent
+    # and visible lettering separately. Wording still needs visual review.
+    colors = {142:(255,212,129),192:(255,118,85),242:(93,235,255)}
+    for n,tint in colors.items():
+        raw = subprocess.check_output(["ffmpeg","-loglevel","error","-i",screens/f"MovieFrame{n:05}.png",
+                                       "-vf","crop=165:23:22:608","-f","rawvideo","-pix_fmt","rgb24","-"])
+        pixels = list(zip(raw[::3],raw[1::3],raw[2::3]))
+        dark = sum(max(pixel)<90 for pixel in pixels)
+        accent = sum(max(abs(a-b) for a,b in zip(pixels[i*165+1],tint))<20 for i in range(23))
+        letters = sum(max(pixel)>135 for i,pixel in enumerate(pixels) if 32<=i%165<156)
+        if dark<2800 or accent<19 or letters<45:
+            raise ValueError(f"Defender banner missing or wrong tint at {n}: {dark}, {accent}, {letters}")
+
+
+def defense_results(text):
+    rows = [tuple(map(float,s.split())) for s in re.findall(r"Defense contact ([^\r\n]+)",text)]
+    if len(rows)!=6:
+        raise ValueError(f"Expected six late presses, got {len(rows)}")
+    for row,frame,flags,loss in zip(rows,range(35,320,50),(0,0,2,8,4,1),(0,0,9.75,39,21.45,39)):
+        expected = (frame,int(frame!=35),int(frame!=85),316,302,flags,flags,loss,1)
+        if row!=expected:
+            raise ValueError(f"Late press at frame {frame} expected {expected}, got {row}")
+    return [r[7] for r in rows]
+
+
 def corner_results(text):
     rows = [tuple(map(float,s.split())) for s in re.findall(r"Corner contact ([^\r\n]+)",text)]
     focus = list(map(int,re.findall(r"Corner focus ([01])\b",text)))
@@ -525,7 +551,7 @@ def check_seal(screens, pair=False, sun=False, wide=False, trace=None):
             raise ValueError("Mismatched Dominion transition")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -535,8 +561,10 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             "-nosound", "-nop4", "-NoLiveCoding", "-NoCrashDialog", "-NoSteam",
             f"-ResX={width}", f"-ResY={height}", "-d3d11", "-ExecCmds=t.MaxFPS 45",
             "-NoScreenMessages", "-abslog=" + str(log)]
-    if corner:
+    if corner or defense:
         args.append("-CaptureCorner")
+    if defense:
+        args.append("-CaptureDefense")
     if capsule_only:
         args.append("-CourtCapsuleOnly")
     if ally_spacing:
@@ -655,6 +683,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             check_mix(raw, text, fight)
         if sweep_pair:
             check_sweep(screens,sweep_events(text),"Vael first person equipment ready" in text)
+        if defense:
+            check_defense_panel(screens)
         encode_fight(screens,inputs,movie)
         return text
     if fall:
@@ -686,7 +716,9 @@ if __name__ == "__main__":
     parser.add_argument("game", type=Path)
     parser.add_argument("--check-guide",action="store_true",help="Verify the first two route arrows in build 48+")
     parser.add_argument("--drive-return",action="store_true",help="Capture a straight run from the first wave spawn")
-    parser.add_argument("--corner",action="store_true",help="Check cover, Veil facing and Dawn in the isolated eastern peek")
+    corner_mode = parser.add_mutually_exclusive_group()
+    corner_mode.add_argument("--defense",action="store_true",help="Check late presses from the defender's view in build 112+")
+    corner_mode.add_argument("--corner",action="store_true",help="Check cover, Veil facing and Dawn in the isolated eastern peek")
     parser.add_argument("--close-pass",action="store_true",help="Use the build 105 turn settings for the Sun recap regression only")
     parser.add_argument("--fall",action="store_true",help="Capture the first defeat of the scripted offline player")
     parser.add_argument("--round",action="store_true",help="Play through the score limit and verify offline replay")
@@ -747,11 +779,14 @@ if __name__ == "__main__":
         parser.error("--check-sun-seal requires --check-sweep with spacing and no Moon check")
     if args.check_seal and (not args.movie or not args.fight or args.moon or args.height!=720):
         parser.error("--check-seal requires a 720p Sun fight movie")
-    if args.corner:
+    if args.corner or args.defense:
         if not args.movie or args.height!=720 or args.moon or args.fight or args.measure or args.sound:
-            parser.error("--corner needs its own 720p silent Sun movie")
-        trace = capture(args.game.resolve(),True,args.movie,corner=True,require_equipment=True)
-        print("Corner sweep losses",corner_results(trace))
+            parser.error("The pillar test needs its own 720p silent Sun movie")
+        trace = capture(args.game.resolve(),True,args.movie,corner=args.corner,defense=args.defense,require_equipment=True)
+        if args.defense:
+            print("Late press losses",defense_results(trace))
+        else:
+            print("Corner sweep losses",corner_results(trace))
         raise SystemExit(0)
     if args.close_pass and not args.check_sun_seal:
         parser.error("--close-pass requires --check-sun-seal")

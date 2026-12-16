@@ -275,6 +275,46 @@ void ACourtHUD::ProbeCorner(int32 Frame)
         }
     }
     if (!Rival) return;
+    if (FParse::Param(FCommandLine::Get(),TEXT("CaptureDefense")))
+    {
+        // Rays just to either side of the pillar corner at (640,350).
+        const FVector Origin(515,465,98.15);
+        const FRotator Aim(0,-43,0);
+        Rival->SetActorLocationAndRotation(Origin,Aim);
+        const float Turn=FMath::Clamp((Frame-155)/20.f,0.f,1.f)-FMath::Clamp((Frame-205)/20.f,0.f,1.f);
+        const FRotator Facing(0,136+115*Turn,0);
+        PlayerOwner->SetControlRotation(Facing);
+        const float Hide=1.f-FMath::Clamp((Frame-45)/20.f,0.f,1.f);
+        const FVector Live=Origin+FRotator(0,-44+2.8*Hide,0).Vector()*316.;
+        Hero->SetActorLocationAndRotation(Live,Facing);
+        const float Now=GetWorld()->GetGameState<ACourtState>()->GetServerWorldTimeSeconds();
+        Hero->VeilUntil=Frame>=130 && Frame<194 ? Now+1 : 0;
+        Hero->DawnUntil=Frame>=217 && Frame<245 ? Now+1 : 0;
+        if (Frame%50==35)
+        {
+            // Seed a 60 ms history for a simulated late press. Both ends
+            // are outside the pillar. Only one ray clears it at 35 and 85.
+            const FVector Past=Origin+FRotator(0,Frame==85 ? -41.2 : -44.,0).Vector()*302.;
+            Hero->SweepTrail={};
+            for (int32 I=0; I<=4; ++I)
+            {
+                const FVector Pos=FMath::Lerp(Past,Live,I*.25);
+                Hero->SweepTrail.Record(Now-(4-I)*.015f,Pos.X,Pos.Y);
+            }
+            FCollisionQueryParams Query;
+            Query.AddIgnoredActor(Hero);
+            Query.AddIgnoredActor(Rival);
+            const bool Clear=!GetWorld()->LineTraceTestByChannel(Origin,Past,ECC_Visibility,Query);
+            const float Before=Hero->HP;
+            TGuardValue<float> Scope(Rival->PressLookback,.060f);
+            Rival->ExecuteAction(FractureRules::Sweep);
+            UE_LOG(LogTemp,Display,TEXT("Defense contact %d %d %d %.2f %.2f %d %d %.2f %d"),
+                Frame,int32(Rival->VisibleTo(Hero)),int32(Clear),Hero->GetDistanceTo(Rival),
+                FVector::Dist(Past,Origin),int32(Hero->HurtAt==Now ? Hero->HurtOutcome : 0),
+                int32(Rival->ContactFlags),Before-Hero->HP,int32(Rival->LastSwing==Now));
+        }
+        return;
+    }
     const FVector Here(535,450,98.15);
     const FRotator Aim(0,-47,0);
     PlayerOwner->SetControlRotation(Aim);
@@ -510,7 +550,7 @@ void ACourtHUD::DrawHUD()
             }
             if (const auto* Status = GetWorld()->GetGameState<ACourtState>())
                 UE_LOG(LogTemp,Display,TEXT("Court capture status %d %d %d %d"),Frames,
-                    int32(Status->PointStatus),int32(Viewer->bVeilHit),int32(Viewer->VeilUntil>Status->GetServerWorldTimeSeconds()));
+                    int32(Status->PointStatus),int32(Viewer->VeilHit()),int32(Viewer->VeilUntil>Status->GetServerWorldTimeSeconds()));
             UE_LOG(LogTemp,Display,TEXT("Court approach %d %d %.2f %.2f %.2f %.2f %.2f %.2f %d"),
                 Frames,Viewer->Team,Origin.X,Origin.Y,Viewer->HP,Ally,Rival,Front,Close);
         }

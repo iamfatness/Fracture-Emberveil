@@ -164,7 +164,7 @@ void AVaelPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
     DOREPLIFETIME_CONDITION(AVaelPawn,RecapDuration,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,HurtAt,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,HurtSector,COND_OwnerOnly);
-    DOREPLIFETIME_CONDITION(AVaelPawn,bVeilHit,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,HurtOutcome,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastLoss,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastRange,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastContact,COND_OwnerOnly);
@@ -444,8 +444,8 @@ void AVaelPawn::ExecuteAction(int32 Slot)
         It->bReturning = false;
         const bool Protected = It->HasField(true,Now);
         const bool Veiled = It->VeilUntil>Now && It->FacesSource(GetActorLocation());
-        ContactFlags |= ContactType(It->VeilUntil>Now,Veiled,Protected);
-        It->bVeilHit = Veiled;
+        It->HurtOutcome = ContactType(It->VeilUntil>Now,Veiled,Protected);
+        ContactFlags |= It->HurtOutcome;
         It->LastLoss = FMath::Min(It->HP,SweepDamage(Veiled,Protected));
 #if !UE_BUILD_SHIPPING
         if (It->VeilUntil>Now && ProbeTap)
@@ -551,7 +551,7 @@ void AVaelPawn::SpawnAtHome()
     GuardUntil = 0;
     HurtAt = LastContact = FinishAt = -10.f;
     FinishCount = 0;
-    HurtSector = ContactFlags = 0;
+    HurtSector = HurtOutcome = ContactFlags = 0;
     LastCount = 0;
     LastLoss = LastRange = 0.f;
     ReviveAt = 0;
