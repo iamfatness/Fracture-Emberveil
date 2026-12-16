@@ -27,6 +27,12 @@ class FRACTURE_API ACourtState : public AGameStateBase
      FVector Location, Mesh, Velocity;
  };
  TArray<FProxyFrame> ProxyFrames;
+ struct FAuthorityFrame
+ {
+     int32 Id, Tick;
+     double Received, Processed, X, Y, Speed;
+ };
+ TArray<FAuthorityFrame> AuthorityFrames;
  bool bFullCourt = false;
  bool bSamplingEnded = false;
 public:

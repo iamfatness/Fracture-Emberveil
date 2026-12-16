@@ -90,13 +90,49 @@ def displacement(lines):
                 movingAbove20cmMs=large_seconds*1000,longestAbove20cmMs=longest*1000)
 
 
+def move_cadence(lines, times):
+    """Report server ticks with fresh movement. Several moves may share a tick."""
+    previous = None
+    seconds = longest = stale = 0.
+    intervals = received = processed = moved = 0
+    for line in lines:
+        index, raw = line.split(",",1)
+        tick = int(index)
+        row = tuple(map(float,raw.split(",")))
+        incoming, accepted, x, y, speed = row
+        if not 0 <= tick < len(times) or not all(map(math.isfinite,row)) or speed < 0:
+            raise ValueError("Invalid server move sample")
+        if previous:
+            last, old = previous
+            if tick != last+1:
+                raise ValueError("Missing or duplicate server move tick")
+            if speed >= 100 and old[4] >= 100:
+                dt = times[tick]-times[last]
+                seconds += dt
+                intervals += 1
+                received += incoming != old[0]
+                processed += accepted != old[1]
+                moved += (x,y) != old[2:4]
+                stale = stale+dt if accepted == old[1] else 0.
+                longest = max(longest,stale)
+            else:
+                stale = 0.
+        previous = tick,row
+    if seconds < 5 or previous[0] != len(times)-1:
+        raise ValueError("Insufficient server movement coverage")
+    return dict(movingSeconds=seconds,intervals=intervals,receivedHz=received/seconds,
+                processedHz=processed/seconds,positionHz=moved/seconds,
+                unchangedTicks=intervals-processed,longestUnchangedMs=longest*1000)
+
+
 def report_court(session):
     report, root = session.report, session.directory
     server_dir = session.server_dir
     def evidence(name, suffix):
         base = server_dir if name == "server" else root
         return base / f"{report[name]}.{suffix}"
-    ticks = tick_report([float(t) for t in evidence("server","ticks").read_text().splitlines()], 30)
+    times = [float(t) for t in evidence("server","ticks").read_text().splitlines()]
+    ticks = tick_report(times, 30)
     report["serverPacing"] = ticks
     print("Server pacing", ticks, flush=True)
     failed = []
@@ -158,6 +194,16 @@ def report_court(session):
               stats["medianPingMs"], stats["corrections"]["maxCm"],flush=True)
     if session.listen and [sides[k] for k in set(sides)-observed] != [0]:
         raise ValueError("Missing listen host")
+    source = evidence("server","moves")
+    if not session.listen or source.exists():
+        traces = group(source)
+        if set(traces) != observed:
+            raise ValueError("Missing or extraneous authority move traces")
+        for player, lines in traces.items():
+            result = move_cadence(lines,times)
+            rates = [c["streams"][player]["meanHz"] for c in clients.values() if c["id"]!=player]
+            result["meanObserverHz"] = sum(rates)/len(rates)
+            report["authority"][player]["cadence"] = result
     report["pacingFailures"] = failed
     if failed:
         raise RuntimeError(f"Local regression in {len(failed)} measurements: {failed[:6]}")

@@ -207,3 +207,16 @@ Both runs used verified extractions on loopback. Packaging work overlapped the e
 The internal Fracture-Win64-Basalt-014-20.zip SHA-256 is 3717012d11cf7c2799023c7637ecf7967f2a2d7b7ac66cd8cbade90c0bbad4c2. All 44 staged files matched the extracted archive.
 
 With 28–52 ms simulated delay and 1% requested loss in each direction, build 19 timed out after 90 seconds waiting for the ninth seat to agree across clients. Build 20 seated all ten, scored and refilled successfully in one retry. Its host ticked at 63.997 Hz with 16.36 ms P99 and 16.78 ms maximum. However, 77/81 remote views failed the transport budget. Median delivery was 49.06 Hz, worst P99 gap 55.59 ms and maximum 85.13 ms. There were 827 gaps above 50 ms. Median stream P99 model step discrepancy was 1.19 cm. Repeated join stress and variable-delay testing remain necessary.
+
+### Server movement trace
+
+The full court now samples the movement component's last received and processed client timestamps plus horizontal position on each authority tick. A changed timestamp counts once regardless of how many moves arrived in that tick. The rate measures freshness per moving tick, not packets per second. Adjacent samples must be alive and moving at least 1 m/s. Missing or duplicate ticks invalidate the trace. The local listen host has no incoming moves and is excluded.
+
+Two editor authority trials used ten packaged build 20 clients. No loss was requested. Rates below are medians across players. The observer rate first averages the nine other views of that player.
+
+| One-way delay | Authority Hz | Fresh received / processed Hz | Changed position Hz | Observer Hz | Moving ticks without new processed move |
+|---|---:|---:|---:|---:|---:|
+| 40 ms each way | 63.77 | 63.53 / 63.53 | 63.53 | 63.59 | 52 / 14,503 |
+| 28–52 ms upload, 40 ms download | 63.89 | 49.10 / 49.10 | 49.10 | 49.37 | 3,374 / 14,546 |
+
+The largest per-player difference between position change rate and average observer rate was 0.48 Hz rounded up in the variable run. Sampling predicates operate at different points in time on the two ends. The fixed case passed all 90 views, while all 90 failed with upload variation alone. In this emulation a large portion of the missing updates already appears at server input. More frequent replication alone cannot create fresher inputs. These observations cannot establish how many datagrams were sent, dropped, grouped or rejected.

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import displacement, seated, streams
+from court_load import displacement, move_cadence, seated, streams
 from capture import audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
@@ -113,6 +113,22 @@ class SmokeJudge(unittest.TestCase):
         sides["server"] = 0
         rows["server"] = rows["server"]._replace(owned=0)
         self.assertTrue(seated(rows,sides,True))
+
+    def test_server_move_cadence(self):
+        times = [i/64 for i in range(641)]
+        rows = [f"{i},{i},{i//2},{i//4},0,200" for i in range(641)]
+        metrics = move_cadence(rows,times)
+        self.assertEqual(metrics["receivedHz"],64)
+        self.assertEqual(metrics["processedHz"],32)
+        self.assertEqual(metrics["positionHz"],16)
+        self.assertEqual(metrics["unchangedTicks"],320)
+        self.assertEqual(metrics["longestUnchangedMs"],15.625)
+        rows[99] = "99,99,49,24,0,0"
+        self.assertEqual(move_cadence(rows,times)["intervals"],638)
+        for bad in (rows[:-1],rows[:10]+rows[11:],rows[500:],rows+[rows[-1]],
+                    ["0,0,nan,0,0,200"]+rows[1:]):
+            with self.assertRaises(ValueError):
+                move_cadence(bad,times)
 
     def test_proxy_displacement(self):
         rows = [f"{i/100},{2*i+6*(i%2)},0,{2*i},0,200,0" for i in range(201)]

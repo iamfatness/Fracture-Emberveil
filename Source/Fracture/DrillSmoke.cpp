@@ -9,6 +9,7 @@
 #include "Engine/NetConnection.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
 #include "HAL/PlatformMisc.h"
@@ -42,7 +43,23 @@ void ACourtState::MeasureServerFrame(int32 Humans)
 {
     if (SmokePath.IsEmpty() || !HasAuthority()) return;
     if (Humans == (bFullCourt ? 10 : 2) && (!bFullCourt || (DriveStart && !bSamplingEnded)) && DuelTimes.Num() < 65536)
-        DuelTimes.Add(FPlatformTime::Seconds());
+    {
+        const int32 Index = DuelTimes.Add(FPlatformTime::Seconds());
+        if (!bFullCourt || AuthorityFrames.Num()>=50000) return;
+        // Look without allocating prediction state or changing the movement pipeline.
+        for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+        {
+            if (!It->IsPlayerControlled() || It->IsLocallyControlled()) continue;
+            const APlayerState* PS = It->GetPlayerState();
+            const UCharacterMovementComponent* Move = It->GetCharacterMovement();
+            if (!PS || !Move || !Move->HasPredictionData_Server()) continue;
+            const auto* Data = Move->GetPredictionData_Server_Character();
+            const FVector Pos = It->GetActorLocation();
+            AuthorityFrames.Add(FAuthorityFrame{PS->GetPlayerId(),Index,
+                Data->LastReceivedClientTimeStamp, Data->CurrentClientTimeStamp,
+                Pos.X, Pos.Y, It->HP > 0 ? It->GetVelocity().Size2D() : 0.});
+        }
+    }
 }
 
 float ACourtState::DriveTime() const
@@ -97,6 +114,16 @@ void ACourtState::SampleDrill()
                 Times.Appendf(TEXT("%.9f\n"),Stamps[I]);
             }
             FFileHelper::SaveStringToFile(Times, *(SmokePath+(HasAuthority() ? TEXT(".ticks") : TEXT(".updates"))),
+                FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+        }
+        if (!AuthorityFrames.IsEmpty())
+        {
+            FString Rows;
+            Rows.Reserve(AuthorityFrames.Num()*80);
+            for (const FAuthorityFrame& F : AuthorityFrames)
+                Rows.Appendf(TEXT("%d,%d,%.9f,%.9f,%.3f,%.3f,%.3f\n"),
+                    F.Id,F.Tick,F.Received,F.Processed,F.X,F.Y,F.Speed);
+            FFileHelper::SaveStringToFile(Rows,*(SmokePath+TEXT(".moves")),
                 FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
         }
         if (!ProxyFrames.IsEmpty())
