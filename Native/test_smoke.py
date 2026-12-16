@@ -1,4 +1,5 @@
 """Offline tests for the smoke judge only. Fixtures cannot certify an Unreal run."""
+from configparser import ConfigParser
 from pathlib import Path
 import tempfile
 import unittest
@@ -74,6 +75,14 @@ class SmokeJudge(unittest.TestCase):
             exe.write_bytes(b"changed")
             with self.assertRaises(ValueError):
                 verify_extraction(target, folder/"different", expected)
+
+    def test_listen_host_budget(self):
+        engine = ConfigParser()
+        engine.read(Path(__file__).resolve().parents[1]/"Config"/"DefaultEngine.ini")
+        rate = engine.getint("/Script/OnlineSubsystemUtils.IpNetDriver","NetServerMaxTickRate")
+        self.assertGreaterEqual(rate,60)
+        budget = engine.getint("/Script/Engine.Engine","NetClientTicksPerSecond")
+        self.assertGreaterEqual(budget,9*rate)
 
     def test_network_emulation(self):
         session = Session.__new__(Session)

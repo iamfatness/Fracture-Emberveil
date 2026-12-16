@@ -186,3 +186,24 @@ In the download-only trial the model trailed the local collision capsule by 46.2
 A 60 ms exponential location smoothing setting replaced the engine default of 100 ms on the simulated player model. This affects presentation on remote clients. Movement speed, server validation and network send rates stay unchanged. In a repeat of the download variation case, median stream P99 model step discrepancy increased from 0.72 to 0.94 cm. Maximum steady horizontal separation was 16.58 cm and no moving frame pair exceeded 20 cm at both endpoints. Twelve streams still exceeded the network P99 gap limit.
 
 With variable delay and 1% requested loss in both directions, the server averaged 63.53 Hz with P99 of 17.23 ms. A single 151.59 ms server stall started 2.93 seconds into sampling. The largest client pawn tick interval was 11.47 ms. The cause is unresolved. All 90 views missed the timing target with median movement rate 48.69 Hz. The median stream P99 model step discrepancy was 1.17 cm. Maximum steady offset reached 50.02 cm, although the longest continuous moving separation above 20 cm lasted 34.61 ms. Treat the setting as provisional. The runs used randomized delay with differing interactions and machine load. Do not attribute differences in server timing or packet delivery to visual smoothing.
+
+### Packaged 5v5 listen host
+
+A listen host controls one player, leaving nine remote clients with nine views each. UE 5.9 NetDriver.cpp in ServerReplicateActors_PrepConnections applies a per-frame connection budget by default on listen hosts. At 64 Hz the BaseEngine.ini default of 200 client ticks per second normally schedules only three clients. Build 20 sets NetClientTicksPerSecond to 768 to cover nine peers with room for frame variation and truncation. This does not raise the authority tick rate. Both tests explicitly capped the host at 64 FPS and each client at 144 FPS.
+
+| 40 ms per direction | Build 19 | Build 20 |
+|---|---:|---:|
+| Server Hz | 63.63 | 63.98 |
+| Server P99 / max ms | 18.94 / 33.91 | 16.23 / 18.47 |
+| Median moving deliveries per second | 21.24 | 63.97 |
+| Worst stream P99 gap ms | 61.27 | 21.07 |
+| Gaps above 50 ms | 2,428 | 0 |
+| Passing views | 0/81 | 81/81 |
+| Median per-client receive B/s | 6,130 | 17,004 |
+| Median per-client send B/s | 6,205 | 6,201 |
+
+Both runs used verified extractions on loopback. Packaging work overlapped the earlier run. Build 20 collected 122,787 movement intervals. The longest gap was 34.78 ms and median client ping ranged from 95.00 to 97.18 ms. Median stream P99 model step discrepancy was 0.60 cm. Across nine owner logs, 118 corrections exceeded 10 cm after excluding seven matched wave returns. The largest correction was 20.95 cm. These tests disable rendering and audio. Measure upstream capacity and frame times with a real host before relying on this mode.
+
+The internal Fracture-Win64-Basalt-014-20.zip SHA-256 is 3717012d11cf7c2799023c7637ecf7967f2a2d7b7ac66cd8cbade90c0bbad4c2. All 44 staged files matched the extracted archive.
+
+With 28–52 ms simulated delay and 1% requested loss in each direction, build 19 timed out after 90 seconds waiting for the ninth seat to agree across clients. Build 20 seated all ten, scored and refilled successfully in one retry. Its host ticked at 63.997 Hz with 16.36 ms P99 and 16.78 ms maximum. However, 77/81 remote views failed the transport budget. Median delivery was 49.06 Hz, worst P99 gap 55.59 ms and maximum 85.13 ms. There were 827 gaps above 50 ms. Median stream P99 model step discrepancy was 1.19 cm. Repeated join stress and variable-delay testing remain necessary.
