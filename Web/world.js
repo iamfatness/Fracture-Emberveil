@@ -136,6 +136,19 @@ function revive(p){
  Object.assign(p,{recap:null,vx:0,vz:0,wind:0,land:0,x:p.team?p.home:-p.home,y:(p.team?-1:1)*[0,-2.85,2.85,-1.48,1.48,4.25][p.slot],
  a:p.team?Math.PI:0,hp:heroes[p.h][4],lift:0,vy:0,pitch:0,jumping:false,slow:0,pressure:0,secondary:0,altCd:0,ult:0,boost:1,guard:1,exposed:1,weak:1,clean:false,dead:0,cd:0,active:0,delay:0,flash:0,hit:0})
 }
+// Openings keep their direct lane. Wave returns stage behind the home piers.
+function stageReturn(p,offset=3.65,home=13.1){
+ const sign=p.team?-1:1
+ p.y=sign*[offset+1.45,-offset,offset,-offset,offset][p.slot]
+ p.x=-sign*(p.slot<3?home:home+1.45)
+ p.pier=true
+ p.a=exitAngle(p)
+}
+function exitAngle(p){
+ // Approach the inside corner diagonally. Sliding along the pier maintains
+ // forward input without rotating the player's camera after spawning.
+ return Math.atan2(-Math.sign(p.y)*(p.slot<3 ? .5 : .4),p.team?-1:1)
+}
 function match(n,forge=false,plans=null){
  blocks=courtBlocks(forge,n)
  const w={count:[0,0],n,radius:pointRadius(n,forge),forge,plans,score:[0,0],zone:0,players:[],win:-1,time:0,bolts:[],tick:0}
@@ -241,6 +254,9 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1){
   if(w.zone===3&&w.count[1-p.team]>w.count[p.team]&&(slot===2||slot===4&&(w.n===6||t%5>2)||slot===1&&t%5>3)){
    x=-sign*rr*.71;y=flank*rr*.4
   }
+  if(p.pier&&Math.abs(p.x)>12.58&&Math.abs(p.y)>2.24){
+   x=-sign*13.3;y=0
+  }
   const q=ally||target
   const aim=q?Math.atan2(q.y-p.y,q.x-p.x):Math.atan2(y-p.y,x-p.x)
   const a=aim+spread*(1+.45*drift)*(.082*Math.sin(t*4.7+phase)+.035*Math.sin(t*7.2+phase*3))
@@ -307,7 +323,7 @@ function moveOnCourt(w,p,m,dt,ground,u,v,slice){
   p.land=Math.max(0,p.land-dt*4)
   if(p.lift<=floor){if(p.vy< -3)p.land=Math.min(1,-p.vy/6);p.lift=floor;p.vy=0}
 }
-function step(w,inputs,dt){
+function step(w,inputs,dt,stage=stageReturn){
  blocks=courtBlocks(w.forge,w.n)
  if(w.win>=0)return
  w.time+=dt;w.tick++
@@ -317,7 +333,16 @@ function step(w,inputs,dt){
  const commands=live.map((p,i)=>p.dead?null:p.human?inputs[i]:w.plans?cpuOrders.get(w)?.[i]:bot(w,p))
  function heal(p,q,n){let h=Math.min(recovery(q,n),heroes[q.h][4]-q.hp);q.hp+=h;p.heal+=h}
  for(const [i,p] of live.entries()){
-  if(p.dead){if((p.dead-=dt)<=0){revive(p);p.returning=true;if(slice)p.shelter=1.25};continue}
+  if(p.dead){
+   if((p.dead-=dt)<=0){
+    revive(p);p.returning=true
+    if(slice){
+     p.shelter=1.25
+     if(w.plans)stage(p)
+    }
+   }
+   continue
+  }
   for(let k of ['cd','active','delay','flash','hit','slow','pressure','ult','secondary','altCd'])p[k]=Math.max(0,p[k]-dt-1e-12)
   const m=commands[i]||{a:p.a,pitch:p.pitch,f:0,r:0}
   p.a=m.a;p.pitch=Math.max(-1.2,Math.min(1.2,m.pitch||0))
@@ -460,4 +485,4 @@ function step(w,inputs,dt){
   if((w.score[t]+=dt*(w.zone===3?1.25:3))>=100){w.score[t]=100;w.win=t}
  }
 }
-if(typeof module!=='undefined')module.exports={courtBlocks,pointRadius,kits,formats,floorAt,terraces,match,step,join,ray,heroes,role,lineups,comps,decide,tactics}
+if(typeof module!=='undefined')module.exports={stageReturn,exitAngle,courtBlocks,pointRadius,kits,formats,floorAt,terraces,match,step,join,ray,heroes,role,lineups,comps,decide,tactics}

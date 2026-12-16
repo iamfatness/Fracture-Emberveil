@@ -33,7 +33,9 @@ for(const side of [-1,1]){
  p.dead=dt
  Object.assign(q,{x:-10,y:0,h:1,dead:0})
  step(w,{},dt)
- const fire={a:Math.PI,f:0,r:0,fire:true}
+ // Keep an open line to the returning tank on the protected side of the pier.
+ Object.assign(q,{x:p.x,y:p.y+2.5})
+ const fire={a:-Math.PI/2,f:0,r:0,fire:true}
  step(w,{1:fire},dt)
  assert.equal(p.hp,320)
  assert.ok(p.shelter>0)

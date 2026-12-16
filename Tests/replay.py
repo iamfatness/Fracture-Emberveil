@@ -8,7 +8,10 @@ with sync_playwright() as pw:
  p.on('pageerror',lambda e:print(str(e)[:130]) or errors.append(str(e)[:140]))
  p.goto(Path('Forge/build/Emberveil-Competitive-v014.html').resolve().as_uri())
  p.select_option('#size','6');p.select_option('#arena','forge')
- p.locator('.hero').nth(3).click()
+ # Software rendering on hosted Windows can spend over 30s in the synchronous
+ # first click while preparing materials. Keep the real input and guard the result.
+ p.locator('.hero').nth(3).click(timeout=90000)
+ assert p.evaluate('menu.hidden && w.players[id].h===3 && w.forge && w.n===6')
  p.keyboard.press('r')
  p.wait_for_function('w.players[id].altCd>0')
  p.evaluate('w.players[id].charge=100')

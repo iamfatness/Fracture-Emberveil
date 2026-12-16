@@ -220,6 +220,19 @@ function revive(p){
  Object.assign(p,{recap:null,vx:0,vz:0,wind:0,land:0,x:p.team?p.home:-p.home,y:(p.team?-1:1)*[0,-2.85,2.85,-1.48,1.48,4.25][p.slot],
  a:p.team?Math.PI:0,hp:heroes[p.h][4],lift:0,vy:0,pitch:0,jumping:false,slow:0,pressure:0,secondary:0,altCd:0,ult:0,boost:1,guard:1,exposed:1,weak:1,clean:false,dead:0,cd:0,active:0,delay:0,flash:0,hit:0})
 }
+// Openings keep their direct lane. Wave returns stage behind the home piers.
+function stageReturn(p,offset=3.65,home=13.1){
+ const sign=p.team?-1:1
+ p.y=sign*[offset+1.45,-offset,offset,-offset,offset][p.slot]
+ p.x=-sign*(p.slot<3?home:home+1.45)
+ p.pier=true
+ p.a=exitAngle(p)
+}
+function exitAngle(p){
+ // Approach the inside corner diagonally. Sliding along the pier maintains
+ // forward input without rotating the player's camera after spawning.
+ return Math.atan2(-Math.sign(p.y)*(p.slot<3 ? .5 : .4),p.team?-1:1)
+}
 function match(n,forge=false,plans=null){
  blocks=courtBlocks(forge,n)
  const w={count:[0,0],n,radius:pointRadius(n,forge),forge,plans,score:[0,0],zone:0,players:[],win:-1,time:0,bolts:[],tick:0}
@@ -325,6 +338,9 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1){
   if(w.zone===3&&w.count[1-p.team]>w.count[p.team]&&(slot===2||slot===4&&(w.n===6||t%5>2)||slot===1&&t%5>3)){
    x=-sign*rr*.71;y=flank*rr*.4
   }
+  if(p.pier&&Math.abs(p.x)>12.58&&Math.abs(p.y)>2.24){
+   x=-sign*13.3;y=0
+  }
   const q=ally||target
   const aim=q?Math.atan2(q.y-p.y,q.x-p.x):Math.atan2(y-p.y,x-p.x)
   const a=aim+spread*(1+.45*drift)*(.082*Math.sin(t*4.7+phase)+.035*Math.sin(t*7.2+phase*3))
@@ -391,7 +407,7 @@ function moveOnCourt(w,p,m,dt,ground,u,v,slice){
   p.land=Math.max(0,p.land-dt*4)
   if(p.lift<=floor){if(p.vy< -3)p.land=Math.min(1,-p.vy/6);p.lift=floor;p.vy=0}
 }
-function step(w,inputs,dt){
+function step(w,inputs,dt,stage=stageReturn){
  blocks=courtBlocks(w.forge,w.n)
  if(w.win>=0)return
  w.time+=dt;w.tick++
@@ -401,7 +417,16 @@ function step(w,inputs,dt){
  const commands=live.map((p,i)=>p.dead?null:p.human?inputs[i]:w.plans?cpuOrders.get(w)?.[i]:bot(w,p))
  function heal(p,q,n){let h=Math.min(recovery(q,n),heroes[q.h][4]-q.hp);q.hp+=h;p.heal+=h}
  for(const [i,p] of live.entries()){
-  if(p.dead){if((p.dead-=dt)<=0){revive(p);p.returning=true;if(slice)p.shelter=1.25};continue}
+  if(p.dead){
+   if((p.dead-=dt)<=0){
+    revive(p);p.returning=true
+    if(slice){
+     p.shelter=1.25
+     if(w.plans)stage(p)
+    }
+   }
+   continue
+  }
   for(let k of ['cd','active','delay','flash','hit','slow','pressure','ult','secondary','altCd'])p[k]=Math.max(0,p[k]-dt-1e-12)
   const m=commands[i]||{a:p.a,pitch:p.pitch,f:0,r:0}
   p.a=m.a;p.pitch=Math.max(-1.2,Math.min(1.2,m.pitch||0))
@@ -644,6 +669,7 @@ function capture(w,force=false){
  if(!tape){
   if(online)ackMs=0 // Ignore the previous connection until the first fresh echo.
   tape={online,version:'0.14-dev',localSlot:id,radius:w.radius,map:w.forge?'Foundry Steps':'Basalt Court',forge:w.forge,n:w.n,plans:w.plans,frames:[]}
+  if(online&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(w.roundId))tape.roundId=w.roundId
  }
  const a=tape.frames,last=a[a.length-1]
  if(last&&(w.tick===last.tick||(!force&&w.tick-last.tick<12&&w.win<0)))return
@@ -786,6 +812,7 @@ $('#saveTrace').onclick=()=>{
 }
 
 function entryAngle(world,player){
+ if(player.pier&&Math.abs(player.x)>=12.58&&Math.abs(player.y)>2.24)return exitAngle(player)
  if(world.n===5&&!world.forge&&Math.abs(player.x)>13)
   return Math.atan2(-player.y,-player.x)
  return player.a
@@ -1623,7 +1650,10 @@ function cloak(parent){
  let g=new T.PlaneGeometry(1,1,[32,14,7][lod],[24,10,5][lod]),p=g.attributes.position
  for(let i=0;i<p.count;i++){
   let u=p.getX(i)+.5,v=.5-p.getY(i)
-  p.setXYZ(i,(u-.5)*(.46+.59*v)+.14+.2*v,-v*(1.35-.28*(1-u)**4)-.048*sin(12*u)*v,-.038-.21*v+.049*cos(u*31)*(.26+v))
+  // Ease the outer folds behind the left pauldron without shifting the central attachment.
+  const x=(u-.5)*(.46+.59*v)+.14+.2*v
+  const clearance=.005*Math.min(1,Math.max(0,(x-.05)/.15))
+  p.setXYZ(i,x,-v*(1.35-.28*(1-u)**4)-.048*sin(12*u)*v,-.038-clearance-.21*v+.049*cos(u*31)*(.26+v))
  }
  const cloth=sunSurface(mesh(parent,g,ivory,0,0,0),2)
  cloth.userData.cloth=tip
@@ -2515,7 +2545,11 @@ function draw(state=w,confirmed=state.players[id],waiting=false){
   text(dir+'   /   '+heroes[q.h][0]+' · '+kits[q.h][3]+'   '+(q.wind?'IN '+q.wind.toFixed(1):q.ult.toFixed(1))+'s'+(threats.length>1?'   +'+(threats.length-1):''),640,142,15,'#ffae94')
   if(q.wind)box(430,151,420*q.wind*2,2,red)
  }
- if(p.shelter&&!p.dead)text('PROTECTED  '+p.shelter.toFixed(1)+'s   /   CAST OR LEAVE TO BREAK',640,570,14,sky)
+ if(p.shelter&&!p.dead){
+  plaque(463,542,354,47,'#57e1ff88')
+  text('PROTECTED   '+Math.max(.1,p.shelter).toFixed(1)+'s',640,561,15,sky)
+  text('Firing, casting or leaving ends protection',640,579,13)
+ }
  else if(p.returning&&!p.dead)text('REGROUP   +33%    /    ATTACKING ENDS BOOST',640,570,14,sky)
  else if(floorAt(w.forge,p.x,p.y)>.4&&!p.dead)text(p.h===1?'HIGH GROUND    +15% FIRE RATE':'HIGH GROUND',640,570,14,gold)
  if(keys.Tab){
@@ -2550,7 +2584,12 @@ function draw(state=w,confirmed=state.players[id],waiting=false){
   text('RESPAWN WAVE   '+p.dead.toFixed(1)+'s',640,442,27,sky)
   const wave=w.players.filter(q=>q!==p&&q.team===p.team&&q.dead>0&&Math.abs(q.dead-p.dead)<.04)
   text(wave.length?'Returning with '+wave.map(q=>heroes[q.h][0]).join(' · '):'Hold Tab to check who can regroup',640,478,16,gold)
-  text('Unobstructed estimate  ~'+((p.home-w.radius-(p.home-8.5)*.25)/H[5]+.06).toFixed(1)+'s    /    Leave together for cover',640,514,15)
+  if(w.n===5&&!w.forge&&w.plans){
+   const tip=role(p.h)===0?'Lead the wave around the pillar. Guard allies crossing the lane.':
+    role(p.h)===2?'Leave beside your tank. Keep the front line in sight from cover.':
+    'Take a side angle. Fire from behind your tank before stepping in.'
+   text(tip,640,514,15)
+  }else text('Unobstructed estimate  ~'+((p.home-w.radius-(p.home-8.5)*.25)/H[5]+.06).toFixed(1)+'s    /    Leave together for cover',640,514,15)
  }
 }
 let last=0,sent=0
@@ -2558,7 +2597,7 @@ function frame(now){
  let elapsed=Math.max(0,now-last),dt=Math.min(.05,elapsed/1000);last=Math.max(last,now)
  if(menu.hidden&&w){
  const self=w.players[id]
- if(wasDead&&!self.dead){angle=Math.atan2(-self.y,-self.x);pitch=0;view=null}
+ if(wasDead&&!self.dead){angle=self.pier?exitAngle(self):Math.atan2(-self.y,-self.x);pitch=0;view=null}
  wasDead=!!self.dead
  angle+=dt*2.5*((keys.ArrowRight||0)-(keys.ArrowLeft||0))
  let m={a:angle,pitch:court3?pitch:0,jump:jumpTap||!!keys.Space,f:(keys.KeyW||0)-(keys.KeyS||0),r:(keys.KeyD||0)-(keys.KeyA||0),fire:fireTap||!!keys.Mouse||!!keys.KeyF,alt:altTap,ultimate:ultTap,skill:abilityTap||!!keys.KeyE}

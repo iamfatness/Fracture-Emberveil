@@ -40,3 +40,24 @@ Run node Balance/slice/returns.cjs and .venv/Scripts/python Tests/slots.py for a
 | 4.65 m | 0.129 | 44 | 1.069 s | 3.366 s | 6/48 |
 
 All 192 quiet waves achieved three arrivals. The 4.15 m candidate hides the group from center. Fixed camera views show the tank partly exposed from the near rim and the route indicator pointing right at revival. Deeper cover alone does not resolve exit pressure. Preserve current live rules while evaluating split exits and active defense in whole rounds. The static camera study excludes movement, other players and active ability effects.
+
+## Sheltered wave revision
+
+Basalt 5v5 with team plans keeps its starting slots. After defeat, the west team returns at (-13.1, 5.1), (-13.1, ±3.65) and (-14.55, ±3.65). East mirrors both axes. The first camera heading aims diagonally past the pillar. Holding forward alone can reach the ring. The camera never auto-steers afterward. Cover can still be flanked. Firing or casting ends the revival shield.
+
+Run node Tests/waves.cjs for 31 nonempty wave subsets across three plans and two sides. All 480 returning slots reached the point with forward input alone within 215 ticks (3.58 s), absent opponents and abilities. Vael took 3.58 s from the new rear approach compared with 2.33 s in the old open lane. The earlier direct-route measurements are historical. The current tempo script uses the revival heading when the new slots are active.
+
+Run node Balance/slice/revival.cjs 64 9900001 open,split,sheltered in a checkout with an empty output destination for this seed. See Balance/slice/return-study.json. The comparison uses 64 matched phases, three composition pairings and both sides per layout. Split uses a 3.25 m offset. Sheltered uses 3.65 m. Inputs are reevaluated every six ticks. The three layouts produced 1,152 complete games with no timeout.
+
+| Measure | Open | Split | Sheltered |
+| --- | ---: | ---: | ---: |
+| Revivals | 19,088 | 18,519 | 18,709 |
+| In view and range of an enemy primary at revival | 88.6% | 35.6% | 6.9% |
+| Hurt within one second | 21.5% | 17.7% | 15.6% |
+| Died again before arrival | 6.7% | 7.4% | 7.5% |
+| Completed return mean | 3.00 s | 3.04 s | 3.14 s |
+| Completed group recovery mean | 11.44 s | 11.13 s | 11.47 s |
+| P90 group recovery | 22.13 s | 21.48 s | 22.55 s |
+| West wins | 193 | 200 | 192 |
+
+Selected sheltered for playtesting to reduce exposure at revival. No extra speed was retained. Line of sight ignores aim, cooldown, shields and other players. Incomplete returns include those cut off by round end. Three down followed by three simultaneously on point counts as recovery. 1,776 of 2,116 such breaks recovered in sheltered games. Poke won 110 of 256 appearances versus 133 open. Track Poke, repeat deaths and the tank’s longer approach before accepting this layout. Results are paired bot observations and cannot establish human preference.

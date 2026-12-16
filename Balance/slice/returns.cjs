@@ -8,7 +8,7 @@ function trial(side,plan,seed,offset,withFire){
  const group=w.players.filter(p=>p.team===side)
  const shooter=w.players[1-side]
  for(const p of w.players){p.human=true;p.dead=p.team===side?1/60:60}
- step(w,{},1/60)
+ step(w,{},1/60,()=>{}) // Reference trial starts in the original open slots.
  if(offset){
   for(const p of group){
    p.y=sign*[offset,-offset,offset,-offset-1.45,offset+1.45][p.slot]

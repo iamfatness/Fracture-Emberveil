@@ -6,9 +6,9 @@ function timed(n,forge,h,side,returning){
  const p=w.players[id]
  p.dead=returning?1/60:0
  if(returning)step(w,{},1/60)
- const start=p.x
+ const start=p.x,heading=p.a
  for(let i=1;i<480;i++){
-  step(w,{[id]:{a:Math.atan2(-p.y,-p.x),f:1,r:0}},1/60)
+  step(w,{[id]:{a:p.pier?heading:Math.atan2(-p.y,-p.x),f:1,r:0}},1/60)
   if(w.zone===side+1)return [i/60,Math.abs(start)]
  }
  throw Error('unreachable '+[n,forge,h,side])

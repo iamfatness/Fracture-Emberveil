@@ -1,6 +1,7 @@
 """Offline, one-round analysis of consented 5v5 online client exports."""
 import json
 import math
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -66,6 +67,11 @@ def read_trace(record):
 
 def merge(records, confirmed=False):
     require(len(records) >= 2, 'supply at least two online exports')
+    identity = records[0].get('roundId')
+    require(identity is None or (isinstance(identity, str) and re.fullmatch(
+        r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}', identity)),
+        'invalid round identifier')
+    require(all(r.get('roundId') == identity for r in records), 'round identifiers disagree')
     timeline, local, spans = {}, {}, []
     counts = Counter()
     metadata = None
@@ -97,7 +103,7 @@ def merge(records, confirmed=False):
                 linked.update(span)
     exact = len(linked) == len(timeline)
     if not exact:
-        require(confirmed, 'insufficient matching ticks, confirm one round before using --same-round')
+        require(identity or confirmed, 'insufficient matching ticks, confirm one round before using --same-round')
         end = -1
         for start, stop in sorted((min(s), max(s)) for s in spans):
             require(end == -1 or start < end, 'non-overlapping traces')
@@ -191,7 +197,7 @@ def analyze(records, confirmed=False):
     gaps = [b-a for a,b in zip(ticks,ticks[1:]) if b-a > GAP]
     span = ticks[-1]-ticks[0]
     score = timeline[ticks[-1]]['score']
-    result = dict(exports=len(records), alignment='matching ticks' if exact else 'operator confirmed',
+    result = dict(exports=len(records), alignment='round ID' if records[0].get('roundId') else ('matching ticks' if exact else 'operator confirmed'),
                   arena='Foundry' if forge else 'Basalt', firstSecond=seconds(ticks[0]),
                   lastSecond=seconds(ticks[-1]), observedSeconds=seconds(span-sum(gaps)),
                   skippedSeconds=seconds(sum(gaps)), gaps=len(gaps), finalObservedScore=score,

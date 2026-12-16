@@ -1,0 +1,89 @@
+{
+  "open": {
+    "games": 384,
+    "seconds": 95.397,
+    "west": 193,
+    "wins": [
+      117,
+      134,
+      133
+    ],
+    "timeout": 0,
+    "revived": 19088,
+    "covered": 0,
+    "visible": 16909,
+    "early": 4110,
+    "camped": 30,
+    "failed": 1286,
+    "stuck": 24,
+    "breaks": 2157,
+    "arrivals": {
+      "n": 17066,
+      "mean": 2.999,
+      "p90": 4.316666666666666
+    },
+    "recovery": {
+      "n": 1799,
+      "mean": 11.436,
+      "p90": 22.133333333333333
+    }
+  },
+  "split": {
+    "games": 384,
+    "seconds": 93.105,
+    "west": 200,
+    "wins": [
+      130,
+      145,
+      109
+    ],
+    "timeout": 0,
+    "revived": 18519,
+    "covered": 18519,
+    "visible": 6602,
+    "early": 3282,
+    "camped": 30,
+    "failed": 1379,
+    "stuck": 0,
+    "breaks": 2141,
+    "arrivals": {
+      "n": 16362,
+      "mean": 3.04,
+      "p90": 3.95
+    },
+    "recovery": {
+      "n": 1792,
+      "mean": 11.128,
+      "p90": 21.483333333333334
+    }
+  },
+  "sheltered": {
+    "games": 384,
+    "seconds": 94.624,
+    "west": 192,
+    "wins": [
+      132,
+      142,
+      110
+    ],
+    "timeout": 0,
+    "revived": 18709,
+    "covered": 18709,
+    "visible": 1296,
+    "early": 2919,
+    "camped": 24,
+    "failed": 1410,
+    "stuck": 0,
+    "breaks": 2116,
+    "arrivals": {
+      "n": 16550,
+      "mean": 3.135,
+      "p90": 4.066666666666666
+    },
+    "recovery": {
+      "n": 1776,
+      "mean": 11.466,
+      "p90": 22.55
+    }
+  }
+}

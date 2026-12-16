@@ -89,6 +89,19 @@ console.log(JSON.stringify(clients.map(c=>vm.runInContext('tape',c))))
         with self.assertRaisesRegex(ValueError,'inconsistent score'):
             analyze([self.a,self.b],True)
 
+    def test_round_identity(self):
+        key='154b44a3-b34a-4cc6-ac01-5da49445243a'
+        self.a['roundId']=self.b['roundId']=key
+        self.a['frames']=self.a['frames'][::2]
+        self.b['frames']=self.b['frames'][1::2]
+        result=analyze([self.a,self.b])
+        self.assertEqual(result['alignment'],'round ID')
+        self.assertNotIn(key,json.dumps(result))
+        for other in [None, key[:-1]+'b']:
+            self.b['roundId']=other
+            with self.assertRaisesRegex(ValueError,'identifiers disagree'):
+                analyze([self.a,self.b],True)
+
     def test_regroup(self):
         for record in (self.a,self.b):
             for i,f in enumerate(record['frames']):

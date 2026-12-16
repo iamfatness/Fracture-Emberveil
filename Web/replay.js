@@ -4,6 +4,7 @@ function capture(w,force=false){
  if(!tape){
   if(online)ackMs=0 // Ignore the previous connection until the first fresh echo.
   tape={online,version:'0.14-dev',localSlot:id,radius:w.radius,map:w.forge?'Foundry Steps':'Basalt Court',forge:w.forge,n:w.n,plans:w.plans,frames:[]}
+  if(online&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(w.roundId))tape.roundId=w.roundId
  }
  const a=tape.frames,last=a[a.length-1]
  if(last&&(w.tick===last.tick||(!force&&w.tick-last.tick<12&&w.win<0)))return

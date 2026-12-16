@@ -9,7 +9,11 @@ export class Court {
  constructor(){this.peers=new Map();this.inputs={}}
  async fetch(req){
  const q=new URL(req.url).searchParams
- if(!this.peers.size)this.w=match(+q.get('n'),q.get('map')==='forge',[+(q.get('west')||0),+(q.get('east')||2)])
+ if(!this.peers.size){
+  this.w=match(+q.get('n'),q.get('map')==='forge',[+(q.get('west')||0),+(q.get('east')||2)])
+  // Replay identity is never used to join a room or authorize access.
+  this.w.roundId=crypto.randomUUID()
+ }
  let id=join(this.w,+q.get('hero'),q.has('team')?+q.get('team'):-1)
  const [client,s]=Object.values(new WebSocketPair())
  s.accept()

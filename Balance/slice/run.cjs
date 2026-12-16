@@ -96,11 +96,12 @@ function game({seed,map,a,b,variant,split}, side, formationOffset) {
     winner:w.win,first,firstAt,seconds:round(w.time),score:w.score.map(round),wipes,recovery,stats}
 }
 
-function jobs(n,mode,split) {
+function jobs(n,mode,split,offset=0) {
+  if(!Number.isSafeInteger(offset)||offset<0||offset>100000000)throw Error('Invalid seed offset')
   if(!Number.isInteger(n)||n<1||n>10000||!['pilot','full'].includes(mode)||!['train','holdout','reserve','confirm'].includes(split)) throw Error('Expected 1..10000 seeds, pilot|full, train|holdout|reserve|confirm')
   const out=[]
   for(let j=0;j<n;j++) {
-    const seed=(split==='train'?10101:split==='holdout'?900001:split==='reserve'?1900001:5100001)+j*37
+    const seed=offset+(split==='train'?10101:split==='holdout'?900001:split==='reserve'?1900001:5100001)+j*37
     for(const map of [0,1]) for(const [x,y] of [[0,1],[1,2],[2,0]]) {
       const [a,b]=j%2?[y,x]:[x,y]
       for(const variant of mode==='full'?variants:['reference']) out.push({seed,map,a,b,variant,split})
@@ -112,7 +113,7 @@ if(!isMainThread && require.main===module) {
   for(const job of workerData) parentPort.postMessage([game(job,0),game(job,1)])
 } else if(require.main===module) {
   const [file,n='1',mode='pilot',split='train']=process.argv.slice(2)
-  const pending=jobs(Number(n),mode,split)
+  const pending=jobs(Number(n),mode,split,Number(process.argv[6]||0))
   const workers=Number(process.env.EF_WORKERS || 2)
   if (!Number.isInteger(workers) || workers<1 || workers>6) throw Error('EF_WORKERS must be 1..6')
   const fd=fs.openSync(file,'wx')
