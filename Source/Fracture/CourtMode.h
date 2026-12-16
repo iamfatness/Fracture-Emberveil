@@ -42,10 +42,16 @@ public:
     UPROPERTY(Replicated) float RallyUntil = 0.f;
     UPROPERTY(Replicated) float DawnUntil = 0.f;
     UPROPERTY(Replicated) float ReviveAt = 0.f;
+    UPROPERTY(Replicated) float ShelterUntil = 0.f;
+    UPROPERTY(Replicated) float LastLoss = 0.f;
+    UPROPERTY(Replicated) float LastRange = 0.f;
+    UPROPERTY(Replicated) float LastContact = -1.f;
+    UPROPERTY(Replicated) int32 LastCount = 0;
     UPROPERTY(Replicated) float MovementSpeed = 340.f;
     UPROPERTY(Replicated) float LastSwing = -1.f;
     void ExecuteAction(int32 Slot);
     void SpawnAtHome();
+    void ResetForRound();
 
 private:
     UPROPERTY() TObjectPtr<UAbilitySystemComponent> Abilities;

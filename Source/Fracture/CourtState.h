@@ -19,6 +19,8 @@ public:
  float MoonScore=0;
  UPROPERTY(Replicated, BlueprintReadOnly, Category="Court")
  int32 Winner=-1;
+ UPROPERTY(Replicated) float RestartAt=0;
+ void ResetRound();
  UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="Court")
  void AdvancePoint(float Seconds,int32 SunInside,int32 MoonInside);
  virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;

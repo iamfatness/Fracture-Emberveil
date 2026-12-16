@@ -15,3 +15,7 @@ Use a private ten-person session. Play both sides with fixed plans and swap posi
 ## Second preview
 
 After the formation adjustment, 144 Basalt confirmation games averaged 1.64 s to contact, 3.40 s to initial entry, 4.54 s to first elimination and 98.30 s per match. West won 77. Teams with the first elimination won 77 of 143 known cases. Mean revival took 4.45 s, renewed contact 5.52 s and return to the ring 7.44 s after death. Only 6,608 of 7,815 deaths yielded a measured return. Of 859 team breaks, 736 recovered to three on point in a mean 10.85 s with a 21.93 s P90. Study those long waits with human players. The formation result addresses the bot imbalance in item 2 for this sample only.
+
+## Offline package smoke test
+
+The extracted preview 2 archive ran with Chrome networking disabled. Scripted Vael advanced for 3.1 seconds, held primary and tapped E and R. It did not actively steer or reposition after revival. The match ended in 50.35 seconds with a 1–100 HUD defeat. Replay review opened with 253 sampled frames, then Sera started a new match with zeroed scores. Run Tests/roundtrip.py with the extracted HTML path to repeat. This is a flow check and a poor proxy for a human teammate.

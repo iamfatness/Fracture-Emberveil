@@ -37,7 +37,18 @@ void ACourtMode::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_Dominion);
     ACourtState* State = GetWorld()->GetGameState<ACourtState>();
-    if (!State || State->Winner >= 0) return;
+    if (!State) return;
+    if (State->Winner >= 0)
+    {
+        if (State->GetServerWorldTimeSeconds() < State->RestartAt) return;
+        // Vacate all old slots before placing the first returning pawn.
+        for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+            It->SetActorEnableCollision(false);
+        for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+            It->ResetForRound();
+        State->ResetRound();
+        return;
+    }
     int32 Counts[2]{};
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
         if (It->HP > 0 && It->GetActorLocation().Size2D() < FractureRules::Radius)
@@ -58,15 +69,20 @@ void ACourtHUD::DrawHUD()
         FLinearColor::Yellow,X-135,30,nullptr,1.3f);
     if (State->Winner >= 0)
     {
-        DrawText(FString::Printf(TEXT("%s wins"),Side(State->Winner)),FLinearColor::Yellow,X-55,Y,nullptr,2);
+        DrawText(FString::Printf(TEXT("%s wins    Next round %.0f"),Side(State->Winner),FMath::Max(0.f,State->RestartAt-Now)),FLinearColor::Yellow,X-125,Y,nullptr,2);
         return;
     }
     if (Hero->HP <= 0)
     {
         DrawText(FString::Printf(TEXT("Regroup in %.1f"),FMath::Max(0.f,Hero->ReviveAt-Now)),
             FLinearColor::White,X-75,Y,nullptr,1.7f);
+        if (Hero->LastLoss > 0)
+            DrawText(FString::Printf(TEXT("Vael  /  Close Sweep   %.1f HP at %.1f m"),Hero->LastLoss,Hero->LastRange),
+                FLinearColor::White,X-132,Y+42,nullptr,1.2f);
         return;
     }
+    if (Hero->LastCount && Now-Hero->LastContact < .25f)
+        DrawText(FString::Printf(TEXT("%d HIT"),Hero->LastCount),FLinearColor::Yellow,X+20,Y-25,nullptr,1.2f);
     DrawText(TEXT("+"),FLinearColor::White,X-5,Y-10,nullptr,1.5f);
     DrawText(FString::Printf(TEXT("%s   Vael   %.0f HP    LMB Sweep    E Veil %.1f    R Rally %.1f    X Dawn %.0f%%"),
         Side(Hero->Team),Hero->HP,FMath::Max(0.f,Hero->VeilUntil+5-Now),
@@ -79,6 +95,7 @@ void ACourtHUD::DrawHUD()
         if (!bSelf && (!PlayerOwner->LineOfSightTo(*It) ||
             !PlayerOwner->ProjectWorldLocationToScreen(It->GetActorLocation()+FVector(0,0,118),Pos))) continue;
         FString Label = bSelf ? FString() : FString::Printf(TEXT("%s %.0f"), Side(It->Team), It->HP);
+        if (It->ShelterUntil > Now) Label += TEXT("  PROTECTED");
         if (It->DawnUntil > Now) Label += It->DawnUntil > Now+4 ? TEXT("  DAWN INCOMING") : TEXT("  DAWN");
         if (It->VeilUntil > Now) Label += TEXT("  VEIL");
         if (It->RallyUntil > Now) Label += TEXT("  RALLY");

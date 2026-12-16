@@ -94,6 +94,11 @@ void AVaelPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
     DOREPLIFETIME(AVaelPawn,DawnUntil);
     DOREPLIFETIME(AVaelPawn,ReviveAt);
     DOREPLIFETIME(AVaelPawn,MovementSpeed);
+    DOREPLIFETIME(AVaelPawn,ShelterUntil);
+    DOREPLIFETIME_CONDITION(AVaelPawn,LastLoss,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,LastRange,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,LastContact,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,LastCount,COND_OwnerOnly);
     DOREPLIFETIME(AVaelPawn,LastSwing);
 }
 
@@ -187,17 +192,19 @@ void AVaelPawn::ExecuteAction(int32 Slot)
     switch (Slot)
     {
         case Veil:
-            if (Now >= VeilUntil+5) { VeilUntil = Now+2; bReturning = false; }
+            if (Now >= VeilUntil+5) { VeilUntil = Now+2; bReturning = false; ShelterUntil = 0; }
             return;
         case Rally:
-            if (Now >= RallyUntil+7) { RallyUntil = Now+2; bReturning = false; }
+            if (Now >= RallyUntil+7) { RallyUntil = Now+2; bReturning = false; ShelterUntil = 0; }
             return;
         case Dawn:
-            if (Charge >= 100) { Charge = 0; DawnUntil = Now+4.5f; bReturning = false; }
+            if (Charge >= 100) { Charge = 0; DawnUntil = Now+4.5f; bReturning = false; ShelterUntil = 0; }
             return;
         case Sweep:
             if (Now < NextSwing) return;
             LastSwing = Now;
+            ShelterUntil = 0;
+            LastCount = 0;
             NextSwing = Now+.56f/.9f;
             bReturning = false;
             break;
@@ -207,10 +214,15 @@ void AVaelPawn::ExecuteAction(int32 Slot)
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
     {
         if (It->Team == Team || It->HP <= 0) continue;
+        if (Sheltered(It->Team,float(It->GetActorLocation().X),It->ShelterUntil,Now)) continue;
         const FVector D = GetActorTransform().InverseTransformPosition(It->GetActorLocation());
         if (!InsideSweep(D.X,D.Y,D.Z,Pitch) || !VisibleTo(*It)) continue;
         It->bReturning = false;
-        It->HP = FMath::Max(0.f,It->HP-SweepDamage(It->VeilUntil > Now, It->HasField(true,Now)));
+        It->LastLoss = FMath::Min(It->HP,SweepDamage(It->VeilUntil > Now,It->HasField(true,Now)));
+        It->LastRange = float(D.Size2D())*.01f;
+        It->HP -= It->LastLoss;
+        LastContact = Now;
+        ++LastCount;
         if (It->HP <= 0)
         {
             It->bHeld = false;
@@ -223,6 +235,17 @@ void AVaelPawn::ExecuteAction(int32 Slot)
         }
         It->ForceNetUpdate();
     }
+}
+
+void AVaelPawn::ResetForRound()
+{
+    if (!HasAuthority()) return;
+    VeilUntil = RallyUntil = LastSwing = LastContact = -10.f;
+    ReviveAt = Charge = DawnUntil = NextSwing = ShelterUntil = 0.f;
+    LastCount = 0;
+    MovementSpeed = 340.f;
+    bHeld = false;
+    SpawnAtHome();
 }
 
 void AVaelPawn::SpawnAtHome()
@@ -243,6 +266,8 @@ void AVaelPawn::SpawnAtHome()
     GetCharacterMovement()->StopMovementImmediately();
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     bReturning = ReviveAt > 0;
+    ShelterUntil = bReturning ? GetWorld()->GetTimeSeconds()+1.25f : 0.f;
+    LastLoss = LastRange = 0.f;
     ReviveAt = 0;
     HP = FractureRules::Health;
     Abilities->SetLooseGameplayTagCount(TAG_Defeated,0);
@@ -253,7 +278,12 @@ void AVaelPawn::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     ACourtState* State = GetWorld()->GetGameState<ACourtState>();
-    if (!State || State->Winner >= 0) return;
+    if (!State) return;
+    if (State->Winner >= 0)
+    {
+        if (HasAuthority()) GetCharacterMovement()->DisableMovement();
+        return;
+    }
     const float Now = State->GetServerWorldTimeSeconds();
     if (HasAuthority())
     {
@@ -263,6 +293,8 @@ void AVaelPawn::Tick(float DeltaSeconds)
         }
         else
         {
+            if (!FractureRules::Sheltered(Team,float(GetActorLocation().X),ShelterUntil,Now))
+                ShelterUntil = 0;
             Charge = FMath::Min(100.f,Charge+3*DeltaSeconds);
             if (bHeld && Now >= NextSwing) ServerInput_Implementation(FractureRules::Sweep);
             if (FMath::Abs(GetActorLocation().X) < 850) bReturning = false;

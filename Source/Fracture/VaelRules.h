@@ -7,6 +7,11 @@ namespace FractureRules
     constexpr float Health = 320.f;
     enum Input { Sweep, Veil, Rally, Dawn, Count };
 
+    inline bool Sheltered(int Side, float X, float Until, float Now)
+    {
+        return Until > Now && (Side ? X : -X) >= 1260.f;
+    }
+
     inline float WaveWait(float Time)
     {
         return 2.95f + (3.f - std::fmod(Time, 3.f));
