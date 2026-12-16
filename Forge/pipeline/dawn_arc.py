@@ -88,6 +88,7 @@ for i,j,k in faces:
     lengths = sorted(math.dist(vertices[a],vertices[b]) for a,b in ((i,j),(j,k),(k,i)))
     if lengths[0]+lengths[1]<=lengths[2]+1e-9:
         raise ValueError("Degenerate Dawn Arc face")
-with (Path(sys.argv[1])/"DawnArc.json").open("x") as out:
-    json.dump(dict(name="DawnArc",vertices=vertices,colors=colors,faces=faces),out)
-print(len(vertices),"vertices",len(faces),"triangles")
+if __name__=="__main__":
+    with (Path(sys.argv[1])/"DawnArc.json").open("x") as out:
+        json.dump(dict(name="DawnArc",vertices=vertices,colors=colors,faces=faces),out)
+    print(len(vertices),"vertices",len(faces),"triangles")

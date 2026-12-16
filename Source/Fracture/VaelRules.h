@@ -112,6 +112,16 @@ namespace FractureRules
         return Forward>0 && Forward>=Cos70*std::hypot(Forward,Lateral);
     }
 
+    // Source and ally are in the guarding player's yaw frame, in cm.
+    // The incoming segment must cross the active front within its width.
+    inline bool ScreensAlly(float SX,float SY,float SZ,float AX,float AY,float AZ)
+    {
+        if (!VeilFaces(SX,SY) || AX> -45.f || std::abs(AY)>105.f ||
+            std::hypot(AX,AY)>220.f || std::abs(AZ)>90.f) return false;
+        const float T=SX/(SX-AX);
+        return std::abs(SY+(AY-SY)*T)<=85.f && std::abs(SZ+(AZ-SZ)*T)<=90.f;
+    }
+
     // Combine contacts without depending on actor order. A mixed sweep
     // keeps its ordinary hit count instead of attributing one result to all.
     enum Contact : unsigned char { PlainHit=1, VeilReduced=2, DawnReduced=4, VeilBypassed=8 };

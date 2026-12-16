@@ -1,6 +1,7 @@
 """Finish a disposable court and Vael review project with the authored first-person grip and sky."""
 import argparse
 import json
+import os
 from pathlib import Path
 import shutil
 import struct
@@ -49,16 +50,22 @@ def finish(project, engine, bpy):
     palm = inputs / "Palm.json"
     subprocess.run(["node", ROOT / "Forge/tools/gauntlet.mjs", palm, "--rig"], check=True)
     subprocess.run([bpy, ROOT / "Forge/pipeline/gauntlet.py", palm], check=True)
+
+    def author(script_path, gear=False):
+        subprocess.run([editor, project / "Fracture.uproject", "-run=pythonscript", f"-script={script_path}",
+                        "-unattended", "-RenderOffScreen", "-nop4", "-nosplash", "-nullrhi", "-nosound"],
+                       cwd=project, check=True, env=dict(os.environ,COURT_ALLY_GEAR="1" if gear else "0"))
+
     for name in ("ue_surface.py", "ue_livery.py", "ue_sightline.py", "ue_grip.py", "ue_hand.py", "ue_seal.py", "ue_dawn.py", "ue_sweep.py"):
         script = project / "Forge/pipeline" / name
         shutil.copyfile(ROOT / "Forge/pipeline" / name, script)
-        subprocess.run([editor, project / "Fracture.uproject", "-run=pythonscript", f"-script={script}",
-                        "-unattended", "-RenderOffScreen", "-nop4", "-nosplash", "-nullrhi", "-nosound"],
-                       cwd=project, check=True)
+        author(script)
+        if name=="ue_hand.py":
+            author(script.with_name("ue_sightline.py"),True)
     for name in ("Finish/M_VaelAtlas", "Finish/M_Horizon", "Grip/Grip", "Grip/M_Grip",
                  "Sweep/M_AllyCast", "Sweep/M_RivalCast", "Sweep/NS_AllyCast", "Sweep/NS_RivalCast",
                  "Sweep/M_Sweep", "Sweep/M_Contact", "Sweep/NS_Sweep", "Sweep/NS_Contact",
-                 "Dawn/M_Dawn", "Veil/M_Veil", "Dominion/M_Seal", "Hand/Palm", "Hand/Release", "Hand/M_Hand", "Livery/M_Ally", "Livery/M_AllyClose", "Livery/M_Rival"):
+                 "Dawn/M_Dawn", "Veil/M_Veil", "Dominion/M_Seal", "Hand/Palm", "Hand/Release", "Hand/M_Hand", "Livery/M_AllyArc", "Livery/M_Ally", "Livery/M_AllyClose", "Livery/M_Rival"):
         if not (project / "Content/Review" / (name+".uasset")).is_file():
             raise ValueError("Missing " + name)
     data = project / "Content/ReviewData"

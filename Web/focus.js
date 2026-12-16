@@ -8,7 +8,7 @@ function setting(parent,x,y,z,w,h,d,color,lit=false,turn=0){
 }
 const solarEdge=relic(focus,0),emberFork=relic(focus,1),iceWard=relic(hands,6,true)
 for(const item of [solarEdge,emberFork,iceWard])batch(item)
-solarEdge.scale.setScalar(.45)
+solarEdge.scale.setScalar(.52)
 emberFork.scale.setScalar(.39)
 iceWard.scale.setScalar(.52)
 const devices=heroes.map((_,h)=>{
@@ -107,8 +107,8 @@ function animateDevice(p,t,pulse,cycle){
  const h=p.h
  solarEdge.visible=h===0;emberFork.visible=h===1;iceWard.visible=h===6
  if(h===0){
-  solarEdge.position.set(.071,-.105,.091)
-  solarEdge.rotation.set(-.28,-.39,-.24+pulse*.93)
+  solarEdge.position.set(.071,-.105-.09*pulse,.091)
+  solarEdge.rotation.set(-.35,-.36,-.23+pulse*1.81)
  }
  if(h===1){
   emberFork.position.set(.012,-.073,.035)

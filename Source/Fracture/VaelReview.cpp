@@ -191,6 +191,19 @@ void AVaelPawn::LoadReview()
 #endif
 }
 
+#if UE_BUILD_DEVELOPMENT
+void AVaelPawn::FrameCarriedArc(const AVaelPawn& Viewer,float Distance)
+{
+    // In the isolated sightline fixture only, center the actual attached dial.
+    // Move the whole subject, keeping socket orientation and scale intact.
+    if (!CarriedEdge || !Viewer.Eye) return;
+    const FVector Dial=CarriedEdge->GetComponentTransform().TransformPosition(FVector(0,0,68));
+    const FVector Target=Viewer.Eye->GetComponentLocation()+Distance*Viewer.GetActorForwardVector();
+    SetActorLocation(GetActorLocation()+Target-Dial);
+    if (FParse::Param(FCommandLine::Get(),TEXT("HideArcProbe"))) CarriedEdge->SetVisibility(false);
+}
+#endif
+
 void AVaelPawn::UpdateReview(float Now)
 {
 #if UE_BUILD_DEVELOPMENT
@@ -215,6 +228,26 @@ void AVaelPawn::UpdateReview(float Now)
                         CarriedEdge->SetRelativeLocationAndRotation(FVector::ZeroVector,FRotator(0,0,15));
                         UE_LOG(LogTemp,Display,TEXT("Vael carried edge ready"));
                     }
+                }
+                if (CarriedEdge)
+                {
+                    const bool SolidTest=GetNetMode()==NM_Standalone &&
+                        FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")) &&
+                        FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+                        FParse::Param(FCommandLine::Get(),TEXT("unattended")) &&
+                        (FParse::Param(FCommandLine::Get(),TEXT("SolidAllies")) ||
+                         FParse::Param(FCommandLine::Get(),TEXT("SolidAllyGear")));
+                    // Re-evaluate on team changes so an enemy never inherits an ally mask.
+                    UMaterialInterface* Gear=nullptr;
+                    if (!Relation && !SolidTest)
+                        Gear=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Livery/M_AllyArc.M_AllyArc"));
+                    if (Gear)
+                    {
+                        UE_LOG(LogTemp,Display,TEXT("Vael friendly arc mask loaded"));
+                    }
+                    else
+                        Gear=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Hand/M_Hand.M_Hand"));
+                    if (Gear) CarriedEdge->SetMaterial(0,Gear);
                 }
                 if (!CastRing)
                 {

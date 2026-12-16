@@ -29,7 +29,9 @@
     b.ids.push(id,blend?bones.indexOf(facial?.[0]??flex?.joint??obj.userData.cloth):0,0,0);b.weights.push(1-blend,blend,0,0)
     v.fromBufferAttribute(normal,k).applyNormalMatrix(normalMatrix)
     b.normal.push(v.x,v.y,v.z);b.uv.push(uv?.getX(k)??0,uv?.getY(k)??0)
-    b.colors.push(mat.color.r,mat.color.g,mat.color.b)
+    const paint=obj.geometry.attributes.color
+    if(mat.vertexColors&&paint)b.colors.push(paint.getX(k),paint.getY(k),paint.getZ(k))
+    else b.colors.push(mat.color.r,mat.color.g,mat.color.b)
    }
    let idx=obj.geometry.index
    for(let k=0;k<(idx?.count??position.count);k++)b.idx.push(start+(idx?idx.getX(k):k))
@@ -83,6 +85,20 @@
   }
   return tip
  }
+ const arcBytes='/*DAWN_ARC*/'
+ function dawnArc(){
+  const data=Uint8Array.from(atob(arcBytes),c=>c.charCodeAt(0))
+  const view=new DataView(data.buffer),pos=[],colors=[]
+  for(let i=0;i<data.length;i+=21){
+   for(let j=0;j<18;j+=2)pos.push(view.getInt16(i+j,true)/10000)
+   for(let k=0;k<3;k++)colors.push(data[i+18]/255,data[i+19]/255,data[i+20]/255)
+  }
+  const surface=new T.BufferGeometry()
+  surface.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  surface.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  surface.computeVertexNormals()
+  return surface
+ }
  // Bind a distinct relic to the hand before baking the shared skin tiers.
  function relic(parent,code,ward=false){
   const r=group(parent),light=code===0?sun:tones[code],night=0x17263f
@@ -106,6 +122,12 @@
     const a=i*tau/8
     gem(.18*sin(a),.03+.18*cos(a),.15,.022,.077,.024,metal,-a)
    }
+   return r
+  }
+  // Standalone art tools can still export the original revision.
+  if(code===0&&typeof atob==='function'&&arcBytes.length>100){
+   const surface=new T.MeshStandardMaterial({vertexColors:true,metalness:.42,roughness:.32,side:T.DoubleSide})
+   mesh(r,geo('dawnArc',dawnArc),surface,0,0,0)
    return r
   }
   const length=[.84,.42,0,.87,.34,.94,.68,.31,1.12][code]

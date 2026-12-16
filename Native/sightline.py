@@ -30,6 +30,19 @@ def compare(game, height, moon):
         raise ValueError("Expected the close ally alone to clear the reticle")
 
 
+def gear_compare(game,height,moon):
+    solid,masked,hidden = [capture(game,True,height=height,moon=moon,sightline=mode)
+                           for mode in ("gear-solid","gear","gear-hidden")]
+    pairs = []
+    for sources in zip(solid,masked,hidden):
+        a,b,c = [center(image,height) for image in sources]
+        pairs.append((difference(a,b),difference(b,c),difference(a,c)))
+    print("Arc changed fractions solid-mask, mask-hidden, solid-hidden",pairs)
+    near,far,rival = pairs
+    if near[0]<.4 or near[1]>=near[2]*.45 or max(far[0],rival[0])>.05 or min(far[2],rival[2])<.05:
+        raise ValueError("Expected a clear nearby friendly dial and unchanged far and rival dials")
+
+
 if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game",type=Path)
@@ -38,17 +51,20 @@ if __name__=="__main__":
     parser.add_argument("--require-plant",action="store_true",help="Require paired foot travel traces on build 64+")
     parser.add_argument("--steps",action="store_true",help="Measure the directional step fixture")
     parser.add_argument("--movie",type=Path,help="Record the step fixture in a fresh extraction")
+    parser.add_argument("--gear",action="store_true",help="Compare near, far and rival carried equipment")
     parser.add_argument("--signals",action="store_true",help="Check cast ring cues on the free hand")
     args = parser.parse_args()
     if args.require_plant and not args.steps:
         parser.error("--require-plant requires --steps")
     if args.movie and not args.steps:
         parser.error("--movie requires --steps")
-    if args.steps and args.signals:
+    if sum((args.steps,args.signals,args.gear))>1:
         parser.error("Choose one fixture")
     if args.steps:
         capture(args.game.resolve(),True,height=args.height,moon=args.moon,sightline="steps",movie=args.movie,
                 require_plant=args.require_plant)
+    elif args.gear:
+        gear_compare(args.game.resolve(),args.height,args.moon)
     elif args.signals:
         capture(args.game.resolve(),True,height=args.height,moon=args.moon,sightline="signals")
     else:

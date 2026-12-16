@@ -63,4 +63,31 @@ for(const turn of [false,true]){
  step(w,[aim(),aim(Math.PI,true)],dt)
  assert.equal(tank.hp,281)
 }
+for(const reverse of [false,true])for(const mode of ['lined','wide','turn','flank','expiry','lethal','dawn','high']){
+ const {w,tank,put}=duel()
+ const ally=put(2,1,-1.2,mode==='wide'?1.2:0)
+ const rival=put(1,0,mode==='flank'?0:1.5,mode==='flank'?1.75:0)
+ if(mode==='high')ally.lift=1.1
+ if(mode==='lethal')tank.hp=5
+ if(mode==='expiry')tank.active=dt
+ if(mode==='dawn')tank.ult=2
+ if(reverse)w.players.reverse()
+ const angle=Math.atan2(ally.y-rival.y,ally.x-rival.x)
+ step(w,w.players.map(p=>p===tank?{...aim(mode==='turn'?Math.PI:0),skill:mode!=='expiry'}:
+    p===rival?aim(angle,true):aim()),dt)
+ const covered=['lined','lethal','dawn'].includes(mode)
+ assert.equal(heroes[ally.h][4]-ally.hp,covered?9.75:39,mode)
+ assert.equal(!!tank.coverAt,covered,mode)
+ assert.equal(!!ally.coveredAt,covered,mode)
+}
+for(const h of [1,4,6]){
+ const {w,tank,put}=duel()
+ tank.y=.6
+ const ally=put(2,7,-1.2)
+ const rival=put(1,h,4)
+ step(w,[{...aim(),skill:true},aim(Math.PI,true),aim()],dt)
+ rival.x=-6
+ for(let i=0;i<14;i++)step(w,[aim(),aim(),aim()],dt)
+ assert.equal(heroes[7][4]-ally.hp,heroes[h][6]*.25)
+}
 console.log('PASS Veil edges, other courts, crossfire, assists, projectile travel, expiry')

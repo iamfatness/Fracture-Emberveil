@@ -57,6 +57,7 @@ public:
     void CaptureFight(int32 Frame);
 #if UE_BUILD_DEVELOPMENT
     void HoldCornerPose() { NextDecision=MAX_flt; Steering=FVector::ZeroVector; }
+    void FrameCarriedArc(const AVaelPawn& Viewer,float Distance);
     void CaptureCast(float Now, bool Start)
     {
         if (Start) LastSwing = Now;
@@ -88,6 +89,8 @@ public:
     UPROPERTY(Replicated) uint8 HurtSector = 0;
     bool FacesSource(const FVector& Source) const;
     UPROPERTY(Replicated) uint8 HurtOutcome = 0;
+    UPROPERTY(Replicated) bool bCoveredHit = false;
+    UPROPERTY(Replicated) float CoverAt = -10.f;
     UPROPERTY(Replicated) float OtherHitAt = -10.f;
     UPROPERTY(Replicated) uint8 OtherHit = 0;
     bool ShowOtherHit(float Now) const

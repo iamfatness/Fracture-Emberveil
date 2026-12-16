@@ -606,3 +606,11 @@ $script=(Resolve-Path Forge/pipeline/ue_equipment.py).Path
 ```
 
 The importer places DawnArc in the unused /Game/Review/Solar folder. Keep SunCrest in /Game/Review/Equipment. Rebuild the Development game and editor, then capture a Sun fight with --review --fight --measure --sound --check-sweep --require-stride --require-equipment --require-face --movie and an unused output filename. Verify ten carried attachments and one owner view. Inspect the approach at frame 28, swing at frames 88-103 and guard at 140. Check the cyan miss and gold impact independently. The pose offset is cosmetic and has no effect on sweep tests against player positions.
+
+## Vael screening and close friendly equipment
+
+In a court with the hand material installed run Forge/pipeline/ue_sightline.py in Unreal with COURT_ALLY_GEAR=1 to author /Game/Review/Livery/M_AllyArc in a fresh slot. finish_review.py performs this step after creating the hand. The friendly carried model and body share screen-space thresholds. The visible owner model and opposing team keep their opaque materials.
+
+Use two fresh extractions for `python -B Native/capture.py <game> --escort front --movie <front.mp4>` and `--escort rear` with a different movie path. The standalone probe forces poses and activation windows on the point. It exercises the actual authority sweep at frames 35, 85, 135, 185, 235 and 285. Check the front player's ALLY COVERED and rear player's COVER labels at frame 90. The last contact sets the guard to five health immediately before the swing.
+
+Run `python -B Native/sightline.py <game> --gear` and repeat with --moon --height 1080. It aligns the carried dial to the camera and compares solid, masked and hidden versions with the body treatment held fixed. The measurements are changed pixel fractions in a central square one sixth of image height. They test a worst-case overlap, not how often it occurs in ordinary combat.

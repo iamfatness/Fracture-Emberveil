@@ -7,6 +7,18 @@
 int main()
 {
     using namespace FractureRules;
+    for (float Sign : {-1.f,1.f})
+    {
+        assert(ScreensAlly(150,0,0,-120,Sign*60,0));
+        assert(ScreensAlly(150,0,0,-220,0,0));
+        assert(!ScreensAlly(150,0,0,-221,0,0));
+        assert(!ScreensAlly(150,0,0,-120,106*Sign,0));
+        assert(!ScreensAlly(150,0,0,-120,0,91*Sign));
+        assert(!ScreensAlly(-150,0,0,-120,0,0));
+        assert(!ScreensAlly(150,0,0,10,0,0));
+        assert(!ScreensAlly(100,180*Sign,0,-120,0,0));
+        assert(!ScreensAlly(100,0,180*Sign,-120,0,0));
+    }
     assert(!SeparateArcs(15,0) && SeparateArcs(14,0) && SeparateArcs(0,8));
     assert(!RecentImpact(1,-10) && RecentImpact(.67f,0) && !RecentImpact(.68f,0));
     float PriorAt=-10;

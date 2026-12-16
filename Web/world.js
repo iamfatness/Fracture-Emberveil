@@ -182,6 +182,20 @@ function veilFaces(q,x,y){
  return d>0&&x*Math.cos(q.a)+y*Math.sin(q.a)>=d*(Math.cos(veilHalfAngle)-1e-12)
 }
 function sight(a,b){return ray(a.x,a.y,b.x-a.x,b.y-a.y)>=1}
+// Intersect the incoming path with the guard plane in Vael's facing frame.
+function guardBetween(g,q,h){
+ if(g===q||g.team!==q.team||!sight(g,q))return false
+ const u=Math.cos(g.a),v=Math.sin(g.a),x=q.x-g.x,y=q.y-g.y
+ const ax=x*u+y*v,ay=y*u-x*v,az=q.lift-g.lift
+ if(ax>-.45||Math.abs(ay)>1.05||Math.hypot(x,y)>2.2||Math.abs(az)>.9)return false
+ // Reconstruct the projectile's source from travel, never the caster's current position.
+ const dx=h.backX===undefined?h.dx:h.dx*h.travel,dy=h.backY===undefined?h.dy:h.dy*h.travel
+ const sx=ax+dx*u+dy*v,sy=ay+dy*u-dx*v
+ if(!veilFaces({a:0},sx,sy)||!sight(g,{x:q.x+dx,y:q.y+dy}))return false
+ const t=sx/(sx-ax)
+ const sz=(h.originLift??h.p.lift)-g.lift
+ return Math.abs(sy+(ay-sy)*t)<=.85&&Math.abs(sz+(az-sz)*t)<=.9
+}
 function walkBurst(p,u,v,n){for(let j=0;j<n;j++)slide(p,u*.18,v*.18)}
 function bot(w,p){
  let allies=role(p.h)===2?w.players.filter(q=>q.team===p.team&&!q.dead&&q!==p&&q.hp<heroes[q.h][4]*.72):[]
@@ -449,7 +463,7 @@ function step(w,inputs,dt,stage=stageReturn){
   p.beam=Math.min(range,ray(p.x,p.y,u,v))
   if(p.pitch<0)p.beam=Math.min(p.beam,(1.42+p.lift)/-Math.tan(p.pitch))
   if(p.h===4||p.h===6){
-   w.bolts.push({id:p.uid,h:p.h,x:p.x,y:p.y,z:1.42+p.lift,u,v,rise:Math.tan(p.pitch),left:p.beam})
+   w.bolts.push({id:p.uid,h:p.h,x:p.x,y:p.y,z:1.42+p.lift,u,v,rise:Math.tan(p.pitch),left:p.beam,travel:0,originLift:p.lift})
    continue
   }
   const isolated=p.h===8&&!live.some(q=>q!==p&&!q.dead&&q.team===p.team&&role(q.h)===2&&dist(p,q)<=7)?1.5:1
@@ -488,11 +502,12 @@ function step(w,inputs,dt,stage=stageReturn){
    if(z<.04||z>1.92||(dx-t*b.u)**2+(dy-t*b.v)**2>.45**2||!sight(b,q))continue
    if(d<best||d===best&&q.uid<target.uid){target=q;best=d}
   }
-  b.x+=len*b.u;b.y+=len*b.v;b.z+=len*b.rise;b.left-=len
-  if(target)hits.push({p,q:target,backX:-b.u,backY:-b.v,along:0,healing:false,power:heroes[b.h][6]})
+  b.x+=len*b.u;b.y+=len*b.v;b.z+=len*b.rise;b.left-=len;b.travel=(b.travel||0)+len
+  if(target)hits.push({p,q:target,backX:-b.u,backY:-b.v,travel:b.travel,originLift:b.originLift,along:0,healing:false,power:heroes[b.h][6]})
   if(target||b.left<.0001||b.z<=0)w.bolts.splice(i,1)
  }
  // Proportional credit for simultaneous contacts. Largest contribution earns the KO.
+ const guards=slice&&hits.length?ready.map(a=>a.p).filter(p=>p.h===0&&p.active>0):[]
  const groups=new Map()
  for(const hit of hits){
   if(!groups.has(hit.q))groups.set(hit.q,[])
@@ -509,6 +524,13 @@ function step(w,inputs,dt,stage=stageReturn){
     // A projectile can arrive after its caster moves. Use its incoming path.
     h.dx=h.backX??(h.p.x-q.x);h.dy=h.backY??(h.p.y-q.y)
     h.veiled=veil&&(!slice||veilFaces(q,h.dx,h.dy))
+    if(!h.veiled&&guards.length){
+     const cover=guards.find(g=>guardBetween(g,q,h))
+     if(cover){
+      h.veiled=h.covered=true
+      cover.coverAt=w.time
+     }
+    }
     h.power*=(h.p.weak||1)*(q.exposed||1)*(h.veiled?Math.min(.25,other):other)
     incoming+=h.power
     if(!best||h.power>best.power||h.power===best.power&&h.p.uid<best.p.uid)best=h
@@ -530,7 +552,8 @@ function step(w,inputs,dt,stage=stageReturn){
    const pressured=!!q.pressure
    if(list.some(h=>!h.healing&&role(h.p.h)===1))q.pressure=1.25
    q.returning=false;q.hurt++;q.from=Math.atan2(best.dy,best.dx)
-   if(q.h===0)q.veilHit=best.veiled
+   if(q.h===0||best.covered||q.veilHit)q.veilHit=best.veiled
+   if(best.covered)q.coveredAt=w.time
    if(q.hp<=0){q.recap=deathSummary(q,best.p,w.time);q.recap.focus=pressured;q.wind=0;dead.push(q);best.p.kills++}
   }
  }

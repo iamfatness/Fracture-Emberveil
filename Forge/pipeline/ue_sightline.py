@@ -1,17 +1,15 @@
 """Keep very close friendly bodies readable at the edges of the player's view."""
 
 
-def run():
+def build(base, target):
     import unreal as ue
     assets = ue.EditorAssetLibrary
     lib = ue.MaterialEditingLibrary
-    base = "/Game/Review/Livery/M_Ally"
-    target = base + "Close"
     if assets.does_asset_exist(target):
         raise RuntimeError("Expected an unused close ally material path")
     mat = assets.duplicate_asset(base, target)
     if not mat:
-        raise RuntimeError("Missing ally enamel and cloth")
+        raise RuntimeError("Missing base material for " + target)
     mat.set_editor_property("blend_mode", ue.BlendMode.BLEND_MASKED)
     mat.set_editor_property("opacity_mask_clip_value", .5)
     mask = lib.create_material_expression(mat, ue.MaterialExpressionCustom, -200, 1260)
@@ -55,4 +53,8 @@ return step(nearBody*opening,threshold);
 
 
 if __name__ == "__main__":
-    run()
+    import os
+    if os.environ.get("COURT_ALLY_GEAR")=="1":
+        build("/Game/Review/Hand/M_Hand", "/Game/Review/Livery/M_AllyArc")
+    else:
+        build("/Game/Review/Livery/M_Ally", "/Game/Review/Livery/M_AllyClose")

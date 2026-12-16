@@ -261,6 +261,8 @@ void ACourtHUD::ProbeCorner(int32 Frame)
     AVaelPawn* Rival = nullptr;
     AVaelPawn* Second = nullptr;
     const bool Crossfire=FParse::Param(FCommandLine::Get(),TEXT("CaptureCrossfire"));
+    const bool Escort=FParse::Param(FCommandLine::Get(),TEXT("CaptureEscort"));
+    AVaelPawn* Friend=nullptr;
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
     {
         if (*It==Hero) continue;
@@ -268,6 +270,11 @@ void ACourtHUD::ProbeCorner(int32 Frame)
         if (It->Team!=Hero->Team && It->Lane==0)
         {
             Rival=*It;
+            It->HoldCornerPose();
+        }
+        else if (Escort && It->Team==Hero->Team && !Friend)
+        {
+            Friend=*It;
             It->HoldCornerPose();
         }
         else if (Crossfire && It->Team!=Hero->Team && It->Lane==1)
@@ -283,6 +290,34 @@ void ACourtHUD::ProbeCorner(int32 Frame)
         }
     }
     if (!Rival) return;
+    if (Escort && Friend)
+    {
+        const bool Follow=FParse::Param(FCommandLine::Get(),TEXT("EscortFollow"));
+        AVaelPawn* Front=Follow ? Friend : Hero;
+        AVaelPawn* Rear=Follow ? Hero : Friend;
+        const int32 Phase=FMath::Min(Frame/50,5);
+        const float Now=GetWorld()->GetGameState<ACourtState>()->GetServerWorldTimeSeconds();
+        const FVector Middle(0,0,98.15);
+        const FVector Back(-120,Phase==2 ? 120 : 0,98.15);
+        const FVector Enemy=Phase==4 ? FVector(0,175,98.15) : FVector(150,0,98.15);
+        const FRotator Heading(0,Phase==3 ? 105 : 0,0);
+        PlayerOwner->SetControlRotation(Follow ? FRotator::ZeroRotator : Heading);
+        Front->SetActorLocationAndRotation(Middle,Heading);
+        Rear->SetActorLocationAndRotation(Back,FRotator::ZeroRotator);
+        Rival->SetActorLocationAndRotation(Enemy,(Back-Enemy).Rotation());
+        Front->VeilUntil=Phase && Front->HP>0 ? Now+1 : 0;
+        Front->UpdateVeil(Now);
+        if (Frame%50==35)
+        {
+            if (Phase==5) Front->HP=5;
+            const float Before=Rear->HP,GuardHP=Front->HP;
+            Rival->ExecuteAction(FractureRules::Sweep);
+            UE_LOG(LogTemp,Display,TEXT("Escort contact %d %.2f %.2f %d %d %d"),
+                Frame,GuardHP-Front->HP,Before-Rear->HP,int32(Rear->bCoveredHit),
+                int32(Front->CoverAt==Now),Rival->LastCount);
+        }
+        return;
+    }
     if (FParse::Param(FCommandLine::Get(),TEXT("CaptureDefense")))
     {
         // Rays just to either side of the pillar corner at (640,350).
@@ -546,6 +581,8 @@ void ACourtHUD::DrawHUD()
                         Frames<200 ? (Ally ? 410.f : 620.f) : 120.f;
                     It->SetActorLocationAndRotation(Local->GetActorLocation()+Distance*Local->GetActorForwardVector(),
                         Local->GetActorRotation()+FRotator(0,Ally && !Signals ? 0 : 180,0));
+                    if (FParse::Param(FCommandLine::Get(),TEXT("FrameAllyGear")) && (Ally || Frames>=200))
+                        It->FrameCarriedArc(*Local,Distance);
                     if (Signals)
                         It->CaptureCast(GetWorld()->GetGameState<ACourtState>()->GetServerWorldTimeSeconds(),
                             Frames==42 || Frames==147 || Frames==297);

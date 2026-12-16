@@ -193,6 +193,11 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
     Life.Box(60,37,184*HP,12,Color);
     for (int I=1; I<8; ++I) Life.Box(59+23*I,37,2,12,Night);
 
+    if (FractureRules::RecentImpact(Now,Hero.CoverAt))
+    {
+        Life.Box(0,-52,165,23,Night);
+        Life.Center(82,-41,TEXT("ALLY COVERED"),Ice,1.13f);
+    }
     // Keep a live bypass warning ahead of a later frontal reduction.
     const bool Flanked=Hero.HurtOutcome==FractureRules::VeilBypassed ||
         (Other && (Hero.OtherHit>>4)==FractureRules::VeilBypassed);
@@ -200,7 +205,8 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
     if (Hurt>=-.1f && Hurt<.68f && (Flanked || Hero.VeilHit() || DawnHit))
     {
         const auto& Tint = Flanked ? Ember : DawnHit ? Ice : Gold;
-        const TCHAR* Result = Flanked ? TEXT("FLANKED") : DawnHit ? TEXT("DAWN   -45%") : TEXT("VEIL   -75%");
+        const TCHAR* Result = Flanked ? TEXT("FLANKED") : DawnHit ? TEXT("DAWN   -45%") :
+            Hero.bCoveredHit ? TEXT("COVER   -75%") : TEXT("VEIL   -75%");
         Life.Box(0,-26,165,23,Night);
         Life.Box(0,-26,3,23,Tint);
         Life.Diamond(17,-15,6,Tint,1.6f);

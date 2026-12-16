@@ -165,6 +165,8 @@ void AVaelPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
     DOREPLIFETIME_CONDITION(AVaelPawn,HurtAt,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,HurtSector,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,HurtOutcome,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,bCoveredHit,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,CoverAt,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,OtherHitAt,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,OtherHit,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastLoss,COND_OwnerOnly);
@@ -417,6 +419,15 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             break;
         default: return;
     }
+    // Snapshot every eligible guard before this sweep can defeat one of them.
+    TArray<AVaelPawn*,TInlineAllocator<5>> Guards;
+    if (CourtTeamSize()==FractureRules::TeamSize)
+    {
+        for (TActorIterator<AVaelPawn> G(GetWorld()); G; ++G)
+            if (G->Team!=Team && G->HP>0 && G->VeilUntil>Now &&
+                G->FacesSource(GetActorLocation()) && VisibleTo(*G))
+                Guards.Add(*G);
+    }
     const float Pitch = bDrillBot ? 0.f : FMath::DegreesToRadians(float(GetControlRotation().GetNormalized().Pitch));
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
     {
@@ -445,7 +456,34 @@ void AVaelPawn::ExecuteAction(int32 Slot)
         else if (!VisibleTo(*It)) continue;
         It->bReturning = false;
         const bool Protected = It->HasField(true,Now);
-        const bool Veiled = It->VeilUntil>Now && It->FacesSource(GetActorLocation());
+        const bool Personal=It->VeilUntil>Now && It->FacesSource(GetActorLocation());
+        It->bCoveredHit=false;
+        if (!Personal)
+        {
+            AVaelPawn* Cover=nullptr;
+            double Nearest=0.;
+            for (AVaelPawn* G : Guards)
+            {
+                if (G==*It || It->Team!=G->Team) continue;
+                const FRotator Facing(0,G->GetActorRotation().Yaw,0);
+                const FVector S=Facing.UnrotateVector(GetActorLocation()-G->GetActorLocation());
+                const FVector A=Facing.UnrotateVector(It->GetActorLocation()-G->GetActorLocation());
+                if (!ScreensAlly(float(S.X),float(S.Y),float(S.Z),float(A.X),float(A.Y),float(A.Z)) ||
+                    !G->VisibleTo(*It)) continue;
+                if (!Cover || A.SizeSquared()<Nearest || (A.SizeSquared()==Nearest && G->Lane<Cover->Lane))
+                {
+                    Cover=G;
+                    Nearest=A.SizeSquared();
+                }
+            }
+            if (Cover)
+            {
+                Cover->CoverAt=Now;
+                Cover->ForceNetUpdate();
+                It->bCoveredHit=true;
+            }
+        }
+        const bool Veiled=Personal || It->bCoveredHit;
         const uint8 Direction=FractureRules::Sector(float((GetActorLocation()-It->GetActorLocation()).Rotation().Yaw));
         RememberImpact(Now,Direction,It->HurtAt,It->HurtSector,It->HurtOutcome,It->OtherHitAt,It->OtherHit);
         It->HurtOutcome = ContactType(It->VeilUntil>Now,Veiled,Protected);
@@ -492,7 +530,7 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             const FVector Incoming=GetActorLocation()-It->GetActorLocation();
             It->RecapPosition=FractureRules::FallSummary(
                 float(Incoming.Rotation().Yaw-It->GetActorRotation().Yaw),
-                It->GetActorLocation().Size2D()<FractureRules::Radius,It->VeilUntil>Now,Veiled);
+                It->GetActorLocation().Size2D()<FractureRules::Radius,It->VeilUntil>Now || It->bCoveredHit,Veiled);
             It->RecapHits = It->DamageHistory.Hits;
             It->RecapSources = It->DamageHistory.Sources;
             It->RecapDuration = FMath::Max(0.f,Now-It->DamageHistory.First);
@@ -563,7 +601,8 @@ void AVaelPawn::SpawnAtHome()
     RecapHits = RecapSources = 0;
     RecapDuration = 0;
     GuardUntil = 0;
-    OtherHitAt = HurtAt = LastContact = FinishAt = -10.f;
+    bCoveredHit=false;
+    CoverAt = OtherHitAt = HurtAt = LastContact = FinishAt = -10.f;
     FinishCount = 0;
     OtherHit = HurtSector = HurtOutcome = ContactFlags = 0;
     LastCount = 0;

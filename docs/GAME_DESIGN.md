@@ -17,3 +17,9 @@ The central white reticle gains gold diagonal marks for a confirmed Sweep. Hitti
 ### Dawn protection
 
 The cast warning lasts half a second. Protection then lasts four seconds unless the caster falls. The effect moves with the caster. Allies must be within five meters in three dimensions with a clear visibility trace to the caster. The boundary shows potential reach. The status above the health bar confirms protection on the receiving player. Sweep damage drops from 39 to 21.45. Veil takes precedence at 9.75. Multiple Dawn fields do not multiply protection. The timer uses the latest end time among currently eligible fields.
+
+## Vael screening a push - Basalt 5v5 experiment
+
+Silver Veil's existing two seconds now let Vael lead a teammate across a short exposed lane. Stay behind his shoulder, within 2.2 m of his centre, at least 45 cm behind his facing plane and no farther than 1.05 m to either side. The source must face the guarded side of the 140 degree arc. The incoming segment must cross within 85 cm of his centre on that plane. Both the ally and crossing must be within 90 cm of his elevation. The guard needs clear sight to both sides of the contact.
+
+A screened hit receives the same 75 percent reduction as a personal Veil. The stronger reduction wins when another field overlaps. A second Veil cannot multiply the reduction. A sweep that defeats the guard still resolves everyone it reached against the starting guard state. A teammate who turns out of the lane or an opponent who gets around the edge can break cover. No automatic displacement, extra health, wider sweep or longer reach. Test whether people follow a guard through a choke and whether opponents can identify and punish the open side.
