@@ -55,7 +55,7 @@ function cloak(parent){
   let u=p.getX(i)+.5,v=.5-p.getY(i)
   // Ease the outer folds behind the left pauldron without shifting the central attachment.
   const x=(u-.5)*(.46+.59*v)+.14+.2*v
-  const clearance=.005*Math.min(1,Math.max(0,(x-.05)/.15))
+  const clearance=.016*Math.min(1,Math.max(0,(x-.05)/.15))
   p.setXYZ(i,x,-v*(1.35-.28*(1-u)**4)-.048*sin(12*u)*v,-.038-clearance-.21*v+.049*cos(u*31)*(.26+v))
  }
  const cloth=sunSurface(mesh(parent,g,ivory,0,0,0),2)

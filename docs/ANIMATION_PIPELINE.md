@@ -85,3 +85,24 @@ After intake and LOD generation, set $folder to the candidate directory and $py 
 ~~~
 
 The check evaluates the six named clips at integer frames through their rounded endpoints. It selects triangles with nonzero regional bone weight on all three vertices and checks overlaps between the cape and each limb group. It also measures the lowest selected cape vertex against world Z zero. Reports identify the source hash, Blender version and overlapping triangle counts by frame. Strict mode fails on intersections or floor penetration. The earlier base mesh failed as expected. The test excludes the torso attachment, self-intersections, subframe motion, blended gameplay poses and Unreal playback.
+
+## Blended movement and ability check
+
+From Forge, generate the diagnostic GLB separately from the six-clip review asset. Use a fresh destination and the bpy Python environment.
+
+~~~powershell
+node tools/fixture.mjs --transitions
+& $py -B pipeline/transitions.py generated/transitions.glb ../output/transitions --render
+~~~
+
+Three scripted 60 Hz sequences drive the runtime pose function through acceleration, a two-second guard, three sweeps and recovery. The forward case uses level aim and the two strafe cases use opposite 0.3 radian pitches. Each sequence samples 181 poses including both endpoints. Blender evaluates the skinned triangles, tests cape against limb surfaces and shield against the free forearm and hand, and compares cape edge lengths to bind geometry.
+
+The previous isolated-clip pass missed contact with the left shoulder during the final strike at frame 142. The first blended scan found one intersecting pair in Forward and eleven in Right. Edge lengths ranged from 59.3% to 124.5% of rest. Increasing the maximum rear offset to 16 mm and smoothly limiting combined lateral cloth rotation to 0.18 radians cleared both sampled contacts.
+
+| Revised sequence | Minimum hem height | Cape edge range | Contact frames |
+| --- | ---: | ---: | ---: |
+| Forward | 134.48 mm | 82.6–105.7% | 0 |
+| Left | 95.28 mm | 80.2–106.7% | 0 |
+| Right | 177.54 mm | 89.7–113.3% | 0 |
+
+The script writes transitions.json, then fails for tested intersections, ground penetration or cape edge lengths outside 75–115% of rest. These are provisional regression limits selected from this study. With --render, inspect Forward-34, Forward-90, Forward-150 and the Right-142 rear shoulder closeup. The running attack still reveals a gap at the bent knee. This base-mesh check omits body self-contact, lower-detail transitions, subframe contacts, other timing and aiming combinations, and engine playback. The six separate clips also passed the original contact check across all three tiers after the revision.

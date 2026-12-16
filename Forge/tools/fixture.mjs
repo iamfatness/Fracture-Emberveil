@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js'
 import fs from 'node:fs'
+import {transition} from './transitions.mjs'
+const blended=process.argv.includes('--transitions')
 // Isolate the same geometry routines used in Web/build.py, without DOM or a GL context.
 const src=fs.readFileSync('../Web/scene.js','utf8')
 function section(a,b){let i=src.indexOf(a),j=src.indexOf(b,i);if(i<0||j<0)throw Error('Renderer source changed. Update the fixture adapter.');return src.slice(i,j)}
@@ -27,12 +29,12 @@ const a=b.geometry.attributes.normal
 const {skinIndex,skinWeight}=b.geometry.attributes; for(let i=0;i<skinIndex.array.length;i++)if(skinWeight.array[i]===0)skinIndex.array[i]=0; if(b.material.name!=="VaelAtlas")b.geometry.deleteAttribute("uv")
 for(let i=0;i<a.count;i++)if(Math.hypot(a.getX(i),a.getY(i),a.getZ(i))<.001)a.setXYZ(i,0,1,0)
 b.geometry.normalizeNormals()}})
-function clip(name,duration){
- let count=Math.round(duration*30),times=[],values=bones.map(()=>[]),height=[],face=Object.values(head.userData.expression),positions=face.map(()=>[])
+function clip(name,duration,samples){
+ let count=samples?samples.length-1:Math.round(duration*30),times=[],values=bones.map(()=>[]),height=[],face=Object.values(head.userData.expression),positions=face.map(()=>[])
  for(let i=0;i<=count;i++){
   let u=i/count
   times.push(u*duration)
-  performVael(model,{clock:u*4,phase:u,speed:name==='Run'?3.4:name==='Walk'?1.2:0,forward:1,side:0,air:name==='Jump'?Math.min(1,Math.sin(Math.PI*u)*4):0,jump:u,guard:name==='Guard'?Math.sin(Math.PI*u)**2:0,swing:name==='Sweep'?u:0,pitch:0,impact:0,fall:0})
+  performVael(model,samples?.[i]??{clock:u*4,phase:u,speed:name==='Run'?3.4:name==='Walk'?1.2:0,forward:1,side:0,air:name==='Jump'?Math.min(1,Math.sin(Math.PI*u)*4):0,jump:u,guard:name==='Guard'?Math.sin(Math.PI*u)**2:0,swing:name==='Sweep'?u:0,pitch:0,impact:0,fall:0})
   face.forEach((b,k)=>positions[k].push(...b.position.toArray()))
   height.push(0,pelvis.position.y,0)
   bones.forEach((b,k)=>values[k].push(...b.quaternion.toArray()))
@@ -40,7 +42,9 @@ function clip(name,duration){
  return new T.AnimationClip(name,duration,[new T.VectorKeyframeTrack('pelvis.position',times,height),...face.map((b,i)=>new T.VectorKeyframeTrack(b.name+'.position',times,positions[i])),...bones.map((b,i)=>new T.QuaternionKeyframeTrack(b.name+'.quaternion',times,values[i]))])
 }
 const rest=bones.map(b=>b.quaternion.clone())
-const animations=[clip('Idle',4),clip('Walk',1.1),clip('Run',.75),clip('Jump',.7),clip('Guard',1.6),clip('Sweep',.56)]
+const animations=blended?[
+ clip('Forward',3,transition(0,0)),clip('Left',3,transition(-1,.3)),clip('Right',3,transition(1,-.3))
+]:[clip('Idle',4),clip('Walk',1.1),clip('Run',.75),clip('Jump',.7),clip('Guard',1.6),clip('Sweep',.56)]
 bones.forEach((b,i)=>b.quaternion.copy(rest[i]))
 pelvis.position.y=.942
 globalThis.FileReader=class{async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend?.()}}
@@ -66,4 +70,4 @@ json.scenes[0].nodes=json.nodes.pop().children
 json.nodes.forEach(n=>{if(n.skin!==undefined)n.skin=0});json.skins=json.skins.slice(0,1)
 const j=pad(Buffer.from(JSON.stringify(json)),32),headbuf=Buffer.from(bytes.subarray(0,20)),chunk=Buffer.from(bytes.subarray(end,end+8))
 headbuf.writeUInt32LE(28+j.length+binary.length,8);headbuf.writeUInt32LE(j.length,12);chunk.writeUInt32LE(binary.length)
-fs.writeFileSync('generated/vael.glb',Buffer.concat([headbuf,j,chunk,binary]))
+fs.writeFileSync(blended?'generated/transitions.glb':'generated/vael.glb',Buffer.concat([headbuf,j,chunk,binary]))
