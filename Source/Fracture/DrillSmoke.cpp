@@ -29,6 +29,7 @@ void ACourtState::StartSmokeProbe()
         FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
         FParse::Param(FCommandLine::Get(),TEXT("unattended")) &&
         FParse::Param(FCommandLine::Get(),TEXT("nullrhi"));
+    bFullCourt = bDriveRequested && FParse::Param(FCommandLine::Get(),TEXT("FullCourt"));
     SmokePath = FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Smoke"),
         Id.ToString(EGuidFormats::Digits).ToLower(),FString::FromInt(FPlatformProcess::GetCurrentProcessId()));
     GetWorldTimerManager().SetTimer(SmokeTimer,this,&ACourtState::SampleDrill,.25f,true);
@@ -39,7 +40,7 @@ void ACourtState::StartSmokeProbe()
 void ACourtState::MeasureServerFrame(int32 Humans)
 {
     if (SmokePath.IsEmpty() || !HasAuthority()) return;
-    if (Humans == 2 && DuelTimes.Num() < 65536)
+    if (Humans == (bFullCourt ? 10 : 2) && (!bFullCourt || (DriveStart && !bSamplingEnded)) && DuelTimes.Num() < 65536)
         DuelTimes.Add(FPlatformTime::Seconds());
 }
 
@@ -53,14 +54,17 @@ void AVaelPawn::OnRep_ReplicatedMovement()
     Super::OnRep_ReplicatedMovement();
     if (GetLocalRole() != ROLE_SimulatedProxy || bDrillBot || !IsPlayerControlled()) return;
     if (ACourtState* State = GetWorld()->GetGameState<ACourtState>())
-        State->RecordRemoteMove(HP > 0 && GetVelocity().Size2D() >= 100.);
+        if (const APlayerState* PS = GetPlayerState())
+            State->RecordRemoteMove(HP > 0 && GetVelocity().Size2D() >= 100.,PS->GetPlayerId());
 }
 
-void ACourtState::RecordRemoteMove(bool bMoving)
+void ACourtState::RecordRemoteMove(bool bMoving,int32 PlayerId)
 {
-    // Two scripted slots only. A remote client has exactly one remote player.
-    if (DriveStart && GetNetMode() == NM_Client && RemoteMoveTimes.Num() < 65536)
+    if (DriveStart && !bSamplingEnded && GetNetMode()==NM_Client && RemoteMoveTimes.Num()<65536)
+    {
         RemoteMoveTimes.Add((bMoving ? 1. : -1.) * FPlatformTime::Seconds());
+        if (bFullCourt) MoverIds.Add(PlayerId);
+    }
 }
 
 void ACourtState::SampleDrill()
@@ -74,8 +78,12 @@ void ACourtState::SampleDrill()
         if (!Stamps.IsEmpty())
         {
             FString Times;
-            for (double Stamp : Stamps)
-                Times += FString::Printf(TEXT("%.9f\n"), Stamp);
+            Times.Reserve(Stamps.Num()*32);
+            for (int32 I=0; I<Stamps.Num(); ++I)
+            {
+                if (bFullCourt && !HasAuthority()) Times.Appendf(TEXT("%d,"),MoverIds[I]);
+                Times.Appendf(TEXT("%.9f\n"),Stamps[I]);
+            }
             FFileHelper::SaveStringToFile(Times, *(SmokePath+(HasAuthority() ? TEXT(".ticks") : TEXT(".updates"))),
                 FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
         }
@@ -84,6 +92,8 @@ void ACourtState::SampleDrill()
     }
     if (bDriveRequested && !DriveStart && IFileManager::Get().FileExists(*(SmokePath+TEXT(".drive"))))
         DriveStart = FPlatformTime::Seconds();
+    if (bFullCourt && DriveStart && !bSamplingEnded && IFileManager::Get().FileExists(*(SmokePath+TEXT(".end"))))
+        bSamplingEnded = true;
     FString Motion;
     int32 Team[2]{}, Bots[2]{}, Owned = -1, Players = 0, Active = 0, Hits = 0;
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
@@ -98,12 +108,13 @@ void ACourtState::SampleDrill()
         }
         if (It->IsPlayerControlled())
         {
-            if (DriveStart && (HasAuthority() || It->IsLocallyControlled()))
+            if (DriveStart && !bSamplingEnded && (HasAuthority() || It->IsLocallyControlled()))
             {
                 const FVector Pos = It->GetActorLocation(), V = It->GetVelocity();
                 const APlayerState* PS = It->GetPlayerState();
                 const UNetDriver* Driver = GetWorld()->GetNetDriver();
                 const UNetConnection* Link = Driver ? Driver->ServerConnection.Get() : nullptr;
+                if (bFullCourt) Motion.Appendf(TEXT("%d,"),PS ? PS->GetPlayerId() : -1);
                 Motion += FString::Printf(TEXT("%.3f,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.2f,%d,%d\n"),
                     DriveTime(),It->Team,Pos.X,Pos.Y,Pos.Z,V.X,V.Y,V.Z,It->HP,It->LastSwing,
                     It->VeilUntil,It->RallyUntil,PS ? PS->GetPingInMilliseconds() : -1.f,

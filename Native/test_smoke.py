@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+from court_load import seated, streams
 from capture import audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
@@ -64,6 +65,41 @@ class SmokeJudge(unittest.TestCase):
             exe.write_bytes(b"changed")
             with self.assertRaises(ValueError):
                 verify_extraction(target, folder/"different", expected)
+
+    def test_network_emulation(self):
+        session = Session.__new__(Session)
+        self.assertEqual(session.emulation(), {})
+        session.lag = 40
+        self.assertEqual(session.emulation(), dict(PktLag=40, PktIncomingLagMin=40,
+                                                  PktIncomingLagMax=40))
+        session.jitter, session.loss = 12, 1
+        self.assertEqual(session.emulation(), dict(PktLag=40, PktLagVariance=12,
+                         PktIncomingLagMin=28, PktIncomingLagMax=52, PktLoss=1, PktIncomingLoss=1))
+
+    def test_full_court(self):
+        sides = {f"seat{i}":i%2 for i in range(10)}
+        rows = {name:FIRST._replace(players=10, owned=side, sun_bots=0, moon_bots=0)
+                for name, side in sides.items()}
+        rows["server"] = HOST._replace(players=10, sun_bots=0, moon_bots=0)
+        self.assertTrue(seated(rows,sides,False))
+        for bad in (dict(owned=1),dict(sun_bots=1),dict(players=9),dict(sun_score=15)):
+            self.assertFalse(seated(dict(rows,seat0=rows["seat0"]._replace(**bad)),sides,False))
+        del rows["seat0"], sides["seat0"]
+        sides["server"] = 0
+        rows["server"] = rows["server"]._replace(owned=0)
+        self.assertTrue(seated(rows,sides,True))
+
+    def test_stream_identity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"sample.updates"
+            events = [f"{i},{t/64}" for t in range(1,641) for i in range(1,10)]
+            path.write_text("\n".join(events))
+            stats = streams(path,range(10),0)
+            self.assertEqual(len(stats),9)
+            self.assertTrue(all(s["meanHz"]==64 for s in stats.values()))
+            for ids, own in ((range(9),0),(range(10),1),(range(11),0)):
+                with self.assertRaises(ValueError):
+                    streams(path,ids,own)
 
     def test_package_layout(self):
         with tempfile.TemporaryDirectory() as folder:

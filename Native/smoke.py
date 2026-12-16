@@ -91,9 +91,9 @@ def tick_report(times, required_seconds):
                 over25Ms=sum(t > 25 for t in ms), over50Ms=sum(t > 50 for t in ms))
 
 
-def movement_warnings(directory, listen=False):
+def movement_warnings(directory, listen=False, names=("server", "first", "second")):
     counts = {}
-    for name in ("server", "first", "second"):
+    for name in names:
         if listen and name == "first":
             continue
         with (directory / f"{name}.log").open(encoding="utf8", errors="replace") as log:
@@ -252,6 +252,20 @@ def pacing_failures(report):
 
 
 class Session:
+    full_court = False
+    jitter = loss = 0
+
+    def emulation(self):
+        settings = {}
+        if self.lag:
+            settings.update(PktLag=self.lag, PktIncomingLagMin=self.lag-self.jitter,
+                            PktIncomingLagMax=self.lag+self.jitter)
+        if self.jitter:
+            settings["PktLagVariance"] = self.jitter
+        if self.loss:
+            settings.update(PktLoss=self.loss, PktIncomingLoss=self.loss)
+        return settings
+
     check_pacing = False
     client_fps = 60
     motion = False
@@ -285,13 +299,13 @@ class Session:
                    "-nosplash", "-NoSteam", "-NoCrashDialog", "-NoLiveCoding",
                    *([] if name == "server" else [f"-ExecCmds=t.MaxFPS {self.client_fps}"]), f"-FractureSmoke={self.token}",
                    f"-abslog={self.directory / (name + '.log')}"]
+        if self.full_court:
+            command.extend(["-FullCourt", "-corelimit=4"])
         if self.motion:
             command.append("-FractureMotion")
             if name != "server":
                 command[command.index(f"-ExecCmds=t.MaxFPS {self.client_fps}")] += ",p.NetShowCorrections 1"
-                if self.lag:
-                    command.extend([f"-PktLag={self.lag}", f"-PktIncomingLagMin={self.lag}",
-                                    f"-PktIncomingLagMax={self.lag}"])
+                command.extend(f"-{k}={v}" for k,v in self.emulation().items())
         peer = subprocess.Popen(command, cwd=self.editor.parent if self.packaged else ROOT, creationflags=subprocess.CREATE_NO_WINDOW)
         self.peers[name] = peer
         self.report[name] = peer.pid

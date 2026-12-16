@@ -116,6 +116,9 @@ void ACourtMode::Tick(float DeltaSeconds)
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
         if (!It->GetController() && !It->bDrillBot) It->SetDrillBot(true);
     FillDrill(GetWorld(),Roster);
+#if !UE_BUILD_SHIPPING
+    if (State->WaitingForCourt()) return;
+#endif
     if (State->Winner >= 0)
     {
         if (State->GetServerWorldTimeSeconds() < State->RestartAt) return;

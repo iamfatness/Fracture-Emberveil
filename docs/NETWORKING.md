@@ -151,3 +151,18 @@ A separate 240 FPS two-client editor run with the shorter send interval recorded
 Internal Windows ZIP Fracture-Win64-Basalt-014-15.zip, source 8576630, SHA-256 f41314d8fe20288ee4ba072d86a2153066aeed53a87ca688d7957c31d4389ca1. All 44 staged files matched the fresh extraction. The extracted executable also matched the compiler output. An earlier local comparison mistakenly unpacked build 12 into a directory marked 14. That run is excluded from evidence for the spacing change. The archiver now takes an optional fresh extraction path and verifies it directly.
 
 A 30.58 s listen-host sample with the new approach and engagement rules held 63.999 Hz for 1,957 intervals. P99 was 16.08 ms and maximum was 16.30 ms. The 144 FPS client with simulated 40 ms one-way lag reported median ping of 94.86 ms. Across 1,382 moving opponent intervals, mean delivery was 63.98 Hz with P99 and maximum gaps of 20.95 and 21.04 ms. The largest position correction measured 4.72 cm. Median traffic counters were 10,938 B/s received and 6,125 B/s sent. Score progression, motion, bot contact, disconnect refill and pacing checks passed. The 64 FPS listen-host cap was explicit. These are loopback timings on the development workstation.
+
+### Native full court, ten packaged clients
+
+Each row is one 31 s loopback trial with a UE 5.9 editor dedicated authority capped at 64 Hz. All ten seats used the same scripted input sequence at a 144 FPS cap. Client-side emulation requested 40 ms one-way delay with the listed variation and loss in each direction. Every run checked objective progress, ten player identities, actions, replacement and empty reset. Each client tracked the nine other moving players independently.
+
+| Variation | Loss | Server Hz | Server P99 / worst ms | Movement Hz range | Worst movement P99 ms | Gaps over 50 ms | Timing |
+|---|---|---|---|---|---|---|---|
+| none | 0 | 63.87 | 16.93 / 33.34 | 63.73–64.03 | 21.08 | 0 | pass |
+| none | 1% | 63.86 | 17.11 / 23.45 | 62.18–62.98 | 34.75 | 1 | pass |
+| ±12 ms | 1% | 63.56 | 17.26 / 89.86 | 47.76–49.86 | 55.74 | 1,153 | fail |
+| ±12 ms | 0 | 63.91 | 16.98 / 23.17 | 48.50–50.37 | 55.57 | 761 | fail |
+
+Jitter alone reproduced the failure across all 90 views while the authority passed. Incoming movement notifications can be irregular even when Unreal keeps simulating proxies. These gaps do not directly measure visible hitches. In the combined run there was one server interval above 50 ms under concurrent workstation memory pressure. Attribution needs an isolated repeat.
+
+Fixed delay without loss gave 95.5–96.75 ms median ping across players. The median of per-client median counters was 17,093 B/s received and 6,184 B/s sent. Owner logs contained 153 corrections above 10 cm excluding matched wave returns, with a peak of 27.32 cm. Counts cover the whole session including teardown. Synchronized jumps and contact make this a stress case. None of these measurements cover real internet routes or human feedback.

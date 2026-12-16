@@ -163,3 +163,14 @@ python -B Native/capture.py output/verified16 --review --fight --sound --movie o
 ~~~
 
 The capture uses the same generator and a 48 kHz stereo buffer with 1,600 sample frames per image. The test disables device output and drives mapped actions in a standalone offscreen Development process. It checks the image sequence, event log, buffer size, peak, average power and channel difference before muxing AAC. Playback through the Windows sound device, speaker orientation, headset intelligibility, perceptual timing and the live mix under network load need separate checks.
+
+## Full 5v5 transport test
+
+Run from the repository root after compiling the editor target and packaging the Development game from matching sources. Supply the inner executable and the path to UnrealEditor-Cmd.exe. The editor runs in dedicated server mode on loopback. Omit --editor for a cooked listen host. Allow memory for eleven processes. Keep competing builds and performance tests idle.
+
+```powershell
+python -B Native/court_load.py $Game --editor $Editor --lag 40
+python -B Native/court_load.py $Game --editor $Editor --lag 40 --jitter 12 --loss 1
+```
+
+The script seats ten players, verifies five on each team without bots, injects mapped actions for 31 seconds, checks objective progress and tests disconnect replacement. It uses offscreen null RHI with audio disabled. No desktop controls are needed. Lag and requested loss apply in each direction on clients only. The client cap defaults to 144. See the reported local evidence directory for court.json, logs and per-process samples. A failed timing threshold makes the command fail even with correct gameplay. Keep raw evidence private.

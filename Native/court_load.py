@@ -1,0 +1,227 @@
+"""Ten offscreen Development players against an editor authority or cooked listen host."""
+import argparse
+from collections import defaultdict
+import json
+from pathlib import Path
+import re
+import time
+import subprocess
+
+from smoke import (ROOT, Session, motion_metrics, movement_warnings, tick_report,
+                   wave_returns, correction_stats, remote_updates)
+
+
+def group(path):
+    data = defaultdict(list)
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        key, value = line.split(",", 1)
+        player = int(key)
+        if player < 0:
+            raise ValueError("Missing player identity")
+        data[player].append(value)
+    return dict(data)
+
+
+def seated(rows, sides, listen):
+    expected = set(sides) | {"server"}
+    if set(rows) != expected:
+        return False
+    count = len(sides)
+    sun = sum(side == 0 for side in sides.values())
+    host = rows["server"]
+    for name, r in rows.items():
+        if (r.server != int(name == "server") or r.authority != r.server or
+                r.players != count or r.owned != sides.get(name, -1)):
+            return False
+        if not count:
+            if r[4:12] != (0,)*8:
+                return False
+        elif (r.sun, r.moon, r.sun_bots, r.moon_bots) != (5, 5, 5-sun, 5-(count-sun)):
+            return False
+        if max(abs(r.sun_score-host.sun_score), abs(r.moon_score-host.moon_score)) > 3:
+            return False
+    return ("server" in sides) == listen
+
+
+def streams(path, ids, own):
+    traces = group(path)
+    if set(traces) != set(ids)-{own}:
+        raise ValueError(f"Incorrect remote identities for {own}: {set(traces)}")
+    return {key: remote_updates(list(map(float, stamps))) for key, stamps in traces.items()}
+
+
+def report_court(session):
+    report, root = session.report, session.directory
+    server_dir = session.server_dir
+    def evidence(name, suffix):
+        base = server_dir if name == "server" else root
+        return base / f"{report[name]}.{suffix}"
+    ticks = tick_report([float(t) for t in evidence("server","ticks").read_text().splitlines()], 30)
+    report["serverPacing"] = ticks
+    print("Server pacing", ticks, flush=True)
+    failed = []
+    if ticks["hz"] < 60 or ticks["p99Ms"] > 20 or ticks["over50Ms"]:
+        failed.append("server pacing")
+    warnings = movement_warnings(root, names=set(session.full) | {"server"})
+    report["movementWarnings"] = warnings
+    if any(warnings.values()):
+        failed.append("movement base errors")
+    authority = group(evidence("server","motion"))
+    if len(authority)!=10:
+        raise ValueError(f"Expected ten server player traces, saw {len(authority)}")
+    sides = {k:int(v[0].split(",")[1]) for k,v in authority.items()}
+    if sorted(sides.values()) != [0]*5+[1]*5:
+        raise ValueError("Unbalanced teams")
+    report["authority"] = {}
+    for k, lines in authority.items():
+        if any(int(line.split(",")[1]) != sides[k] for line in lines):
+            raise ValueError("Seat changed while driving")
+        report["authority"][k] = motion_metrics(lines, sides[k])
+    clients = report["clients"] = {}
+    observed = set()
+    for name, side in session.full.items():
+        if name=="server":
+            continue
+        (own, lines), = group(evidence(name,"motion")).items()
+        if own in observed or sides.get(own)!=side:
+            raise ValueError(f"Duplicate or incorrect possession for {name}")
+        observed.add(own)
+        stats = clients[name] = motion_metrics(lines, side)
+        stats["id"] = own
+        log = (root/f"{name}.log").read_text(encoding="utf8", errors="replace")
+        for param,value in session.emulation().items():
+            if not re.search(rf"LogNet: {param} set to {value}\b",log):
+                raise ValueError(f"Missing network setting for {name} {param}")
+        if (stats["medianPingMs"] or 0) < 2*(session.lag-session.jitter):
+            raise ValueError(f"Low ping {name}")
+        stats["corrections"] = correction_stats(log,wave_returns(authority[own],side))
+        if any(stats.get(k+"BytesPerSec",{}).get("median",0)<=0 for k in ("send","receive")):
+            failed.append(f"{name} traffic")
+        views = stats["streams"] = streams(evidence(name,"updates"),sides,own)
+        for player, data in views.items():
+            if data["meanHz"]<55 or data["p99Ms"]>35 or data["movingSeconds"]<5:
+                failed.append(f"{name} sees {player}")
+        print(name, "worst Hz / P99 gap ms / ping ms / peak correction cm",
+              round(min(v["meanHz"] for v in views.values()),2),
+              round(max(v["p99Ms"] for v in views.values()),2),
+              stats["medianPingMs"], stats["corrections"]["maxCm"],flush=True)
+    if session.listen and [sides[k] for k in set(sides)-observed] != [0]:
+        raise ValueError("Missing listen host")
+    report["pacingFailures"] = failed
+    if failed:
+        raise RuntimeError(f"Local regression in {len(failed)} measurements: {failed[:6]}")
+
+
+class Court(Session):
+    full_court = True
+    motion = True
+
+    def __init__(self, game, editor, lag, fps):
+        super().__init__(game, 90, True)
+        self.authority = editor
+        self.listen = editor is None
+        self.server_dir = self.directory if self.listen else ROOT/"Saved"/"Smoke"/self.token
+        self.server_dir.mkdir(parents=True,exist_ok=True)
+        self.lag, self.client_fps = lag, fps
+        self.report["authorityMode"] = "packaged listen" if self.listen else "editor dedicated"
+        self.report.update(listen=self.listen, clientFpsCap=fps, requestedOneWayMs=lag)
+        self.sides = {}
+
+    def path(self, peer, suffix):
+        if peer.pid == self.report.get("server"):
+            return self.server_dir/f"{peer.pid}.{suffix}"
+        return super().path(peer,suffix)
+
+    def await_seats(self, label):
+        limit = time.monotonic()+self.timeout
+        while time.monotonic() < limit:
+            time.sleep(.25)
+            rows = self.collect()
+            if seated(rows,self.sides,self.listen):
+                self.report["phases"].append(label)
+                print(label, rows["server"],flush=True)
+                return rows
+        raise TimeoutError(f"{label} failed {rows}")
+
+    def run(self):
+        try:
+            if self.listen:
+                self.start("server")
+                self.sides["server"] = 0
+            else:
+                game = self.editor
+                self.editor, self.packaged = self.authority, False
+                self.start("server")
+                self.editor, self.packaged = game, True
+            self.await_seats("authority ready")
+            for index in range(int(self.listen),10):
+                name = f"seat{index}"
+                self.start(name)
+                self.sides[name] = index%2
+                self.await_seats(f"joined {index+1}/10")
+            self.full = dict(self.sides)
+            for peer in self.peers.values():
+                self.path(peer,"drive").touch()
+            deadline = time.monotonic()+31
+            scores = []
+            while time.monotonic()<deadline:
+                time.sleep(.25)
+                rows = self.collect()
+                if not seated(rows,self.sides,self.listen):
+                    raise RuntimeError(f"Lost full court: {rows}")
+                scores.append(rows["server"].sun_score+rows["server"].moon_score)
+            self.report["objective"] = dict(samples=len(scores), start=scores[0], end=scores[-1])
+            if max(scores)-min(scores)<1:
+                raise RuntimeError("No objective progress")
+            for peer in self.peers.values():
+                self.path(peer,"end").touch()
+            time.sleep(.55)
+            self.stop("seat9")
+            del self.sides["seat9"]
+            self.await_seats("Moon bot replacement")
+            for name in list(self.sides):
+                if name!="server":
+                    self.path(self.peers[name],"quit").touch()
+            for name in list(self.sides):
+                if name!="server":
+                    peer = self.peers[name]
+                    if peer.wait(timeout=40)!=0:
+                        raise RuntimeError(f"{name} shutdown failed")
+                    del self.peers[name], self.sides[name]
+            self.await_seats("one host" if self.listen else "empty court")
+            self.stop("server")
+            report_court(self)
+            self.report["result"] = "passed"
+        except BaseException as error:
+            self.report.update(result="failed",error=str(error))
+            raise
+        finally:
+            for peer in self.peers.values():
+                if peer.poll() is None:
+                    self.path(peer,"quit").touch()
+            for peer in self.peers.values():
+                try:
+                    peer.wait(timeout=8)
+                except subprocess.TimeoutExpired:
+                    peer.kill()
+                    peer.wait()
+            (self.directory/"court.json").write_text(json.dumps(self.report,indent=2))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("game",type=Path)
+    parser.add_argument("--editor",type=Path,help="UE editor dedicated mode, otherwise use a listen host")
+    parser.add_argument("--client-fps",type=int,choices=(60,120,144,240),default=144)
+    parser.add_argument("--lag",type=int,default=40)
+    parser.add_argument("--jitter",type=int,default=0,help="Variation either way around one-way delay, ms")
+    parser.add_argument("--loss",type=int,default=0,help="Requested packet loss percent per direction")
+    args = parser.parse_args()
+    if not 0<=args.jitter<=args.lag or not 0<=args.loss<=5:
+        parser.error("Use jitter between zero and one-way delay and loss of 0 to 5 percent")
+    if not args.game.is_file() or (args.editor and not args.editor.is_file()) or not 0<=args.lag<=100:
+        parser.error("Check executable paths and one-way delay (0-100 ms)")
+    session = Court(args.game.resolve(),args.editor.resolve() if args.editor else None,args.lag,args.client_fps)
+    session.jitter, session.loss = args.jitter, args.loss
+    session.report["emulation"] = session.emulation()
+    session.run()
