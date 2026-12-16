@@ -397,22 +397,133 @@ function buildCourt(T){
  // First-person articulated gauntlet, rendered separately to avoid clipping the walls.
  const hands=new T.Scene(),eye=new T.PerspectiveCamera(70,16/9,.01,5)
  hands.add(hemi.clone(),key.clone(),rim.clone())
- const wrist=group(hands),fingers=[],bands=[]
- let sleeves=palettes.map((_,i)=>i?dress(cyl(wrist,0,-.226,0,.088,.143,.398,coal,12),i,1):sunSurface(cyl(wrist,0,-.226,0,.088,.143,.398,coal,16),1))
- for(let i=0;i<6;i++)cyl(wrist,0,-.088-i*.048,0,.088+i*.006,.09+i*.006,i%2?.009:.012,i%2?metal:slate,12)
- let gloves=palettes.map((_,i)=>i?dress(oval(wrist,0,.036,0,.077,.088,.044,coal),i,1):sunSurface(oval(wrist,0,.036,0,.077,.088,.044,coal),1))
- for(let i=-1;i<2;i++)oval(wrist,.026*i,.056,.032,.009,.041,.009,metal).rotation.z=i*-.12
+ const wrist=group(hands),fingers=[],bands=[],digits=[]
+ // Cast metal and leather share one indexed draw per moving section of the hand.
+ const armorFinish=new T.MeshStandardMaterial({vertexColors:true,metalness:.33,roughness:.39})
+ const ink=0x101626,hide=0x282338,bronze=0x88492f,gilt=0xf6bc5f,enamelBlue=0x243758
+ function forgeSection(node){
+  let positions=[],normals=[],colors=[],indices=[]
+  for(const m of [...node.children])if(m.isMesh){
+   m.updateMatrix()
+   const g=m.geometry,base=positions.length/3,normalMatrix=new T.Matrix3().getNormalMatrix(m.matrix)
+   const {position,normal}=g.attributes,v=new T.Vector3(),c=m.material.color
+   for(let i=0;i<position.count;i++){
+    v.fromBufferAttribute(position,i).applyMatrix4(m.matrix)
+    positions.push(v.x,v.y,v.z)
+    v.fromBufferAttribute(normal,i).applyNormalMatrix(normalMatrix)
+    normals.push(v.x,v.y,v.z);colors.push(c.r,c.g,c.b)
+   }
+   for(let i=0;i<(g.index?.count??position.count);i++)indices.push(base+(g.index?g.index.getX(i):i))
+   node.remove(m)
+  }
+  const g=new T.BufferGeometry()
+  for(const [k,a] of [['position',positions],['normal',normals],['color',colors]])g.setAttribute(k,new T.Float32BufferAttribute(a,3))
+  g.setIndex(indices)
+  mesh(node,g,armorFinish,0,0,0)
+ }
+ // Tapered, chamfered scales. Their pointed tips overlap the next joint.
+ function scalePlate(parent,x,y,z,width,length,depth,col,turn=0){
+  const key='gauntlet'+[width,length,depth]
+  const g=geo(key,()=>{
+   const shape=new T.Shape([[-.83,-.82],[0,-1],[.83,-.82],[1,.36],[.64,.78],[0,1],[-.64,.78],[-1,.36]].map(([u,v])=>new T.Vector2(width*u,length*v)))
+   const bevel=Math.min(.002,width*.15)
+   return new T.ExtrudeGeometry(shape,{depth,bevelThickness:bevel,bevelSize:bevel,bevelSegments:1})
+  })
+  const m=mesh(parent,g,col,x,y,z);m.rotation.z=turn
+  return m
+ }
+ const sleeves=palettes.map((_,i)=>i?dress(cyl(wrist,0,-.231,0,.071,.134,.409,coal,18),i,1):sunSurface(cyl(wrist,0,-.231,0,.071,.134,.409,coal,20),1))
+ const gloves=palettes.map(tone=>{
+  const crest=group(wrist)
+  for(const side of [-1,1])scalePlate(crest,.021*side,.089,.059,.003,.012,.001,tone,-side*.28)
+  batch(crest)
+  return crest
+ })
+ const shell=group(wrist)
+ // Rounded palm, saddle of the thumb and a continuous bed under all four knuckles.
+ oval(shell,0,.042,0,.081,.093,.042,ink)
+ oval(shell,-.049,.036,-.008,.042,.057,.038,hide).rotation.z=.43
+ oval(shell,-.002,.09,0,.081,.041,.033,hide)
+ for(let j=0;j<3;j++){
+  const y=-.047-j*.079,r=.081+j*.012
+  cyl(shell,0,y,0,r-.007,r+.009,.076,enamelBlue,18)
+  for(const [dy,col] of [[.027,bronze],[.036,gilt],[-.028,metal]]){
+   const a=r+.002-dy*.18
+   cyl(shell,0,y+dy,0,a,a+.002,.009,col,18)
+  }
+  for(let k=-2;k<=2;k++){
+   const a=k*.55
+   const plate=scalePlate(shell,r*sin(a),y,r*cos(a),.019+j*.003,.039,.004,metal)
+   plate.rotation.order='YXZ';plate.rotation.y=a;plate.rotation.x=-.15
+   const inset=scalePlate(shell,(r+.006)*sin(a),y,(r+.006)*cos(a),.015+j*.003,.033,.003,k%2?enamelBlue:ivory)
+   inset.rotation.copy(plate.rotation)
+   const ridge=mesh(shell,geo('hand-gem',()=>new T.OctahedronGeometry(1)),k%2?gilt:metal,(r+.012)*sin(a),y,(r+.012)*cos(a))
+   ridge.scale.set(.006,.025,.004);ridge.rotation.copy(plate.rotation)
+  }
+ }
+ // The wrist guard runs up the back of the hand and terminates below the knuckles.
+ for(const side of [-1,1]){
+  for(let j=0;j<3;j++){
+   const x=side*(.052-j*.003),y=.011+j*.03
+   scalePlate(shell,x,y,.031+j*.004,.021,.035,.005,bronze,-side*.56).rotation.y=side*.36
+   scalePlate(shell,x,y+.003,.035+j*.004,.019,.032,.006,gilt,-side*.56).rotation.y=side*.36
+   scalePlate(shell,x,y+.004,.041+j*.004,.016,.028,.005,ink,-side*.56).rotation.y=side*.36
+  }
+ }
+ scalePlate(shell,0,.042,.048,.041,.067,.004,metal)
+ scalePlate(shell,0,.042,.054,.036,.059,.004,ink)
+ for(const [r,z,col] of [[.021,.061,bronze],[.018,.064,gilt],[.015,.067,ink]]){
+  cyl(shell,0,.044,z,r,r,.005,col,16).rotation.x=pi/2
+ }
+ forgeSection(shell)
  for(let j=0;j<5;j++){
- let thumb=j===0,b=group(wrist,thumb?-.069:(j-2.5)*.038,thumb?.023:.104,0)
- b.rotation.z=thumb?.95:-(j-2.5)*.12
- for(let k=0;k<3;k++){
- let l=(k===0?.05:.036)*[.85,.92,1,.93,.77][j]
- cyl(b,0,l/2,0,.014,.017,l,coal);oval(b,0,l*.5,.012,.012,l*.47,.006,slate)
- cyl(b,0,l*.82,0,.016,.017,.009,metal)
- b=group(b,0,l,0);b.rotation.x=-.46
- if(!k)fingers.push(b)
- if(k===2)oval(b,0,0,0,.014,.015,.014,metal)
- }}
+  const thumb=j===0,s=[1.13,1,.99,.93,.8][j],radius=.017*s
+  const base=group(wrist,[-.063,-.054,-.016,.021,.054][j],[.037,.098,.105,.101,.09][j],thumb?-.012:0)
+  const lengths=thumb?[.048,.043]:[.049,.035,.029]
+  const joints=[base]
+  for(let k=0;k<lengths.length;k++){
+   const l=lengths[k]*[1.14,.95,1.05,.97,.84][j],r=radius*(1-k*.09),b=joints[k]
+   oval(b,0,0,0,r*1.11,r*1.14,r*1.08,ink)
+   cyl(b,0,l*.48,0,r*.89,r,l*.96,hide,10)
+   oval(b,0,l*.96,0,r*.91,r*.91,r*.91,ink)
+   // Raised dorsal plate, dark inset and central ridge. The joint folds into the open underside.
+   scalePlate(b,0,l*.42,r*.64,r*.93,l*.5,.004,bronze)
+   scalePlate(b,0,l*.45,r*.86,r*.9,l*.46,.003,gilt)
+   scalePlate(b,0,l*.47,r*1.09,r*.69,l*.37,.003,k===2?ivory:enamelBlue)
+   mesh(b,geo('hand-gem',()=>new T.OctahedronGeometry(1)),gilt,0,l*.52,r*1.35).scale.set(r*.25,l*.26,.0027)
+   if(!k){
+    oval(b,0,.001,r*.84,r*.99,.014,.01,metal)
+    oval(b,0,.002,r*1.12,r*.72,.009,.007,ivory)
+   }
+   if(k===lengths.length-1){
+    const cap=oval(b,0,l*.88,r*.43,r*.84,r*.98,r*.62,metal)
+    cap.rotation.x=-.36
+   }
+   forgeSection(b)
+   if(k<lengths.length-1)joints.push(group(b,0,l,0))
+  }
+  fingers.push(joints[1]);digits.push(joints)
+ }
+ function articulate(pulse){
+  // Preserve a view of the dorsal plates at rest. Open from index to little finger.
+  wrist.position.y+=.032
+  wrist.rotation.y-=.36*(1-pulse)
+  wrist.rotation.z-=.12*(1-pulse)
+  wrist.rotation.x+=.15+.23*pulse
+  for(let j=0;j<5;j++){
+   const [base,middle,tip]=digits[j]
+   const flex=Math.max(.04,Math.min(1.4,-middle.rotation.x))
+   const release=Math.min(1,Math.max(0,pulse*1.32-j*.069))
+   if(!j){
+    base.rotation.set(-.22-.38*flex,.3+.21*flex,1.23+.17*release)
+    middle.rotation.x=-.18-.54*flex
+   }else{
+    base.rotation.set(.16-.26*flex+.16*release-.043*j,(j-2.5)*.055,(2.45-j)*(.159+.073*release))
+    middle.rotation.x=-flex*(.82+j*.05)
+    tip.rotation.x=-.1-.55*flex+.066*release
+   }
+  }
+ }
  let focus=group(hands),energy=glow(focus,0,0,0,.48,sun)
  let core=oval(focus,0,0,0,.03,.03,.03,0xfff2d5,true)
  for(let j=0;j<3;j++){let m=ring(focus,0,0,0,.068+.014*j,sun,.002);m.material=m.material.clone();bands.push(m)}
