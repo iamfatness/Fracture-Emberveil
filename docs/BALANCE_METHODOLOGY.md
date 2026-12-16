@@ -85,3 +85,18 @@ Legacy untagged traces must connect through at least two shared matching ticks b
 - Human slot-seconds count the time each server seat had a human controller flag, including death waits. Multiple clients can share the same seat over time. Exporting slots, human-controlled seats and unique people are different quantities. Team totals include the role subtotals. Controller flags cannot distinguish automation or inactivity. Team plans describe the chosen strategy and may include hero substitutions.
 - A missed return means another death before reaching the ring. Gaps, controller or hero changes and the end of a recording censor an outstanding return. Only observed completed intervals contribute to means and nearest-rank p90. Team regroup includes bots and measures a transition to at least three dead followed by at least three on point. A break underway at the first sample has no measurable start.
 - Sampled ACK is elapsed client time since the echoed input stamp. It includes server processing and snapshot scheduling. It covers exporting slots only. Use replay.py for a local player's interaction timing. Session tests exercise the real capture function using simulated clients and do not count as human feedback.
+
+## Sheltered returns on Basalt
+
+Run ./Balance/slice/major.ps1 -Workers 6 -SeedOffset 12000000 and pass the resulting directory and 12000000 to python Balance/slice/audit.py. The audit checks current engine bytes, disjoint seed sets, the full multiset of conditions, ten player records and a winner at 100 for every row. Balance/slice/sheltered holds the reports. All 8,640 training and 1,728 reserve games finished. The following subset uses default lineups and tactics.
+
+| Map and split | Matches | West wins | Dive | Brawl | Poke |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Basalt training | 360 | 178 | 124/240 | 125/240 | 111/240 |
+| Basalt reserve | 72 | 38 | 26/48 | 25/48 | 21/48 |
+| Foundry training | 360 | 183 | 125/240 | 159/240 | 76/240 |
+| Foundry reserve | 72 | 33 | 28/48 | 22/48 | 22/48 |
+
+Basalt training rounds averaged 94.21 s. The first elimination came at 4.55 s on average and its team won 188 of 359 decisive openings. Mean death-to-respawn, death-to-contact and death-to-ring times were 4.49, 5.72 and 7.60 s among 17,458, 17,226 and 15,419 completions respectively from 18,430 deaths. Of 1,964 team breaks, 1,636 regrouped in the round, averaging 11.56 s with a 23.32 s P90. The reserve recorded 305 completed recoveries averaging 12.26 s. Unfinished events do not contribute durations.
+
+The novice intervention cost 42.2 percentage points on Basalt training and 50 on reserve. Swapping a single tank gained 21.1 and 13.9 points. That treatment picks the first unused tank, so two plans receive Vael and one receives Korr. Foundry’s variable results and the small reserve make a universal hero change premature.

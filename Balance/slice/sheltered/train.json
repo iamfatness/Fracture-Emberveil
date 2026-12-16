@@ -1,0 +1,823 @@
+{
+  "revision": "fd69731b2fa52a1cf5cdb23ceb8c46057d2001b7c944e324bf6259e2d55c1bba",
+  "split": "train",
+  "games": 8640,
+  "maps": {
+    "Basalt": {
+      "delaySkills": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 176,
+        "firstWins": 184,
+        "firstKnown": 358,
+        "duration": {
+          "n": 360,
+          "mean": 96.486,
+          "p90": 138.017
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 4.635,
+          "p90": 5.5
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": -0.022,
+          "p90": 1
+        }
+      },
+      "dps1": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 170,
+        "firstWins": 234,
+        "firstKnown": 357,
+        "duration": {
+          "n": 360,
+          "mean": 91.029,
+          "p90": 127.617
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 4.503,
+          "p90": 5.217
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": 0.028,
+          "p90": 1
+        }
+      },
+      "dps2": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 177,
+        "firstWins": 205,
+        "firstKnown": 359,
+        "duration": {
+          "n": 360,
+          "mean": 89.402,
+          "p90": 132.133
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 4.704,
+          "p90": 5.883
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": -0.058,
+          "p90": 1
+        }
+      },
+      "heal1": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 178,
+        "firstWins": 204,
+        "firstKnown": 359,
+        "duration": {
+          "n": 360,
+          "mean": 92.404,
+          "p90": 126.017
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 4.53,
+          "p90": 5.217
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": -0.056,
+          "p90": 1
+        }
+      },
+      "heal2": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 175,
+        "firstWins": 181,
+        "firstKnown": 359,
+        "duration": {
+          "n": 360,
+          "mean": 83.902,
+          "p90": 121.95
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 4.477,
+          "p90": 5.117
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": -0.031,
+          "p90": 1
+        }
+      },
+      "noisyDps": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 180,
+        "firstWins": 151,
+        "firstKnown": 359,
+        "duration": {
+          "n": 360,
+          "mean": 88.893,
+          "p90": 123.183
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 4.57,
+          "p90": 5.25
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": -0.117,
+          "p90": 1
+        }
+      },
+      "reference": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 178,
+        "firstWins": 188,
+        "firstKnown": 359,
+        "duration": {
+          "n": 360,
+          "mean": 94.211,
+          "p90": 134.217
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 4.545,
+          "p90": 5.2
+        },
+        "opening": {
+          "n": 3596,
+          "mean": 3.416,
+          "p90": 4.317
+        },
+        "contact": {
+          "n": 3600,
+          "mean": 1.629,
+          "p90": 2.783
+        },
+        "deaths": 18430,
+        "breaks": 1964,
+        "regroup": {
+          "n": 1636,
+          "mean": 11.56,
+          "p90": 23.317
+        },
+        "wait": {
+          "n": 17458,
+          "mean": 4.49,
+          "p90": 5.683
+        },
+        "back": {
+          "n": 17226,
+          "mean": 5.724,
+          "p90": 7.467
+        },
+        "ring": {
+          "n": 15419,
+          "mean": 7.597,
+          "p90": 9.083
+        },
+        "comps": {
+          "Dive": {
+            "wins": 124,
+            "games": 240
+          },
+          "Brawl": {
+            "wins": 125,
+            "games": 240
+          },
+          "Poke": {
+            "wins": 111,
+            "games": 240
+          }
+        },
+        "heroes": {
+          "Cass": {
+            "samples": 480,
+            "contactsPerShot": 1.074,
+            "healingPerAliveMinute": 277.83,
+            "pointFraction": 0.565,
+            "elevatedFraction": 0.004,
+            "casts": 4207,
+            "alts": 4696,
+            "ults": 718,
+            "overlaps": 294
+          },
+          "Iskar": {
+            "samples": 240,
+            "contactsPerShot": 0.738,
+            "healingPerAliveMinute": 2613.09,
+            "pointFraction": 0.411,
+            "elevatedFraction": 0.0,
+            "casts": 1920,
+            "alts": 2629,
+            "ults": 400,
+            "overlaps": 207
+          },
+          "Iven": {
+            "samples": 240,
+            "contactsPerShot": 0.576,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.854,
+            "elevatedFraction": 0.0,
+            "casts": 1490,
+            "alts": 1279,
+            "ults": 487,
+            "overlaps": 211
+          },
+          "Kael": {
+            "samples": 480,
+            "contactsPerShot": 0.677,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.388,
+            "elevatedFraction": 0.0,
+            "casts": 4735,
+            "alts": 4598,
+            "ults": 595,
+            "overlaps": 246
+          },
+          "Korr": {
+            "samples": 240,
+            "contactsPerShot": 1.185,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.648,
+            "elevatedFraction": 0.0,
+            "casts": 2122,
+            "alts": 2189,
+            "ults": 237,
+            "overlaps": 73
+          },
+          "Nyra": {
+            "samples": 480,
+            "contactsPerShot": 0.677,
+            "healingPerAliveMinute": 2172.76,
+            "pointFraction": 0.55,
+            "elevatedFraction": 0.0,
+            "casts": 3687,
+            "alts": 4704,
+            "ults": 507,
+            "overlaps": 198
+          },
+          "Sera": {
+            "samples": 720,
+            "contactsPerShot": 0.679,
+            "healingPerAliveMinute": 3100.52,
+            "pointFraction": 0.492,
+            "elevatedFraction": 0.0,
+            "casts": 5205,
+            "alts": 7866,
+            "ults": 868,
+            "overlaps": 326
+          },
+          "Tala": {
+            "samples": 480,
+            "contactsPerShot": 0.621,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.291,
+            "elevatedFraction": 0.179,
+            "casts": 2269,
+            "alts": 3811,
+            "ults": 828,
+            "overlaps": 231
+          },
+          "Vael": {
+            "samples": 240,
+            "contactsPerShot": 1.1,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.726,
+            "elevatedFraction": 0.0,
+            "casts": 1753,
+            "alts": 2116,
+            "ults": 401,
+            "overlaps": 76
+          }
+        }
+      },
+      "sharedTactics": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 170,
+        "firstWins": 213,
+        "firstKnown": 360,
+        "duration": {
+          "n": 360,
+          "mean": 86.596,
+          "p90": 125.133
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 4.597,
+          "p90": 5.267
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": 0.033,
+          "p90": 1
+        }
+      },
+      "slowDps": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 178,
+        "firstWins": 171,
+        "firstKnown": 358,
+        "duration": {
+          "n": 360,
+          "mean": 91.563,
+          "p90": 127.55
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 4.554,
+          "p90": 5.217
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": -0.05,
+          "p90": 1
+        }
+      },
+      "staggerUlt": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 170,
+        "firstWins": 172,
+        "firstKnown": 359,
+        "duration": {
+          "n": 360,
+          "mean": 92.965,
+          "p90": 133.783
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 4.545,
+          "p90": 5.2
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": 0.039,
+          "p90": 1
+        }
+      },
+      "tank": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 166,
+        "firstWins": 186,
+        "firstKnown": 359,
+        "duration": {
+          "n": 360,
+          "mean": 86.573,
+          "p90": 116.783
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 4.795,
+          "p90": 5.567
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": 0.211,
+          "p90": 1
+        }
+      },
+      "teamNovice": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 180,
+        "firstWins": 249,
+        "firstKnown": 359,
+        "duration": {
+          "n": 360,
+          "mean": 59.878,
+          "p90": 78.033
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 4.596,
+          "p90": 5.683
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": -0.422,
+          "p90": 0
+        }
+      }
+    },
+    "Foundry": {
+      "delaySkills": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 188,
+        "firstWins": 169,
+        "firstKnown": 360,
+        "duration": {
+          "n": 360,
+          "mean": 102.796,
+          "p90": 148.767
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 5.355,
+          "p90": 6.567
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": -0.047,
+          "p90": 1
+        }
+      },
+      "dps1": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 181,
+        "firstWins": 229,
+        "firstKnown": 359,
+        "duration": {
+          "n": 360,
+          "mean": 95.931,
+          "p90": 140.767
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 5.097,
+          "p90": 6.167
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": -0.167,
+          "p90": 1
+        }
+      },
+      "dps2": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 180,
+        "firstWins": 214,
+        "firstKnown": 357,
+        "duration": {
+          "n": 360,
+          "mean": 103.343,
+          "p90": 152.767
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 5.402,
+          "p90": 6.883
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": -0.131,
+          "p90": 1
+        }
+      },
+      "heal1": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 182,
+        "firstWins": 180,
+        "firstKnown": 360,
+        "duration": {
+          "n": 360,
+          "mean": 99.592,
+          "p90": 144.8
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 5.252,
+          "p90": 6.583
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": -0.175,
+          "p90": 1
+        }
+      },
+      "heal2": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 190,
+        "firstWins": 158,
+        "firstKnown": 358,
+        "duration": {
+          "n": 360,
+          "mean": 91.12,
+          "p90": 130.283
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 5.142,
+          "p90": 6.433
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": -0.169,
+          "p90": 1
+        }
+      },
+      "noisyDps": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 177,
+        "firstWins": 156,
+        "firstKnown": 359,
+        "duration": {
+          "n": 360,
+          "mean": 92.003,
+          "p90": 138.75
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 5.295,
+          "p90": 6.583
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": -0.239,
+          "p90": 0
+        }
+      },
+      "reference": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 183,
+        "firstWins": 150,
+        "firstKnown": 358,
+        "duration": {
+          "n": 360,
+          "mean": 103.739,
+          "p90": 150.733
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 5.122,
+          "p90": 6.2
+        },
+        "opening": {
+          "n": 3584,
+          "mean": 4.904,
+          "p90": 5.617
+        },
+        "contact": {
+          "n": 3600,
+          "mean": 1.967,
+          "p90": 3.017
+        },
+        "deaths": 19354,
+        "breaks": 1839,
+        "regroup": {
+          "n": 1522,
+          "mean": 13.451,
+          "p90": 24.983
+        },
+        "wait": {
+          "n": 18403,
+          "mean": 4.434,
+          "p90": 5.633
+        },
+        "back": {
+          "n": 18165,
+          "mean": 5.608,
+          "p90": 7.533
+        },
+        "ring": {
+          "n": 16263,
+          "mean": 8.178,
+          "p90": 9.7
+        },
+        "comps": {
+          "Dive": {
+            "wins": 125,
+            "games": 240
+          },
+          "Brawl": {
+            "wins": 159,
+            "games": 240
+          },
+          "Poke": {
+            "wins": 76,
+            "games": 240
+          }
+        },
+        "heroes": {
+          "Cass": {
+            "samples": 480,
+            "contactsPerShot": 1.072,
+            "healingPerAliveMinute": 263.98,
+            "pointFraction": 0.504,
+            "elevatedFraction": 0.001,
+            "casts": 4428,
+            "alts": 4995,
+            "ults": 841,
+            "overlaps": 274
+          },
+          "Iskar": {
+            "samples": 240,
+            "contactsPerShot": 0.735,
+            "healingPerAliveMinute": 2196.83,
+            "pointFraction": 0.143,
+            "elevatedFraction": 0.001,
+            "casts": 2212,
+            "alts": 3014,
+            "ults": 522,
+            "overlaps": 252
+          },
+          "Iven": {
+            "samples": 240,
+            "contactsPerShot": 0.629,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.889,
+            "elevatedFraction": 0.0,
+            "casts": 1901,
+            "alts": 1984,
+            "ults": 616,
+            "overlaps": 373
+          },
+          "Kael": {
+            "samples": 480,
+            "contactsPerShot": 0.688,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.363,
+            "elevatedFraction": 0.002,
+            "casts": 4882,
+            "alts": 4683,
+            "ults": 615,
+            "overlaps": 259
+          },
+          "Korr": {
+            "samples": 240,
+            "contactsPerShot": 1.18,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.632,
+            "elevatedFraction": 0.0,
+            "casts": 2359,
+            "alts": 2376,
+            "ults": 241,
+            "overlaps": 54
+          },
+          "Nyra": {
+            "samples": 480,
+            "contactsPerShot": 0.695,
+            "healingPerAliveMinute": 2208.78,
+            "pointFraction": 0.522,
+            "elevatedFraction": 0.0,
+            "casts": 3856,
+            "alts": 5055,
+            "ults": 617,
+            "overlaps": 236
+          },
+          "Sera": {
+            "samples": 720,
+            "contactsPerShot": 0.704,
+            "healingPerAliveMinute": 3203.43,
+            "pointFraction": 0.346,
+            "elevatedFraction": 0.0,
+            "casts": 5278,
+            "alts": 8699,
+            "ults": 1124,
+            "overlaps": 451
+          },
+          "Tala": {
+            "samples": 480,
+            "contactsPerShot": 0.575,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.146,
+            "elevatedFraction": 0.253,
+            "casts": 2337,
+            "alts": 3345,
+            "ults": 1026,
+            "overlaps": 251
+          },
+          "Vael": {
+            "samples": 240,
+            "contactsPerShot": 1.106,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.717,
+            "elevatedFraction": 0.0,
+            "casts": 1881,
+            "alts": 2233,
+            "ults": 397,
+            "overlaps": 91
+          }
+        }
+      },
+      "sharedTactics": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 186,
+        "firstWins": 268,
+        "firstKnown": 360,
+        "duration": {
+          "n": 360,
+          "mean": 80.948,
+          "p90": 119.033
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 5.219,
+          "p90": 7.55
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": -0.081,
+          "p90": 1
+        }
+      },
+      "slowDps": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 180,
+        "firstWins": 147,
+        "firstKnown": 360,
+        "duration": {
+          "n": 360,
+          "mean": 102.013,
+          "p90": 152.317
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 5.196,
+          "p90": 6.483
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": -0.169,
+          "p90": 1
+        }
+      },
+      "staggerUlt": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 173,
+        "firstWins": 162,
+        "firstKnown": 358,
+        "duration": {
+          "n": 360,
+          "mean": 102.639,
+          "p90": 153
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 5.122,
+          "p90": 6.2
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": -0.044,
+          "p90": 1
+        }
+      },
+      "tank": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 188,
+        "firstWins": 166,
+        "firstKnown": 355,
+        "duration": {
+          "n": 360,
+          "mean": 91.852,
+          "p90": 127.883
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 5.192,
+          "p90": 6.5
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": 0.019,
+          "p90": 1
+        }
+      },
+      "teamNovice": {
+        "games": 360,
+        "timeouts": 0,
+        "westWins": 179,
+        "firstWins": 267,
+        "firstKnown": 360,
+        "duration": {
+          "n": 360,
+          "mean": 61.36,
+          "p90": 86.5
+        },
+        "firstKO": {
+          "n": 360,
+          "mean": 5.233,
+          "p90": 6.8
+        },
+        "treatedWinChange": {
+          "n": 360,
+          "mean": -0.544,
+          "p90": 0
+        }
+      }
+    }
+  }
+}

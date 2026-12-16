@@ -43,6 +43,23 @@ namespace FractureRules
         return Lane >= 0 && Lane < TeamSize ? Lanes[Lane] : 0.f;
     }
 
+    struct EntryPose
+    {
+        float X, Y, Forward, Right;
+    };
+
+    inline EntryPose Entry(int Side, int Lane, bool Returning)
+    {
+        const float Sign = Side ? -1.f : 1.f;
+        if (!Returning || Lane < 0 || Lane >= TeamSize)
+            return {-1440.f*Sign,Sign*LaneY(Lane),Sign,-Sign*LaneY(Lane)/1440.f};
+        // Same five slots as Basalt stageReturn, expressed in centimetres.
+        constexpr float Lateral[] = {510.f,-365.f,365.f,-365.f,365.f};
+        const float Y = Sign*Lateral[Lane];
+        const float Slope = Lane < 3 ? .5f : .4f;
+        return {Sign*(Lane < 3 ? -1310.f : -1455.f),Y,Sign,Y > 0 ? -Slope : Slope};
+    }
+
     struct DrillInput
     {
         bool Attack, Defend, RallyTeam, CastDawn;

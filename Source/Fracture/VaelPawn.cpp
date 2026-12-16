@@ -258,23 +258,31 @@ void AVaelPawn::ResetForRound()
 void AVaelPawn::SpawnAtHome()
 {
     if (!HasAuthority()) return;
-    const float Sign = Team ? -1.f : 1.f;
-    const FRotator Facing(0,Team ? 180 : 0,0);
+    const bool bWave = ReviveAt > 0;
     SetActorEnableCollision(true);
     bool bPlaced = false;
     Steering = FVector::ZeroVector;
     NextDecision = 0;
     for (int32 I = 0; I < FractureRules::TeamSize; ++I)
-        if (TeleportTo(FVector(-1440*Sign,Sign*FractureRules::LaneY((Lane+I)%FractureRules::TeamSize),100),Facing))
+    {
+        const int32 Slot = (Lane+I)%FractureRules::TeamSize;
+        const auto Pose = FractureRules::Entry(Team,Slot,bWave);
+        const FRotator Facing = FVector(Pose.Forward,Pose.Right,0).Rotation();
+        if (TeleportTo(FVector(Pose.X,Pose.Y,100),Facing))
         {
+            if (Controller)
+            {
+                Controller->SetControlRotation(Facing);
+                Controller->ClientSetRotation(Facing,true);
+            }
             bPlaced = true;
             break;
         }
+    }
     if (!bPlaced) { SetActorEnableCollision(false); HP = 0; return; }
-    if (Controller) Controller->SetControlRotation(FVector(1440*Sign,-GetActorLocation().Y,0).Rotation());
     GetCharacterMovement()->StopMovementImmediately();
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-    bReturning = ReviveAt > 0;
+    bReturning = bWave;
     ShelterUntil = bReturning ? GetWorld()->GetTimeSeconds()+1.25f : 0.f;
     LastLoss = LastRange = 0.f;
     ReviveAt = 0;
@@ -350,8 +358,8 @@ void AVaelPawn::RunDrill(float Now)
         const bool OnPoint = Position.Size2D() < Radius;
         // Recenter before leaving spawn. The five routes diverge after the last pillar.
         FVector Goal(-70*Sign,Offset,Position.Z);
-        if (FMath::Abs(Position.X) > 1230 && FMath::Abs(Position.Y) > 230)
-            Goal = FVector(Position.X,Offset,Position.Z);
+        if (-Sign*Position.X > 1260 && FMath::Abs(Position.Y) > 224)
+            Goal = FVector(-1330*Sign,0,Position.Z);
         else if (FMath::Abs(Position.X) < 525)
             Goal.Y *= 1.55;
 

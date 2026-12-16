@@ -6,6 +6,24 @@
 int main()
 {
     using namespace FractureRules;
+    for (int Lane = 0; Lane < TeamSize; ++Lane)
+    {
+        const auto West = Entry(0,Lane,true);
+        const auto East = Entry(1,Lane,true);
+        assert(West.X == -East.X && West.Y == -East.Y);
+        assert(West.Forward == -East.Forward && West.Right == -East.Right);
+        assert(West.Forward > 0 && West.Right*West.Y < 0);
+        assert(West.X + 42 < -1225 && West.X - 42 > -1800);
+        assert(std::abs(West.Y) + 42 < 1300);
+        assert(Sheltered(0,West.X,10,9) && Sheltered(1,East.X,10,9));
+        for (int Other = 0; Other < Lane; ++Other)
+        {
+            const auto Peer = Entry(0,Other,true);
+            assert(std::hypot(Peer.X-West.X,Peer.Y-West.Y) >= 136);
+        }
+        const auto Opening = Entry(0,Lane,false);
+        assert(Opening.X == -1440 && Opening.Y == LaneY(Lane));
+    }
     // Exhaust all 1,024 human occupancy patterns with and without filler bots.
     for (int Mask = 0; Mask < 1024; ++Mask)
     {

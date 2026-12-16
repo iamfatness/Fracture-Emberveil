@@ -37,3 +37,14 @@ Tests/first_contact.py takes an optional offline HTML file and runs three fresh 
 The renderer now reuses a 640 × 360 mask for each color and radius pair and requests software rasterization on these small canvases. Direct gradient fills had coincided with stalls on subsequent WebGL work. The tint hue is uniform through the fade and the additive guard edge has less glow. First-second stalls remain.
 
 The following scripted 5v5 round ended after 54.897 s of sampling. Of 54,803 callback intervals, 546 exceeded 4.17 ms and none exceeded 16.67 ms. P95 was 1.4 ms, P99 4.1 ms and maximum 11.2 ms. Median CPU render was 0.7 ms and median GPU scene and hands query 0.114 ms. Peaks were 239 calls, 94,978 submitted triangles and 39.6 MB estimated JS heap. This run excludes startup, and the two matches had different durations and fights.
+
+## Preview 5 on RTX 4090
+
+Reproduce with .venv/Scripts/python Tests/pacing.py --size 5 --seconds 60 --output output/preview5-perf5 and repeat with size 6 and a fresh output directory. Both samples used 1da8bcc in offline headless Chrome, 1280 × 720 with D3D11, uncapped, after the opening 2.25 s.
+
+| Teams | Seconds sampled | Frames | P95 / P99 / worst ms | Over 4.167 ms | Median CPU / GPU ms | Peak calls / triangles | Peak JS MB |
+| --- | ---: | ---: | --- | ---: | --- | --- | ---: |
+| 5v5 | 50.57 | 22,867 | 3.5 / 4.1 / 13.8 | 192 | 1.7 / 0.117 | 235 / 95,020 | 37.3 |
+| 6v6 | 60.68 | 22,938 | 4.1 / 4.9 / 14.4 | 1,097 | 2.0 / 0.247 | 276 / 93,290 | 35.1 |
+
+The first round ended 1.96 to 100. The second was still running at cutoff. Neither sample exceeded 16.67 ms. Preparation took 553 and 643 ms respectively. The higher 5v5 CPU and P95 values than the previous run warrant repeated tests with the same recorded fight and controlled background load. These callback intervals exclude startup and monitor presentation. GPU queries cover only the instrumented passes. Network, low-end hardware and native frame budgets remain open.
