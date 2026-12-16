@@ -17,7 +17,8 @@ public:
     bool IsResult() const { return bResult; }
     bool IsMenu() const { return bMenu; }
     bool CanChoose() const;
-    bool WantsSera() const;
+    int32 ChosenLane() const;
+    bool HasCass() const { return bHasCass; }
     bool PausedHere() const { return bPausedHere; }
     int32 Selection() const { return Row; }
     const CourtAim::Settings& Aim() const { return Settings; }
@@ -29,7 +30,7 @@ private:
     CourtAim::Settings Settings;
     int32 Row = 0;
     int32 Choice = -1;
-    bool bRoster = false;
+    bool bRoster = false, bHasCass=false;
     bool bMenu = false;
     bool bResult = false;
     bool bPausedHere = false;

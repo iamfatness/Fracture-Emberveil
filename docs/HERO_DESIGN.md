@@ -32,8 +32,8 @@ Daybreak spends a full meter, warns for half a second, then clears healing press
 
 Playtest whether waiting for Grace to save a low ally rewards judgment more than stacking it immediately with Sanctuary, and whether opponents distinguish the mint Daybreak field from Vael's protection.
 
-### Cass | Basalt 5v5 standalone bot
+### Cass | Basalt 5v5 standalone player and bot
 
 The mixed review seats Cass in lane 3 on each side. Cass has 215 HP, moves at 4.15 m/s and aims a visible cone out to 4.6 m. The nearest target takes 35 base damage and the second takes 17.5. Equal distances use the lane as a stable tie breaker. A hit applies 1.25 seconds of pressure, reducing incoming healing by 30 percent. Sera can clear it with Daybreak. A personal or shared Veil and Dawn Wall mitigate the fan.
 
-Forge Heart boosts travel and attack speed by 30 percent for two seconds. Bellows adds 10 percent attack speed below half health. Temper restores 30 percent of actual damage for two seconds, also subject to pressure. Crucible has a half-second warning followed by four seconds of full damage against all eligible targets. The bot tries to keep 3.4 to 4.1 m from a nearby opponent on the point. Test whether this spacing leaves enough chances to close the gap. The current native input menu offers Vael and Sera only.
+Forge Heart boosts travel and attack speed by 30 percent for two seconds. Bellows adds 10 percent attack speed below half health. Temper restores 30 percent of actual damage for two seconds, also subject to pressure. Crucible has a half-second warning followed by four seconds of full damage against all eligible targets. The bot tries to keep 3.4 to 4.1 m from a nearby opponent on the point. Test whether this spacing leaves enough chances to close the gap. In a review with the fan installed, press 3 and Enter in the hero menu to play Cass. Use primary fire for Fan, E for Forge Heart, R for Temper and X for Crucible.

@@ -10,7 +10,7 @@ from proxy_trial import alternate
 import reversals
 from markers import focused_strip
 from court_load import authority_floor, push_windows, counter_outcomes, incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import check_cass, check_support_kit, check_lineup, check_hero_menu, check_weave, interrupted_miss, check_sera, counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import check_play_cass, check_cass, check_support_kit, check_lineup, check_hero_menu, check_weave, interrupted_miss, check_sera, counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from shuttle import check_directions, check_support, support_motion
 from footwork import cloth_motion, measure as footwork, contact as ground_contact
 from archive import verify_extraction
@@ -756,6 +756,19 @@ class SmokeJudge(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_lineup(log.replace(old,new))
 
+    def test_player_cass(self):
+        rows=["Cass carried fan 5","Cass carried fan 5","Cass first person fan 5","Court fan pose 0 13 0","Court fan pose 5 28 1",
+              "Court fan 0 5 3 0 1 35 0 365 6.25"]
+        rows.extend(f"Court fan owner {frame} 0 -10 215 -10 -10 -10" for frame in range(1,321))
+        rows.extend(f"Court Cass cast 0 {slot} {frame/30}" for slot,frame in enumerate((65,109,128),1))
+        rows.extend(f"Court cue {cue} local 1" for cue in range(19,23))
+        log="\n".join(rows)
+        self.assertEqual(check_play_cass(log,0)["full"],1)
+        for old,new in [("fan 5","fan 4"),("owner 320","owner 310"),("215","320"),("cue 21","cue 20"),
+                        ("cast 0 1","cast 1 1"),("0 5 3","0 4.5 3"),("28 1","13 0")]:
+            with self.assertRaises(ValueError):
+                check_play_cass(log.replace(old,new),0)
+
     def test_hero_menu(self):
         rows = ["45 1 0 0 0 320 1 0 1 1","75 1 1 0 0 320 1 0 1 1",
                 "150 1 1 1 4 180 10 2 1 0","240 1 0 1 4 180 10 2 1 1",
@@ -764,6 +777,14 @@ class SmokeJudge(unittest.TestCase):
         for frame in (150,285):
             log = log.replace(f"Court pick {frame}",f"Court Sera seat 0 4\nCourt Sera seat 1 4\nCourt pick {frame}")
         self.assertEqual(check_hero_menu(log),6)
+        seats="Court Sera seat 0 4\nCourt Sera seat 1 4\nCourt Cass seat 0 3\nCourt Cass seat 1 3\n"
+        mixed=log.replace("Court Sera seat 0 4\nCourt Sera seat 1 4\n",seats)
+        mixed=mixed.replace("Court pick 240 1 0 1 4 180",
+            "Court fan pick 170 3 4 0 180 1\n"+seats+"Cass first person fan 5\nCourt fan pick 200 3 3 1 215 0\nCourt pick 240 1 0 0 3 215")
+        self.assertEqual(check_hero_menu(mixed),6)
+        for bad in ("200 3 3","fan 5","Cass seat 1 3","170 3 4"):
+            with self.assertRaises(ValueError):
+                check_hero_menu(mixed.replace(bad,"0"))
         for old,new in [("seat 1","seat 0"),("10 2","11 2"),("75 1 1","75 1 0"),("180","320"),("prism","missing"),("285","286")]:
             with self.assertRaises(ValueError):
                 check_hero_menu(log.replace(old,new))

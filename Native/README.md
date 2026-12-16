@@ -681,7 +681,7 @@ Run python -B Native/capture.py GAME_DIRECTORY --review --fight --play-sera --so
 
 ### Choose a hero in the Windows review
 
-In a standalone 5v5 Development build with the Sera review assets, launch Fracture.exe and press 1 for Vael or 2 for Sera. Enter starts mouse look. Escape pauses and releases the pointer. Confirming a different hero resets the round and replaces the bots. Keeping the same hero preserves the match. The cards use keyboard selection only. Network games keep the existing controls menu.
+In a standalone 5v5 Development build with the Sera review assets, launch Fracture.exe and press 1 for Vael, 2 for Sera or 3 for Cass when installed. Enter starts mouse look. Escape pauses and releases the pointer. Confirming a different hero resets the round and replaces the bots. Keeping the same hero preserves the match. The cards use keyboard selection only. Network games keep the existing controls menu.
 
 Run python -B Native/capture.py GAME_DIRECTORY --hero-menu --movie FILE.mp4 on a fresh extraction. This checks selection before confirmation, both changes of possession, health capacity, human and support counts, equipment initialization and pause state. It runs offscreen without pointer capture.
 
@@ -697,6 +697,12 @@ For the packaged regression run python -B Native/capture.py GAME_DIRECTORY --rev
 
 ### Mixed Brawl review
 
-After installing Sera, run python -B Forge/pipeline/support_review.py PROJECT ENGINE BPY_PYTHON --cass on the disposable review, then package. Uses the existing Web rig, face and armor artwork. The conversion requires node with Forge dependencies, Blender Python and FFmpeg. The command verifies the shared Vael skeleton hash before and after import. The 5v5 hero menu starts the mixed drill automatically when Cass is present. Cass occupies lane 3 for both sides. She is a bot only.
+After installing Sera, run python -B Forge/pipeline/support_review.py PROJECT ENGINE BPY_PYTHON --cass on the disposable review, then package. Uses the existing Web rig, face and armor artwork. The conversion requires node with Forge dependencies, Blender Python and FFmpeg. The command verifies the shared Vael skeleton hash before and after import. The 5v5 hero menu starts the mixed drill automatically when Cass is present. Cass occupies lane 3 for both sides. Press 3 then Enter to play Cass when her fan is installed. Changing heroes restarts the offline round.
 
 On a fresh extraction use python -B Native/capture.py GAME_DIRECTORY --review --fight --brawl --sound --require-stride --require-equipment --require-face --movie FILE.mp4. Add --weave for Vael's turn and strafe drill. For Sera add --play-sera, then compare with --play-sera --close-field to hold forward another half-second. Repeat with --moon. The field coverage check requires actual health recovery. Record failed coverage when nobody wounded stands close enough. The mixed fixture never supplies free charge or simulates pressure.
+
+### Cass first person review
+
+After installing the mixed roster, set COURT_EQUIPMENT to a new directory. Run python -B Forge/pipeline/cass_fan.py DIRECTORY followed by Forge/pipeline/gauntlet.py with Blender Python once per generated JSON file. Run Forge/pipeline/ue_equipment.py with UnrealEditor-Cmd on the disposable review using -run=pythonscript -unattended -RenderOffScreen -nop4 -nosplash -nullrhi -nosound and the absolute script path. Confirm both FanHub and FanLeaf in /Game/Review/Fan before packaging.
+
+For the scripted Cass test replace --brawl with --play-cass in the mixed capture command. This test supplies 100 charge at frame 127 to exercise Crucible and rejected inputs. It cannot measure time to earn the ability. Use --hero-menu --movie FILE.mp4 on another clean extraction to verify switching.

@@ -25,7 +25,7 @@ if "frames" in data:
     bake(obj,data,target)
 else:
     options = {}
-    if name=="DawnArc":
+    if name in ("DawnArc","FanHub","FanLeaf"):
         # The vertex-painted facets have hard seams. Give every triangle
         # independent tangent coordinates and export its flat smoothing group.
         uv = mesh.uv_layers.new(name="FacetUV")

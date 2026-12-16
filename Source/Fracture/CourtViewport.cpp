@@ -31,6 +31,9 @@ void UCourtViewport::StartControls(APlayerController* Owner)
     bRoster=Owner->GetNetMode()==NM_Standalone && CourtTeamSize()==5 &&
         (bInteractive || FParse::Param(FCommandLine::Get(),TEXT("CaptureHeroMenu"))) &&
         FPackageName::DoesPackageExist(TEXT("/Game/Review/Sera/M_Pulse"));
+    bHasCass=bRoster && FPackageName::DoesPackageExist(TEXT("/Game/Review/Cass/Cass")) &&
+        FPackageName::DoesPackageExist(TEXT("/Game/Review/Fan/FanHub")) &&
+        FPackageName::DoesPackageExist(TEXT("/Game/Review/Fan/FanLeaf"));
 #endif
     if (bInteractive)
     {
@@ -50,10 +53,10 @@ bool UCourtViewport::CanChoose() const
     return bRoster && Player.IsValid() && Player->GetNetMode()==NM_Standalone && !bResult;
 }
 
-bool UCourtViewport::WantsSera() const
+int32 UCourtViewport::ChosenLane() const
 {
     const auto* Hero=Player.IsValid() ? Cast<AVaelPawn>(Player->GetPawn()) : nullptr;
-    return Choice>=0 ? Choice==1 : Hero && Hero->bSera;
+    return Choice>=0 ? Choice : Hero ? Hero->Lane : 0;
 }
 
 void UCourtViewport::FinishOffline()
@@ -107,7 +110,7 @@ void UCourtViewport::Resume()
     if (Choice>=0 && CanChoose())
     {
         auto* Mode=GetWorld()->GetAuthGameMode<ACourtMode>();
-        if (!Mode || !Mode->ChooseHero(PC,WantsSera())) return;
+        if (!Mode || !Mode->ChooseHero(PC,ChosenLane())) return;
     }
     Choice=-1;
     PC->FlushPressedKeys();
@@ -152,7 +155,8 @@ bool UCourtViewport::InputKey(const FInputKeyEventArgs& Args)
     {
         if (Args.Key==EKeys::Enter) Resume();
         else if (CanChoose() && Args.Key==EKeys::One) Choice=0;
-        else if (CanChoose() && Args.Key==EKeys::Two) Choice=1;
+        else if (CanChoose() && Args.Key==EKeys::Two) Choice=4;
+        else if (CanChoose() && HasCass() && Args.Key==EKeys::Three) Choice=3;
         else if (Args.Key==EKeys::Down) Row = (Row+1)%3;
         else if (Args.Key==EKeys::Up) Row = (Row+2)%3;
         else if (Args.Key==EKeys::Home) Settings = {};
@@ -182,6 +186,18 @@ void UCourtViewport::Probe(int32 Frame)
     if (FParse::Param(FCommandLine::Get(),TEXT("CaptureHeroMenu")))
     {
         if (Frame==50) Press(EKeys::Two);
+        if (HasCass())
+        {
+            if (Frame==155) Press(EKeys::Escape);
+            if (Frame==160) Press(EKeys::Three);
+            if (Frame==175) Press(EKeys::Enter);
+            if (Frame==170 || Frame==200)
+            {
+                const auto* Hero=Cast<AVaelPawn>(Player->GetPawn());
+                if (Hero) UE_LOG(LogTemp,Display,TEXT("Court fan pick %d %d %d %d %d %d"),
+                    Frame,ChosenLane(),Hero->Lane,int32(Hero->bCass),int32(Hero->HP),int32(bMenu));
+            }
+        }
         if (Frame==230) Press(EKeys::One);
         if (Frame==255) Press(EKeys::Enter);
         if (Frame==295) Press(EKeys::Escape);
@@ -196,7 +212,7 @@ void UCourtViewport::Probe(int32 Frame)
                 Humans+=It->IsPlayerControlled();
             }
             if (Hero) UE_LOG(LogTemp,Display,TEXT("Court pick %d %d %d %d %d %d %d %d %d %d"),
-                Frame,int32(CanChoose()),int32(WantsSera()),int32(Hero->bSera),Hero->Lane,
+                Frame,int32(CanChoose()),int32(ChosenLane()==4),int32(Hero->bSera),Hero->Lane,
                 int32(Hero->MaxHealth()),Total,Support,Humans,int32(bMenu));
         }
     }

@@ -170,6 +170,9 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Arm;
     UPROPERTY(Transient) TObjectPtr<class USkeletalMeshComponent> Glove;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> CarriedFan;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> FanHub;
+    UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> FanLeaves;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> SunEdge;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> SunCrest;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> CarriedEdge;
@@ -256,7 +259,7 @@ class FRACTURE_API ACourtMode : public AGameModeBase
 public:
     ACourtMode();
     void RestartFinishedRound();
-    bool ChooseHero(APlayerController* Player,bool Sera);
+    bool ChooseHero(APlayerController* Player,int32 Lane);
     virtual void RestartPlayer(AController* Player) override;
     virtual void Tick(float DeltaSeconds) override;
 };
@@ -285,6 +288,7 @@ private:
     int32 FallFrame = 0;
     bool bProbeDown = false;
 #endif
+    UPROPERTY(Transient) TObjectPtr<class UTexture2D> CassPortrait;
     UPROPERTY(Transient) TObjectPtr<class UTexture2D> Portraits;
     void DrawControls(const class UCourtViewport& Controls,float Scale);
     void DrawTiming(const class ACourtState& State);

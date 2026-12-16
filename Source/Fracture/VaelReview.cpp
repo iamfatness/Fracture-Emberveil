@@ -33,7 +33,7 @@ namespace VaelReview
         if (!FApp::CanEverRender() || FParse::Param(FCommandLine::Get(),TEXT("nullrhi"))) return nullptr;
         const bool Arc=FCString::Strcmp(Model,TEXT("DawnArc"))==0;
         const FString Path=FString::Printf(TEXT("/Game/Review/%s/%s"),
-            Arc ? TEXT("Solar") : TEXT("Equipment"),Model);
+            Arc ? TEXT("Solar") : FCString::Strncmp(Model,TEXT("Fan"),3)==0 ? TEXT("Fan") : TEXT("Equipment"),Model);
         if (!FPackageName::DoesPackageExist(Path)) return nullptr;
         auto* Mesh=LoadObject<UStaticMesh>(nullptr,*(Path+TEXT(".")+Model));
         auto* Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Hand/M_Hand.M_Hand"));
@@ -220,6 +220,22 @@ void AVaelPawn::UpdateReview(float Now)
         {
             ReviewRelation = Relation;
             static const FName FreeHand(TEXT("hand_L"));
+            if (bCass && !CarriedFan && GetMesh()->GetBoneIndex(FreeHand)!=INDEX_NONE)
+            {
+                CarriedFan=VaelReview::Attach(this,GetMesh(),FreeHand,TEXT("FanHub"),false,1.f);
+                if (CarriedFan)
+                {
+                    CarriedFan->SetRelativeRotation(FRotator(0,0,15));
+                    int32 Leaves=0;
+                    for (int I=-2; I<=2; ++I)
+                        if (auto* Leaf=VaelReview::Attach(this,CarriedFan,NAME_None,TEXT("FanLeaf"),false,1.f))
+                        {
+                            Leaf->SetRelativeLocationAndRotation(FVector(I*.95,0,12),FRotator(0,0,I*18));
+                            ++Leaves;
+                        }
+                    UE_LOG(LogTemp,Display,TEXT("Cass carried fan %d"),Leaves);
+                }
+            }
             if (!bSera && !bCass && FApp::CanEverRender() && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) &&
                 GetMesh()->GetBoneIndex(FreeHand)!=INDEX_NONE)
             {
@@ -476,8 +492,17 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
                     TEXT("/Game/Review/Sera/M_Pulse.M_Pulse")));
                 UE_LOG(LogTemp,Display,TEXT("Sera first person prism ready"));
             }
+            else if (bCass)
+            {
+                FanHub=VaelReview::Attach(this,Arm,NAME_None,TEXT("FanHub"),true,.64f);
+                if (FanHub)
+                    for (int I=0; I<5; ++I)
+                        if (auto* Leaf=VaelReview::Attach(this,FanHub,NAME_None,TEXT("FanLeaf"),true,.64f))
+                            FanLeaves.Add(Leaf);
+                UE_LOG(LogTemp,Display,TEXT("Cass first person fan %d"),FanLeaves.Num());
+            }
             else SunEdge=VaelReview::Attach(this,Arm,NAME_None,TEXT("DawnArc"),true,.48f);
-            if (!bSera) SunCrest=VaelReview::Attach(this,Eye,NAME_None,TEXT("SunCrest"),true,.44f);
+            if (!bSera && !bCass) SunCrest=VaelReview::Attach(this,Eye,NAME_None,TEXT("SunCrest"),true,.44f);
             if (SunEdge && SunCrest)
                 UE_LOG(LogTemp,Display,TEXT("Vael first person equipment ready"));
             UE_LOG(LogTemp,Display,TEXT("Vael articulated hand ready. Bones %d"),Glove->GetNumBones());
@@ -489,6 +514,32 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
         GetCharacterMovement()->IsFalling(),float(V.Z),LastSwing,VeilUntil,RallyUntil,DawnUntil,LastCount>0 && LastContact==LastSwing,
         float(V.Dot(GetActorForwardVector())));
 #if UE_BUILD_DEVELOPMENT
+    if (bCass && Glove && FanHub && FanLeaves.Num()==5)
+    {
+        const float Age=Now-LastSwing;
+        const float Cut=VaelHand::Pulse(Age,.085f,.107f,.245f);
+        const float Snap=VaelHand::Pulse(Age,.037f,.09f,.22f);
+        const float Open=VaelHand::Pulse(Now-CrucibleUntil+4.5f,.5f,4.f,4.5f);
+        const float Flick=VaelHand::Pulse(Now-TemperUntil+2,.12f,.18f,.4f);
+        const float Rush=VaelHand::Pulse(Now-ForgeUntil+2,.14f,1.8f,2.f);
+        Arm->SetRelativeLocationAndRotation(FVector(52+9*Cut,31-24*Cut+.13f*Pose.Roll,-23-6*Cut+3*Flick+.6*FMath::Sin(Now*3)),
+            FRotator(3+4*Rush,-10-12*Cut,0));
+        const FVector Pivot(8,3,1);
+        const FQuat Axis=FRotator(-16+6*Open,16,12-96*Cut+11*Flick).Quaternion();
+        FanHub->SetRelativeLocationAndRotation(Pivot,Axis);
+        const float Spread=13+10*Snap+5*Open+2*Rush;
+        for (int I=0; I<5; ++I)
+            FanLeaves[I]->SetRelativeLocationAndRotation(FVector((I-2)*.95,0,12),FRotator(0,0,(I-2)*Spread));
+        const FQuat Bind=FRotationMatrix::MakeFromXY(
+            FVector(-.355812,.822696,-.443361),FVector(.400176,.562837,.723239)).ToQuat();
+        const FVector Elbow=Arm->GetRelativeTransform().InverseTransformPosition(FVector(14,54,-59));
+        const FQuat Palm=FRotationMatrix::MakeFromXY(Axis.RotateVector(-FVector::UpVector),Pivot-Elbow).ToQuat()*Bind.Inverse();
+        Glove->SetRelativeLocationAndRotation(Pivot-Palm.RotateVector(Bind.RotateVector(FVector(0,7.6,3.25))),Palm);
+        Glove->SetPosition(1.f,false);
+        if (FParse::Param(FCommandLine::Get(),TEXT("CaptureFight")))
+            UE_LOG(LogTemp,Display,TEXT("Court fan pose %.4f %.3f %.3f"),Now,Spread,Cut);
+        return;
+    }
     if (bSera && Prism && Glove)
     {
         const float Flare=VaelHand::Pulse(Now-PulseAt,.045f,.08f,.23f);

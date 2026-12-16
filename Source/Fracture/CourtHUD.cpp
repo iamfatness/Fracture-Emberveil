@@ -184,7 +184,7 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
     Life.Diamond(30,31,11,Gold);
     Life.Line(24,26,30,38,White,2);
     Life.Line(36,26,30,38,White,2);
-    Life.Center(83,20,Hero.bSera ? TEXT("SERA") : TEXT("VAEL"),White,1.38f);
+    Life.Center(83,20,Hero.bSera ? TEXT("SERA") : Hero.bCass ? TEXT("CASS") : TEXT("VAEL"),White,1.38f);
     Life.Center(132,20,Hero.Team ? TEXT("MOON") : TEXT("SUN"),Ice,1.f);
     Life.Center(187,18,FString::FromInt(FMath::CeilToInt(Hero.HP)),Color,1.8f);
     Life.Center(231,21,FString::Printf(TEXT("/ %d"),int32(Hero.MaxHealth())),Quiet,1.f);
@@ -254,12 +254,28 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
         Card.Box(0,62,114*FMath::Clamp(Fill,0.f,1.f),4,Accent);
         Card.Diamond(21,29,15,Accent,1.4f);
         Card.Center(21,29,Key,White,1.18f);
-        Card.Center(73,17,Label,White,Hero.bSera ? .96f : 1.23f);
+        Card.Center(73,17,Label,White,Hero.bSera || Hero.bCass ? .96f : 1.23f);
         const FString Value=Winding ? FString(TEXT("CASTING")) : Active ? FString::Printf(TEXT("UP  %.1f s"),Until-Now) :
             Ready ? FString(TEXT("READY")) : Ultimate ? FString::Printf(TEXT("%d%%"),FMath::FloorToInt(Hero.Charge)) :
             FString::Printf(TEXT("%.1f s"),Left);
         Card.Center(73,40,Value,Accent,1.12f);
     };
+    if (Hero.bCass)
+    {
+        Skill(0,TEXT("E"),TEXT("FORGE"),Hero.ForgeUntil,4,2);
+        Skill(1,TEXT("R"),TEXT("TEMPER"),Hero.TemperUntil,5,2);
+        Skill(2,TEXT("X"),TEXT("CRUCIBLE"),Hero.CrucibleUntil,0,4);
+        if (Now-Hero.PushedAt>=.54f)
+        {
+            const Panel Fan{*this,Canvas->ClipX-378*Scale,Life.Y-33*Scale,Scale};
+            Fan.Box(0,0,354,28,Night);
+            const bool Low=Hero.HP<Hero.MaxHealth()*.5f;
+            Fan.Center(177,13,Hero.CrucibleUntil>Now && Hero.CrucibleUntil<=Now+4 ?
+                TEXT("CRUCIBLE    /    Full damage to all targets") : Low ?
+                TEXT("BELLOWS    /    10% faster attacks") : TEXT("LMB    Fan    /    4.6 m    /    Two targets"),Low ? Gold : White,1.08f);
+        }
+        return;
+    }
     if (Hero.bSera)
     {
         Skill(0,TEXT("E"),TEXT("SANCTUARY"),Hero.SanctuaryUntil,5,3);
@@ -304,7 +320,7 @@ void ACourtHUD::DrawResult(const ACourtState& State,const AVaelPawn& Hero,float 
         P.Box(X-116,-43,232,4,Track);
         P.Box(X-116,-43,232*Score*.01f,4,Tint);
     }
-    P.Center(0,-8,Hero.bSera ? TEXT("SERA     /     YOUR ROUND") : TEXT("VAEL     /     YOUR ROUND"),Gold,1.06f);
+    P.Center(0,-8,Hero.bSera ? TEXT("SERA     /     YOUR ROUND") : Hero.bCass ? TEXT("CASS     /     YOUR ROUND") : TEXT("VAEL     /     YOUR ROUND"),Gold,1.06f);
     const auto& R = Hero.Result;
     if (R.Ready)
     {
@@ -343,7 +359,7 @@ void ACourtHUD::DrawControls(const UCourtViewport& Controls,float Scale)
     P.Box(-277,-199,554,398,Night);
     P.Box(-277,-199,554,2,Gold);
     const auto* Subject=Cast<AVaelPawn>(GetOwningPawn());
-    const bool Switch=Choose && Subject && Subject->bSera!=Controls.WantsSera();
+    const bool Switch=Choose && Subject && Subject->Lane!=Controls.ChosenLane();
     if (Choose)
     {
         if (!Portraits) Portraits=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Review/Sera/Portraits.Portraits"));
@@ -351,20 +367,28 @@ void ACourtHUD::DrawControls(const UCourtViewport& Controls,float Scale)
         P.Box(-277,-329,554,2,Gold);
         P.Center(0,-303,TEXT("BASALT COURT      /      OFFLINE 5v5"),Gold,1.18f);
         P.Center(0,-268,TEXT("Choose your hero"),White,2.2f);
-        for (int I=0; I<2; ++I)
+        const bool Trio=Controls.HasCass();
+        if (Trio && !CassPortrait) CassPortrait=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Review/Cass/CassFace.CassFace"));
+        const float Width=Trio ? 164.f : 247.f;
+        const float Photo=Trio ? 65.f : 84.f;
+        for (int I=0; I<(Trio ? 3 : 2); ++I)
         {
-            const bool Picked=Controls.WantsSera()==(I==1);
-            const FLinearColor Accent=I ? Ice : Gold;
-            const float Left=I ? 6.f : -253.f;
-            P.Box(Left,-237,247,92,Picked ? FLinearColor(.028f,.11f,.16f) : Track);
-            if (Portraits)
-                DrawTexture(Portraits,P.X+Left*Scale,P.Y-237*Scale,84*Scale,89*Scale,
-                    I ? .685f : .012f,.008f,.292f,.303f,Picked ? White : Quiet);
-            P.Box(Left,-148,247,3,Picked ? Accent : Track);
-            P.Center(Left+165,-212,I ? TEXT("2    SERA") : TEXT("1    VAEL"),Picked ? White : Quiet,1.6f);
-            P.Center(Left+165,-179,I ? TEXT("Healer    180 HP") : TEXT("Tank    320 HP"),Accent,1.15f);
+            const bool Picked=Controls.ChosenLane()==(I==2 ? 3 : I==1 ? 4 : 0);
+            const FLinearColor Accent=I==2 ? Ember : I ? Ice : Gold;
+            const float Left=-253.f+I*(Trio ? 171.f : 259.f);
+            P.Box(Left,-237,Width,92,Picked ? FLinearColor(.028f,.11f,.16f) : Track);
+            auto* Face=I==2 ? CassPortrait.Get() : Portraits.Get();
+            if (Face)
+                DrawTexture(Face,P.X+Left*Scale,P.Y-237*Scale,Photo*Scale,89*Scale,
+                    I==2 ? .19f : (I ? .685f : .012f)+(Trio ? .032f : 0),I==2 ? .02f : .008f,
+                    I==2 ? .62f : Trio ? .228f : .292f,I==2 ? .86f : .303f,Picked ? White : Quiet);
+            P.Box(Left,-148,Width,3,Picked ? Accent : Track);
+            const float Mid=Left+(Photo+Width)*.5f;
+            P.Center(Mid,-211,I==2 ? TEXT("3  CASS") : I ? TEXT("2  SERA") : TEXT("1  VAEL"),Picked ? White : Quiet,1.42f);
+            P.Center(Mid,-179,I==2 ? TEXT("DPS  215 HP") : I ? TEXT("Heal  180 HP") : TEXT("Tank  320 HP"),Accent,1.04f);
         }
-        P.Center(0,-122,Controls.WantsSera() ? TEXT("LMB   Mend or pulse     E   Sanctuary     R   Grace     X   Daybreak") :
+        P.Center(0,-122,Controls.ChosenLane()==3 ? TEXT("LMB   Fan      E   Forge Heart      R   Temper      X   Crucible") :
+            Controls.ChosenLane()==4 ? TEXT("LMB   Mend or pulse     E   Sanctuary     R   Grace     X   Daybreak") :
             TEXT("LMB   Sweep      E   Veil      R   Rally      X   Dawn"),White,1.18f);
     }
     else

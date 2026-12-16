@@ -118,6 +118,8 @@ void ACourtMode::RestartPlayer(AController* Player)
 #if UE_BUILD_DEVELOPMENT
     if (Side>=0 && GetNetMode()==NM_Standalone && CourtTeamSize()==5 &&
         FParse::Param(FCommandLine::Get(),TEXT("PlaySera")) && !Roster.Human[Side][4]) Lane=4;
+    if (Side>=0 && GetNetMode()==NM_Standalone && CourtTeamSize()==5 &&
+        FParse::Param(FCommandLine::Get(),TEXT("PlayCass")) && !Roster.Human[Side][3]) Lane=3;
 #endif
     if (Lane < 0) return;
     // Transfer the existing pawn, including defeat timer, charge and position.
@@ -140,7 +142,7 @@ void ACourtMode::RestartPlayer(AController* Player)
     {
         Pawn->Team = Side;
         Pawn->Lane = Lane;
-        if (Lane==4 && GetNetMode()==NM_Standalone) Pawn->SetDrillBot(false);
+        if ((Lane==4 || Lane==3) && GetNetMode()==NM_Standalone) Pawn->SetDrillBot(false);
         Pawn->SpawnAtHome();
     }
 }
@@ -193,7 +195,7 @@ void ACourtMode::Tick(float DeltaSeconds)
             }
 }
 
-bool ACourtMode::ChooseHero(APlayerController* Player,bool Sera)
+bool ACourtMode::ChooseHero(APlayerController* Player,int32 Lane)
 {
 #if UE_BUILD_DEVELOPMENT
     if (!Player || !Player->IsLocalController() || GetNetMode()!=NM_Standalone ||
@@ -201,7 +203,8 @@ bool ACourtMode::ChooseHero(APlayerController* Player,bool Sera)
     auto* State=GetWorld()->GetGameState<ACourtState>();
     auto* Old=Cast<AVaelPawn>(Player->GetPawn());
     if (!State || !Old || State->Winner>=0) return false;
-    if (Old->bSera==Sera) return true;
+    if (Lane!=0 && Lane!=3 && Lane!=4) return false;
+    if (Old->Lane==Lane) return true;
     TArray<AVaelPawn*> Previous;
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
     {
@@ -210,7 +213,6 @@ bool ACourtMode::ChooseHero(APlayerController* Player,bool Sera)
     }
     // Build the new seat before releasing the old one. All previous bot
     // targets and effects retire with their pawns when the new round starts.
-    const int32 Lane=Sera ? 4 : 0;
     FActorSpawnParameters Params;
     Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     auto* Next=GetWorld()->SpawnActor<AVaelPawn>(AVaelPawn::StaticClass(),Home(Old->Team,Lane),Params);
@@ -218,7 +220,7 @@ bool ACourtMode::ChooseHero(APlayerController* Player,bool Sera)
     Next->Team=Old->Team;
     Next->Lane=Lane;
     Next->SetDrillBot(false);
-    if (Next->bSera!=Sera) { Next->Destroy(); return false; }
+    if (Next->bSera!=(Lane==4) || Next->bCass!=(Lane==3)) { Next->Destroy(); return false; }
     Player->Possess(Next);
     if (Player->GetPawn()!=Next)
     {

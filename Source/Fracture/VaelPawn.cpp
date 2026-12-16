@@ -144,7 +144,9 @@ void AVaelPawn::BeginPlay()
     Abilities->InitAbilityActorInfo(this,this);
     LoadReview();
 #if UE_BUILD_DEVELOPMENT
-    if (Lane==4 && !bSera && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("PlaySera")))
+    if (GetNetMode()==NM_Standalone &&
+        ((Lane==4 && !bSera && FParse::Param(FCommandLine::Get(),TEXT("PlaySera"))) ||
+         (Lane==3 && !bCass && FParse::Param(FCommandLine::Get(),TEXT("PlayCass")))))
     {
         SetDrillBot(bDrillBot);
         HP=MaxHealth();
@@ -923,6 +925,8 @@ void AVaelPawn::Tick(float DeltaSeconds)
         if (!ReviewClips.IsEmpty()) GetMesh()->SetVisibility(!bWasDead);
         Arm->SetVisibility(!bWasDead && !Glove);
         if (Glove) Glove->SetVisibility(!bWasDead);
+        if (CarriedFan) CarriedFan->SetVisibility(!bWasDead,true);
+        if (FanHub) FanHub->SetVisibility(!bWasDead,true);
         if (SunEdge) SunEdge->SetVisibility(!bWasDead);
         if (SunCrest) SunCrest->SetVisibility(!bWasDead);
         if (CarriedEdge) CarriedEdge->SetVisibility(!bWasDead);
@@ -953,8 +957,9 @@ void AVaelPawn::SetDrillBot(bool bEnabled)
     bDrillBot = bEnabled;
 #if UE_BUILD_DEVELOPMENT
     const auto* ViewportClient=Cast<UCourtViewport>(GetWorld()->GetGameViewport());
-    if (bEnabled && !bCass && Lane==3 && GetNetMode()==NM_Standalone && CourtTeamSize()==5 &&
-        ((ViewportClient && ViewportClient->CanChoose()) || FParse::Param(FCommandLine::Get(),TEXT("CourtBrawl"))) &&
+    if (!bCass && Lane==3 && GetNetMode()==NM_Standalone && CourtTeamSize()==5 &&
+        ((ViewportClient && ViewportClient->CanChoose()) || FParse::Param(FCommandLine::Get(),TEXT("CourtBrawl")) ||
+         FParse::Param(FCommandLine::Get(),TEXT("PlayCass"))) &&
         !ReviewClips.IsEmpty() && FPackageName::DoesPackageExist(TEXT("/Game/Review/Cass/Cass")))
     {
         auto* Skin=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Review/Cass/Cass.Cass"));
@@ -974,7 +979,7 @@ void AVaelPawn::SetDrillBot(bool bEnabled)
     }
     if (!bSera && Lane==4 && GetNetMode()==NM_Standalone && CourtTeamSize()==5 &&
         ((ViewportClient && ViewportClient->CanChoose()) || FParse::Param(FCommandLine::Get(),TEXT("PlaySera")) ||
-         (bEnabled && FParse::Param(FCommandLine::Get(),TEXT("CourtSupport")))) && !ReviewClips.IsEmpty())
+         (bEnabled && (FParse::Param(FCommandLine::Get(),TEXT("CourtSupport")) || FParse::Param(FCommandLine::Get(),TEXT("PlayCass"))))) && !ReviewClips.IsEmpty())
     {
         auto* Skin=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Review/Sera/Sera.Sera"));
         auto* Friendly=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Sera/M_AllyClose.M_AllyClose"));
@@ -1344,6 +1349,21 @@ void AVaelPawn::CaptureFight(int32 Frame)
 {
     // Called only by the standalone offscreen HUD probe.
     if (!LocalInput || !Mapping || !IsLocallyControlled() || GetNetMode()!=NM_Standalone) return;
+    if (bCass && FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("unattended")) && FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")))
+    {
+        if (Frame==127) Charge=100;
+        for (const auto& Binding : Mapping->GetMappings())
+        {
+            const auto& Key=Binding.Key;
+            if ((Key==EKeys::W && Frame<75) || (Key==EKeys::E && (Frame==65 || Frame==81)) ||
+                (Key==EKeys::R && (Frame==109 || Frame==123)) || (Key==EKeys::X && (Frame==70 || Frame==128 || Frame==156)) ||
+                (Key==EKeys::LeftMouseButton && Frame>=77 && Frame<290))
+                LocalInput->InjectInputForAction(Binding.Action,FInputActionValue(1.f),{},{});
+        }
+        UE_LOG(LogTemp,Display,TEXT("Court fan owner %d %d %.4f %.3f %.3f %.3f %.3f"),Frame,Team,LastSwing,HP,ForgeUntil,TemperUntil,CrucibleUntil);
+        return;
+    }
     // Develop a repeatable offscreen aim path through the same input bindings.
     if (bSera && FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
         FParse::Param(FCommandLine::Get(),TEXT("unattended")) &&

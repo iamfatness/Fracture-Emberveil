@@ -8,9 +8,12 @@ def run():
     source = Path(os.environ["COURT_EQUIPMENT"])
     arc = (source/"DawnArc.fbx").is_file()
     target = "/Game/Review/Solar" if arc else "/Game/Review/Equipment"
+    fan=(source/"FanHub.fbx").is_file()
+    if fan: target="/Game/Review/Fan"
     if ue.EditorAssetLibrary.does_directory_exist(target):
         raise FileExistsError(target)
     items = (("DawnArc",139),) if arc else (("SunEdge",108),("SunCrest",126))
+    if fan: items=(("FanHub",32),("FanLeaf",50))
     for name, height in items:
         task = ue.AssetImportTask()
         task.filename = str(source / (name+".fbx"))
