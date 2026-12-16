@@ -63,6 +63,8 @@ function performVael(rig,state){
  arms[0].hand.rotation.z=-.52*guard
  pelvis.position.y=mix(.112+base+Math.max(0,v[0])*.58,.916,air)-.014*settle
  cape.rotation.x=.16+movement*.19+.055*Math.sin(clock*Math.PI)+.1*follow+.1*settle
- tip.rotation.x=.09*Math.sin(clock*1.5*Math.PI)+.07*movement;tip.rotation.z=-.25*side+.053*Math.sin(2*Math.PI*clock)+.27*follow
+ tip.rotation.x=.09*Math.sin(clock*1.5*Math.PI)+.07*movement
+ // Bound combined strafe and sweep twist before the skinned folds compress.
+ tip.rotation.z=.18*Math.tanh(-side+.25*Math.sin(2*Math.PI*clock)+1.25*follow)
  locks.rotation.x=.32*movement+v[3]*.24;locks.rotation.z=.082*Math.sin(clock*1.5*Math.PI)*movement-.09*follow
 }
