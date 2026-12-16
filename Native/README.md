@@ -402,3 +402,16 @@ python -B Native/lighting.py output/verified66 output/moon66.png --moon
 ```
 
 Each sheet shows the old light on the left and the eclipse lighting on the right. The script captures the same approach, fight and recap with the fixed 30 FPS offline driver. The control switch is restricted to offscreen FractureCapture. The central 1280 by 500 region excludes the score and bottom HUD but still includes the crosshair and any recap. The mean and near-white and near-black percentages use an 8-bit weighted RGB brightness estimate. The 42 by 38 face crop is fixed to the rival at frame 150. Recheck its location if framing, poses or timing change. These figures are image comparisons and cannot establish fairness or preference.
+
+### Local Unreal Insights analysis
+
+Use the packaged Development executable from a fresh extraction on Windows. Keep raw traces, logs and exports local because they may contain paths and computer metadata. The export command requires a run directory without whitespace. In PowerShell set $run to the local evidence folder printed by court_load.py. The trace reader can analyze a run that failed its pacing checks.
+
+```powershell
+python -B Native/court_load.py $game --render --mixed-fps --require-eye --require-hud --require-windup --insights
+python -B Native/insights.py D:/Epic/UE_5.9/Engine/Binaries/Win64/UnrealInsights.exe $run
+```
+
+The opt-in trace records CPU and frame events for the listen host and the last rendered seat. The exporter runs without a UI. It first checks every host and rendered-frame marker against the raw timing logs, then exports the game thread around the longest interval per process. Read insights.json beside court.json. peakClock is the common Windows performance counter in seconds. traceWindow is relative to that process's trace. The trace reader rejects missing samples and interval discrepancies above 1 ms. The selected CPU scopes use inclusive wall times and can nest or include waits. Do not sum them or interpret them as GPU cost.
+
+Build 68 moves the full-court sampler's append operations into a worker task chain. Check Fracture_WriteSample, gameThreadWrites and Fracture_SampleDrill for evidence of remaining stalls. File checks for local control signals and the actual measurement still run on the game thread. The writer drains on the quit signal. Retain an untraced control because diagnostics change resource usage. These probes are disabled for ordinary play.

@@ -1,4 +1,5 @@
 #include "VaelPerformance.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "TwoBoneIK.h"
 #include "Animation/AnimSequence.h"
@@ -129,6 +130,7 @@ struct FVaelProxy final : FAnimInstanceProxy
 
     virtual bool Evaluate(FPoseContext& Output) override
     {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_EvaluatePose);
         Output.ResetToRefPose();
         if (!Current) return true;
         FAnimationPoseData PoseData(Output);

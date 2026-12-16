@@ -252,6 +252,7 @@ def pacing_failures(report):
 
 
 class Session:
+    insights = False
     full_court = False
     team_size = 5
     rendered_peer = None
@@ -338,6 +339,8 @@ class Session:
                    "-nosplash", "-NoSteam", "-NoCrashDialog", "-NoLiveCoding",
                    *([] if name == "server" else [f"-ExecCmds=t.MaxFPS {self.fps_for(name)}"]), f"-FractureSmoke={self.token}",
                    f"-abslog={self.directory / (name + '.log')}"]
+        if self.insights and name in ("server",self.rendered_peer):
+            command.extend(["-trace=cpu,frame",f"-tracefile={self.directory / (name+'.utrace')}"])
         if self.full_court:
             command.extend(["-FullCourt", "-corelimit=4"])
             if self.team_size==6:

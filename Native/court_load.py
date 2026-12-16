@@ -592,6 +592,8 @@ def report_court(session):
     report["serverPacing"] = ticks
     print("Server pacing", ticks, flush=True)
     failed = []
+    if "Court sample write failed" in (root/"server.log").read_text(encoding="utf8",errors="replace"):
+        failed.append("server sample write")
     if ticks["hz"] < session.host_hz*60/64 or ticks["p99Ms"] > 20 or ticks["over50Ms"]:
         failed.append("server pacing")
     warnings = movement_warnings(root, names=set(session.full) | {"server"})
@@ -624,6 +626,8 @@ def report_court(session):
         stats = clients[name] = motion_metrics(lines, side)
         stats["id"] = own
         log = (root/f"{name}.log").read_text(encoding="utf8", errors="replace")
+        if "Court sample write failed" in log:
+            failed.append(f"{name} sample write")
         stats["serverDisplay"] = pacing_reports(log)
         stats["recaps"] = recap_reports(log,len(lines),size)
         if session.extended:
@@ -887,6 +891,11 @@ class Court(Session):
                 self.encode()
                 self.report["result"] = "visual capture only"
                 return
+            if self.insights:
+                for seat in ("server", self.rendered_peer):
+                    trace = self.directory / (seat+".utrace")
+                    if not trace.is_file() or trace.stat().st_size < 1024:
+                        raise RuntimeError(f"Missing Insights trace for {seat}")
             report_court(self)
             self.report["result"] = "passed"
         except BaseException as error:
@@ -916,6 +925,7 @@ if __name__ == "__main__":
                         help="Require local glove response within two frame budgets on a delayed rendered peer")
     parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
     parser.add_argument("--film",type=Path,help="Separate 720p visual run only, no timing verdict")
+    parser.add_argument("--insights",action="store_true",help="Record local CPU and frame traces for the host and rendered client")
     parser.add_argument("--render",action="store_true",help="Render the last client offscreen at 1080p D3D11")
     parser.add_argument("--mixed-fps",action="store_true",help="5v5 listen test with paired 60/120/144/240 FPS clients and last seat at --client-fps")
     parser.add_argument("--client-fps",type=int,choices=(60,120,144,240),default=144)
@@ -938,6 +948,8 @@ if __name__ == "__main__":
     parser.add_argument("--loss",type=int,default=0,help="Requested packet loss percent per direction")
     parser.add_argument("--uncombined",action="store_true",help="Measure the cost of sending each move separately")
     args = parser.parse_args()
+    if args.insights and (args.film or args.editor or not args.render):
+        parser.error("--insights requires a packaged --render run without --film")
     if args.film:
         if args.film.exists() or args.film.suffix.lower()!=".mp4" or not args.film.parent.is_dir():
             parser.error("Choose an unused .mp4 in an existing folder")
@@ -987,6 +999,7 @@ if __name__ == "__main__":
     session.extended = session.report["extended"] = args.dawn
     if args.require_windup and not args.render:
         parser.error("--require-windup needs --render")
+    session.insights = session.report["insights"] = args.insights
     session.require_windup = args.require_windup
     session.require_hud = args.require_hud
     session.require_eye = args.require_eye

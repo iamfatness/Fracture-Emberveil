@@ -1,4 +1,5 @@
 #include "CourtMovement.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "CourtMode.h"
 #include "CourtState.h"
 #include "Camera/CameraComponent.h"
@@ -90,6 +91,7 @@ bool UCourtMovement::ClientUpdatePositionAfterServerUpdate()
 
 void UCourtMovement::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_Movement);
     Super::TickComponent(DeltaTime,TickType,TickFunction);
     AVaelPawn* Pawn = Cast<AVaelPawn>(CharacterOwner);
     if (!Pawn || !Pawn->Eye) return;

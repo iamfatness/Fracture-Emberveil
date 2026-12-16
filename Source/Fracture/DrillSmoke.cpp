@@ -1,4 +1,5 @@
 #include "CourtState.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 
 #if !UE_BUILD_SHIPPING
 #include "CourtMode.h"
@@ -51,6 +52,7 @@ void ACourtState::MeasureServerFrame(int32 Humans)
     if (SmokePath.IsEmpty() || !HasAuthority()) return;
     if (Humans == (bFullCourt ? 2*CourtTeamSize() : 2) && (!bFullCourt || (DriveStart && !bSamplingEnded)) && DuelTimes.Num() < 65536)
     {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_HostSample);
         const int32 Index = DuelTimes.Add(FPlatformTime::Seconds());
         if (!bFullCourt || AuthorityFrames.Num()>=60000) return;
         // Look without allocating prediction state or changing the movement pipeline.
@@ -83,6 +85,7 @@ void AVaelPawn::PreReplication(IRepChangedPropertyTracker& Tracker)
 
 void AVaelPawn::OnRep_ReplicatedMovement()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_MovementReceived);
     Super::OnRep_ReplicatedMovement();
     if (GetLocalRole() != ROLE_SimulatedProxy || bDrillBot || !IsPlayerControlled()) return;
     if (ACourtState* State = GetWorld()->GetGameState<ACourtState>())
@@ -121,6 +124,7 @@ void ACourtState::RecordProxyFrame(const AVaelPawn& Pawn)
     // Measure game-thread cadence once per frame, independent of proxy tick order.
     if (LastProbeFrame != GFrameCounter && ClientFrames.Num()<16384)
     {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_ViewSample);
         ClientFrames.Add(FPlatformTime::Seconds());
         if (Film && FilmTimes.Num()<900) FScreenshotRequest::RequestScreenshot(false);
         LastProbeFrame = GFrameCounter;
@@ -139,11 +143,13 @@ void ACourtState::RecordEye(const AVaelPawn& Pawn,FVector Eye,FVector Shift)
 
 void ACourtState::SampleDrill()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_SampleDrill);
     const ENetMode Mode = GetNetMode();
     if (Mode == NM_Standalone) return;
     if (IFileManager::Get().FileExists(*(SmokePath+TEXT(".quit"))))
     {
         GetWorldTimerManager().ClearTimer(SmokeTimer);
+        if (SampleWrite.IsValid()) SampleWrite.Wait();
         if (Film)
         {
             UGameViewportClient::OnScreenshotCaptured().RemoveAll(this);
@@ -288,14 +294,32 @@ void ACourtState::SampleDrill()
     }
     if (bFullCourt && DriveStart && !bSamplingEnded)
         UE_LOG(LogTemp,Display,TEXT("Court fields %d %d"),Fields,Displayed);
-    if (!Motion.IsEmpty())
-        FFileHelper::SaveStringToFile(Motion,*(SmokePath+TEXT(".motion")),
-            FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append);
     const FString Row = FString::Printf(
         TEXT("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.3f\n"),
         Mode != NM_Client ? 1 : 0, HasAuthority() ? 1 : 0, Players, Owned,
         Team[0],Team[1],Bots[0],Bots[1],Active,Hits,SunScore,MoonScore,GetServerWorldTimeSeconds());
-    FFileHelper::SaveStringToFile(Row,*(SmokePath+TEXT(".csv")),
-        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append);
+    // Keep sampling on the game thread. Only owned strings cross into the
+    // writer. A per-process chain preserves ordering even if a file stalls.
+    auto Write = [Path=SmokePath,Data=MoveTemp(Motion),Row]()
+    {
+        TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_WriteSample);
+        auto Append = [&](const FString& Text,const TCHAR* Extension)
+        {
+            if (!FFileHelper::SaveStringToFile(Text,*(Path+Extension),
+                FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append))
+            {
+                UE_LOG(LogTemp,Error,TEXT("Court sample write failed %s"),Extension);
+            }
+        };
+        if (!Data.IsEmpty()) Append(Data,TEXT(".motion"));
+        Append(Row,TEXT(".csv"));
+    };
+    if (!bFullCourt) Write();
+    else if (SampleWrite.IsValid())
+        SampleWrite = UE::Tasks::Launch(UE_SOURCE_LOCATION,MoveTemp(Write),
+            UE::Tasks::Prerequisites(SampleWrite),UE::Tasks::ETaskPriority::BackgroundNormal);
+    else
+        SampleWrite = UE::Tasks::Launch(UE_SOURCE_LOCATION,MoveTemp(Write),
+            UE::Tasks::ETaskPriority::BackgroundNormal);
 }
 #endif

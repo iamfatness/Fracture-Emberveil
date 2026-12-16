@@ -9,6 +9,7 @@ from court_load import Court, shared_gaps, sweep_response, film_counts, paired_m
 from capture import check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 from online_round import check_results
+from insights import peak_scopes, summarize
 from lighting import tones
 from sightline import difference
 import zipfile
@@ -56,6 +57,24 @@ class SmokeJudge(unittest.TestCase):
                     good.replace("0 12 0\n","0 12 nan\n",1),good.replace(" 18 "," 10 ")):
             with self.assertRaises(ValueError):
                 plant_motion(bad)
+
+    def test_insights_alignment(self):
+        events = [("Fracture_HostSample","GameThread",n,n+.0001) for n in (1.,1.016,1.05)]
+        events.extend(("Fracture_"+name,"GameThread",1.02,1.025)
+                      for name in ("Pawn","Movement","Dominion"))
+        events.append(("Fracture_WriteSample","Worker",1.02,1.04))
+        stats = summarize(events,[21.,21.016,21.05],True)
+        self.assertAlmostEqual(stats["peakMs"],34)
+        self.assertAlmostEqual(stats["scopes"]["Fracture_WriteSample"]["maxMs"],20)
+        self.assertEqual(stats["gameThreadWrites"],0)
+        peak = peak_scopes(events+[("Frame","GameThread",1.,1.10)],stats["traceWindow"])
+        self.assertAlmostEqual(peak["Frame"],34)
+        self.assertNotIn("Fracture_WriteSample",peak)
+        for bad in ([1.,1.016],[1.,1.016,1.06],[1.,1.,1.05]):
+            with self.assertRaises(ValueError):
+                summarize(events,bad,True)
+        with self.assertRaises(ValueError):
+            peak_scopes(events,stats["traceWindow"])
 
     def test_lighting_tones(self):
         self.assertEqual(tones(bytes([0,0,0,255,255,255])),
@@ -320,6 +339,14 @@ class SmokeJudge(unittest.TestCase):
         self.assertNotIn("-nullrhi",args)
         for flag in ("-RenderOffScreen","-unattended","-nosound","-CourtRenderTest","-ResX=1920","-ResY=1080","-d3d11"):
             self.assertIn(flag,args)
+        self.assertFalse(any(arg.startswith("-trace") for arg in args))
+        session.insights = True
+        for seat in ("server","seat9","seat2"):
+            session.start(seat)
+            args = launch.call_args.args[0]
+            self.assertEqual("-trace=cpu,frame" in args,seat!="seat2")
+            self.assertEqual(f"-tracefile={session.directory/(seat+'.utrace')}" in args,seat!="seat2")
+        session.insights = False
         session.motion = session.uncombined = session.full_court = True
         session.lag, session.jitter, session.loss = 40,12,1
         for name in ("server","seat0"):

@@ -4,6 +4,7 @@
 #include "Dominion.h"
 #include "CourtTiming.h"
 #include "TimerManager.h"
+#include "Tasks/Task.h"
 #include "CourtState.generated.h"
 
 USTRUCT()
@@ -27,6 +28,7 @@ class FRACTURE_API ACourtState : public AGameStateBase
 #if !UE_BUILD_SHIPPING
  FTimerHandle SmokeTimer;
  FString SmokePath;
+ UE::Tasks::FTask SampleWrite;
  void StartSmokeProbe();
  void SampleDrill();
  TArray<double> DuelTimes;

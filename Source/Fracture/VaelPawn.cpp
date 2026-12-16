@@ -1,4 +1,5 @@
 #include "CourtMode.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "CourtMovement.h"
 #include "CourtViewport.h"
 #include "CourtState.h"
@@ -373,6 +374,7 @@ void AVaelPawn::SpawnAtHome()
 
 void AVaelPawn::Tick(float DeltaSeconds)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_Pawn);
     Super::Tick(DeltaSeconds);
     ACourtState* State = GetWorld()->GetGameState<ACourtState>();
     if (!State) return;

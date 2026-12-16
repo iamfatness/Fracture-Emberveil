@@ -278,6 +278,7 @@ void ACourtHUD::ProbeRound(int32 Frame)
 
 void ACourtHUD::DrawHUD()
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_HUD);
     Super::DrawHUD();
     FrameWindow.Sample(FPlatformTime::Seconds());
 #if UE_BUILD_DEVELOPMENT
