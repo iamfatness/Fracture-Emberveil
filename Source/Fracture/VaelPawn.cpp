@@ -103,6 +103,9 @@ void AVaelPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
     DOREPLIFETIME(AVaelPawn,ReviveAt);
     DOREPLIFETIME(AVaelPawn,MovementSpeed);
     DOREPLIFETIME(AVaelPawn,ShelterUntil);
+    DOREPLIFETIME_CONDITION(AVaelPawn,RecapHits,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,RecapSources,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,RecapDuration,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastLoss,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastRange,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastContact,COND_OwnerOnly);
@@ -234,10 +237,14 @@ void AVaelPawn::ExecuteAction(int32 Slot)
         It->LastLoss = FMath::Min(It->HP,SweepDamage(It->VeilUntil > Now,It->HasField(true,Now)));
         It->LastRange = float(D.Size2D())*.01f;
         It->HP -= It->LastLoss;
+        It->DamageHistory.Record(Lane,Now);
         LastContact = Now;
         ++LastCount;
         if (It->HP <= 0)
         {
+            It->RecapHits = It->DamageHistory.Hits;
+            It->RecapSources = It->DamageHistory.Sources;
+            It->RecapDuration = FMath::Max(0.f,Now-It->DamageHistory.First);
             It->bHeld = false;
             It->ReviveAt = Now+WaveWait(Now);
             It->VeilUntil = It->RallyUntil = -10.f;
@@ -290,6 +297,9 @@ void AVaelPawn::SpawnAtHome()
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     bReturning = bWave;
     ShelterUntil = bReturning ? GetWorld()->GetTimeSeconds()+1.25f : 0.f;
+    DamageHistory = {};
+    RecapHits = RecapSources = 0;
+    RecapDuration = 0;
     LastLoss = LastRange = 0.f;
     ReviveAt = 0;
     HP = FractureRules::Health;

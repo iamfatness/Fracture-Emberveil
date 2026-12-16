@@ -5,6 +5,24 @@
 namespace FractureRules
 {
     constexpr int TeamSize = 5;
+    // Seat identity survives a bot handoff. Record the current life only.
+    struct LifeDamage
+    {
+        float First = 0;
+        int Hits = 0, Sources = 0;
+        unsigned Seen = 0;
+
+        void Record(int Lane, float Now)
+        {
+            if (Lane<0 || Lane>=TeamSize) return;
+            const unsigned Bit = 1u << Lane;
+            if (!Hits) First = Now;
+            if (!(Seen & Bit)) ++Sources;
+            Seen |= Bit;
+            ++Hits;
+        }
+    };
+
     struct Roster
     {
         bool Occupied[2][TeamSize]{};

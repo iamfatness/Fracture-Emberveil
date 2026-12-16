@@ -170,7 +170,13 @@ void ACourtState::SampleDrill()
                     Link ? Link->InBytesPerSecond : -1, Link ? Link->OutBytesPerSecond : -1);
             }
             ++Players;
-            if (It->IsLocallyControlled()) Owned = It->Team;
+            if (It->IsLocallyControlled())
+            {
+                Owned = It->Team;
+                if (bFullCourt && DriveStart && !bSamplingEnded)
+                    UE_LOG(LogTemp,Display,TEXT("Court recap %.2f %d %d %.3f %.2f"),It->HP,
+                        It->RecapHits,It->RecapSources,It->RecapDuration,It->LastLoss);
+            }
         }
     }
     if (!Motion.IsEmpty())

@@ -7,6 +7,7 @@
 #include "AbilitySystemInterface.h"
 #include "Abilities/GameplayAbility.h"
 #include "CourtTiming.h"
+#include "Drill.h"
 #include "CourtMode.generated.h"
 
 class UInputMappingContext;
@@ -48,6 +49,9 @@ public:
     UPROPERTY(Replicated) float DawnUntil = 0.f;
     UPROPERTY(Replicated) float ReviveAt = 0.f;
     UPROPERTY(Replicated) float ShelterUntil = 0.f;
+    UPROPERTY(Replicated) int32 RecapHits = 0;
+    UPROPERTY(Replicated) int32 RecapSources = 0;
+    UPROPERTY(Replicated) float RecapDuration = 0;
     UPROPERTY(Replicated) float LastLoss = 0.f;
     UPROPERTY(Replicated) float LastRange = 0.f;
     UPROPERTY(Replicated) float LastContact = -1.f;
@@ -62,6 +66,7 @@ public:
     void ResetForRound();
 
 private:
+    FractureRules::LifeDamage DamageHistory;
     UPROPERTY() TObjectPtr<UAbilitySystemComponent> Abilities;
     UPROPERTY() TObjectPtr<UInputMappingContext> Mapping;
     UPROPERTY() TObjectPtr<class UEnhancedInputLocalPlayerSubsystem> LocalInput;

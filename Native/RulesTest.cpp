@@ -6,6 +6,17 @@
 int main()
 {
     using namespace FractureRules;
+    LifeDamage Life;
+    Life.Record(-1,0);
+    Life.Record(TeamSize,1);
+    assert(Life.Hits==0 && Life.Sources==0);
+    Life.Record(0,2);
+    Life.Record(0,3);
+    Life.Record(4,3);
+    assert(Life.Hits==3 && Life.Sources==2 && Life.First==2);
+    Life = {};
+    Life.Record(4,8);
+    assert(Life.Hits==1 && Life.Sources==1 && Life.First==8);
     for (int Lane = 0; Lane < TeamSize; ++Lane)
     {
         const auto West = Entry(0,Lane,true);

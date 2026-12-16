@@ -143,6 +143,37 @@ def pacing_reports(log):
                 maximumMs=max(peaks))
 
 
+def recap_reports(log, expected):
+    rows = re.findall(r"Court recap ([^\r\n]+)",log)
+    if len(rows)!=expected or not rows:
+        raise ValueError("Incomplete recap evidence")
+    episodes = []
+    down = False
+    resets = 0
+    for row in rows:
+        hp, hits, opponents, seconds, final = row.split()
+        hp, hits, opponents, seconds, final = float(hp),int(hits),int(opponents),float(seconds),float(final)
+        if not (0<=hp<=320 and 0<=final<=39 and math.isfinite(seconds)):
+            raise ValueError("Invalid health or loss")
+        if hp>0:
+            if hits or opponents or seconds:
+                raise ValueError("Stale recap after regroup")
+            if down:
+                resets += 1
+            down = False
+            continue
+        # Vael has 320 HP and each successful sweep deals 9.75 to 39 before clamping.
+        if not (9<=hits<=33 and 1<=opponents<=5 and 0<=seconds<=33 and final>0):
+            raise ValueError("Invalid Vael defeat recap")
+        current = dict(hits=hits,opponents=opponents,seconds=seconds,finalHp=final)
+        if down and episodes[-1]!=current:
+            raise ValueError("Recap changed while defeated")
+        if not down:
+            episodes.append(current)
+        down = True
+    return dict(episodes=episodes,resets=resets)
+
+
 def report_court(session):
     report, root = session.report, session.directory
     server_dir = session.server_dir
@@ -184,6 +215,7 @@ def report_court(session):
         stats["id"] = own
         log = (root/f"{name}.log").read_text(encoding="utf8", errors="replace")
         stats["serverDisplay"] = pacing_reports(log)
+        stats["recaps"] = recap_reports(log,len(lines))
         expected = {"t.MaxFPS": session.client_fps, "p.NetShowCorrections": 1}
         if session.uncombined:
             expected["p.NetEnableMoveCombining"] = 0

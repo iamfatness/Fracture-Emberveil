@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import displacement, move_cadence, pacing_reports, seated, streams
+from court_load import displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
@@ -129,6 +129,19 @@ class SmokeJudge(unittest.TestCase):
         sides["server"] = 0
         rows["server"] = rows["server"]._replace(owned=0)
         self.assertTrue(seated(rows,sides,True))
+
+    def test_recap(self):
+        live = "Court recap 281 0 0 0 39\n"
+        down = "Court recap 0 11 3 4.75 8\n"
+        cases = recap_reports(live+down+down+live+down,5)
+        self.assertEqual(len(cases["episodes"]),2)
+        self.assertEqual(cases["resets"],1)
+        self.assertEqual(cases["episodes"][0]["opponents"],3)
+        for bad in ("",down,down+down.replace(" 11 "," 12 "),down+live.replace("281 0","281 11"),
+                    live+down.replace(" 11 "," 8 "),live+down.replace(" 3 "," 6 "),
+                    live+down.replace("4.75","nan")):
+            with self.assertRaises(ValueError):
+                recap_reports(bad,2)
 
     def test_server_timing_display(self):
         rows = [f"Court pacing {i%65536} 64.000 15.625" for i in range(65530,65560)]

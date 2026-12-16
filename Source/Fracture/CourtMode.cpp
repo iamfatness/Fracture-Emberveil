@@ -246,15 +246,21 @@ void ACourtHUD::DrawHUD()
     if (Hero->HP <= 0)
     {
         const float Wait = FMath::Max(0.f,Hero->ReviveAt-Now);
-        const float Top = Y+62;
-        DrawRect(Plate,X-184,Top,368,102);
-        DrawRect(Sun,X-184,Top,4,102);
-        DrawText(Hero->Team ? TEXT("MOON   /   DOWN") : TEXT("SUN   /   DOWN"),Sun,X-163,Top+12,nullptr,1.f);
+        const float Top = FMath::Min(Y+46,2*Y-166);
+        DrawRect(Plate,X-208,Top,416,145);
+        DrawRect(Sun,X-208,Top,4,145);
+        DrawText(Hero->Team ? TEXT("MOON    /    DOWN") : TEXT("SUN    /    DOWN"),Sun,X-184,Top+13,nullptr,1.1f);
         DrawText(FString::Printf(TEXT("Regroup in %.1f s"),Wait),FLinearColor::White,
-                 X-163,Top+30,nullptr,1.8f);
-        if (Hero->LastLoss > 0)
-            DrawText(FString::Printf(TEXT("Vael   /   Close Sweep    %.0f HP at %.1f m"),Hero->LastLoss,Hero->LastRange),
-                     FLinearColor(1.f,.72f,.46f),X-163,Top+69,nullptr,1.15f);
+                 X-185,Top+36,nullptr,1.8f);
+        if (Hero->RecapHits>0 && Hero->RecapSources>0 && Hero->LastLoss>0)
+        {
+            DrawRect(FLinearColor(.09f,.14f,.22f),X-184,Top+73,368,1);
+            DrawText(FString::Printf(TEXT("%d hits   /   %d %s   /   %.1f s"),Hero->RecapHits,
+                Hero->RecapSources,Hero->RecapSources==1 ? TEXT("opponent") : TEXT("opponents"),
+                Hero->RecapDuration),FLinearColor::White,X-184,Top+84,nullptr,1.25f);
+            DrawText(FString::Printf(TEXT("Final hit    Vael sweep    %.1f HP at %.1f m"),Hero->LastLoss,
+                Hero->LastRange),FLinearColor(1.f,.72f,.46f),X-184,Top+111,nullptr,1.1f);
+        }
         return;
     }
     if (Hero->LastCount && Now-Hero->LastContact < .25f)
