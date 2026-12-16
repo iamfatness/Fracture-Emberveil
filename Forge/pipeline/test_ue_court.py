@@ -30,6 +30,14 @@ class Mesh(Properties):
 
 
 class ReviewSettings(unittest.TestCase):
+    def test_vael_portrait_landmarks(self):
+        from finish_review import atlas
+        from ue_livery import has_portrait
+        source = Path(__file__).resolve().parents[1] / "assets/vael.glb"
+        sheet = atlas(source.read_bytes())
+        self.assertTrue(has_portrait(sheet))
+        self.assertFalse(has_portrait(sheet[:-1]+bytes([sheet[-1]^1])))
+
     def test_preserve_network_settings(self):
         from finish_review import add_review_settings
         with tempfile.TemporaryDirectory() as tmp:
