@@ -386,10 +386,12 @@ def delivery_by_origin(clients):
             for key, rows in groups.items()}
 
 
-def model_motion(clients):
+def model_motion(clients, observers=None):
     # Compare only remote-origin streams with the same upstream leg.
     ids = {str(c["id"]) for c in clients.values()}
-    rows = [v["steady"] for c in clients.values() for k,v in c["streams"].items()
+    rows = [v["steady"] for name,c in clients.items()
+            if observers is None or name in observers
+            for k,v in c["streams"].items()
             if str(k) in ids]
     if not rows or any(r["triples"]<50 for r in rows):
         raise ValueError("Insufficient consecutive steady movement")
@@ -457,6 +459,9 @@ def report_court(session):
         for key, value in expected.items():
             if f']{key} = "{value}"' not in log:
                 raise ValueError(f"Missing console setting for {name} {key}")
+        stats["catchup"] = session.uses_catchup(name)
+        if ("Court proxy catchup active" in log)!=stats["catchup"]:
+            raise ValueError(f"Unexpected catchup state for {name}")
         if ("Court proxy spring active" in log)!=session.spring:
             raise ValueError(f"Unexpected spring state for {name}")
         stats["reviewMeshLoads"] = log.count("Vael review mesh and six clips loaded.")
@@ -505,6 +510,16 @@ def report_court(session):
         raise ValueError("Missing listen host")
     report["modelMotion"] = model_motion(clients)
     print("Remote model motion", report["modelMotion"],flush=True)
+    if session.split_catchup:
+        # Balance both teams, hold out the rendered observer, retain all remote origins.
+        groups = report["observerGroups"] = {}
+        for enabled in (False,True):
+            observers = sorted(k for k,v in clients.items() if k!="seat9" and v["catchup"]==enabled)
+            if len(observers)!=4 or sum(session.full[k] for k in observers)!=2:
+                raise ValueError("Invalid observer assignment")
+            key = "catchup" if enabled else "engine"
+            groups[key] = dict(observers=observers, **model_motion(clients, observers))
+            print(key,groups[key],flush=True)
     report["delivery"] = delivery_by_origin(clients)
     print("Movement by origin",report["delivery"],flush=True)
     source = evidence("server","moves")
@@ -652,7 +667,11 @@ if __name__ == "__main__":
     parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
     parser.add_argument("--render",action="store_true",help="Render the last client offscreen at 1080p D3D11")
     parser.add_argument("--client-fps",type=int,choices=(60,120,144,240),default=144)
-    parser.add_argument("--spring",action="store_true",help="Use experimental remote mesh spring on build 34")
+    filters = parser.add_mutually_exclusive_group()
+    filters.add_argument("--spring",action="store_true",help="Use experimental remote mesh spring on build 34+")
+    filters.add_argument("--catchup",action="store_true",help="Filter small remote mesh corrections on build 41+")
+    filters.add_argument("--split-catchup",choices=("first","second"),
+                         help="Apply catchup to four balanced observers on a listen host")
     parser.add_argument("--fast-replication",action="store_true",help="Request 160 Hz pawn scheduling on build 33+")
     parser.add_argument("--host-hz",type=int,choices=(64,96,128),default=64,help="Listen host timing experiment")
     parser.add_argument("--lag",type=int,default=40)
@@ -662,7 +681,7 @@ if __name__ == "__main__":
     parser.add_argument("--loss",type=int,default=0,help="Requested packet loss percent per direction")
     parser.add_argument("--uncombined",action="store_true",help="Measure the cost of sending each move separately")
     args = parser.parse_args()
-    if args.editor and (args.fast_replication or args.host_hz!=64):
+    if args.editor and (args.split_catchup or args.fast_replication or args.host_hz!=64):
         parser.error("Host timing experiment requires a packaged listen host")
     if args.dawn and args.host_hz==128:
         parser.error("48 seconds at 128 Hz exceeds the authority sample buffer")
@@ -674,6 +693,8 @@ if __name__ == "__main__":
         parser.error("Check executable paths and one-way delay (0-100 ms)")
     session = Court(args.game.resolve(),args.editor.resolve() if args.editor else None,args.lag,args.client_fps)
     session.jitter, session.loss = args.jitter, args.loss
+    session.split_catchup = session.report["splitCatchup"] = args.split_catchup
+    session.catchup = session.report["catchup"] = args.catchup
     session.spring = session.report["spring"] = args.spring
     session.fast_replication = session.report["fastReplication"] = args.fast_replication
     session.host_hz = session.report["hostHz"] = args.host_hz

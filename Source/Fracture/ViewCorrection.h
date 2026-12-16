@@ -3,6 +3,37 @@
 
 namespace CourtView
 {
+    // Suppress frame-to-frame variation in horizontal correction speed.
+    // As separation grows, discard velocity history and return to the capsule faster.
+    struct ProxyCatchup
+    {
+        double VX = 0, VY = 0;
+
+        void Advance(double Dt, double& X, double& Y)
+        {
+            const double Radius = std::sqrt(X*X + Y*Y);
+            if (!(Dt>0 && Dt<.060 && Radius<=40.))
+            {
+                X = Y = VX = VY = 0;
+                return;
+            }
+            const double Weight = Radius<=8. ? 0. : Radius>=14. ? 1. : (Radius-8.)/6.;
+            const double Memory = (1.-Weight)*std::exp(-Dt/.012);
+            const double Rate = (1.-Weight)/.090 + Weight/.040;
+            const double Step = Dt*Rate;
+            if (Step>=1.)
+            {
+                X = Y = VX = VY = 0;
+                return;
+            }
+            VX = VX*Memory + X*Rate*(1.-Memory);
+            VY = VY*Memory + Y*Rate*(1.-Memory);
+            X -= Dt*VX;
+            Y -= Dt*VY;
+            if (X*X+Y*Y<.0001) X = Y = VX = VY = 0;
+        }
+    };
+
     // Exact critically damped response to horizontal network corrections.
     // Unreal supplies a new offset after each capsule correction.
     struct ProxySpring

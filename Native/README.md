@@ -199,6 +199,19 @@ The delivery section separates the nine views of the host from the 72 views of o
 
 For a bandwidth comparison, add `--uncombined` to disable client move combining for this test only. The judge checks console acknowledgements on every client. A client receiving nine streams must supply nine matching model traces. The `steady` section measures horizontal displacement relative to the previous velocity times elapsed wall time. It includes adjacent frames where the initial speed was at least 200 cm/s and velocity changed by at most 10 cm/s. Each stream needs at least 100 qualifying pairs.
 
+Build 41 adds a second experiment. Use the following from the repository root in PowerShell. Each invocation launches one listen host and nine unattended clients. The variable delay cases can return a failing exit code. Inspect each court.json and preserve the failure.
+
+~~~powershell
+$game = "output/verified41/Fracture/Binaries/Win64/Fracture.exe"
+python -B Native/court_load.py $game --render --require-eye --require-hud --jitter 12 --loss 1 --split-catchup first
+python -B Native/court_load.py $game --render --require-eye --require-hud --jitter 12 --loss 1 --split-catchup second
+python -B Native/court_load.py $game --render --require-eye --require-hud --catchup
+~~~
+
+The first split assigns seats 1, 2, 5 and 6 to the experimental filter. The second swaps in 3, 4, 7 and 8. Each group has two players per side and observes 32 streams from remote players. Seat 9 uses standard smoothing in both splits and renders offscreen. It remains in the overall delivery checks and is excluded as an observer from the filter comparison. Each client log must agree with its assigned setting. For an all-client run use `--catchup` alone. The filter flags are mutually exclusive.
+
+The experiment smooths the rate at which a remote character's visible model returns to its collision position. Below 8 cm it uses a 90 ms correction time and a 12 ms exponential average of correction velocity. Between 8 and 14 cm, it gradually discards history and reduces the correction time to 40 ms. It clears offsets over 40 cm and clears on stalls of at least 60 ms. Slow movement, the local player and ordinary gameplay keep the normal engine settings.
+
 For a matched build 34 comparison use the same court flags with and without `--spring`. This switches horizontal smoothing on simulated client pawns moving at least 1 m/s to a critically damped spring with a 33 ms time constant. It limits the filtered translation to 18 cm. It clears horizontal smoothing on an incoming residual above 40 cm or a frame lasting 60 ms or more in that path. Slow movement uses the engine filter. Offscreen Development court tests verify activation separately on every client. Regular play, movement replication, the owner's eye and the server collision capsule retain their prior settings.
 
 The modelMotion report includes only views of remote players. The stepChange measurement uses three consecutive samples spanning two qualifying steady movement intervals. It measures horizontal distance between the current model and where the previous model step would have placed it at constant speed and direction, allowing for different frame lengths. The mesh measurement instead compares the step against the prior capsule velocity. Each reported median is across per-stream 99th percentiles. Large errors above 5 cm count individual frame pairs across streams. These are game-thread samples before display. They cannot establish aiming accuracy or alignment with the authority at the instant an ability is evaluated.

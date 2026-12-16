@@ -9,17 +9,20 @@
 void UCourtMovement::SmoothClientPosition(float DeltaSeconds)
 {
 #if !UE_BUILD_SHIPPING
-    static const bool TestSpring = FParse::Param(FCommandLine::Get(),TEXT("CourtSpring")) &&
+    static const bool TestSpring = FParse::Param(FCommandLine::Get(),TEXT("CourtSpring"));
+    static const bool TestCatchup = FParse::Param(FCommandLine::Get(),TEXT("CourtCatchup"));
+    static const bool TestFilter = (TestCatchup != TestSpring) &&
         FParse::Param(FCommandLine::Get(),TEXT("FullCourt")) &&
         FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen"));
-    if (TestSpring && HasValidData() && GetNetMode()==NM_Client &&
+    if (TestFilter && HasValidData() && GetNetMode()==NM_Client &&
         CharacterOwner->GetLocalRole()==ROLE_SimulatedProxy &&
         NetworkSmoothingMode==ENetworkSmoothingMode::Exponential &&
         Velocity.SizeSquared2D()>=10000. && CastChecked<AVaelPawn>(CharacterOwner)->HP>0)
     {
         auto* Data = GetPredictionData_Client_Character();
         FVector Next = Data->MeshTranslationOffset;
-        Spring.Advance(DeltaSeconds,Next.X,Next.Y);
+        if (TestCatchup) Catchup.Advance(DeltaSeconds,Next.X,Next.Y);
+        else Spring.Advance(DeltaSeconds,Next.X,Next.Y);
         // Keep engine rotation, vertical displacement and completion handling.
         SmoothClientPosition_Interpolate(DeltaSeconds);
         Data->MeshTranslationOffset.X = Next.X;
@@ -29,13 +32,14 @@ void UCourtMovement::SmoothClientPosition(float DeltaSeconds)
         static bool Reported = false;
         if (!Reported)
         {
-            UE_LOG(LogTemp,Display,TEXT("Court proxy spring active"));
+            UE_LOG(LogTemp,Display,TEXT("Court proxy %s active"),TestCatchup ? TEXT("catchup") : TEXT("spring"));
             Reported = true;
         }
         return;
     }
-#endif
     Spring = {};
+    Catchup = {};
+#endif
     Super::SmoothClientPosition(DeltaSeconds);
 }
 

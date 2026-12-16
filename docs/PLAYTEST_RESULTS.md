@@ -152,3 +152,20 @@ A 48-second 5v5 listen session with fixed 40 ms delay each way passed 81/81 move
 The 320-frame stereo fight on build 40 reproduced build 39's facial sample counts, objective entry, first damage and scoring transition. These fixed-step frames are for visual review only.
 
 For comparison, reanalysis of the saved build 34 variable delay trace with engine smoothing found a slowest 16 server intervals of 251.00 ms and a slowest rendered 36 client intervals of 251.01 ms. Despite that regular cadence, 0/72 remote-origin streams passed. Their median was 48.82 Hz and longest gap was 104.19 ms. This historical trace used requested 1 percent loss and 28 to 52 ms delay per direction.
+
+### Build 41 remote movement comparison
+
+All 44 files matched extraction of Fracture-Win64-Basalt-014-41.zip. SHA-256 was e8040390e0a81320a6d0b1daa891a9e4c9a3f7de59ff4fae349b11a91d08a54a. Six C++ suites and 43 Python tests passed.
+
+Two 31-second 5v5 sessions swapped the small correction filter between balanced sets of observers. Each group measured 32 remote-origin streams in the same session. The host targeted 64 Hz and clients targeted 144 FPS. Simulated delay was 28 to 52 ms with 1 percent requested loss each way. Each cell below gives the median stream P99 in cm for steady horizontal motion. Step error compares the model's movement with the previous capsule velocity. Step change compares it with the model's own previous step adjusted for frame time. Separation measures horizontal distance between model and capsule.
+
+| Session | Filter | Step error | Step change | Separation |
+|---|---|---:|---:|---:|
+| First | Engine | 1.60 | 1.29 | 8.70 |
+| First | Catchup | 1.29 | 0.71 | 8.34 |
+| Swapped | Engine | 1.11 | 1.21 | 7.52 |
+| Swapped | Catchup | 0.92 | 0.60 | 8.17 |
+
+Both sessions failed all 72 remote-origin delivery checks. Median rates were 48.42 and 49.38 Hz. In the first, eight clients had frames of 47 to 222 ms ending near 4.78 seconds. The rendered client peaked at 128.94 ms. The cause is unknown. As a secondary check, over seconds 6 to 30 of that trace, step change measured 1.25 vs 0.63 cm and separation measured 7.49 vs 8.18 cm. This retrospective interval does not replace full-run results. The swapped session had no client frame over 25 ms, a 64.00 Hz host and an 83.36 ms longest remote gap.
+
+A third session with fixed 40 ms each way, no requested loss and all nine clients using catchup passed all 81 movement checks. Server mean was 64.00 Hz, P99 16.29 ms, maximum 16.58 ms. The rendered client averaged 143.99 game frames/s, P99 7.58 ms and maximum 8.03 ms. Eight of 206,012 steady steps exceeded 5 cm error. Keep the change experimental. It reduced measured changes in step speed but increased typical high-end separation in the run without stalls. It cannot repair missing movement updates.

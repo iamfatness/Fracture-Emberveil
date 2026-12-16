@@ -256,10 +256,21 @@ class Session:
     rendered_peer = None
     uncombined = False
     spring = False
+    catchup = False
     fast_replication = False
     host_hz = 64
     jitter = loss = 0
     variation = 'both'
+
+    split_catchup = None
+
+    def uses_catchup(self, name):
+        if name=="server":
+            return False
+        if self.split_catchup:
+            first = name in ("seat1","seat2","seat5","seat6")
+            return name not in ("seat0","seat9") and first==(self.split_catchup=="first")
+        return self.catchup
 
     def emulation(self):
         settings = {}
@@ -323,6 +334,8 @@ class Session:
                 command[index] += ",p.NetShowCorrections 1"
                 if self.spring:
                     command.append("-CourtSpring")
+                if self.uses_catchup(name):
+                    command.append("-CourtCatchup")
                 if self.uncombined:
                     command[index] += ",p.NetEnableMoveCombining 0"
                 command.extend(f"-{k}={v}" for k,v in self.emulation().items())

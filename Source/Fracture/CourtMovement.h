@@ -21,4 +21,5 @@ private:
     FVector Shift = FVector::ZeroVector;
     CourtView::Correction Offset;
     CourtView::ProxySpring Spring;
+    CourtView::ProxyCatchup Catchup;
 };

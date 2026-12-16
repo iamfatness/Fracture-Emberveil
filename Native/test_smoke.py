@@ -183,6 +183,21 @@ class SmokeJudge(unittest.TestCase):
         self.assertFalse(any(a.startswith("-ini:") for a in args))
         self.assertIn("-CourtSpring",args)
         self.assertNotIn("-CourtFastReplication",args)
+        self.assertNotIn("-CourtCatchup",args)
+        session.spring = False
+        session.catchup = True
+        session.start("server")
+        self.assertNotIn("-CourtCatchup",launch.call_args.args[0])
+        session.start("seat8")
+        self.assertIn("-CourtCatchup",launch.call_args.args[0])
+        self.assertNotIn("-CourtSpring",launch.call_args.args[0])
+
+    def test_balanced_observers(self):
+        session = Session.__new__(Session)
+        for phase, ids in (("first",[1,2,5,6]),("second",[3,4,7,8])):
+            session.split_catchup = phase
+            self.assertFalse(session.uses_catchup("server"))
+            self.assertEqual([i for i in range(10) if session.uses_catchup(f"seat{i}")],ids)
 
     def test_origin(self):
         good = dict(meanHz=55,p99Ms=35,maxMs=40,above50Ms=0,movingSeconds=5)
@@ -374,6 +389,8 @@ class SmokeJudge(unittest.TestCase):
         self.assertEqual(stats["triples"],199)
         c = dict(a=dict(id=1, streams={2:dict(steady=stats),3:{}}),
                  b=dict(id=2, streams={"1":dict(steady=stats)}))
+        self.assertEqual(model_motion(c,["a"])["streams"],1)
+        self.assertEqual(model_motion(c,["b"])["frames"],200)
         summary = model_motion(c)
         self.assertEqual(summary["streams"],2)
         self.assertEqual(summary["triples"],398)
