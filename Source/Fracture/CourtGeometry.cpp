@@ -1,5 +1,5 @@
 #include "CourtState.h"
-#include "VaelRules.h"
+#include "DrillRoutes.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/StaticMesh.h"
@@ -37,19 +37,14 @@ void ACourtState::BeginPlay()
     {
         Box({1850.*S,0,175}, {100,2800,350});
         Box({0,1350.*S,175}, {3800,100,350});
-        Box({0,1050.*S,162.5}, {330,200,325});
         for (int32 I = -4; I <= 4; ++I)
         {
             const double H = FMath::Min(3,5-FMath::Abs(I))*36.;
             Box({80.*I,670.*S,H/2}, {80,190,H});
         }
-        for (int32 T : {-1, 1})
-        {
-            Box({1155.*S,435.*T,162.5}, {140,320,325});
-            Box({735.*S,545.*T,162.5}, {190,390,325});
-            Box({475.*S,945.*T,162.5}, {145,210,325});
-        }
     }
+    for (const auto& Pillar : FractureRules::Pillars())
+        Box({Pillar.Center.X,Pillar.Center.Y,162.5}, {2.*Pillar.Half.X,2.*Pillar.Half.Y,325});
     for (int32 I = 0; I < 48; ++I)
     {
         FRotator Rotation(0,7.5*I,0);

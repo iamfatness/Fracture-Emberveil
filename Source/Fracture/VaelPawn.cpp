@@ -1,6 +1,6 @@
 #include "CourtMode.h"
 #include "CourtState.h"
-#include "Drill.h"
+#include "DrillRoutes.h"
 #include "AbilitySystemComponent.h"
 #include "NativeGameplayTags.h"
 #include "Camera/CameraComponent.h"
@@ -353,15 +353,9 @@ void AVaelPawn::RunDrill(float Now)
     {
         NextDecision = Now + .10f;
         const FVector Position = GetActorLocation();
-        const float Sign = Team ? -1.f : 1.f;
-        const float Offset = Sign*LaneY(Lane);
         const bool OnPoint = Position.Size2D() < Radius;
-        // Recenter before leaving spawn. The five routes diverge after the last pillar.
-        FVector Goal(-70*Sign,Offset,Position.Z);
-        if (-Sign*Position.X > 1260 && FMath::Abs(Position.Y) > 224)
-            Goal = FVector(-1330*Sign,0,Position.Z);
-        else if (FMath::Abs(Position.X) < 525)
-            Goal.Y *= 1.55;
+        FractureRules::Point Neighbors[2*TeamSize]{};
+        int32 NeighborCount = 0;
 
         AVaelPawn* Target = nullptr;
         float Range = 650.f;
@@ -369,29 +363,28 @@ void AVaelPawn::RunDrill(float Now)
         for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
         {
             if (It->HP <= 0) continue;
+            const FVector Other = It->GetActorLocation();
+            if (*It != this && NeighborCount < 2*TeamSize && FVector::DistSquared2D(Position,Other) < 225.*225.)
+                Neighbors[NeighborCount++] = {float(Other.X),float(Other.Y)};
             if (It->Team == Team)
             {
                 if (It->DawnUntil > Now && GetDistanceTo(*It) <= 500 && VisibleTo(*It))
                     bDawnCommitted = true;
                 continue;
             }
-            const FVector Other = It->GetActorLocation();
             const float Distance = float(FVector::Dist2D(Other,Position));
             if (Distance >= Range || Sheltered(It->Team,float(Other.X),It->ShelterUntil,Now)) continue;
             if (!VisibleTo(*It)) continue;
             Target = *It;
             Range = Distance;
         }
-        const FVector Face = (Target ? Target->GetActorLocation() : Goal)-Position;
-        if (Face.SizeSquared2D() > 1)
+        const auto Heading = Approach({float(Position.X),float(Position.Y)},Team,Lane,Neighbors,NeighborCount);
+        Steering = FVector(Heading.X,Heading.Y,0);
+        const FVector Face = Target ? Target->GetActorLocation()-Position : Steering;
+        if (Face.SizeSquared2D() > .01)
             SetActorRotation(FRotator(0,Face.Rotation().Yaw,0));
         if (Target && OnPoint && Target->GetActorLocation().Size2D() < Radius)
-        {
-            Goal = Target->GetActorLocation();
-            if (Range <= 195) Goal = Position;
-        }
-        const FVector Delta = Goal-Position;
-        Steering = Delta.Size2D() > 20 ? Delta.GetSafeNormal2D() : FVector::ZeroVector;
+            Steering = Range <= 195 ? FVector::ZeroVector : Face.GetSafeNormal2D();
         const auto Input = Decide(Range,HP,OnPoint,bReturning,HasField(false,Now),bDawnCommitted,Charge);
         if (Input.CastDawn) ActivateSlot(Dawn);
         if (Input.Defend && Now >= VeilUntil+5) ActivateSlot(Veil);
