@@ -28,12 +28,17 @@ foreach($name in 'Vael','Vael_Skeleton'){
  Copy-Item -LiteralPath "$review/$hero/$name.uasset" -Destination "$dest/$hero"
 }
 Write-Output "Isolated local project $dest/FabLab.uproject"
-foreach($script in 'ue_fab_motion','ue_fab_inplace','check_fab_motion'){
+foreach($script in 'ue_fab_motion','ue_fab_inplace','check_fab_motion','ue_fab_stance','check_fab_stride'){
  $file=Join-Path $PSScriptRoot "$script.py"
  & $editorPath "$dest/FabLab.uproject" -run=pythonscript "-script=$file" -unattended -nop4 -nosplash -nullrhi -nosound *> "$dest/$script.log"
  if($LASTEXITCODE){throw "See $dest/$script.log"}
  $log="$dest/Saved/Logs/FabLab.log"
  if(Select-String $log -Pattern 'LogLinker: Warning:|LogPython: Error:' -Quiet){throw "Check dependencies in $log"}
+ if($script -eq 'check_fab_stride'){
+  $rows=@(Select-String $log -Pattern 'LogPython: STRIDE stance')
+  if($rows.Count -ne 4){throw 'Missing direction checks'}
+  $rows|ForEach-Object {$_.Line}
+ }
  if($script -eq 'check_fab_motion'){
   $results=@(Select-String $log -Pattern 'LogPython: FABLAB metrics')
   if($results.Count -ne 8){throw 'Missing animation measurements'}

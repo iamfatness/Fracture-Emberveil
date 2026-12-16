@@ -146,6 +146,21 @@ Follow Epic's [animation sample guide](https://dev.epicgames.com/documentation/u
 ./Forge/pipeline/StageFab.ps1 -Editor $editor -Sample $sample -Court $court -Lab output/FabVaelReview
 ```
 
-Use an unused lab directory. The command copies a subset of the installed sample and Vael mesh into the ignored output folder, then runs three unattended Unreal commandlets. The first maps root, torso, head, both arms and both legs. The second creates in-place copies for use with character movement. The third checks 61 poses per clip after reload. Each metrics row lists minimum and maximum pelvis height, minimum and maximum lower ankle height, maximum left and right ankle displacement from the first pose and net root travel, in centimetres.
+Use an unused lab directory. The command copies a subset of the installed sample and Vael mesh into the ignored output folder, then runs five unattended Unreal commandlets. The first maps root, torso, head, both arms and both legs. The second creates in-place copies for use with character movement. The third checks 61 poses per clip after reload. Each metrics row lists minimum and maximum pelvis height, minimum and maximum lower ankle height, maximum left and right ankle displacement from the first pose and net root travel, in centimetres.
 
 The raw batch changed Vael's authored root scale from 100 to 1 and moved the root along the source trajectory. The correction restores the reference root, uses the retargeted hip orientation and sets the lower ankle to the reference height at each key. This sacrifices airborne height, pelvic drift and natural flight time. Keep this as an isolated ground-contact study. No clip has been validated for foot sliding, joint alignment, silhouette, cloth, grip, animation blending or gameplay speed. Build 99 still uses the previous clips.
+
+### Directional contact trial
+
+The last two commands create four Stance01 copies and evaluate them after reload. They only change the local lab. The regularised least squares solver offsets the pelvis horizontally by at most 8 cm to reduce travel of the lower feet. Weight tapers from full contact at 10 cm to none at 14 cm. Both endpoints are fixed. Movement speed is 340 cm/s in the character's forward, backward, left or right direction.
+
+The probe samples at 120 Hz. The table reports median horizontal speed in cm/s of ankles below 13 cm over adjacent samples during the second half. The solver sees the entire clip. These are in-sample diagnostics on a level floor, with no collision, blending or game thread.
+
+| Loop | Playback | Original drift | Adjusted drift |
+| --- | --- | --- | --- |
+| Forward | 1.00 | 134.45 | 57.12 |
+| Backward | 1.35 | 126.24 | 104.83 |
+| Left | 1.35 | 175.45 | 79.02 |
+| Right | 1.35 | 176.62 | 118.20 |
+
+A separate speed-only fit using the first half predicted 1.8x playback for both side steps. That increased second-half drift to 284.2 and 288.5 cm/s. Both pivots changed direction, with roughly 48 and 49 cm ankle jumps across their endpoints. They need transition logic and must not loop. Check hip sway and transitions visually before accepting any of these results. Run python -B Forge/pipeline/test_stance.py independently of Unreal for the numerical checks.
