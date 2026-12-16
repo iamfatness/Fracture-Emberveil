@@ -526,3 +526,22 @@ Archive a624a914ab41ebf8a91c822a4ae8ee4da269273094ee38da0acc705b6ba0350e verifie
 | Combined | 63.91 | 48.55 | 44.18 | 55.68 | 6209 | 42 | 36 |
 
 Upload increased by 42% with separate sends. The fresh-rate difference was 0.12 Hz before rounding the table entries. Keep combining enabled. The proximity finding warrants a controlled test of following a teammate, including stops and direction reversals. These counts do not justify relaxing collision or increasing camera lag.
+
+## Build 178 teammate prediction
+
+Verified 44 staged files from 97d18d12c29e9183f586d08df1c7d5ba3c735e8de9854604f0169080f0322c9c. The optional --follow experiment on offscreen clients advances only the teammate center used in the owner's ground spacing calculation. It caps the lead at 65 ms and 18 cm and subtracts the age of each replayed input. The server receives no flag. Physical collision and camera correction bounds stay fixed.
+
+Run Native/follow.py against both session folders to estimate horizontal position error. In the first prediction run at a 40 ms forward sample, 11418 nearby moving teammate observations were opening. Estimated median error fell from 25.97 to 8.56 cm and P99 from 41.32 to 26.27 cm. The projected position was closer in about 95 percent of opening and crossing observations and 89 percent of closing observations. With forward sample times of 28 and 52 ms, the opening medians were 21.26 to 5.61 cm and 30.69 to 12.70 cm respectively. These are estimates on the shared local clock including samples outside the solver, with no knowledge of when an individual input was processed. No causal conclusion about camera motion follows from this estimate.
+
+All drives used ten build 178 clients and the matching editor authority, 144 FPS caps, one rendered observer, the 31 second taps script and 40 ms delay with 12 ms variation and 1 percent requested loss in each direction. Counts use the previous frame's spacing. The last column normalizes jumps above 10 cm by the number of eligible intervals within 135 cm of at least one teammate.
+
+| Trial in run order | Server Hz | Fresh Hz | Eye above 5 cm | Eye above 10 cm | Near jumps / intervals | Near per 10000 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Prediction 1 | 64.09 | 44.38 | 79 | 42 | 41/18247 | 22.47 |
+| Normal 1 | 64.04 | 44.20 | 170 | 55 | 52/20954 | 24.82 |
+| Normal 2 | 64.10 | 44.49 | 89 | 32 | 31/16296 | 19.02 |
+| Prediction 2 | 63.75 | 44.05 | 77 | 28 | 27/21771 | 12.40 |
+
+Across the two trials per setting, 68/40018 nearby intervals exceeded 10 cm with prediction and 83/37250 without, or 17.0 versus 22.3 per 10000. All ten client frame ID sequences aligned in all runs. The solver chose a different step in 4809 live movements and 1193 replay movements in the first prediction trial, 5149 live and 1347 replay in the second. These are individual comparisons within an unfolding simulation, including repeated replays.
+
+Every rolling 60-tick window passed. Every trial failed all 90 delivery checks. The second prediction run additionally failed rendered client pacing with a 123.51 ms game frame ending 6.014 seconds into the drive. Its game loop averaged 142.64 Hz and P99 was 7.95 ms. No cause established. The four trials differ in crowding and contact histories. Keep the experimental switch off by default pending more measurements, including lower client frame rates and rapid stops. The camera metric excludes raw displacements above 40 cm. No remote machine, human play or input-to-display measurement was involved.

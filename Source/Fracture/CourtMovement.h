@@ -20,6 +20,7 @@ public:
     FVector2D TrialShift() const { return FVector2D(ProxyTrial.DX,ProxyTrial.DY); }
     void DrainBurst();
     void ReportBurst(int32 PlayerId);
+    void ReportFollow() const;
     virtual void ServerMove_HandleMoveData(const FCharacterNetworkMoveDataContainer& Moves) override;
 #endif
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction) override;
@@ -47,6 +48,7 @@ private:
     TWeakObjectPtr<AController> DelayedOwner;
     uint64 LastArrival = MAX_uint64;
     double HeldAt = 0, WaitTotal = 0, WaitPeak = 0;
+    int32 LiveChanges=0, ReplayChanges=0;
     int32 Arrivals = 0, Drained = 0, NextFrame = 0, Cancelled = 0;
 #endif
     TOptional<FVector> BeforeReplay;

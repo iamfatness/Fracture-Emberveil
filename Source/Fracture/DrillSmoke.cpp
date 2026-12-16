@@ -253,6 +253,10 @@ void ACourtState::SampleDrill()
     if (bFullCourt && DriveStart && !bSamplingEnded && IFileManager::Get().FileExists(*(SmokePath+TEXT(".end"))))
     {
         bSamplingEnded = true;
+        if (!HasAuthority())
+            for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+                if (It->GetLocalRole()==ROLE_AutonomousProxy)
+                    CastChecked<UCourtMovement>(It->GetCharacterMovement())->ReportFollow();
         if (HasAuthority())
             for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
                 if (const auto* Player = It->GetPlayerState())

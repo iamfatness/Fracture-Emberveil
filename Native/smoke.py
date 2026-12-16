@@ -280,7 +280,7 @@ class Session:
     spacing = True
     ally_spacing = True
     force_spacing = False
-    ease_spacing = False
+    ease_spacing = follow = False
 
     def smoothing_args(self, name):
         if name=="server":
@@ -387,6 +387,8 @@ class Session:
                 command.append("-CourtSpacing")
                 if self.ally_spacing:
                     command.append("-CourtAllySpacing")
+            if self.follow and name!="server":
+                command.append("-CourtFollow")
             if self.ease_spacing:
                 command.append("-CourtEaseSpacing")
             if self.pairs:

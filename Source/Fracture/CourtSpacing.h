@@ -20,6 +20,21 @@ namespace CourtSpacing
         Step operator*(double S) const { return {X*S,Y*S}; }
     };
 
+    // The proxy is already about one return trip behind where the server
+    // will process this input. Older replay moves need less extrapolation.
+    inline double LeadSeconds(double PingMs,double ReplayAge)
+    {
+        if (!(PingMs>=20. && ReplayAge>=0.)) return 0.;
+        return std::clamp(PingMs*.001-ReplayAge,0.,.065);
+    }
+
+    inline Step PredictedGap(Step Gap,Step Velocity,Step Wanted,double Seconds)
+    {
+        const double Speed2=Velocity.Dot(Velocity);
+        if (!(Seconds>0. && Speed2>=10000. && Gap.Dot(Wanted)>0.)) return Gap;
+        return Gap-Velocity*(-std::min(Seconds,18./std::sqrt(Speed2)));
+    }
+
     // Each nearby player limits only the part of the step toward them.
     // Already inside the interval? Allow any step that opens the gap.
     struct Limits

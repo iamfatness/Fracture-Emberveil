@@ -110,6 +110,28 @@ int main()
             const auto Diff=S-Corner.Slide(W);
             assert(Diff.Dot(Diff)<1e-9 && L.Allowed(S) && S.Dot(S)<=W.Dot(W)+1e-8);
         }
+        assert(LeadSeconds(10,0)==0 && LeadSeconds(100,-1)==0);
+        assert(LeadSeconds(100,0)==.065 && LeadSeconds(100,.12)==0);
+        assert(std::abs(LeadSeconds(100,.09)-.01)<1e-8);
+        for (int Hz : {30,60,144,240})
+        {
+            const double Dt=1./Hz;
+            const Step Forward{340.*Dt,0}, Back{-340.*Dt,0};
+            const Step Gap{108,0};
+            assert(PredictedGap(Gap,{0,0},Forward,.065).X==108);
+            assert(PredictedGap(Gap,{340,0},Back,.065).X==108);
+            assert(PredictedGap(Gap,{340,0},Forward,.065).X==126);
+            assert(PredictedGap(Gap,{-340,0},Forward,.065).X==90);
+            const Step Cross=PredictedGap(Gap,{300,400},Forward,.065)-Gap;
+            assert(std::abs(Cross.Dot(Cross)-324)<1e-8);
+            for (double Speed : {340.,0.,-340.})
+            {
+                Limits Lane;
+                Lane.Add(PredictedGap(Gap,{Speed,0},Forward,.065),0,Forward.X,true,{Speed*Dt,0});
+                assert(Lane.Slide(Forward).X==(Speed>0 ? Forward.X : 0.));
+                assert(Lane.Slide(Back).X==Back.X);
+            }
+        }
         Limits Party;
         Party.Add({108,0},0,9,true);
         Party.Add({0,112},0,9,true);

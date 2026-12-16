@@ -9,7 +9,8 @@ import pose_alignment
 from proxy_trial import alternate
 import reversals
 from markers import focused_strip
-from court_load import camera_groups, authority_floor, push_windows, counter_outcomes, incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import follow_changes, camera_groups, authority_floor, push_windows, counter_outcomes, incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from follow import camera_rates, errors as follow_errors, measure as follow_measure
 from fan_compare import matching_events
 from capture import check_fan_arm, check_play_cass, check_cass, check_support_kit, check_lineup, check_hero_menu, check_weave, interrupted_miss, check_sera, counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from shuttle import check_directions, check_support, support_motion
@@ -905,6 +906,55 @@ class SmokeJudge(unittest.TestCase):
                 proximity(eyes,views,5,frame_ids=invalid)
         self.assertIsNone(proximity(eyes,{**views,0:trace[:-1]},5))
 
+    def test_follow_clocks(self):
+        with tempfile.TemporaryDirectory() as folder:
+            server=Path(folder)/"authority"/"match"
+            client=Path(folder)/"client"/"match"
+            server.mkdir(parents=True)
+            client.mkdir(parents=True)
+            (client/"court.json").write_text(
+                '{"listen":false,"server":10,"a":11,"clients":{"a":{"id":0,"medianPingMs":100}}}')
+            (server/"10.ticks").write_text("1.030\n1.040\n1.050\n")
+            (server/"10.moves").write_text("0,1,0,0,0,0,0\n1,1,0,0,126,0,340\n")
+            (server/"10.motion").write_text("0,0,1\n1,0,1\n")
+            (client/"11.frames").write_text("1.0\n")
+            (client/"11.frameids").write_text("55\n")
+            (client/"11.eye").write_text("55,0,0,0\n")
+            (client/"11.visual").write_text("1,1,100,0,100,0,340,0\n")
+            result=follow_measure(client,server,40)["opening"]
+            self.assertEqual((result["samples"],result["leadMedian"],result["rawMedian"]),(1,8,26))
+            with self.assertRaises(ValueError):
+                follow_measure(client,server,90)
+            (client/"11.frameids").write_text("56\n")
+            with self.assertRaises(ValueError):
+                follow_measure(client,server,40)
+
+    def test_follow_rates(self):
+        groups={k:dict(intervals=n,above10Cm=j) for k,n,j in
+                [("ally",80,1),("both",20,1),("clear",100,1),("unknown",0,0)]}
+        report=dict(cameraSpacing=dict(explicit=1,groups=groups),
+                    clients=dict(a=dict(view=dict(intervals=200,eye=dict(above5Cm=4,above10Cm=3)))))
+        stats=camera_rates(report)
+        self.assertEqual(stats["above10Per10k"],150)
+        self.assertEqual(stats["nearAbove10Per10k"],200)
+        groups["unknown"]["intervals"]=1
+        with self.assertRaises(ValueError):
+            camera_rates(report)
+
+    def test_follow_errors(self):
+        self.assertEqual(follow_errors((100,0),(340,0),(26,0),.065),("opening",26.,8.))
+        self.assertEqual(follow_errors((100,0),(-340,0),(-9,0),.065),("closing",9.,9.))
+        self.assertEqual(follow_errors((100,0),(0,300),(0,-3),.04),("crossing",3.,15.))
+        self.assertIsNone(follow_errors((100,0),(99,0),(1,0),.04))
+        self.assertIsNone(follow_errors((135,0),(300,0),(1,0),.04))
+
+    def test_follow_changes(self):
+        row="Court follow 121 18\n"
+        self.assertEqual(follow_changes(row),dict(live=121,replay=18))
+        for bad in ("",row*2,"Court follow 0 -1","Court follow 9 nan"):
+            with self.assertRaises(ValueError):
+                follow_changes(bad)
+
     def test_camera_groups(self):
         sample=dict(intervals=10,eye=dict(above10Cm=1))
         rows={k:dict(intervals=0,above10Cm=0) for k in ("clear","ally","rival","both")}
@@ -1019,6 +1069,11 @@ class SmokeJudge(unittest.TestCase):
                     for flag in ("-RenderOffScreen","-nullrhi","-nosound","-unattended","-FullCourt"):
                         self.assertIn(flag,args)
                 self.assertNotIn("-CourtOpenBurst",args)
+        session.follow=True
+        for seat in ("server","seat0","seat9"):
+            session.start(seat)
+            self.assertEqual("-CourtFollow" in launch.call_args.args[0],seat!="server")
+        session.follow=False
         session.open_burst=True
         for seat in ("server","seat9"):
             session.start(seat)

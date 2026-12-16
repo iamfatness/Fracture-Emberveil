@@ -950,6 +950,14 @@ def proximity(eyes, visuals, frame_count, team_size=5, camera=False, allies=None
     return counts
 
 
+def follow_changes(log):
+    rows=re.findall(r"Court follow ([^\r\n]+)",log)
+    if len(rows)!=1 or not re.fullmatch(r"\d+ \d+",rows[0]):
+        raise ValueError("Expected one owner follow report")
+    live,replay=map(int,rows[0].split())
+    return dict(live=live,replay=replay)
+
+
 def camera_groups(clients):
     """Count jumps and exposure separately. Never count an unaligned view as clear."""
     bins={key:dict(above10Cm=0,intervals=0) for key in ("clear","ally","rival","both","unknown")}
@@ -1118,6 +1126,8 @@ def report_court(session):
         raise ValueError("Unexpected ally spacing mode")
     if ("Court eased spacing active" in server_log)!=session.ease_spacing:
         raise ValueError("Unexpected server approach mode")
+    if "-CourtFollow" in server_log or "Court follow " in server_log:
+        raise ValueError("Client spacing prediction enabled on authority")
     if "Court sample write failed" in server_log:
         failed.append("server sample write")
     if ticks["hz"] < session.host_hz*60/64 or ticks["p99Ms"] > 20 or ticks["over50Ms"]:
@@ -1174,6 +1184,10 @@ def report_court(session):
         for key, value in expected.items():
             if f']{key} = "{value}"' not in log:
                 raise ValueError(f"Missing console setting for {name} {key}")
+        if session.follow:
+            stats["followChanges"]=follow_changes(log)
+        elif "Court follow " in log:
+            raise ValueError("Unexpected client spacing prediction")
         stats["spacingActive"] = "Court opposing slide active" in log
         if ("Court eased spacing active" in log)!=session.ease_spacing:
             raise ValueError(f"Unexpected approach mode for {name}")
@@ -1328,6 +1342,12 @@ def report_court(session):
             print(key,groups[key],flush=True)
     if session.split_remainder or session.split_continuity:
         report["pairedMotion"] = paired_motion(clients,method)
+    if session.follow:
+        changes=report["followChanges"]={phase:sum(c["followChanges"][phase] for c in clients.values())
+                                         for phase in ("live","replay")}
+        if not all(changes.values()):
+            failed.append("client follow coverage")
+        print("Changed spacing steps",changes,flush=True)
     report["delivery"] = delivery_by_origin(clients)
     report["deliveryByFps"] = delivery_by_fps(clients)
     # The listen host bypasses the upload path. Compare remote origins only.
@@ -1553,6 +1573,7 @@ if __name__ == "__main__":
     contact = parser.add_mutually_exclusive_group()
     contact.add_argument("--capsule-only",action="store_true",help="Baseline without ground spacing")
     contact.add_argument("--ally-spacing",action="store_true",help="Force both intervals on older trial builds")
+    contact.add_argument("--follow",action="store_true",help="Project moving teammates for owner spacing on clients only")
     contact.add_argument("--ease-spacing",action="store_true",help="Trial smooth approach to both spacing limits")
     contact.add_argument("--spacing",action="store_true",help="Offscreen opponent-only spacing")
     parser.add_argument("--pairs",action="store_true",help="Test tap pairs 580 ms apart")
@@ -1648,6 +1669,7 @@ if __name__ == "__main__":
     session.last_seat = f"seat{2*session.team_size-1}"
     session.jitter, session.loss = args.jitter, args.loss
     session.centered = session.report["centered"] = args.centered
+    session.follow = session.report["follow"] = args.follow
     session.ease_spacing = session.report["easeSpacing"] = args.ease_spacing
     session.force_spacing = args.spacing or args.ally_spacing
     session.spacing = session.report["spacing"] = not args.capsule_only

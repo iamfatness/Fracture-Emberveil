@@ -1,6 +1,7 @@
 #include "CourtMovement.h"
 #include "CourtSpacing.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerState.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "CourtMode.h"
 #include "CourtState.h"
@@ -94,15 +95,51 @@ void UCourtMovement::MoveAlongFloor(const FVector& InVelocity,float Dt,FStepDown
         CourtSpacing::Limits Limits;
         const FVector Here=Walker->GetActorLocation();
         const double Travel=InVelocity.Size2D()*Dt;
+        const CourtSpacing::Step Wanted{InVelocity.X*Dt,InVelocity.Y*Dt};
+#if !UE_BUILD_SHIPPING
+        static const bool Follow=Test && FParse::Param(FCommandLine::Get(),TEXT("FullCourt")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("CourtFollow"));
+        CourtSpacing::Limits Original;
+        double Lead=0;
+        bool Replay=false;
+        if (Follow && GetNetMode()==NM_Client && Walker->GetLocalRole()==ROLE_AutonomousProxy &&
+            Walker->GetPlayerState() && InVelocity.SizeSquared2D()<=600.*600.)
+        {
+            const auto* Saved=GetCurrentReplayedSavedMove();
+            Replay=Saved!=nullptr;
+            const double Age=Saved ? FractureTiming::MoveAge(GetPredictionData_Client_Character()->CurrentTimeStamp,
+                Saved->TimeStamp,MinTimeBetweenTimeStampResets) : 0.;
+            Lead=CourtSpacing::LeadSeconds(Walker->GetPlayerState()->GetPingInMilliseconds(),Age);
+        }
+#endif
         for (TActorIterator<AVaelPawn> It(GetWorld());It;++It)
         {
             const bool Ally=It->Team==Walker->Team;
             if (*It==Walker || (Ally && !Allies) || It->HP<=0 || !It->GetActorEnableCollision()) continue;
             const FVector Gap=It->GetActorLocation()-Here;
             const FVector OtherTravel=It->GetVelocity()*Dt;
-            Limits.Add({Gap.X,Gap.Y},Gap.Z,Travel,Ally,{OtherTravel.X,OtherTravel.Y},Ease ? Dt : 0.);
+            CourtSpacing::Step Center{Gap.X,Gap.Y};
+#if !UE_BUILD_SHIPPING
+            if (Lead>0.)
+            {
+                Original.Add(Center,Gap.Z,Travel,Ally,{OtherTravel.X,OtherTravel.Y},Ease ? Dt : 0.);
+                if (Ally && It->GetCharacterMovement()->IsMovingOnGround())
+                    Center=CourtSpacing::PredictedGap(Center,{It->GetVelocity().X,It->GetVelocity().Y},Wanted,Lead);
+            }
+#endif
+            Limits.Add(Center,Gap.Z,Travel,Ally,{OtherTravel.X,OtherTravel.Y},Ease ? Dt : 0.);
         }
-        const CourtSpacing::Step Wanted{InVelocity.X*Dt,InVelocity.Y*Dt};
+#if !UE_BUILD_SHIPPING
+        if (Lead>0.)
+        {
+            const auto Diff=Limits.Slide(Wanted)-Original.Slide(Wanted);
+            if (Diff.Dot(Diff)>.0001)
+            {
+                if (Replay) ++ReplayChanges;
+                else ++LiveChanges;
+            }
+        }
+#endif
         if (!Limits.Allowed(Wanted))
         {
             const auto S=Limits.Slide(Wanted);
@@ -260,6 +297,12 @@ void UCourtMovement::DrainBurst()
     ++Drained;
     NextFrame += GFrameCounter!=LastArrival;
     Super::ServerMove_HandleMoveData(DelayedMoves);
+}
+
+void UCourtMovement::ReportFollow() const
+{
+    if (FParse::Param(FCommandLine::Get(),TEXT("CourtFollow")))
+        UE_LOG(LogTemp,Display,TEXT("Court follow %d %d"),LiveChanges,ReplayChanges);
 }
 
 void UCourtMovement::ReportBurst(int32 PlayerId)
