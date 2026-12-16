@@ -26,13 +26,14 @@ with sync_playwright() as pw:
     }""",args.quality)
     page.wait_for_function('renderStats.courtReady===true',timeout=90000)
     page.wait_for_timeout(700)
-    for name in ['approach','flank','rivals','lineup','point','moon','skyJoin']:
+    for name in ['approach','flank','rivals','lineup','point','moon','skyJoin','front','ice','ember']:
         result=page.evaluate("""name=>{
           menu.hidden=true
           for(const q of w.players)if(q.uid!==id)q.dead=15
           const p=w.players[id]
           court3.resetActors(p)
-          Object.assign(p,{x:-7,y:0})
+          Object.assign(p,{x:-7,y:0,h:name==='ice'?6:name==='ember'?1:0,active:name==='ice'?2:0})
+          p.hp=heroes[p.h][4]
           const put=(i,h,x,y,a=Math.PI)=>Object.assign(w.players[i],{h,x,y,a,dead:0,hp:heroes[h][4]})
           pitch=angle=0
           if(name==='moon'){p.x=7;angle=Math.PI}
@@ -43,6 +44,11 @@ with sync_playwright() as pw:
             put(1,base,-3.65,-1.63,2.8)
             put(3,base+1,-3.88,0)
             put(5,base+2,-3.55,1.7,-2.8)
+          }
+          if(['front','ice','ember'].includes(name)){
+            put(1,0,-3.65,-1.63,2.8)
+            put(3,1,-3.88,0)
+            put(5,2,-3.55,1.7,-2.8)
           }
           if(name==='point'){
             p.x=-3.8

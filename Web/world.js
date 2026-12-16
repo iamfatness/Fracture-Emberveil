@@ -24,7 +24,7 @@ const comps=['Dive','Brawl','Poke']
 const lineups=[[3,4,5,1,2,0],[0,7,2,4,5,6],[6,1,8,7,2,3]]
 const tones=[0xffd76c,0xff7835,0x52f4ff,0xff5224,0xc780ff,0x52ffac,0x62baff,0xff385f,0xff6ae4]
 const role=h=>h%3, melee=h=>h===0||h===3||h===7
-const pointRadius=(n,forge=false)=>n===3?3.7:n===5?(forge?4.65:5.15):5.2
+const pointRadius=(n,forge=false)=>n===3?3.7:n===5?(forge?4.65:6.25):5.2
 const walls=[[-19,-14,19,-13],[-19,13,19,14],[-19,-13,-18,13],[18,-13,19,13]]
 const basalt=walls.slice(),foundry=walls.slice()
 for(const s of [-1,1]){
@@ -62,19 +62,19 @@ const kits=[
 ]
 const formats={3:{charge:3.6,wait:2.55,tempo:{6:1.12,8:1.08,0:.96,4:1.12}},5:{charge:3,wait:2.95,tempo:{0:.9,4:1.12,6:.96}},6:{charge:2.6,wait:3.1,tempo:{4:1.14,5:1.10,6:1.08,7:.96}}}
 // Stepped overlooks on the side routes. Return the same boxes to the renderer.
-function terraces(forge){
+function terraces(forge,n){
  const out=[]
  for(const side of [-1,1])for(let i=-4;i<=4;i++){
-  const x=forge?-side*8.7:0,z=side*(forge?3.8:6.7)
+  const x=forge?-side*8.7:0,z=side*(forge?3.8:n===5?7.65:6.7)
   const h=Math.min(3,5-Math.abs(i))*.36
   out.push(forge?[x,z+i*.56,1.6,.56,h]:[x+i*.8,z,.8,1.9,h])
  }
  return out
 }
-const decks=[terraces(false),terraces(true)]
-function floorAt(forge,x,y){
+const decks=[terraces(false),terraces(true),terraces(false,5)]
+function floorAt(forge,x,y,n=blocks===basin?5:0){
  if(forge?Math.abs(Math.abs(x)-8.7)>.81:Math.abs(y)<5.7)return 0
- for(const [u,v,a,b,h] of decks[+forge])if(Math.abs(x-u)<=a/2+1e-8&&Math.abs(y-v)<=b/2+1e-8)return h
+ for(const [u,v,a,b,h] of decks[forge?1:n===5?2:0])if(Math.abs(x-u)<=a/2+1e-8&&Math.abs(y-v)<=b/2+1e-8)return h
  return 0
 }
 function fields(ready,dt,heal){
@@ -256,7 +256,7 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1,crash=crashWindow){
   // A ranged player can take an off-angle, but must drop when the point is lost.
   if(p.h===1&&w.n>3&&!need&&p.x*sign<-.4&&w.zone!==2-p.team&&Math.floor(t/8+seed)%2===0&&p.hp>65){
    if(w.forge){x=-sign*8.7;y=sign*(Math.abs(p.x+sign*8.7)<.65?3.8:.52)}
-   else if(Math.abs(p.x)<5.6){x=-sign*(Math.abs(p.y)<6?3.13:1.25);y=sign*6.7}
+   else if(Math.abs(p.x)<5.6){x=-sign*(Math.abs(p.y)<(w.n===5?6.95:6)?3.13:1.25);y=sign*(w.n===5?7.65:6.7)}
    else{x=-sign*4.8;y=sign*1.42}
   }
   if(w.zone===3&&w.count[1-p.team]>w.count[p.team]&&(slot===2||slot===4&&(w.n===6||t%5>2)||slot===1&&t%5>3)){
@@ -327,7 +327,7 @@ function moveOnCourt(w,p,m,dt,ground,u,v,slice){
   slide(p,p.vx*dt,p.vz*dt)
   if(p.x===ox)p.vx=0
   if(p.y===oz)p.vz=0
-  const floor=floorAt(w.forge,p.x,p.y)
+  const floor=floorAt(w.forge,p.x,p.y,w.n)
   p.land=Math.max(0,p.land-dt*4)
   if(p.lift<=floor){if(p.vy< -3)p.land=Math.min(1,-p.vy/6);p.lift=floor;p.vy=0}
 }
@@ -354,7 +354,7 @@ function step(w,inputs,dt,stage=stageReturn){
   for(let k of ['cd','active','delay','flash','hit','slow','pressure','ult','secondary','altCd'])p[k]=Math.max(0,p[k]-dt-1e-12)
   const m=commands[i]||{a:p.a,pitch:p.pitch,f:0,r:0}
   p.a=m.a;p.pitch=Math.max(-1.2,Math.min(1.2,m.pitch||0))
-  const ground=floorAt(w.forge,p.x,p.y)
+  const ground=floorAt(w.forge,p.x,p.y,w.n)
   if(m.jump&&!p.jumping&&p.lift<=ground+.001)p.vy=5.35
   p.jumping=!!m.jump;p.vy-=15*dt;p.lift+=p.vy*dt
   const u=Math.cos(p.a),v=Math.sin(p.a),cast=m.skill&&!p.cd
@@ -398,7 +398,7 @@ function step(w,inputs,dt,stage=stageReturn){
  for(const {p,m,u,v} of ready){
   if(!m.fire||p.delay)continue
   const [,,,,,,power,rate,range]=heroes[p.h]
-  p.delay=rate/(formats[w.n].tempo[p.h]||1)/p.haste/(p.h===1&&floorAt(w.forge,p.x,p.y)>0?1.15:p.h===7&&p.hp<107.5?1.1:1)/(p.h===7&&p.active?1.3:1);p.flash=.09;p.shot++
+  p.delay=rate/(formats[w.n].tempo[p.h]||1)/p.haste/(p.h===1&&floorAt(w.forge,p.x,p.y,w.n)>0?1.15:p.h===7&&p.hp<107.5?1.1:1)/(p.h===7&&p.active?1.3:1);p.flash=.09;p.shot++
   p.target=-1;p.amount=0;p.sweepCount=0;p.sweepDamage=0
   p.beam=Math.min(range,ray(p.x,p.y,u,v))
   if(p.pitch<0)p.beam=Math.min(p.beam,(1.42+p.lift)/-Math.tan(p.pitch))

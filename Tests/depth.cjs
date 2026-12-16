@@ -30,7 +30,7 @@ for(const n of [3,5,6]){
 }
 for(const forge of [false,true]){
  const {p,w,tick}=fixture(1)
- w.forge=forge;p.x=forge?-8.7:0;p.y=forge?3.8:6.7
+ w.forge=forge;p.x=forge?-8.7:0;p.y=forge?3.8:7.65
  tick();assert.equal(p.lift,1.08)
  tick({jump:true});assert.ok(p.lift>1.08)
  assert.equal(floorAt(forge,0,0),0)

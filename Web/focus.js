@@ -6,6 +6,10 @@ function setting(parent,x,y,z,w,h,d,color,lit=false,turn=0){
  m.scale.set(w,h,d);m.rotation.z=turn
  return m
 }
+const solarEdge=relic(focus,0),emberFork=relic(focus,1),iceWard=relic(hands,6,true)
+solarEdge.scale.setScalar(.47)
+emberFork.scale.setScalar(.39)
+iceWard.scale.setScalar(.52)
 const devices=heroes.map((_,h)=>{
  const node=group(focus),tone=tones[h],wings=[]
  const cuff=group(wrist)
@@ -100,6 +104,20 @@ batch(orbit)
 glow(orbit,0,0,0,.27,tones[8])
 function animateDevice(p,t,pulse,cycle){
  const h=p.h
+ solarEdge.visible=h===0;emberFork.visible=h===1;iceWard.visible=h===6
+ if(h===0){
+  solarEdge.position.set(.038,-.115,.067)
+  solarEdge.rotation.set(-.24,.24,-.34+pulse*.93)
+ }
+ if(h===1){
+  emberFork.position.set(.012,-.073,.035)
+  emberFork.rotation.set(-.95-pulse*.28,.2,-.33)
+ }
+ if(h===6){
+  const active=p.active>0
+  iceWard.position.set(active?-.41:-.57,active?-.21:-.39,-.62)
+  iceWard.rotation.set(-.13,-.57,.18)
+ }
  for(let i=0;i<devices.length;i++)devices[i].node.visible=devices[i].cuff.visible=i===h
  const {node,wings}=devices[h]
  for(let i=0;i<bands.length;i++)bands[i].visible=h<3||h===5||(h===8&&i===1)

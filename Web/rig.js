@@ -83,7 +83,63 @@
   }
   return tip
  }
- function makeBody(h,root,code=h){
+ // Bind a distinct relic to the hand before baking the shared skin tiers.
+ function relic(parent,code,ward=false){
+  const r=group(parent),light=code===0?sun:tones[code],night=0x17263f
+  const gem=(x,y,z,w,h,d,color,turn=0)=>{
+   const m=mesh(r,geo('relicFacet',()=>new T.OctahedronGeometry(1)),color,x,y,z,color===light)
+   m.scale.set(w,h,d);m.rotation.z=turn
+  }
+  if(ward){
+   // Iven's faceted ward is separate from Vael's painted sun shield.
+   for(let s=-2;s<=2;s++){
+    const a=Math.abs(s),x=s*.146,z=.055-a*a*.023
+    gem(x,0,z,.126,.57-a*.095,.086,0x203e77,-s*.08)
+    gem(x,.025,z+.031,.108,.52-a*.095,.068,0x98e5ff,-s*.08)
+    gem(x,.03,z+.084,.02,.32-a*.065,.024,light,-s*.08)
+   }
+   ring(r,0,.03,.18,.17,metal,.019)
+   gem(0,.03,.185,.09,.15,.039,light)
+   return r
+  }
+  const length=[.84,.42,0,.87,.34,.94,.68,.31,1.12][code]
+  cyl(r,0,.18,0,.024,.019,length,night,8)
+  for(const y of [-.04,.18+length*.44])cyl(r,0,y,0,.034,.034,.05,metal,8)
+  const y=.18+length*.5
+  if(code===0){
+   // Split sun edge with a gold spine and a suspended amber core.
+   for(const s of [-1,1]){
+    gem(s*.118,y,0,.12,.28,.072,metal,-s*.45)
+    gem(s*.139,y+.03,.008,.085,.25,.076,ivory,-s*.45)
+    gem(s*.16,y+.07,.021,.037,.19,.065,light,-s*.45)
+   }
+   ring(r,0,y,.008,.122,metal,.019)
+   gem(0,y,.01,.073,.162,.081,light)
+  }else if(code===1||code===4||code===7){
+   const count=code===1?2:code===4?3:5
+   for(let i=0;i<count;i++){
+    const a=(i-(count-1)/2)*(code===1?.9:.4)
+    gem(.23*sin(a),y-.06+.23*cos(a),0,.074,.305,.051,night,-a)
+    gem(.25*sin(a),y-.06+.25*cos(a),.016,.041,.29,.048,light,-a)
+   }
+  }else if(code===3){
+   for(const s of [-1,1]){
+    gem(s*.16,y,0,.195,.238,.138,0x562c38,s*.28)
+    gem(s*.25,y,.018,.076,.215,.11,light,s*.28)
+   }
+   gem(0,y+.08,0,.117,.225,.154,metal)
+  }else{
+   const count=code===5?5:code===6?3:8
+   ring(r,0,y,0,.151,metal,.017)
+   for(let i=0;i<count;i++){
+    const a=i*tau/count
+    gem(.17*sin(a),y+.17*cos(a),0,.046,i%2?.083:.14,.037,i%2?metal:light,-a)
+   }
+   gem(0,y,0,.076,.115,.063,light)
+  }
+  return r
+ }
+ function makeBody(h,root,code=h,equipped=true){
   const extra=code>=3,job=code%3
   if(extra)h=job===2?2:1
   const paint=(m,k,row)=>extra?championSurface(m,code,row):h===0?sunSurface(m,row===0?0:1):dress(m,k,row)
@@ -195,11 +251,21 @@
    cyl(shield,.075,.045,-.123,.016,.016,.205,coal,10)
    for(let y of [-.047,.137])cyl(shield,.075,y,-.063,.018,.018,.134,metal,10).rotation.x=pi/2
    regalia(torso,hips,head,locks)
-  }else if(h===2){
+  }else if(code===2){
    let staff=joint(arms[0].hand,0,-.048,0);staff.rotation.x=1.16
    cyl(staff,0,.007,0,.02,.016,1.77,metal)
    for(let i=0;i<2;i++)ring(staff,0,.93,0,.132-i*.037,i?mint:metal,.009)
    oval(staff,0,.93,0,.033,.076,.033,mint,true)
+  }
+  if(equipped&&code!==2){
+   const item=relic(arms[1].hand,code)
+   item.position.set(.02,-.078,0)
+   item.rotation.set(1.49,0,-.31)
+  }
+  if(code===6){
+   const ward=relic(arms[0].hand,code,true)
+   ward.position.set(-.085,-.165,0)
+   ward.rotation.x=1.35
   }
   if(extra)insignia(code,torso,head,arms,light)
   bakeRig(body)

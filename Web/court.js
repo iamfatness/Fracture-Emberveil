@@ -111,7 +111,7 @@
    ctx.globalAlpha=.32;ctx.filter='blur(8px)'
    for(const [x,z,x2,z2] of courtBlocks(forge,n))ctx.fillRect(x-.24,z-.24,x2-x+.48,z2-z+.48)
    ctx.globalAlpha=.32;ctx.filter='blur(3px)'
-   for(const [x,z,w,d,h] of terraces(forge))shade(x-w/2,z-d/2,w,d,h)
+   for(const [x,z,w,d,h] of terraces(forge,n))shade(x-w/2,z-d/2,w,d,h)
    if(!forge&&n===5){
     for(let j=-4;j<=4;j++)shade(j*4.4-.48,13,.96,.75,5.25+(Math.abs(j)%2)*1.24)
     for(let j=-3;j<=3;j++)if(j)shade(18,j*4.4-.48,.73,.96,4.15+(Math.abs(j)%2)*1.24)

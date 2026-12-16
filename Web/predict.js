@@ -58,7 +58,7 @@ function predictPose(world,slot,cmd,now){
   while(i+1<intentHistory.length&&intentHistory[i+1].at<=cursor+.001)i++
   const m=intentHistory[i],end=Math.min(now,cursor+1000/60,intentHistory[i+1]?.at??Infinity)
   const dt=(end-cursor)/1000
-  const ground=floorAt(world.forge,pose.x,pose.y)
+  const ground=floorAt(world.forge,pose.x,pose.y,world.n)
   if(m.jump&&!pose.jumping&&pose.lift<=ground+.001)pose.vy=5.35
   pose.jumping=m.jump;pose.vy-=15*dt;pose.lift+=pose.vy*dt
   const x=pose.x,y=pose.y

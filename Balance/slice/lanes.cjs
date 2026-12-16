@@ -6,7 +6,7 @@ const assert=require('node:assert/strict')
 const paths={
  main:[[0,0]],
  pocket:[[12.9,1.9],[9.55,2.1],[9.55,5.6],[9.55,2.85],[5.65,2.85],[0,0]],
- shoulder:[[13,6.7],[8.9,7.96],[5.8,7.96],[4,6.7],[1.2,6.7],[0,4.8]],
+ shoulder:[[13,7.65],[8.9,7.96],[5.8,7.96],[4,7.65],[1.2,7.65],[0,4.8]],
 }
 function take(hero,side,path){
  const w=match(5,false,[1,1]),id=join(w,hero,side)
@@ -45,7 +45,7 @@ function exposure(side){
  const views=Array(5).fill(0)
  let count=0,all=0,peak=0
  // Sample every half metre on the point. Check unobstructed ground-plane sight only.
- for(let x=-5;x<=5;x+=.5)for(let y=-5;y<=5;y+=.5){
+ for(let x=-6.5;x<=6.5;x+=.5)for(let y=-6.5;y<=6.5;y+=.5){
   if(Math.hypot(x,y)>=w.radius)continue
   const visible=targets.filter(p=>ray(x,y,p.x-x,p.y-y)>=1)
   for(const p of visible)views[p.slot]++

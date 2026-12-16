@@ -108,7 +108,7 @@ const comps=['Dive','Brawl','Poke']
 const lineups=[[3,4,5,1,2,0],[0,7,2,4,5,6],[6,1,8,7,2,3]]
 const tones=[0xffd76c,0xff7835,0x52f4ff,0xff5224,0xc780ff,0x52ffac,0x62baff,0xff385f,0xff6ae4]
 const role=h=>h%3, melee=h=>h===0||h===3||h===7
-const pointRadius=(n,forge=false)=>n===3?3.7:n===5?(forge?4.65:5.15):5.2
+const pointRadius=(n,forge=false)=>n===3?3.7:n===5?(forge?4.65:6.25):5.2
 const walls=[[-19,-14,19,-13],[-19,13,19,14],[-19,-13,-18,13],[18,-13,19,13]]
 const basalt=walls.slice(),foundry=walls.slice()
 for(const s of [-1,1]){
@@ -146,19 +146,19 @@ const kits=[
 ]
 const formats={3:{charge:3.6,wait:2.55,tempo:{6:1.12,8:1.08,0:.96,4:1.12}},5:{charge:3,wait:2.95,tempo:{0:.9,4:1.12,6:.96}},6:{charge:2.6,wait:3.1,tempo:{4:1.14,5:1.10,6:1.08,7:.96}}}
 // Stepped overlooks on the side routes. Return the same boxes to the renderer.
-function terraces(forge){
+function terraces(forge,n){
  const out=[]
  for(const side of [-1,1])for(let i=-4;i<=4;i++){
-  const x=forge?-side*8.7:0,z=side*(forge?3.8:6.7)
+  const x=forge?-side*8.7:0,z=side*(forge?3.8:n===5?7.65:6.7)
   const h=Math.min(3,5-Math.abs(i))*.36
   out.push(forge?[x,z+i*.56,1.6,.56,h]:[x+i*.8,z,.8,1.9,h])
  }
  return out
 }
-const decks=[terraces(false),terraces(true)]
-function floorAt(forge,x,y){
+const decks=[terraces(false),terraces(true),terraces(false,5)]
+function floorAt(forge,x,y,n=blocks===basin?5:0){
  if(forge?Math.abs(Math.abs(x)-8.7)>.81:Math.abs(y)<5.7)return 0
- for(const [u,v,a,b,h] of decks[+forge])if(Math.abs(x-u)<=a/2+1e-8&&Math.abs(y-v)<=b/2+1e-8)return h
+ for(const [u,v,a,b,h] of decks[forge?1:n===5?2:0])if(Math.abs(x-u)<=a/2+1e-8&&Math.abs(y-v)<=b/2+1e-8)return h
  return 0
 }
 function fields(ready,dt,heal){
@@ -340,7 +340,7 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1,crash=crashWindow){
   // A ranged player can take an off-angle, but must drop when the point is lost.
   if(p.h===1&&w.n>3&&!need&&p.x*sign<-.4&&w.zone!==2-p.team&&Math.floor(t/8+seed)%2===0&&p.hp>65){
    if(w.forge){x=-sign*8.7;y=sign*(Math.abs(p.x+sign*8.7)<.65?3.8:.52)}
-   else if(Math.abs(p.x)<5.6){x=-sign*(Math.abs(p.y)<6?3.13:1.25);y=sign*6.7}
+   else if(Math.abs(p.x)<5.6){x=-sign*(Math.abs(p.y)<(w.n===5?6.95:6)?3.13:1.25);y=sign*(w.n===5?7.65:6.7)}
    else{x=-sign*4.8;y=sign*1.42}
   }
   if(w.zone===3&&w.count[1-p.team]>w.count[p.team]&&(slot===2||slot===4&&(w.n===6||t%5>2)||slot===1&&t%5>3)){
@@ -411,7 +411,7 @@ function moveOnCourt(w,p,m,dt,ground,u,v,slice){
   slide(p,p.vx*dt,p.vz*dt)
   if(p.x===ox)p.vx=0
   if(p.y===oz)p.vz=0
-  const floor=floorAt(w.forge,p.x,p.y)
+  const floor=floorAt(w.forge,p.x,p.y,w.n)
   p.land=Math.max(0,p.land-dt*4)
   if(p.lift<=floor){if(p.vy< -3)p.land=Math.min(1,-p.vy/6);p.lift=floor;p.vy=0}
 }
@@ -438,7 +438,7 @@ function step(w,inputs,dt,stage=stageReturn){
   for(let k of ['cd','active','delay','flash','hit','slow','pressure','ult','secondary','altCd'])p[k]=Math.max(0,p[k]-dt-1e-12)
   const m=commands[i]||{a:p.a,pitch:p.pitch,f:0,r:0}
   p.a=m.a;p.pitch=Math.max(-1.2,Math.min(1.2,m.pitch||0))
-  const ground=floorAt(w.forge,p.x,p.y)
+  const ground=floorAt(w.forge,p.x,p.y,w.n)
   if(m.jump&&!p.jumping&&p.lift<=ground+.001)p.vy=5.35
   p.jumping=!!m.jump;p.vy-=15*dt;p.lift+=p.vy*dt
   const u=Math.cos(p.a),v=Math.sin(p.a),cast=m.skill&&!p.cd
@@ -482,7 +482,7 @@ function step(w,inputs,dt,stage=stageReturn){
  for(const {p,m,u,v} of ready){
   if(!m.fire||p.delay)continue
   const [,,,,,,power,rate,range]=heroes[p.h]
-  p.delay=rate/(formats[w.n].tempo[p.h]||1)/p.haste/(p.h===1&&floorAt(w.forge,p.x,p.y)>0?1.15:p.h===7&&p.hp<107.5?1.1:1)/(p.h===7&&p.active?1.3:1);p.flash=.09;p.shot++
+  p.delay=rate/(formats[w.n].tempo[p.h]||1)/p.haste/(p.h===1&&floorAt(w.forge,p.x,p.y,w.n)>0?1.15:p.h===7&&p.hp<107.5?1.1:1)/(p.h===7&&p.active?1.3:1);p.flash=.09;p.shot++
   p.target=-1;p.amount=0;p.sweepCount=0;p.sweepDamage=0
   p.beam=Math.min(range,ray(p.x,p.y,u,v))
   if(p.pitch<0)p.beam=Math.min(p.beam,(1.42+p.lift)/-Math.tan(p.pitch))
@@ -969,8 +969,8 @@ function displayFrame(state,dt,input,now){
    // Use actual displacement so pushing straight into a character cannot add camera jitter.
    const dx=q.x-prev.x,dy=q.y-prev.y
    if(Math.hypot(dx,dy)<.16)slide(q,dx*frac,dy*frac)
-   if(q.lift>floorAt(state.forge,q.x,q.y)+.001)
-    q.lift=Math.max(floorAt(state.forge,q.x,q.y),q.lift+q.vy*frac/60)
+   if(q.lift>floorAt(state.forge,q.x,q.y,state.n)+.001)
+    q.lift=Math.max(floorAt(state.forge,q.x,q.y,state.n),q.lift+q.vy*frac/60)
   }else{
    q.x=prev.x+(q.x-prev.x)*frac;q.y=prev.y+(q.y-prev.y)*frac
    q.lift=prev.lift+(q.lift-prev.lift)*frac
@@ -1273,7 +1273,7 @@ function predictPose(world,slot,cmd,now){
   while(i+1<intentHistory.length&&intentHistory[i+1].at<=cursor+.001)i++
   const m=intentHistory[i],end=Math.min(now,cursor+1000/60,intentHistory[i+1]?.at??Infinity)
   const dt=(end-cursor)/1000
-  const ground=floorAt(world.forge,pose.x,pose.y)
+  const ground=floorAt(world.forge,pose.x,pose.y,world.n)
   if(m.jump&&!pose.jumping&&pose.lift<=ground+.001)pose.vy=5.35
   pose.jumping=m.jump;pose.vy-=15*dt;pose.lift+=pose.vy*dt
   const x=pose.x,y=pose.y
@@ -1607,7 +1607,7 @@ function buildCourt(T){
    ctx.globalAlpha=.32;ctx.filter='blur(8px)'
    for(const [x,z,x2,z2] of courtBlocks(forge,n))ctx.fillRect(x-.24,z-.24,x2-x+.48,z2-z+.48)
    ctx.globalAlpha=.32;ctx.filter='blur(3px)'
-   for(const [x,z,w,d,h] of terraces(forge))shade(x-w/2,z-d/2,w,d,h)
+   for(const [x,z,w,d,h] of terraces(forge,n))shade(x-w/2,z-d/2,w,d,h)
    if(!forge&&n===5){
     for(let j=-4;j<=4;j++)shade(j*4.4-.48,13,.96,.75,5.25+(Math.abs(j)%2)*1.24)
     for(let j=-3;j<=3;j++)if(j)shade(18,j*4.4-.48,.73,.96,4.15+(Math.abs(j)%2)*1.24)
@@ -1689,7 +1689,7 @@ function buildCourt(T){
  const levels=[],shades=[]
  function level(forge,n){
  let root=group(scene),b=group(root),accent=forge?fire:sun
- for(const [x,z,w,d,h] of terraces(forge)){
+ for(const [x,z,w,d,h] of terraces(forge,n)){
   box(b,x,h/2,z,w,h,d,ashlar)
  box(b,x,h-.089,z,w+.014,.036,d+.024,metal)
  box(b,x,h-.032,z,w+.012,.083,d+.016,ashlar)
@@ -2344,7 +2344,63 @@ function dawnGlove(hand,s){
   }
   return tip
  }
- function makeBody(h,root,code=h){
+ // Bind a distinct relic to the hand before baking the shared skin tiers.
+ function relic(parent,code,ward=false){
+  const r=group(parent),light=code===0?sun:tones[code],night=0x17263f
+  const gem=(x,y,z,w,h,d,color,turn=0)=>{
+   const m=mesh(r,geo('relicFacet',()=>new T.OctahedronGeometry(1)),color,x,y,z,color===light)
+   m.scale.set(w,h,d);m.rotation.z=turn
+  }
+  if(ward){
+   // Iven's faceted ward is separate from Vael's painted sun shield.
+   for(let s=-2;s<=2;s++){
+    const a=Math.abs(s),x=s*.146,z=.055-a*a*.023
+    gem(x,0,z,.126,.57-a*.095,.086,0x203e77,-s*.08)
+    gem(x,.025,z+.031,.108,.52-a*.095,.068,0x98e5ff,-s*.08)
+    gem(x,.03,z+.084,.02,.32-a*.065,.024,light,-s*.08)
+   }
+   ring(r,0,.03,.18,.17,metal,.019)
+   gem(0,.03,.185,.09,.15,.039,light)
+   return r
+  }
+  const length=[.84,.42,0,.87,.34,.94,.68,.31,1.12][code]
+  cyl(r,0,.18,0,.024,.019,length,night,8)
+  for(const y of [-.04,.18+length*.44])cyl(r,0,y,0,.034,.034,.05,metal,8)
+  const y=.18+length*.5
+  if(code===0){
+   // Split sun edge with a gold spine and a suspended amber core.
+   for(const s of [-1,1]){
+    gem(s*.118,y,0,.12,.28,.072,metal,-s*.45)
+    gem(s*.139,y+.03,.008,.085,.25,.076,ivory,-s*.45)
+    gem(s*.16,y+.07,.021,.037,.19,.065,light,-s*.45)
+   }
+   ring(r,0,y,.008,.122,metal,.019)
+   gem(0,y,.01,.073,.162,.081,light)
+  }else if(code===1||code===4||code===7){
+   const count=code===1?2:code===4?3:5
+   for(let i=0;i<count;i++){
+    const a=(i-(count-1)/2)*(code===1?.9:.4)
+    gem(.23*sin(a),y-.06+.23*cos(a),0,.074,.305,.051,night,-a)
+    gem(.25*sin(a),y-.06+.25*cos(a),.016,.041,.29,.048,light,-a)
+   }
+  }else if(code===3){
+   for(const s of [-1,1]){
+    gem(s*.16,y,0,.195,.238,.138,0x562c38,s*.28)
+    gem(s*.25,y,.018,.076,.215,.11,light,s*.28)
+   }
+   gem(0,y+.08,0,.117,.225,.154,metal)
+  }else{
+   const count=code===5?5:code===6?3:8
+   ring(r,0,y,0,.151,metal,.017)
+   for(let i=0;i<count;i++){
+    const a=i*tau/count
+    gem(.17*sin(a),y+.17*cos(a),0,.046,i%2?.083:.14,.037,i%2?metal:light,-a)
+   }
+   gem(0,y,0,.076,.115,.063,light)
+  }
+  return r
+ }
+ function makeBody(h,root,code=h,equipped=true){
   const extra=code>=3,job=code%3
   if(extra)h=job===2?2:1
   const paint=(m,k,row)=>extra?championSurface(m,code,row):h===0?sunSurface(m,row===0?0:1):dress(m,k,row)
@@ -2456,11 +2512,21 @@ function dawnGlove(hand,s){
    cyl(shield,.075,.045,-.123,.016,.016,.205,coal,10)
    for(let y of [-.047,.137])cyl(shield,.075,y,-.063,.018,.018,.134,metal,10).rotation.x=pi/2
    regalia(torso,hips,head,locks)
-  }else if(h===2){
+  }else if(code===2){
    let staff=joint(arms[0].hand,0,-.048,0);staff.rotation.x=1.16
    cyl(staff,0,.007,0,.02,.016,1.77,metal)
    for(let i=0;i<2;i++)ring(staff,0,.93,0,.132-i*.037,i?mint:metal,.009)
    oval(staff,0,.93,0,.033,.076,.033,mint,true)
+  }
+  if(equipped&&code!==2){
+   const item=relic(arms[1].hand,code)
+   item.position.set(.02,-.078,0)
+   item.rotation.set(1.49,0,-.31)
+  }
+  if(code===6){
+   const ward=relic(arms[0].hand,code,true)
+   ward.position.set(-.085,-.165,0)
+   ward.rotation.x=1.35
   }
   if(extra)insignia(code,torso,head,arms,light)
   bakeRig(body)
@@ -2841,6 +2907,10 @@ function setting(parent,x,y,z,w,h,d,color,lit=false,turn=0){
  m.scale.set(w,h,d);m.rotation.z=turn
  return m
 }
+const solarEdge=relic(focus,0),emberFork=relic(focus,1),iceWard=relic(hands,6,true)
+solarEdge.scale.setScalar(.47)
+emberFork.scale.setScalar(.39)
+iceWard.scale.setScalar(.52)
 const devices=heroes.map((_,h)=>{
  const node=group(focus),tone=tones[h],wings=[]
  const cuff=group(wrist)
@@ -2935,6 +3005,20 @@ batch(orbit)
 glow(orbit,0,0,0,.27,tones[8])
 function animateDevice(p,t,pulse,cycle){
  const h=p.h
+ solarEdge.visible=h===0;emberFork.visible=h===1;iceWard.visible=h===6
+ if(h===0){
+  solarEdge.position.set(.038,-.115,.067)
+  solarEdge.rotation.set(-.24,.24,-.34+pulse*.93)
+ }
+ if(h===1){
+  emberFork.position.set(.012,-.073,.035)
+  emberFork.rotation.set(-.95-pulse*.28,.2,-.33)
+ }
+ if(h===6){
+  const active=p.active>0
+  iceWard.position.set(active?-.41:-.57,active?-.21:-.39,-.62)
+  iceWard.rotation.set(-.13,-.57,.18)
+ }
  for(let i=0;i<devices.length;i++)devices[i].node.visible=devices[i].cuff.visible=i===h
  const {node,wings}=devices[h]
  for(let i=0;i<bands.length;i++)bands[i].visible=h<3||h===5||(h===8&&i===1)
@@ -3077,7 +3161,7 @@ function fieldsView(w,p,t){
   sig.visible=true;sig.rotation.x=-pi/2
   const rad=q.wind||q.ult?[5,1,6,5,1,5,6,4.6,7][q.h]:[5,1,4,4,1,5,1,1,4][q.h]
   const scale=q.wind?1-q.wind*1.48:1
-  sig.position.set(q.x,.06+floorAt(w.forge,q.x,q.y),q.y)
+  sig.position.set(q.x,.06+floorAt(w.forge,q.x,q.y,w.n),q.y)
   sig.scale.setScalar(rad*scale)
   sig.material=material(q.wind?0xffdb83:q.team!==p.team?0xff524d:tones[q.h],true)
  }
@@ -3149,7 +3233,7 @@ function fieldsView(w,p,t){
  hemi.color.setHex(forge?0xffac7c:0xffede4);rim.color.setHex(forge?0xff6633:0x8fdaff)
  horizon.position.set(p.x,13,p.y);horizon.rotation.y=forge?1.18:0
  skyMat.color.setHex(forge?0xff9066:0xffffff)
- const grip=carryPose(carry,p,a,dt,floorAt(w.forge,p.x,p.y))
+ const grip=carryPose(carry,p,a,dt,floorAt(w.forge,p.x,p.y,w.n))
  const stride=grip.stride*sin(grip.phase)
  const lean=grip.side,drop=grip.drop,air=grip.air
  shake*=Math.exp(-dt*12)
@@ -3419,7 +3503,7 @@ function draw(state=w,confirmed=state.players[id],waiting=false){
   text('Firing, casting or leaving ends protection',640,579,13)
  }
  else if(p.returning&&!p.dead)text('REGROUP   +33%    /    ATTACKING ENDS BOOST',640,570,14,sky)
- else if(floorAt(w.forge,p.x,p.y)>.4&&!p.dead)text(p.h===1?'HIGH GROUND    +15% FIRE RATE':'HIGH GROUND',640,570,14,gold)
+ else if(floorAt(w.forge,p.x,p.y,w.n)>.4&&!p.dead)text(p.h===1?'HIGH GROUND    +15% FIRE RATE':'HIGH GROUND',640,570,14,gold)
  if(keys.Tab){
   box(185,140,910,460,'#081323f5')
   for(let i=0;i<2;i++){

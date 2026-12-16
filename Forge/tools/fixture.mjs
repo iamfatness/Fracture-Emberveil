@@ -18,7 +18,8 @@ ${fs.readFileSync('../Web/performance.js','utf8').replace('/*CAPTURES*/',fs.read
 ${fs.readFileSync('../Web/rig.js','utf8')}
 export {makeBody,performVael}`)
 const {makeBody,performVael}=await import('../generated/rig.mjs')
-const model=makeBody(0,new T.Group()),{body,pelvis,torso,head,cape,tip,locks,hips,arms}=model
+// Maintain the pinned unarmed Vael export for existing animation comparisons.
+const model=makeBody(0,new T.Group(),0,false),{body,pelvis,torso,head,cape,tip,locks,hips,arms}=model
 body.name='Vael'
 for(const [name,b] of Object.entries({pelvis,torso,head,cape,tip,locks}))b.name=name
 for(let i=0;i<2;i++)for(const [name,b] of Object.entries({...hips[i],...arms[i]}))b.name=name+(i?'_L':'_R')

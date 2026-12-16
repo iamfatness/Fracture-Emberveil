@@ -298,8 +298,8 @@ function displayFrame(state,dt,input,now){
    // Use actual displacement so pushing straight into a character cannot add camera jitter.
    const dx=q.x-prev.x,dy=q.y-prev.y
    if(Math.hypot(dx,dy)<.16)slide(q,dx*frac,dy*frac)
-   if(q.lift>floorAt(state.forge,q.x,q.y)+.001)
-    q.lift=Math.max(floorAt(state.forge,q.x,q.y),q.lift+q.vy*frac/60)
+   if(q.lift>floorAt(state.forge,q.x,q.y,state.n)+.001)
+    q.lift=Math.max(floorAt(state.forge,q.x,q.y,state.n),q.lift+q.vy*frac/60)
   }else{
    q.x=prev.x+(q.x-prev.x)*frac;q.y=prev.y+(q.y-prev.y)*frac
    q.lift=prev.lift+(q.lift-prev.lift)*frac
@@ -438,7 +438,7 @@ function draw(state=w,confirmed=state.players[id],waiting=false){
   text('Firing, casting or leaving ends protection',640,579,13)
  }
  else if(p.returning&&!p.dead)text('REGROUP   +33%    /    ATTACKING ENDS BOOST',640,570,14,sky)
- else if(floorAt(w.forge,p.x,p.y)>.4&&!p.dead)text(p.h===1?'HIGH GROUND    +15% FIRE RATE':'HIGH GROUND',640,570,14,gold)
+ else if(floorAt(w.forge,p.x,p.y,w.n)>.4&&!p.dead)text(p.h===1?'HIGH GROUND    +15% FIRE RATE':'HIGH GROUND',640,570,14,gold)
  if(keys.Tab){
   box(185,140,910,460,'#081323f5')
   for(let i=0;i<2;i++){

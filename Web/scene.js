@@ -120,7 +120,7 @@ function buildCourt(T){
  const levels=[],shades=[]
  function level(forge,n){
  let root=group(scene),b=group(root),accent=forge?fire:sun
- for(const [x,z,w,d,h] of terraces(forge)){
+ for(const [x,z,w,d,h] of terraces(forge,n)){
   box(b,x,h/2,z,w,h,d,ashlar)
  box(b,x,h-.089,z,w+.014,.036,d+.024,metal)
  box(b,x,h-.032,z,w+.012,.083,d+.016,ashlar)
@@ -738,7 +738,7 @@ function fieldsView(w,p,t){
   sig.visible=true;sig.rotation.x=-pi/2
   const rad=q.wind||q.ult?[5,1,6,5,1,5,6,4.6,7][q.h]:[5,1,4,4,1,5,1,1,4][q.h]
   const scale=q.wind?1-q.wind*1.48:1
-  sig.position.set(q.x,.06+floorAt(w.forge,q.x,q.y),q.y)
+  sig.position.set(q.x,.06+floorAt(w.forge,q.x,q.y,w.n),q.y)
   sig.scale.setScalar(rad*scale)
   sig.material=material(q.wind?0xffdb83:q.team!==p.team?0xff524d:tones[q.h],true)
  }
@@ -810,7 +810,7 @@ function fieldsView(w,p,t){
  hemi.color.setHex(forge?0xffac7c:0xffede4);rim.color.setHex(forge?0xff6633:0x8fdaff)
  horizon.position.set(p.x,13,p.y);horizon.rotation.y=forge?1.18:0
  skyMat.color.setHex(forge?0xff9066:0xffffff)
- const grip=carryPose(carry,p,a,dt,floorAt(w.forge,p.x,p.y))
+ const grip=carryPose(carry,p,a,dt,floorAt(w.forge,p.x,p.y,w.n))
  const stride=grip.stride*sin(grip.phase)
  const lean=grip.side,drop=grip.drop,air=grip.air
  shake*=Math.exp(-dt*12)
