@@ -60,7 +60,11 @@ function run(key){
   const all=[...views.values()]
   if(!ok||!damage||all.length!==clients||new Set(all.map(v=>v.id)).size!==clients||
    new Set(all.map(v=>v.round)).size!==1||all.some(v=>v.count<900||v.acks<900)){
-   console.error('Incomplete private timing sample')
+   console.error('Incomplete private timing sample', {
+    complete:ok,damage,seats:all.length,unique:new Set(all.map(v=>v.id)).size,
+    rounds:new Set(all.map(v=>v.round)).size,minCount:all.length?Math.min(...all.map(v=>v.count)):0,
+    minAcks:all.length?Math.min(...all.map(v=>v.acks)):0
+   })
    process.exitCode=1
    return
   }
