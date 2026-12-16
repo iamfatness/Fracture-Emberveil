@@ -5,7 +5,9 @@ param(
     [string]$EngineRoot = $env:UE_ROOT,
     [string]$Address = "127.0.0.1:7777",
     [switch]$VaelReview,
-    [int]$VaelReviewYaw = -90
+    [int]$VaelReviewYaw = -90,
+    [switch]$CourtReview,
+    [int]$CourtReviewYaw = 0
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot
@@ -53,6 +55,7 @@ try {
         $editor = "$EngineRoot/Engine/Binaries/Win64/UnrealEditor.exe"
         $reviewArgs = @()
         if ($VaelReview) { $reviewArgs = @("-VaelReview","-VaelReviewYaw=$VaelReviewYaw") }
+        if ($CourtReview) { $reviewArgs += @("-CourtReview","-CourtReviewYaw=$CourtReviewYaw") }
         if ($Action -eq "Drill") {
             & $editor $project /Engine/Maps/Entry -game -windowed -ResX=1280 -ResY=720 "-trace=cpu,frame,gpu" @reviewArgs
         } elseif ($Action -eq "Host") {

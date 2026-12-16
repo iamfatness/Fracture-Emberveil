@@ -22,6 +22,14 @@ Use Drill after Editor for an offline standalone session. For multiplayer use se
 4. Confirm tied occupancy stalls, a contested majority earns 1.25 per second and uncontested control earns 3. At 100 verify scoring and combat stop. After ten seconds verify a fresh round starts with the same connected teams, reset charge and empty scores.
 5. Capture server and client traces separately, including corrections during Rally, death and respawn. Inspect frame times and replication cost before tuning.
 
+## Optional local Basalt court review
+
+In an isolated Development project with the combined static mesh at `/Game/Review/Basalt/BasaltCourt.BasaltCourt`, add `-CourtReview` to Drill or Join. Both open an interactive window. The switch works alongside `-VaelReview`. The default yaw is 0 degrees. For a sideways import try `-CourtReviewYaw 90` or `-CourtReviewYaw -90` in PowerShell. The equivalent direct engine flag takes an equals sign, for example `-CourtReviewYaw=90`.
+
+The client checks for a populated mesh, assigned non-default materials, quarter-turn orientation, a centered footprint, and a base within 50 cm of zero. Rotated dimensions should be about 3916 × 2916 × 903 cm, within roughly five percent per axis. A failed check leaves the graybox visible. Dedicated servers skip the visual load. With a successful load the original gameplay boxes remain as blockers for movement and traces, and the scoring ring stays visible. The art contributes no collision or navigation.
+
+Bounds cannot detect reversed team ends, mirrored layouts or local cover mismatches. Compare a review client against a default client at both spawns, the steps, point edge and each pillar. Check movement, occlusion, hit confirmation and scores. The 135 cm perimeter art has a taller 350 cm gameplay boundary behind it. Test jump containment and keep all playable targets inside that boundary. Engine compilation, lighting, material appearance and alignment still need verification.
+
 ## Optional local Vael review
 
 After the editor import via `Forge/pipeline/ue_review.py`, use `./Native/Build.ps1 Drill -VaelReview` or add `-VaelReview` to Join for each client under review. Both actions open an interactive game window. The local Development client reads `Saved/VaelReview.json` only with this flag. Dedicated servers skip the review. Keep the manifest and imported assets local.
