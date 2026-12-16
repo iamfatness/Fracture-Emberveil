@@ -170,6 +170,7 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Arm;
     UPROPERTY(Transient) TObjectPtr<class USkeletalMeshComponent> Glove;
+    UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> CarriedLeaves;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> CarriedFan;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> FanHub;
     UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> FanLeaves;

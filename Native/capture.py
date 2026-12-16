@@ -273,6 +273,16 @@ def check_support_kit(text,player):
     return dict(graceAllies=burst,daybreak=dict(totals),duration=elapsed[4])
 
 
+def check_fan_arm(text):
+    poses=[tuple(map(float,row.split())) for row in re.findall(r"Court fan arm ([^\r\n]+)",text)]
+    if (len(poses)<12 or any(not (0<=cut<=1 and 0<=snap<=1) for cut,snap in poses)
+            or not any(snap>cut+.3 for cut,snap in poses)
+            or not any(cut>.98 for cut,snap in poses)
+            or not any(snap<.1 and cut>snap+.05 for cut,snap in poses)):
+        raise ValueError(f"Incomplete third-person fan motion in {len(poses)} poses")
+    return len(poses)
+
+
 def check_play_cass(text,player):
     def rows(name):
         return [tuple(map(float,r.split())) for r in re.findall(rf"Court {name} ([^\r\n]+)",text)]
@@ -1150,6 +1160,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
                 print("Cass",check_cass(text))
                 if play_cass:
                     print("Player Cass",check_play_cass(text,int(moon)))
+                    if require_stride:
+                        print("Evaluated fan arm poses",check_fan_arm(text))
             print("Sera",check_sera(text,int(moon) if play_sera else None,brawl))
             if support_kit:
                 print("Support kit",check_support_kit(text,int(moon)))

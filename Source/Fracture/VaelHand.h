@@ -16,6 +16,10 @@ namespace VaelHand
         return Ease(Age/Rise)*(1.f-Ease((Age-Hold)/(End-Hold)));
     }
 
+    // Recover before the fastest repeat with Forge Heart and Bellows.
+    inline float FanCut(float Age) { return Pulse(Age,.085f,.107f,.245f); }
+    inline float FanSnap(float Age) { return Pulse(Age,.037f,.09f,.22f); }
+
     struct Pose
     {
         float X,Y,Z,Pitch,Yaw,Roll,Open;

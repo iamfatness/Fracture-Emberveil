@@ -14,6 +14,38 @@ int main()
     assert(!ResetMotion(130,180) && !ResetMotion(180,130));
     for (int Hz : {30,60,144,240})
     {
+        // The wrist opens before the cut peaks. Both finish by the
+        // fastest possible second input, including low-health acceleration.
+        const float Repeat=.36f/1.1f/1.3f;
+        assert(VaelHand::FanCut(-1)==0 && VaelHand::FanSnap(-1)==0);
+        assert(VaelHand::FanSnap(.04f)>VaelHand::FanCut(.04f));
+        assert(VaelHand::FanCut(Repeat)==0 && VaelHand::FanSnap(Repeat)==0);
+        float Peak=0;
+        for (int I=0; float(I)/Hz<Repeat; ++I)
+            Peak=std::fmax(Peak,VaelHand::FanCut(float(I)/Hz));
+        assert(Peak>.98f);
+        for (float Speed : {340.f,390.f,415.f,539.5f})
+        {
+            GroundStep Run;
+            for (int I=0; I<Hz; ++I) Run.Advance(Speed,0,1.f/Hz,true);
+            assert(Run.Cycle()>=160 && Run.Cycle()<=200);
+            if (Speed==340) assert(Run.Cycle()==160);
+            if (Speed>=415) assert(Run.Cycle()>172);
+            if (Speed>500) assert(Speed/Run.Cycle()<2.71f);
+            int Pairs=0;
+            for (int I=0; I<Hz; ++I)
+            {
+                const auto Before=Run.Foot(true);
+                Run.Advance(Speed,0,1.f/Hz,true);
+                const auto After=Run.Foot(true);
+                if (Before.Down && After.Down)
+                {
+                    ++Pairs;
+                    assert(std::abs(After.Depth-Before.Depth+Speed/Hz)<.002f);
+                }
+            }
+            assert(Pairs>=4);
+        }
         Drape Cloth;
         float Dt=1.f/Hz;
         for (int I=0; I<Hz/2; ++I) Cloth.Advance(0,340,0,0,Dt);

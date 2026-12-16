@@ -28,7 +28,7 @@ private:
     VaelMotion::Heading Direction;
     VaelMotion::Balance Balance;
     VaelMotion::Drape Cape;
-    float LastYaw=0;
+    float LastYaw=0, FanAge=1;
     VaelMotion::GroundStep Stride;
     VaelMotion::Expression Expression{};
 };

@@ -10,7 +10,8 @@ from proxy_trial import alternate
 import reversals
 from markers import focused_strip
 from court_load import authority_floor, push_windows, counter_outcomes, incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import check_play_cass, check_cass, check_support_kit, check_lineup, check_hero_menu, check_weave, interrupted_miss, check_sera, counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from fan_compare import matching_events
+from capture import check_fan_arm, check_play_cass, check_cass, check_support_kit, check_lineup, check_hero_menu, check_weave, interrupted_miss, check_sera, counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from shuttle import check_directions, check_support, support_motion
 from footwork import cloth_motion, measure as footwork, contact as ground_contact
 from archive import verify_extraction
@@ -755,6 +756,23 @@ class SmokeJudge(unittest.TestCase):
         for old,new in [("170","163"),("92","0"),("290","150"),("11","40"),("48","100"),("49","-80")]:
             with self.assertRaises(ValueError):
                 check_lineup(log.replace(old,new))
+
+    def test_fan_compare(self):
+        run="Court fan owner 0\nCourt approach 0\n"*320
+        run+="Court fan 0 hit\nCourt fan 1 hit\nCourt Cass cast 0\nCourt pulse 0\nCourt sanctuary 0\n"
+        self.assertEqual(matching_events(run,"other\n"+run)["fan [01]"],2)
+        for changed in (run.replace("hit","miss"),run[:-8],run.replace("owner","pose")):
+            with self.assertRaises(ValueError):
+                matching_events(run,changed)
+        with self.assertRaises(ValueError):
+            matching_events("","")
+
+    def test_fan_arm(self):
+        log="Court fan arm 0.3 0.96\nCourt fan arm 1 0.98\nCourt fan arm 0.13 0.02\n"*4
+        self.assertEqual(check_fan_arm(log),12)
+        for broken in ("",log.replace("1 0.98","0.5 0.98"),log.replace("0.13","0"),log.replace("0.96","nan")):
+            with self.assertRaises(ValueError):
+                check_fan_arm(broken)
 
     def test_player_cass(self):
         rows=["Cass carried fan 5","Cass carried fan 5","Cass first person fan 5","Court fan pose 0 13 0","Court fan pose 5 28 1",

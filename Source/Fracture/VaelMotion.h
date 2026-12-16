@@ -81,7 +81,10 @@ namespace VaelMotion
     {
         float Phase=0, Blend=0, Along=0, Across=1;
         struct Target { float Width, Depth, Height; bool Down; };
-        float Cycle() const { return 120.f+40.f*Along*Along; }
+        // Extra flight distance at faster running speeds. Keep the support
+        // distance fixed so planted feet still oppose ground velocity.
+        float Extra=0;
+        float Cycle() const { return 120.f+40.f*Along*Along+Extra; }
         float Stance() const { return 36.f+24.f*Along*Along; }
         void Advance(float Forward,float Right,float Dt,bool Moving)
         {
@@ -106,6 +109,8 @@ namespace VaelMotion
                 Along=Old*C-Across*S;
                 Across=Across*C+Old*S;
             }
+            const float Extension=40.f*Ease((Speed-340.f)/200.f);
+            Extra+=(Extension-Extra)*(1.f-std::exp(-12.f*Dt));
             Phase+=(Forward*Along+Right*Across)*Dt/Cycle();
             Phase-=std::floor(Phase);
         }

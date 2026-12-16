@@ -1,5 +1,6 @@
 #include "VaelPerformance.h"
 #include "CourtMode.h"
+#include "VaelHand.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "TwoBoneIK.h"
@@ -53,6 +54,7 @@ void UVaelPerformance::Drive(UAnimSequence* Clip, VaelMotion::Pose Pose, UAnimSe
     Direction.Advance(GroundStride ? float(LocalVelocity.X) : 0.f,
                       GroundStride ? float(LocalVelocity.Y) : 0.f,Dt);
     LastHealth = Health;
+    FanAge=SwingAge;
     Expression = VaelMotion::Face(Clock,HitAge,Strength,SwingAge,Guarding);
     if (Sequence!=Clip)
     {
@@ -120,7 +122,8 @@ struct FVaelProxy final : FAnimInstanceProxy
     FContact Contacts[2];
     uint32 SampleFrame = 0;
     float SampleDt = 0;
-    bool Support = false;
+    bool Support = false, Fan = false;
+    float Cut=0, Snap=0;
 
     virtual void PreUpdate(UAnimInstance* Instance, float Dt) override
     {
@@ -128,6 +131,9 @@ struct FVaelProxy final : FAnimInstanceProxy
         const auto* Actor = CastChecked<UVaelPerformance>(Instance);
         const auto* Hero=Cast<AVaelPawn>(Actor->GetOwningActor());
         Support=Hero && Hero->bSera;
+        Fan=Hero && Hero->bCass;
+        Cut=VaelHand::FanCut(Actor->FanAge);
+        Snap=VaelHand::FanSnap(Actor->FanAge);
         Current = Actor->Sequence.Get();
         Prior = Actor->Previous.Get();
         Time = Actor->Time;
@@ -457,6 +463,21 @@ struct FVaelProxy final : FAnimInstanceProxy
             static const FName Torso(TEXT("torso")), Gaze(TEXT("head"));
             Turn(Torso,Lean);
             Turn(Gaze,FQuat::Slerp(FQuat::Identity,Lean.Inverse(),.72));
+        }
+        // Cass cuts from her left across the body. Lead with the wrist,
+        // rotate the rib cage through contact and keep the head on target.
+        if (Fan && (Cut>0 || Snap>0))
+        {
+            static const FName Chest(TEXT("torso")), Eyes(TEXT("head")), Upper(TEXT("shoulder_L")),
+                Fore(TEXT("elbow_L")), Grip(TEXT("hand_L")), OffSide(TEXT("shoulder_R"));
+            Turn(Chest,FQuat(FVector::UpVector,.19*Cut));
+            Turn(Eyes,FQuat(FVector::UpVector,-.16*Cut));
+            Turn(Upper,FQuat(FVector::UpVector,.49*Cut)*FQuat(FVector::ForwardVector,.12*Snap-.19*Cut));
+            Turn(Fore,FQuat(FVector::UpVector,.28*Cut)*FQuat(FVector::ForwardVector,.08*Snap-.11*Cut));
+            Turn(Grip,FQuat(FVector::RightVector,-1.32*Cut));
+            Turn(OffSide,FQuat(FVector::ForwardVector,-.24*Cut));
+            if (Trace && Find(Grip).GetInt()>=0 && Find(Fore).GetInt()>=0 && Find(Upper).GetInt()>=0)
+                UE_LOG(LogTemp,Display,TEXT("Court fan arm %.4f %.4f"),Cut,Snap);
         }
         // Layer movement over the authored cloth without moving its anchor.
         // In component space -X is right and -Y points behind the shoulders.

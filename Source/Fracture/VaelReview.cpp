@@ -231,6 +231,7 @@ void AVaelPawn::UpdateReview(float Now)
                         if (auto* Leaf=VaelReview::Attach(this,CarriedFan,NAME_None,TEXT("FanLeaf"),false,1.f))
                         {
                             Leaf->SetRelativeLocationAndRotation(FVector(I*.95,0,12),FRotator(0,0,I*18));
+                            CarriedLeaves.Add(Leaf);
                             ++Leaves;
                         }
                     UE_LOG(LogTemp,Display,TEXT("Cass carried fan %d"),Leaves);
@@ -301,9 +302,16 @@ void AVaelPawn::UpdateReview(float Now)
             }
         }
     }
+    if (CarriedLeaves.Num()==5)
+    {
+        const float Snap=VaelHand::FanSnap(Now-LastSwing);
+        const float Spread=14+10*Snap+5*VaelHand::Pulse(Now-CrucibleUntil+4.5f,.5f,4.f,4.5f);
+        for (int I=0; I<5; ++I)
+            CarriedLeaves[I]->SetRelativeRotation(FRotator(0,0,(I-2)*Spread));
+    }
     const FVector MotionVelocity = GetVelocity();
     const auto Previous = TravelClip;
-    const auto Pose = VaelMotion::Select(Now,bSera ? -1.f : LastSwing,bSera ? SanctuaryUntil : VeilUntil,GetCharacterMovement()->IsFalling(),
+    const auto Pose = VaelMotion::Select(Now,(bSera || bCass) ? -1.f : LastSwing,bSera ? SanctuaryUntil : VeilUntil,GetCharacterMovement()->IsFalling(),
                                          float(MotionVelocity.Z),float(MotionVelocity.Size2D()),Previous);
     const auto Travel = VaelMotion::Select(Now,-1,-1,GetCharacterMovement()->IsFalling(),
         float(MotionVelocity.Z),float(MotionVelocity.Size2D()),Previous);
@@ -517,8 +525,8 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
     if (bCass && Glove && FanHub && FanLeaves.Num()==5)
     {
         const float Age=Now-LastSwing;
-        const float Cut=VaelHand::Pulse(Age,.085f,.107f,.245f);
-        const float Snap=VaelHand::Pulse(Age,.037f,.09f,.22f);
+        const float Cut=VaelHand::FanCut(Age);
+        const float Snap=VaelHand::FanSnap(Age);
         const float Open=VaelHand::Pulse(Now-CrucibleUntil+4.5f,.5f,4.f,4.5f);
         const float Flick=VaelHand::Pulse(Now-TemperUntil+2,.12f,.18f,.4f);
         const float Rush=VaelHand::Pulse(Now-ForgeUntil+2,.14f,1.8f,2.f);

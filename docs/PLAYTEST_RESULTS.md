@@ -1081,3 +1081,11 @@ Verified 44 staged files from archive bd7011e2623c23cfa6ea38f7aaf0f33c2047c5a87d
 Moon Cass registered 27 contacts including 13 during full fan and 22.706 HP of Temper recovery. Reviewed the warning from the other spawn. Cass checks passed. The combined Moon run failed the Sera coverage requirement. Moon Sera recorded 33 heals and no offensive pulse in this interval. Sun Sera recorded 28 heals and five offensive pulses. Keep this failure visible when comparing further runs.
 
 Build 172 passed the scripted menu cycle Vael to Sera to Cass to Vael, including the two Cass selection checkpoints. The local regression run passed 113 Python tests and six C++ suites.
+
+## Builds 173 and 174 - faster strides and Cass's cut
+
+Build 172 used a 560 ms upper-body clip for a repeat interval as short as 252 ms. Build 173 kept the underlying travel clip and applied a 245 ms fan cut. The carried leaves now open during attacks. During the first approach the fan crossed the face at peak extension. Build 174 lowered the cut. Inspected frames 90 through 92 from both revisions. At 92 more of the face is visible in 174, though the leading leaves still obscure the face briefly at 91. The low-detail third-person grip and the common running posture still need work.
+
+The steady straight-run solver now lengthens a fast stride during flight. At 539.5 cm/s the calculated forward cycle drops from 3.37 to 2.70 cycles per second. The motion suite tests the steady target positions and period at 30, 60, 144 and 240 Hz. This does not measure slipping during turns or the real display refresh rate.
+
+Build 174 verified 44 staged files from 080f12607cabed38e3a7fb054334162394dd72d787863c6e555f2be61e84ebbe. The 30 Hz scripted Sun run passed with 161 evaluated arm poses. Comparing 172 to 174 yielded identical logged payloads for 320 owner samples, 320 approach samples, 51 fan hits, six Cass casts, 66 pulses and 344 Sanctuary events. Captured a five-second quarter-speed comparison from frame 78. The run used injected ultimate charge. The earlier Moon support coverage gap is still open. All six C++ suites and 115 Python tests passed.
