@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from court_load import displacement, move_cadence, pacing_reports, seated, streams
-from capture import audio_stats, check_livery
+from capture import approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
 from smoke import pacing_failures, remote_updates, wave_returns, correction_stats, motion_metrics, movement_warnings, tick_report, Sample, Session, progressed, replicated
@@ -40,6 +40,22 @@ class SmokeJudge(unittest.TestCase):
             self.assertIn("-FullCourt",args)
             self.assertEqual("-PktLoss=1" in args, name=="seat0")
             self.assertEqual("p.NetEnableMoveCombining 0" in " ".join(args),name=="seat0")
+
+    def test_opening_space(self):
+        lines = [f"Court approach {i} 1 900 0 320 105 500 500 0" for i in range(1,321)]
+        lines[99] = "Court approach 100 1 430 0 281 120 110 110 2"
+        lines[100] = "Court approach 101 1 425 0 0 120 110 110 2"
+        stats = approach_stats("\n".join(lines),True)
+        self.assertEqual(stats["alive"],319)
+        for key in ("pointFrame","reachFrame","damageFrame"):
+            self.assertEqual(stats[key],100)
+        for key in ("frontUnder120","frontUnder150","groupedFront","rivalUnder150"):
+            self.assertEqual(stats[key],1)
+        for bad in (lines[:-1],lines[:5]+lines,lines[1:],lines+["Court approach 321 1 0 0 nan 99 100 99 2"]):
+            with self.assertRaises(ValueError):
+                approach_stats("\n".join(bad),True)
+        with self.assertRaises(ValueError):
+            approach_stats("\n".join(lines),False)
 
     def test_recorded_audio(self):
         self.assertEqual(audio_stats([.25,-.25]*100, 100), (.25,.25,.5))

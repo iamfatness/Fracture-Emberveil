@@ -180,6 +180,27 @@ void ACourtHUD::DrawHUD()
         static int32 Frames = 0;
         ++Frames;
         if (Soundscape) Soundscape->CaptureFrame(Frames);
+        if (const auto* Viewer = Cast<AVaelPawn>(GetOwningPawn()))
+        {
+            const FVector Origin = Viewer->GetActorLocation();
+            double Ally = 5000., Rival = 5000., Front = 5000.;
+            int32 Close = 0;
+            for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+            {
+                if (*It==Viewer || It->HP<=0) continue;
+                const FVector Offset = It->GetActorLocation()-Origin;
+                const double Range = Offset.Size2D();
+                double& Nearest = It->Team==Viewer->Team ? Ally : Rival;
+                Nearest = FMath::Min(Nearest,Range);
+                if (Offset.Dot(Viewer->GetActorForwardVector()) > .70710678*Range)
+                {
+                    Front = FMath::Min(Front,Range);
+                    if (Range<150.) ++Close;
+                }
+            }
+            UE_LOG(LogTemp,Display,TEXT("Court approach %d %d %.2f %.2f %.2f %.2f %.2f %.2f %d"),
+                Frames,Viewer->Team,Origin.X,Origin.Y,Viewer->HP,Ally,Rival,Front,Close);
+        }
         if (FParse::Param(FCommandLine::Get(),TEXT("CaptureFight")))
         {
             if (auto* Subject = Cast<AVaelPawn>(GetOwningPawn())) Subject->CaptureFight(Frames);

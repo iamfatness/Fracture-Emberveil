@@ -18,6 +18,33 @@ def check_livery(text, moon):
                 raise ValueError(f"Unexpected livery count for {viewer=} {side=} {rival=} {count=}")
 
 
+def approach_stats(text, moon):
+    rows = []
+    for line in text.splitlines():
+        if "Court approach " not in line:
+            continue
+        values = tuple(map(float,line.split("Court approach ",1)[1].split()))
+        frame, side, x, y, hp, ally, rival, front, close = values
+        if (not all(map(math.isfinite,values)) or frame != len(rows)+1 or side != int(moon)
+                or not 0 <= hp <= 320 or min(ally,rival,front)<0 or not 0<=close<=9
+                or (front != 150 and (front < 150) != bool(close))):
+            raise ValueError("Invalid approach trace")
+        rows.append(values)
+    if len(rows)!=320:
+        raise ValueError("Expected 320 approach samples")
+    alive = [r for r in rows if r[4]>0]
+    if not alive:
+        raise ValueError('No live frames')
+    def first(test):
+        return next((r[0] for r in alive if test(r)),None)
+    return dict(alive=len(alive),pointFrame=first(lambda r: math.hypot(r[2],r[3])<515),
+                reachFrame=first(lambda r: r[6]<=310),damageFrame=first(lambda r:r[4]<320),
+                nearestRivalCm=min(r[6] for r in alive),nearestFrontCm=min(r[7] for r in alive),
+                frontUnder150=sum(bool(r[8]) for r in alive),frontUnder120=sum(r[7]<120 for r in alive),
+                groupedFront=sum(r[8]>=2 for r in alive),rivalUnder150=sum(r[6]<150 for r in alive),
+                endHealth=rows[-1][4],endX=rows[-1][2])
+
+
 def audio_stats(samples, frames):
     if len(samples) != frames*2 or not all(map(math.isfinite, samples)):
         raise ValueError("Incomplete or invalid stereo recording")
@@ -41,7 +68,7 @@ def check_mix(raw, text, fight):
     print("Stereo peak, RMS, difference RMS", *audio_stats(samples, 320*1600))
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30):
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
     existing = set(screens.glob("*.png"))
@@ -50,6 +77,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             "-nosound", "-nop4", "-NoLiveCoding", "-NoCrashDialog", "-NoSteam",
             "-ResX=1280", "-ResY=720", "-d3d11", "-ExecCmds=t.MaxFPS 45",
             "-NoScreenMessages", "-abslog=" + str(log)]
+    if measure and not movie:
+        args.extend(["-BENCHMARK",f"-FPS={hz}"])
     if stats:
         args.append("-CourtStats")
     if moon:
@@ -76,6 +105,9 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         raise RuntimeError(f"Check imported review assets in {log}")
     if review:
         check_livery(text, moon)
+    if measure:
+        print("Approach trace",log,flush=True)
+        print(approach_stats(text,moon),flush=True)
     fresh = sorted(set(screens.glob("*.png")) - existing)
     if movie:
         if fresh != [screens / f"MovieFrame{i:05d}.png" for i in range(320)]:
@@ -101,9 +133,13 @@ if __name__ == "__main__":
     parser.add_argument("--advance", action="store_true", help="Walk forward into the objective fight")
     parser.add_argument("--fight", action="store_true", help="Run a fixed 30 Hz opening fight")
     parser.add_argument("--sound", action="store_true", help="Record generated stereo offline for the clip")
+    parser.add_argument("--measure",action="store_true",help="Run with fixed steps and summarize spacing")
+    parser.add_argument("--hz",type=int,choices=(30,45,60),default=30)
     args = parser.parse_args()
-    if (args.fight or args.sound) and not args.movie:
-        parser.error("--fight and --sound require --movie")
+    if args.hz != 30 and (not args.measure or not args.advance or args.movie):
+        parser.error("Use 45 or 60 only with --measure --advance without a movie")
+    if (args.sound or (args.fight and not args.measure)) and not args.movie:
+        parser.error("--sound requires --movie and --fight needs --movie or --measure")
     if args.advance and args.fight:
         parser.error("Choose either --advance or --fight")
-    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats)
+    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz)
