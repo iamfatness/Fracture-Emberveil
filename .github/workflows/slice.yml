@@ -1,0 +1,129 @@
+name: Competitive slice
+on:
+  workflow_dispatch:
+    inputs:
+      archive:
+        description: Build and test the offline archive
+        type: boolean
+        default: false
+      court:
+        description: Capture court views
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/slice
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: ./scripts/Build.ps1 -Setup
+      - run: ./Native/Build.ps1 Rules
+      - run: git diff --exit-code -- Web Forge/assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fracture-0.14-dev-${{ github.run_id }}
+          path: |
+            Forge/build/Emberveil-Competitive-v014.html
+            Forge/build/report.json
+            output/*.png
+            output/*.jpg
+          retention-days: 7
+  offline-archive:
+    if: github.event.repository.private && inputs.archive
+    runs-on: windows-latest
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/slice
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare isolated software renderer
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .venv/Scripts/python.exe -m pip install playwright==1.66.0
+          .venv/Scripts/python.exe -m playwright install --only-shell chromium
+          npm --prefix Forge ci
+          node Tests/pointer.cjs
+      - name: Exercise extracted match, review and rematch
+        run: ./scripts/Archive.ps1 -Software
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Offline-round-${{ github.run_id }}
+          path: |
+            output/Fracture-*.zip
+            output/round-end.jpg
+            output/round-review.jpg
+          if-no-files-found: error
+          retention-days: 7
+  transport:
+    if: github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/slice
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare private loopback tests
+        run: |
+          npm --prefix Ops ci
+          python -m pip install playwright==1.66.0
+          python -m playwright install --with-deps --only-shell chromium
+          node Tests/pointer.cjs
+      - name: Twelve players with both snapshot formats
+        working-directory: Ops
+        env:
+          MIXED_WIRE: "1"
+        run: node smoke.mjs
+      - name: Opposing browsers with jitter and a delivery pause
+        run: python Tests/room.py --transport --delay
+  court-views:
+    if: github.event.repository.private && inputs.court
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/slice
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build offline review client
+        run: |
+          npm --prefix Forge ci
+          npm --prefix Forge run build
+          python -m pip install playwright==1.66.0
+          python -m playwright install --only-shell chromium
+          node Tests/pointer.cjs
+      - name: Capture comparable 5v5 views
+        run: python Tests/court.py output/court --quality high --software
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Court-views-${{ github.run_id }}
+          path: output/court/*.jpg
+          if-no-files-found: error
+          retention-days: 7
