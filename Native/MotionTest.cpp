@@ -67,6 +67,15 @@ int main()
         assert(Follow.Slide({6,0}).X==6);
         Follow.Add({0,135},0,6,false,{4,2});
         assert(Follow.Slide({3,5}).Y==2);
+        Limits Ease,Half,Second;
+        Ease.Add({120,0},0,8,true,{},.02);
+        const Step Whole=Ease.Slide({7,2});
+        assert(Whole.X>4 && Whole.X<5 && Whole.Y==2);
+        Half.Add({120,0},0,4,true,{},.01);
+        const double First=Half.Slide({3.5,1}).X;
+        Second.Add({120-First,0},0,4,true,{},.01);
+        assert(std::abs(First+Second.Slide({3.5,1}).X-Whole.X)<1e-6);
+        assert(Ease.Slide({-7,0}).X==-7);
         Limits Approach;
         Approach.Add({0,135},0,6,false,{0,-8});
         assert(Approach.Slide({2,4}).Y==0 && Approach.Slide({2,4}).X==2);

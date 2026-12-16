@@ -166,16 +166,12 @@ void AVaelPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
     DOREPLIFETIME_CONDITION(AVaelPawn,RecapHits,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,RecapSources,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,RecapDuration,COND_OwnerOnly);
-    DOREPLIFETIME_CONDITION(AVaelPawn,HurtAt,COND_OwnerOnly);
-    DOREPLIFETIME_CONDITION(AVaelPawn,HurtSector,COND_OwnerOnly);
-    DOREPLIFETIME_CONDITION(AVaelPawn,HurtOutcome,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,Impact,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,bCoveredHit,COND_OwnerOnly);
     DOREPLIFETIME(AVaelPawn,CounterUntil);
     DOREPLIFETIME_CONDITION(AVaelPawn,PushAt,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,PushedAt,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,CoverAt,COND_OwnerOnly);
-    DOREPLIFETIME_CONDITION(AVaelPawn,OtherHitAt,COND_OwnerOnly);
-    DOREPLIFETIME_CONDITION(AVaelPawn,OtherHit,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastLoss,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastRange,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastContact,COND_OwnerOnly);
@@ -561,9 +557,9 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             }
         }
         const uint8 Direction=FractureRules::Sector(float((GetActorLocation()-It->GetActorLocation()).Rotation().Yaw));
-        RememberImpact(Now,Direction,It->HurtAt,It->HurtSector,It->HurtOutcome,It->OtherHitAt,It->OtherHit);
-        It->HurtOutcome = ContactType(It->VeilUntil>Now,Veiled,Protected);
-        ContactFlags |= It->HurtOutcome;
+        RememberImpact(Now,Direction,It->Impact.HurtAt,It->Impact.HurtSector,It->Impact.HurtOutcome,It->Impact.OtherHitAt,It->Impact.OtherHit);
+        It->Impact.HurtOutcome = ContactType(It->VeilUntil>Now,Veiled,Protected);
+        ContactFlags |= It->Impact.HurtOutcome;
         It->bPulseFinal=bSera;
         It->LastLoss = FMath::Min(It->HP,bSera ? Sera::PulseDamage(Veiled,Protected) : SweepDamage(Veiled,Protected));
 #if !UE_BUILD_SHIPPING
@@ -574,20 +570,20 @@ void AVaelPawn::ExecuteAction(int32 Slot)
         if (GetNetMode()==NM_Standalone && bDrillBot && It->VeilUntil>Now &&
             FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")))
             UE_LOG(LogTemp,Display,TEXT("Guard contest %.4f %d %d %d %d %.2f"),
-                Now,Team,Lane,It->Lane,int32(It->HurtOutcome),It->LastLoss);
+                Now,Team,Lane,It->Lane,int32(It->Impact.HurtOutcome),It->LastLoss);
         if (GetNetMode()==NM_Standalone && It->IsPlayerControlled() &&
             FParse::Param(FCommandLine::Get(),TEXT("CaptureDawn")))
             UE_LOG(LogTemp,Display,TEXT("Dawn damage %.4f %d %d %.2f"),It->DawnUntil-Now,
                 int32(Protected),int32(Veiled),It->LastLoss);
 #endif
         It->LastRange = float(D.Size2D())*.01f;
-        It->HurtAt = Now;
-        It->HurtSector = Direction;
+        It->Impact.HurtAt = Now;
+        It->Impact.HurtSector = Direction;
 #if !UE_BUILD_SHIPPING
         if (SweepTrial() && It->GetPlayerState())
             UE_LOG(LogTemp,Display,TEXT("Court incoming %d %.6f %d %d %.6f %d"),
-                It->GetPlayerState()->GetPlayerId(),Now,int32(Direction),int32(It->HurtOutcome),
-                It->OtherHitAt,int32(It->OtherHit));
+                It->GetPlayerState()->GetPlayerId(),Now,int32(Direction),int32(It->Impact.HurtOutcome),
+                It->Impact.OtherHitAt,int32(It->Impact.OtherHit));
 #endif
         Record.Damage += It->LastLoss;
         It->HP -= It->LastLoss;
@@ -702,9 +698,10 @@ void AVaelPawn::SpawnAtHome()
     RecapDuration = 0;
     GuardUntil = 0;
     bCoveredHit=false;
-    CoverAt = OtherHitAt = HurtAt = LastContact = FinishAt = -10.f;
+    Impact = {};
+    CoverAt = LastContact = FinishAt = -10.f;
     FinishCount = 0;
-    OtherHit = HurtSector = HurtOutcome = ContactFlags = 0;
+    ContactFlags = 0;
     LastCount = 0;
     LastLoss = LastRange = 0.f;
     ReviveAt = 0;
@@ -722,11 +719,11 @@ void AVaelPawn::Tick(float DeltaSeconds)
     TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_Pawn);
     Super::Tick(DeltaSeconds);
 #if !UE_BUILD_SHIPPING
-    if (!HasAuthority() && IsLocallyControlled() && HurtAt>LoggedHurt && GetPlayerState() && SweepTrial())
+    if (!HasAuthority() && IsLocallyControlled() && Impact.HurtAt>LoggedHurt && GetPlayerState() && SweepTrial())
     {
         UE_LOG(LogTemp,Display,TEXT("Court incoming %d %.6f %d %d %.6f %d"),
-            GetPlayerState()->GetPlayerId(),HurtAt,int32(HurtSector),int32(HurtOutcome),OtherHitAt,int32(OtherHit));
-        LoggedHurt=HurtAt;
+            GetPlayerState()->GetPlayerId(),Impact.HurtAt,int32(Impact.HurtSector),int32(Impact.HurtOutcome),Impact.OtherHitAt,int32(Impact.OtherHit));
+        LoggedHurt=Impact.HurtAt;
     }
     if (!HasAuthority() && LastCount && LastContact>LoggedContact && GetPlayerState() && SweepTrial())
     {

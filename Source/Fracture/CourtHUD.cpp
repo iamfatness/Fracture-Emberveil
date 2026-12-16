@@ -93,7 +93,7 @@ void ACourtHUD::DrawObjective(const ACourtState& State,const AVaelPawn& Hero,flo
 void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
 {
     const Panel P{*this,Canvas->ClipX*.5f,Canvas->ClipY*.5f,Scale};
-    const float Hurt=Now-Hero.HurtAt;
+    const float Hurt=Now-Hero.Impact.HurtAt;
     const float Hit=Now-Hero.LastContact;
     const bool Confirm=Hero.LastCount>0 && Hit>=-.1f && Hit<.26f;
     const TCHAR* Outcome = Hero.ContactFlags==FractureRules::VeilReduced ? TEXT("VEIL") :
@@ -171,9 +171,9 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
         P.Line(U*(R-3),V*(R-3),U*(R+5),V*(R+5),FLinearColor(1,.82f,.54f,A),3);
     };
     const bool Other=Hero.ShowOtherHit(Now);
-    if (PlayerOwner && Other) DrawImpact(Hero.OtherHit&15,Hero.OtherHit>>4,Now-Hero.OtherHitAt);
-    if (PlayerOwner && FractureRules::RecentImpact(Now,Hero.HurtAt))
-        DrawImpact(Hero.HurtSector,Hero.HurtOutcome,Hurt);
+    if (PlayerOwner && Other) DrawImpact(Hero.Impact.OtherHit&15,Hero.Impact.OtherHit>>4,Now-Hero.Impact.OtherHitAt);
+    if (PlayerOwner && FractureRules::RecentImpact(Now,Hero.Impact.HurtAt))
+        DrawImpact(Hero.Impact.HurtSector,Hero.Impact.HurtOutcome,Hurt);
     const Panel Life{*this,22*Scale,Canvas->ClipY-86*Scale,Scale};
     const float HP = FMath::Clamp(Hero.HP/FractureRules::Health,0.f,1.f);
     const FLinearColor Color = HP<=.3f ? Ember : Ice;
@@ -199,9 +199,9 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
         Life.Center(82,-41,TEXT("ALLY COVERED"),Ice,1.13f);
     }
     // Keep a live bypass warning ahead of a later frontal reduction.
-    const bool Flanked=Hero.HurtOutcome==FractureRules::VeilBypassed ||
-        (Other && (Hero.OtherHit>>4)==FractureRules::VeilBypassed);
-    const bool DawnHit=Hero.HurtOutcome==FractureRules::DawnReduced;
+    const bool Flanked=Hero.Impact.HurtOutcome==FractureRules::VeilBypassed ||
+        (Other && (Hero.Impact.OtherHit>>4)==FractureRules::VeilBypassed);
+    const bool DawnHit=Hero.Impact.HurtOutcome==FractureRules::DawnReduced;
     if (Hurt>=-.1f && Hurt<.68f && (Flanked || Hero.VeilHit() || DawnHit))
     {
         const auto& Tint = Flanked ? Ember : DawnHit ? Ice : Gold;

@@ -666,3 +666,9 @@ The check requires both teams to heal, damage and apply Sanctuary. It checks the
 ### Moving player comparison
 
 Add `--weave` to the support movie command above for a separate 30 Hz run. Repeat with `--moon` in another clean extraction. Keep the unmodified command for the fixed-heading control. Starting at frame 108 the moving script alternates A/D with opposing MouseX deltas and smaller MouseY deltas at default sensitivity and inversion for three cycles. It uses Enhanced Input and never reads targets or sets player transforms. The test records both signs of actor yaw change and lateral velocity. Each delay counts simulation frames from an input change to exceeding 100 cm/s in the requested direction, including the initial start. Collisions and active buffs can affect the result. These measurements exclude physical input latency, display latency and network transport.
+
+### Network spacing trial
+
+For a matched local comparison use Native/court_load.py with the inner Windows Development executable, --editor, --server-project, --render --require-eye --require-hud --require-windup --taps --lag 40 --jitter 12 --loss 1. Repeat with --ease-spacing. Each trial must use matching host and client source. The extra switch enables a 45 ms exponential approach to existing player spacing limits during offscreen FullCourt testing only. It affects both authority and prediction. Moving away, moving tangentially and following an opening gap remain possible. The switch is mutually exclusive with the other spacing controls.
+
+eyeSpacing135 partitions consecutive live camera samples by whether the previous frame had another replicated capsule within 135 cm horizontally. The above10Cm counts measure replay-induced eye translation. previousSpacing still measures capsule corrections using its original 105 cm threshold. Neither measurement attributes causality. Missing trace alignment yields no proximity result.

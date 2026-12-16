@@ -457,3 +457,30 @@ Four single 31-second drives on one PC. UE 5.9 editor dedicated mode on loopback
 Both clean runs passed. Both impaired runs failed every moving view, even with steady 6v6 server pacing. The 5v5 impaired run also failed server pacing with a single 198.68 ms interval starting 205 ms into the drive. The server log gives no cause. The clean 5v5 slowest 16 intervals still dipped to 57.65 Hz. Rolling counts and camera bounds were recomputed from stored traces where absent in the original report.
 
 All 101 camera steps above 10 cm in the impaired runs also exceeded 10 cm in minimumGivenPrevious. The vertical component of the required offset was under 5 cm in each case. Investigate horizontal prediction divergence and movement arrivals before adjusting camera interpolation. This does not establish a cause for an individual correction. The camera metric excludes replay discontinuities over 40 cm. No Wi-Fi, human players, native dedicated binary, screen presentation timing or hardware-tier certification was involved.
+
+## Ground spacing trials after build 150
+
+In the two impaired build 150 traces, 44 of 47 large camera steps in 5v5 and 52 of 54 in 6v6 followed frames with another replicated capsule under 135 cm away in XY. This includes allies and opponents. Proximity does not establish which actor caused the correction. The following 5v5 trials use the same 40 ms delay per direction, 12 ms variation, 1% loss, 64 Hz editor authority, 144 FPS clients and tap inputs as the prior comparison.
+
+| Run | Eye steps over 10 cm | Ally samples under 105 cm | Fresh Hz | Result |
+| --- | ---: | ---: | ---: | --- |
+| 150 default | 47 | 73/1114 | 44.09 | Delivery and server pacing failed |
+| 150 opponent spacing only | 46 | 391/1109 | 43.99 | Delivery and pacing failed |
+| 153 gradual approach | 27 | 100/1078 | 44.03 | Delivery failed |
+| 154 gradual approach | 39 | 65/1091 | 44.39 | Delivery failed |
+| 154 default | 63 | 105/1139 | unavailable | Invalid replicated impact |
+
+153 used the newly compiled executable with a fresh extraction of 150 assets after two Zen storage failures. 154 used a verified complete package with the identical executable. The last row uses only data recorded before the impact validation exception. The gradual approach was active on all processes in its two trials. It attenuates closing movement near the existing spacing limits without changing retreat input. The two gradual runs showed fewer large camera jumps, but the runs differ in engagement, spacing and damage histories. No improvement to the delivery gate. Keep the experiment isolated to --ease-spacing until a broader comparison demonstrates a benefit without compromising collision or player control.
+
+## Build 155 owner impact consistency
+
+Build 154 default spacing exposed a client impact at timestamp 30.647024 with sector 0 and outcome 0. The authority logged outcome 1 for that same player and time. Five independently replicated properties have been replaced with one owner-only FCourtImpactState using NetSerialize. Both timestamps, primary sector and outcome and retained arc now travel together. Use matching server and client builds. This is a snapshot, so intermediate impacts can still be missed. Added a negative test for a fresh timestamp with zero outcome.
+
+Build 155 Windows archive fc82576cb047331da36411c5dbaaf278c28749840db14695fbac23e4f4713658 verified 44 files. Same impaired 5v5 conditions as above. Both 31-second trials passed the consistency check, and neither passed the movement delivery gate. In the default run, 92 of 98 distinct impacts were primary, two more recovered, four missing with adjacent same-tick events. Gradual spacing had 80 of 85 primary, two recovered, three missing and one adjacent same-tick event among the missing. Two runs cannot rule out other replication failures.
+
+| Spacing | Server Hz | Median fresh Hz | Passing views | Eye steps over 10 cm | Prior gap under 135 cm among those steps | Ally samples under 105 cm |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Default | 64.12 | 44.48 | 0/90 | 37 | 37 | 69/1096 |
+| Gradual | 64.10 | 44.39 | 0/90 | 30 | 29 | 93/1185 |
+
+Both runs completed all rolling 60-tick windows within a second. The gradual trial had fewer large steps and more close ally samples. Keep standard spacing for play. The experiment is available for offscreen tests only.

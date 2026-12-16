@@ -19,17 +19,26 @@ namespace CourtSpacing
         struct Plane { Step N; double Room; };
         Plane Faces[12];
         int Count=0;
-        void Add(Step Delta,double Z,double Travel,bool Ally=false,Step OtherTravel={})
+        void Add(Step Delta,double Z,double Travel,bool Ally=false,Step OtherTravel={},double ApproachSeconds=0.)
         {
             const double Gap=Ally ? 108. : 135.;
             const double D2=Delta.Dot(Delta);
-            if (std::abs(Z)>100. || D2<.0001 || D2>=(Gap+Travel)*(Gap+Travel) || Count>=12) return;
+            const double Check=Gap+Travel+(ApproachSeconds>0. ? 24. : 0.);
+            if (std::abs(Z)>100. || D2<.0001 || D2>=Check*Check || Count>=12) return;
             const double D=std::sqrt(D2);
             const Step N=Delta*(1./D);
             // Follow a moving player without braking at their old position.
             // Allow at most one step of opening, never push a stationary owner.
             const double Opening=std::clamp(N.Dot(OtherTravel),0.,Travel);
-            Faces[Count++]={N,std::fmax(0.,D-Gap+Opening)};
+            double Room=std::fmax(0.,D-Gap+Opening);
+            // Ease only the closing component. Use a time constant so two
+            // half steps preserve the same residual gap as one full step.
+            if (ApproachSeconds>0. && D>Gap)
+            {
+                Room=Opening+(D-Gap)*(-std::expm1(-ApproachSeconds/.045));
+                if (Room>=Travel) return;
+            }
+            Faces[Count++]={N,Room};
         }
         bool Allowed(Step S) const
         {

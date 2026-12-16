@@ -375,8 +375,8 @@ void ACourtHUD::ProbeCorner(int32 Frame)
                 const float Before=Hero->HP;
                 Second->ExecuteAction(FractureRules::Sweep);
                 UE_LOG(LogTemp,Display,TEXT("Defense followup %d %d %d %d %.2f %.3f %d"),
-                    int32(Hero->OtherHit&15),int32(Hero->OtherHit>>4),int32(Hero->HurtSector),
-                    int32(Hero->HurtOutcome),Before-Hero->HP,Now-Hero->OtherHitAt,int32(Hero->ShowOtherHit(Now)));
+                    int32(Hero->Impact.OtherHit&15),int32(Hero->Impact.OtherHit>>4),int32(Hero->Impact.HurtSector),
+                    int32(Hero->Impact.HurtOutcome),Before-Hero->HP,Now-Hero->Impact.OtherHitAt,int32(Hero->ShowOtherHit(Now)));
             }
         }
         if (Frame%50==35)
@@ -399,7 +399,7 @@ void ACourtHUD::ProbeCorner(int32 Frame)
             Rival->ExecuteAction(FractureRules::Sweep);
             UE_LOG(LogTemp,Display,TEXT("Defense contact %d %d %d %.2f %.2f %d %d %.2f %d"),
                 Frame,int32(Rival->VisibleTo(Hero)),int32(Clear),Hero->GetDistanceTo(Rival),
-                FVector::Dist(Past,Origin),int32(Hero->HurtAt==Now ? Hero->HurtOutcome : 0),
+                FVector::Dist(Past,Origin),int32(Hero->Impact.HurtAt==Now ? Hero->Impact.HurtOutcome : 0),
                 int32(Rival->ContactFlags),Before-Hero->HP,int32(Rival->LastSwing==Now));
         }
         return;
@@ -756,8 +756,8 @@ void ACourtHUD::DrawMarkers(AVaelPawn* Hero,float Now,float Scale)
         const FVector2D Padding(37*Scale,37*Scale);
         Occupied.Emplace(Arrow-Padding,Arrow+Padding);
     };
-    if (FractureRules::RecentImpact(Now,Hero->HurtAt)) ReserveImpact(Hero->HurtSector);
-    if (Hero->ShowOtherHit(Now)) ReserveImpact(Hero->OtherHit&15);
+    if (FractureRules::RecentImpact(Now,Hero->Impact.HurtAt)) ReserveImpact(Hero->Impact.HurtSector);
+    if (Hero->ShowOtherHit(Now)) ReserveImpact(Hero->Impact.OtherHit&15);
     if (bShowTiming)
     {
         const float Top = Canvas->ClipX >= 890 ? 15.f : 84.f;

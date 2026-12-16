@@ -905,7 +905,7 @@ def crowding(authority):
     return dict(ally=summary(ally),rival=summary(rival))
 
 
-def proximity(eyes, visuals, frame_count, team_size=5):
+def proximity(eyes, visuals, frame_count, team_size=5, camera=False):
     """Compare the previous frame's XY spacing to the next replay displacement."""
     start, end = (int(line.split(",",1)[0]) for line in (eyes[0],eyes[-1]))
     if end-start+1 != frame_count or len(visuals)!=2*team_size-1 or any(len(v)!=frame_count for v in visuals.values()):
@@ -914,16 +914,20 @@ def proximity(eyes, visuals, frame_count, team_size=5):
     counts = {k:dict(intervals=0,above10Cm=0) for k in ("near","far")}
     previous = None
     for line in eyes:
-        frame,x,y,_,_,_,_,dx,dy,dz = map(float,line.split(","))
+        frame,x,y,z,ex,ey,ez,dx,dy,dz = map(float,line.split(","))
+        offset = (ex-x,ey-y,ez-z-46)
         index = int(frame)-start
         size = math.hypot(dx,dy,dz)
         if previous and index==previous[0]+1 and size<=40.001:
             nearest = min(math.dist(previous[1],tuple(map(float,trace[index-1].split(",")[1:3])))
                           for trace in visuals.values())
-            bucket = counts["near" if nearest<=105 else "far"]
+            if camera:
+                size = math.hypot(*(d+b-a for d,a,b in zip((dx,dy,dz),previous[2],offset)))
+            near = nearest<135 if camera else nearest<=105
+            bucket = counts["near" if near else "far"]
             bucket["intervals"] += 1
             bucket["above10Cm"] += size>10
-        previous = index,(x,y)
+        previous = index,(x,y),offset
     return counts
 
 
@@ -1070,6 +1074,8 @@ def report_court(session):
         raise ValueError("Unexpected server spacing mode")
     if ("Court opposing slide active allies 1" in server_log)!=session.ally_spacing:
         raise ValueError("Unexpected ally spacing mode")
+    if ("Court eased spacing active" in server_log)!=session.ease_spacing:
+        raise ValueError("Unexpected server approach mode")
     if "Court sample write failed" in server_log:
         failed.append("server sample write")
     if ticks["hz"] < session.host_hz*60/64 or ticks["p99Ms"] > 20 or ticks["over50Ms"]:
@@ -1127,6 +1133,8 @@ def report_court(session):
             if f']{key} = "{value}"' not in log:
                 raise ValueError(f"Missing console setting for {name} {key}")
         stats["spacingActive"] = "Court opposing slide active" in log
+        if ("Court eased spacing active" in log)!=session.ease_spacing:
+            raise ValueError(f"Unexpected approach mode for {name}")
         if stats["spacingActive"] and not session.spacing:
             raise ValueError(f"Unexpected spacing for {name}")
         stats["remainder"] = session.uses_remainder(name)
@@ -1180,6 +1188,7 @@ def report_court(session):
                 raise ValueError("Missing client frames")
             count = len(frames)
             stats["previousSpacing"] = proximity(eyes,visuals,count,size)
+            stats["eyeSpacing135"] = proximity(eyes,visuals,count,size,camera=True)
         if frames is not None:
             stats["gameLoopHz"] = tick_report(frames,30)["hz"]
         if name == session.rendered_peer:
@@ -1494,6 +1503,7 @@ if __name__ == "__main__":
     contact = parser.add_mutually_exclusive_group()
     contact.add_argument("--capsule-only",action="store_true",help="Baseline without ground spacing")
     contact.add_argument("--ally-spacing",action="store_true",help="Force both intervals on older trial builds")
+    contact.add_argument("--ease-spacing",action="store_true",help="Trial smooth approach to both spacing limits")
     contact.add_argument("--spacing",action="store_true",help="Offscreen opponent-only spacing")
     parser.add_argument("--pairs",action="store_true",help="Test tap pairs 580 ms apart")
     parser.add_argument("--push-baseline",action="store_true",help="Suppress local push prediction during --counters")
@@ -1585,6 +1595,7 @@ if __name__ == "__main__":
     session.last_seat = f"seat{2*session.team_size-1}"
     session.jitter, session.loss = args.jitter, args.loss
     session.centered = session.report["centered"] = args.centered
+    session.ease_spacing = session.report["easeSpacing"] = args.ease_spacing
     session.force_spacing = args.spacing or args.ally_spacing
     session.spacing = session.report["spacing"] = not args.capsule_only
     session.ally_spacing = session.report["allySpacing"] = session.spacing and not args.spacing

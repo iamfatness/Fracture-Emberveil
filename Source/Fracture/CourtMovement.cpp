@@ -82,8 +82,10 @@ void UCourtMovement::MoveAlongFloor(const FVector& InVelocity,float Dt,FStepDown
     static const bool Baseline=Test && FParse::Param(FCommandLine::Get(),TEXT("CourtCapsuleOnly"));
     static const bool Allies=!Test || !FParse::Param(FCommandLine::Get(),TEXT("CourtSpacing")) ||
         FParse::Param(FCommandLine::Get(),TEXT("CourtAllySpacing"));
+    static const bool Ease=Test && FParse::Param(FCommandLine::Get(),TEXT("CourtEaseSpacing")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("FullCourt"));
 #else
-    constexpr bool Baseline=false, Allies=true;
+    constexpr bool Baseline=false, Allies=true, Ease=false;
 #endif
     const auto* Walker=Cast<AVaelPawn>(CharacterOwner);
     if (!Baseline && Walker && Walker->HP>0 && Walker->GetLocalRole()!=ROLE_SimulatedProxy &&
@@ -98,7 +100,7 @@ void UCourtMovement::MoveAlongFloor(const FVector& InVelocity,float Dt,FStepDown
             if (*It==Walker || (Ally && !Allies) || It->HP<=0 || !It->GetActorEnableCollision()) continue;
             const FVector Gap=It->GetActorLocation()-Here;
             const FVector OtherTravel=It->GetVelocity()*Dt;
-            Limits.Add({Gap.X,Gap.Y},Gap.Z,Travel,Ally,{OtherTravel.X,OtherTravel.Y});
+            Limits.Add({Gap.X,Gap.Y},Gap.Z,Travel,Ally,{OtherTravel.X,OtherTravel.Y},Ease ? Dt : 0.);
         }
         const CourtSpacing::Step Wanted{InVelocity.X*Dt,InVelocity.Y*Dt};
         if (!Limits.Allowed(Wanted))
@@ -109,6 +111,7 @@ void UCourtMovement::MoveAlongFloor(const FVector& InVelocity,float Dt,FStepDown
             if (!Logged)
             {
                 UE_LOG(LogTemp,Display,TEXT("Court opposing slide active allies %d"),int32(Allies));
+                if (Ease) UE_LOG(LogTemp,Display,TEXT("Court eased spacing active"));
                 Logged=true;
             }
 #endif

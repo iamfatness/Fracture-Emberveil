@@ -311,7 +311,7 @@ void ACourtState::SampleDrill()
                         DriveTime(),It->Charge,It->DawnUntil-Clock,It->GuardUntil-Clock,
                         int32(It->ShowsDawn()),It->HP);
                     UE_LOG(LogTemp,Display,TEXT("Court status %d %d %.3f %.2f"),int32(PointStatus),
-                        int32(It->HurtSector),It->HurtAt,It->HP);
+                        int32(It->Impact.HurtSector),It->Impact.HurtAt,It->HP);
                     UE_LOG(LogTemp,Display,TEXT("Court recap %.2f %d %d %.3f %.2f"),It->HP,
                         It->RecapHits,It->RecapSources,It->RecapDuration,It->LastLoss);
                 }

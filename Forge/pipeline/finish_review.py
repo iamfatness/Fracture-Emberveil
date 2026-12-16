@@ -85,6 +85,8 @@ def add_review_settings(project):
         raise ValueError("Unexpected existing packaging settings")
     with config.open("a") as out:
         out.write("\n" + section + "\n")
+        # Keep cooked review packages on the project drive through staging.
+        out.write("bUseZenStore=False\n")
         out.write('+DirectoriesToAlwaysCook=(Path="/Game/Review")\n')
         out.write('+DirectoriesToAlwaysStageAsUFS=(Path="ReviewData")\n')
 

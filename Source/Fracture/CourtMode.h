@@ -16,6 +16,31 @@
 
 int32 CourtTeamSize();
 
+// A timestamp must never be applied without its corresponding sector and
+// mitigation result. A custom serializer keeps the two arcs in one update.
+USTRUCT()
+struct FCourtImpactState
+{
+    GENERATED_BODY()
+    UPROPERTY() float HurtAt = -10.f;
+    UPROPERTY() float OtherHitAt = -10.f;
+    UPROPERTY() uint8 HurtSector = 0;
+    UPROPERTY() uint8 HurtOutcome = 0;
+    UPROPERTY() uint8 OtherHit = 0;
+
+    bool NetSerialize(FArchive& Ar, UPackageMap*, bool& Success)
+    {
+        Ar << HurtAt << OtherHitAt << HurtSector << HurtOutcome << OtherHit;
+        Success = !Ar.IsError();
+        return true;
+    }
+};
+
+template<> struct TStructOpsTypeTraits<FCourtImpactState> : TStructOpsTypeTraitsBase2<FCourtImpactState>
+{
+    enum { WithNetSerializer = true };
+};
+
 class UInputMappingContext;
 struct FInputActionValue;
 
@@ -85,23 +110,19 @@ public:
     UPROPERTY(Replicated) int32 RecapHits = 0;
     UPROPERTY(Replicated) int32 RecapSources = 0;
     UPROPERTY(Replicated) float RecapDuration = 0;
-    UPROPERTY(Replicated) float HurtAt = -10.f;
-    UPROPERTY(Replicated) uint8 HurtSector = 0;
+    UPROPERTY(Replicated) FCourtImpactState Impact;
     bool FacesSource(const FVector& Source) const;
-    UPROPERTY(Replicated) uint8 HurtOutcome = 0;
     UPROPERTY(Replicated) bool bCoveredHit = false;
     UPROPERTY(Replicated) float CounterUntil = 0.f;
     UPROPERTY(Replicated) float PushAt = -10.f;
     UPROPERTY(Replicated) float PushedAt = -10.f;
     UPROPERTY(Replicated) float CoverAt = -10.f;
-    UPROPERTY(Replicated) float OtherHitAt = -10.f;
-    UPROPERTY(Replicated) uint8 OtherHit = 0;
     bool ShowOtherHit(float Now) const
     {
-        return OtherHit && FractureRules::RecentImpact(Now,OtherHitAt) &&
-            FractureRules::SeparateArcs(HurtSector,OtherHit&15);
+        return Impact.OtherHit && FractureRules::RecentImpact(Now,Impact.OtherHitAt) &&
+            FractureRules::SeparateArcs(Impact.HurtSector,Impact.OtherHit&15);
     }
-    bool VeilHit() const { return HurtOutcome==FractureRules::VeilReduced; }
+    bool VeilHit() const { return Impact.HurtOutcome==FractureRules::VeilReduced; }
     UPROPERTY(Replicated) float LastLoss = 0.f;
     UPROPERTY(Replicated) float LastRange = 0.f;
     UPROPERTY(Replicated) float LastContact = -1.f;

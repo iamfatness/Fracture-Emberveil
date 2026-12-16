@@ -535,6 +535,9 @@ class SmokeJudge(unittest.TestCase):
         self.assertEqual(incoming_outcomes(server,{7:second}),
                          dict(sent=2,distinct=2,primary=1,retained=1,recovered=1,missing=0,missingAdjacentSameTick=0,retainedFlanks=1))
         near = "Court incoming 7 1 0 1 -10 0\n"
+        # Build 154 received a current timestamp paired with a cleared outcome.
+        with self.assertRaisesRegex(ValueError,"Invalid incoming impact"):
+            incoming_outcomes(near,{7:near.replace(" 0 1 "," 0 0 ")})
         merged = near.replace(" 0 1 "," 15 1 ")
         bypass = near.replace(" 0 1 "," 1 8 ")
         combined = incoming_outcomes(merged+bypass+near,{7:near})
@@ -762,6 +765,9 @@ class SmokeJudge(unittest.TestCase):
                 [(55,0),(56,12),(57,8),(59,20)]]
         self.assertEqual(proximity(eyes,views,5),{
             "near":{"intervals":1,"above10Cm":1},"far":{"intervals":1,"above10Cm":0}})
+        eyes[1] = "56,0,0,0,-5,0,46,12,0,0"
+        self.assertEqual(proximity(eyes,views,5,camera=True),{
+            "near":{"intervals":2,"above10Cm":1},"far":{"intervals":0,"above10Cm":0}})
         self.assertIsNone(proximity(eyes[1:],views,5))
         self.assertIsNone(proximity(eyes,{**views,0:trace[:-1]},5))
 

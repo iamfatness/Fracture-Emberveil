@@ -69,6 +69,7 @@ class ReviewSettings(unittest.TestCase):
             config.write_text(original)
             add_review_settings(root)
             self.assertTrue(config.read_text().startswith(original))
+            self.assertIn("bUseZenStore=False", config.read_text().splitlines())
             self.assertIn('Path="/Game/Review"', config.read_text())
             with self.assertRaises(ValueError):
                 add_review_settings(root)
