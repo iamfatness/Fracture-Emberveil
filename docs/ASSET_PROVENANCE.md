@@ -59,3 +59,18 @@ The same generator authors the two additional 42 cm Niagara sprites for the free
 ## Sun equipment study
 
 Forge/tools/equipment.mjs reuses the project's Web/rig.js relic and Web/vael.js crest geometry with Web/scene.js mesh helpers. A raised radial sun replaces the painted emblem on the review crest. The exporter uses the local Three.js dependency. The Blender pipeline carries linear vertex colors into FBX. Forge/pipeline/ue_equipment.py imports static decorative meshes without collision. Both use the review hand material. No third-party mesh, animation or texture was added. Treat these as procedural scale and silhouette studies.
+
+## Fab review | 16 December 2026
+
+Epic's [Game Animation Sample](https://www.fab.com/listings/880e319a-a59e-4ed2-b268-b32dac7fa016) for UE 5.9 was already installed on this workstation. A separate local project uses the UEFN mannequin, rig and eight locomotion sequences. Unreal's own IK tools perform the retarget offline. Keep the original files and derivatives out of Git, generated datasets, the browser and public distributions. Record applicable acquisition terms before packaging any of these trials. No purchase or license acceptance was performed here. The Fab listing indicates no AI usage. No sample animation files were sent to a generative service.
+
+Other free listings checked on Fab, pending entitlement, engine compatibility and art review:
+
+| Resource | Trial | Acceptance check |
+| --- | --- | --- |
+| [Control Rig Samples Pack](https://www.fab.com/listings/2ce3fe44-9ee6-4fa7-99fc-b9424a402386) | Study hand constraints and foot placement for Vael | Grip contact through guard and sweep, no wrist flips |
+| [Lyra Starter Game](https://www.fab.com/listings/93faede1-4434-47c0-85f1-bf27c0820ad0) | Compare control-point feedback, ability replication and scalability | Profile the same local ten-seat drill, preserve Dominion rules |
+| [City of Brass Environments](https://www.fab.com/listings/8224e77b-a274-4426-b073-977f47224ed8) | Assess modular palace proportions as reference for original architecture | Preserve the pier visibility boundaries, floor contrast and 6.25 m radius |
+| [Content Examples](https://www.fab.com/listings/4d251261-d98c-48e2-baee-8f4e47c67091) | Review material and animation workflows | Compare shader cost and readability with the locked court captures |
+
+Free listing status alone does not establish rights for a given build. Check the actual terms attached to the acquisition, restrictions on AI use, supported engine versions, required plugins, external dependencies and distribution requirements. Preserve original hero identities and level geometry.

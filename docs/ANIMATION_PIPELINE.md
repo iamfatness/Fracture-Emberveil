@@ -137,3 +137,15 @@ The Preview 6 candidate produced identical GLBs on repeated local exports. All s
 The review build bakes a 31-sample pose library from the original finger hierarchy. Release.fbx runs from a fist through the authored grip at 0.5 seconds to a spread hand at 1 second. The local pawn samples the paused clip by pose, so the finger motion follows gameplay at the current frame rate. Movement and landing affect the arm only. The hand has no collision, shadow or replicated pose. Grip remains a fallback.
 
 Run npm --prefix Forge test to check the joints, normals and attachments. Forge/pipeline/finish_review.py now builds Palm and Release alongside Grip in a fresh review project. Blender checks every posed vertex against the source transforms before writing Release. Native/capture.py --review requires the 16-bone hand including the imported root. Inspect the cuff at full extension, the shield overlap and the aim point during Sweep and Rally. The pose library has a single curl parameter. Separate finger timing and hand contact still need art review.
+
+## Local UE 5.9 movement study
+
+Follow Epic's [animation sample guide](https://dev.epicgames.com/documentation/unreal-engine/game-animation-sample-project-in-unreal-engine) for the source and target rig workflow. From the repository root use the following command with local paths for the previously installed sample, commandlet and the imported Vael review project.
+
+```powershell
+./Forge/pipeline/StageFab.ps1 -Editor $editor -Sample $sample -Court $court -Lab output/FabVaelReview
+```
+
+Use an unused lab directory. The command copies a subset of the installed sample and Vael mesh into the ignored output folder, then runs three unattended Unreal commandlets. The first maps root, torso, head, both arms and both legs. The second creates in-place copies for use with character movement. The third checks 61 poses per clip after reload. Each metrics row lists minimum and maximum pelvis height, minimum and maximum lower ankle height, maximum left and right ankle displacement from the first pose and net root travel, in centimetres.
+
+The raw batch changed Vael's authored root scale from 100 to 1 and moved the root along the source trajectory. The correction restores the reference root, uses the retargeted hip orientation and sets the lower ankle to the reference height at each key. This sacrifices airborne height, pelvic drift and natural flight time. Keep this as an isolated ground-contact study. No clip has been validated for foot sliding, joint alignment, silhouette, cloth, grip, animation blending or gameplay speed. Build 99 still uses the previous clips.
