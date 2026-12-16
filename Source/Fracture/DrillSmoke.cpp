@@ -4,7 +4,10 @@
 #include "CourtMode.h"
 #include "VaelRules.h"
 #include "EngineUtils.h"
+#include "Engine/NetDriver.h"
+#include "Engine/NetConnection.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
 #include "HAL/PlatformMisc.h"
@@ -15,13 +18,17 @@
 #include "Misc/Paths.h"
 #include "TimerManager.h"
 
-// Local diagnostics only. No network commands, game-state mutation or arbitrary file paths.
+// A private local smoke ID isolates files. Driving also requires an offscreen process and a local start signal.
 void ACourtState::StartSmokeProbe()
 {
     FString Token;
     FGuid Id;
     if (!FParse::Value(FCommandLine::Get(),TEXT("FractureSmoke="),Token) ||
         !FGuid::ParseExact(Token,EGuidFormats::Digits,Id)) return;
+    bDriveRequested = FParse::Param(FCommandLine::Get(),TEXT("FractureMotion")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("unattended")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("nullrhi"));
     SmokePath = FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Smoke"),
         Id.ToString(EGuidFormats::Digits).ToLower(),FString::FromInt(FPlatformProcess::GetCurrentProcessId()));
     GetWorldTimerManager().SetTimer(SmokeTimer,this,&ACourtState::SampleDrill,.25f,true);
@@ -36,6 +43,26 @@ void ACourtState::MeasureServerFrame(int32 Humans)
         DuelTimes.Add(FPlatformTime::Seconds());
 }
 
+float ACourtState::DriveTime() const
+{
+    return DriveStart > 0 ? float(FPlatformTime::Seconds()-DriveStart) : -1.f;
+}
+
+void AVaelPawn::OnRep_ReplicatedMovement()
+{
+    Super::OnRep_ReplicatedMovement();
+    if (GetLocalRole() != ROLE_SimulatedProxy || bDrillBot || !IsPlayerControlled()) return;
+    if (ACourtState* State = GetWorld()->GetGameState<ACourtState>())
+        State->RecordRemoteMove(HP > 0 && GetVelocity().Size2D() >= 100.);
+}
+
+void ACourtState::RecordRemoteMove(bool bMoving)
+{
+    // Two scripted slots only. A remote client has exactly one remote player.
+    if (DriveStart && GetNetMode() == NM_Client && RemoteMoveTimes.Num() < 65536)
+        RemoteMoveTimes.Add((bMoving ? 1. : -1.) * FPlatformTime::Seconds());
+}
+
 void ACourtState::SampleDrill()
 {
     const ENetMode Mode = GetNetMode();
@@ -43,17 +70,21 @@ void ACourtState::SampleDrill()
     if (IFileManager::Get().FileExists(*(SmokePath+TEXT(".quit"))))
     {
         GetWorldTimerManager().ClearTimer(SmokeTimer);
-        if (HasAuthority() && !DuelTimes.IsEmpty())
+        const TArray<double>& Stamps = HasAuthority() ? DuelTimes : RemoteMoveTimes;
+        if (!Stamps.IsEmpty())
         {
             FString Times;
-            for (double Stamp : DuelTimes)
+            for (double Stamp : Stamps)
                 Times += FString::Printf(TEXT("%.9f\n"), Stamp);
-            FFileHelper::SaveStringToFile(Times, *(SmokePath+TEXT(".ticks")),
+            FFileHelper::SaveStringToFile(Times, *(SmokePath+(HasAuthority() ? TEXT(".ticks") : TEXT(".updates"))),
                 FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
         }
         FPlatformMisc::RequestExit(false);
         return;
     }
+    if (bDriveRequested && !DriveStart && IFileManager::Get().FileExists(*(SmokePath+TEXT(".drive"))))
+        DriveStart = FPlatformTime::Seconds();
+    FString Motion;
     int32 Team[2]{}, Bots[2]{}, Owned = -1, Players = 0, Active = 0, Hits = 0;
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
     {
@@ -67,10 +98,24 @@ void ACourtState::SampleDrill()
         }
         if (It->IsPlayerControlled())
         {
+            if (DriveStart && (HasAuthority() || It->IsLocallyControlled()))
+            {
+                const FVector Pos = It->GetActorLocation(), V = It->GetVelocity();
+                const APlayerState* PS = It->GetPlayerState();
+                const UNetDriver* Driver = GetWorld()->GetNetDriver();
+                const UNetConnection* Link = Driver ? Driver->ServerConnection.Get() : nullptr;
+                Motion += FString::Printf(TEXT("%.3f,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.2f,%d,%d\n"),
+                    DriveTime(),It->Team,Pos.X,Pos.Y,Pos.Z,V.X,V.Y,V.Z,It->HP,It->LastSwing,
+                    It->VeilUntil,It->RallyUntil,PS ? PS->GetPingInMilliseconds() : -1.f,
+                    Link ? Link->InBytesPerSecond : -1, Link ? Link->OutBytesPerSecond : -1);
+            }
             ++Players;
             if (It->IsLocallyControlled()) Owned = It->Team;
         }
     }
+    if (!Motion.IsEmpty())
+        FFileHelper::SaveStringToFile(Motion,*(SmokePath+TEXT(".motion")),
+            FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append);
     const FString Row = FString::Printf(
         TEXT("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.3f\n"),
         Mode != NM_Client ? 1 : 0, HasAuthority() ? 1 : 0, Players, Owned,

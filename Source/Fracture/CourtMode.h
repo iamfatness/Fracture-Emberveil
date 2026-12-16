@@ -31,6 +31,9 @@ public:
     virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
+#if !UE_BUILD_SHIPPING
+    virtual void OnRep_ReplicatedMovement() override;
+#endif
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;

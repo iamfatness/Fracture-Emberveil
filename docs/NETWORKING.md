@@ -105,3 +105,18 @@ The next build placed named static collision components on the replicated GameSt
 The cooked review client and listen host ran on one PC with rendering disabled. Two player slots plus eight Vael bots held 5v5. The session passed possession, objective progress, bot contact, replicated scores and disconnect refill checks. With an explicit test cap of 64 FPS, the host recorded 1,954 intervals in 30.532 seconds, averaging 63.999 Hz. P95 was 15.907 ms, P99 was 16.055 ms and the worst interval was 16.298 ms. Neither log contained an unsupported static mesh base or ignored movement correction. The editor dedicated-mode result above is a separate test. Neither represents a standalone production server, ten remote players or cross-state network conditions.
 
 An independent extraction of Fracture-Win64-Basalt-014-08.zip (SHA-256 78d1f291752713a863f471670eee2c33aebef56df9fbd3b990643c5074009871) passed three rendered screenshot checks and a separate offscreen listen test. The latter recorded 63.982 Hz across 1,969 intervals with 15.915 ms P95 and 18.392 ms maximum. Logs passed the movement reference checks. Tests launched the game binary directly under Binaries/Win64, excluding the desktop bootstrap and prerequisite installation.
+
+### Moving clients and update cadence on December 16 UTC
+
+UE 5.9 editor dedicated mode, two offscreen clients capped at 60 FPS, eight active bots, 40 ms injected delay each direction on each client. Each run includes 30 seconds of local Enhanced Input driving. The server cap stayed at 64. Each pair lists Sun then Moon.
+
+| Server configuration | Mean tick Hz | Server P99 ms | Moving opponent Hz | Median gap ms | P99 gap ms | Gaps over 50 ms | Median receive B/s |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Default randomized scheduling | 63.60 | 16.68 | 38.13 / 38.33 | 33.26 / 33.21 | 49.95 / 49.95 | 5 / 5 | 8,182 / 7,641 |
+| net.DisableRandomNetUpdateDelay=1 | 63.62 | 16.69 | 59.88 / 59.85 | 16.66 / 16.67 | 33.44 / 33.36 | 0 / 0 | 11,704 / 11,237 |
+
+Default NetDriver scheduling can add up to one server frame of delay before an actor is eligible again. Disabling this on the small native court improves cadence and costs about 3.5 kB/s more inbound per client in these samples. The new peak counters reached 17,462 and 17,452 B/s with median uploads of 4,954 and 5,492 B/s. Connection counters cover the whole match connection, sampled every quarter second from 3 to 29 seconds. The baseline harness initially rejected the added counter columns. The table uses the saved raw samples reprocessed by the updated parser. A separate earlier pair without counters showed 38.39 / 38.01 and 59.82 / 60.00 Hz respectively.
+
+With the project setting enabled, measured median client ping was 116.04 / 116.57 ms. Largest local position corrections were 7.08 / 3.09 cm after separating one 19.4 m wave return confirmed by server defeat and spawn positions. Corrections are logged client adjustments, including small changes that smoothing can hide. No server interval exceeded 25 ms.
+
+Gaps are between consecutive OnRep_ReplicatedMovement notifications for a living remote player moving at least 1 m/s on both samples. Multiple deliveries in a frame count separately. These values exclude stationary intervals, measure no presented frames and do not establish human input feel. Matches can differ in deaths and time moving. This setting applies across actors so recheck bursts with ten real connections, more actors, bandwidth limits, jitter and loss before production.

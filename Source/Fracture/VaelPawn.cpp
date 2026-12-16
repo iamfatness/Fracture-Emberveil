@@ -306,6 +306,28 @@ void AVaelPawn::Tick(float DeltaSeconds)
         return;
     }
     const float Now = State->GetServerWorldTimeSeconds();
+#if !UE_BUILD_SHIPPING
+    // Inject the mapped actions into the local Enhanced Input subsystem. No OS
+    // input, synthetic RPCs, teleports, or direct changes to replicated state.
+    if (LocalInput && Mapping && IsLocallyControlled() && IsPlayerControlled() && State->DriveTime() >= 0)
+    {
+        const float PhaseSeconds = FMath::Fmod(State->DriveTime(),4.f);
+        const float Cast = FMath::Fmod(State->DriveTime(),10.f);
+        for (const FEnhancedActionKeyMapping& Binding : Mapping->GetMappings())
+        {
+            const FKey& K = Binding.Key;
+            const bool bPress = (K==EKeys::W && PhaseSeconds<1.3f) ||
+                (K==EKeys::D && PhaseSeconds>=1.3f && PhaseSeconds<1.9f) ||
+                (K==EKeys::A && PhaseSeconds>=1.9f && PhaseSeconds<3.1f) ||
+                (K==EKeys::D && PhaseSeconds>=3.1f && PhaseSeconds<3.7f) ||
+                (K==EKeys::SpaceBar && PhaseSeconds>.42f && PhaseSeconds<.55f) ||
+                (K==EKeys::E && Cast>1.f && Cast<1.15f) ||
+                (K==EKeys::R && Cast>3.f && Cast<3.15f) ||
+                (K==EKeys::LeftMouseButton && PhaseSeconds<3.4f);
+            if (bPress) LocalInput->InjectInputForAction(Binding.Action,FInputActionValue(1.f),{},{});
+        }
+    }
+#endif
     if (HasAuthority())
     {
         if (HP <= 0)

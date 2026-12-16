@@ -16,7 +16,12 @@ class FRACTURE_API ACourtState : public AGameStateBase
  void StartSmokeProbe();
  void SampleDrill();
  TArray<double> DuelTimes;
+ double DriveStart = 0;
+ bool bDriveRequested = false;
+ TArray<double> RemoteMoveTimes;
 public:
+ float DriveTime() const;
+ void RecordRemoteMove(bool bMoving);
  void MeasureServerFrame(int32 Humans);
 private:
 #endif

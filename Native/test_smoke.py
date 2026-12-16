@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from smoke import movement_warnings, tick_report, Sample, Session, progressed, replicated
+from smoke import pacing_failures, remote_updates, wave_returns, correction_stats, motion_metrics, movement_warnings, tick_report, Sample, Session, progressed, replicated
 
 
 HOST = Sample.parse("1,1,1,-1,5,5,4,5,7,3,0,4.2,13")
@@ -53,6 +53,74 @@ class SmokeJudge(unittest.TestCase):
             (root / "server.log").write_text("FNetGUIDCache::SupportsObject: StaticMeshComponent")
             (root / "second.log").write_text("LogInit: loaded")
             self.assertEqual(movement_warnings(root), {"server": 1, "first": 1, "second": 0})
+
+    def test_pacing_budget(self):
+        ticks = dict(hz=63, p99Ms=17, over50Ms=0)
+        updates = dict(meanHz=60, p99Ms=33.3, movingSeconds=20)
+        peer = dict(remoteUpdates=updates, sendBytesPerSec=dict(median=5000),
+                    receiveBytesPerSec=dict(median=13000))
+        report = dict(packaged=True, serverPacing=ticks, motion=dict(second=peer))
+        self.assertEqual(pacing_failures(report), [])
+        report.update(packaged=False)
+        report["motion"]["first"] = dict(peer, remoteUpdates=dict(updates, meanHz=38))
+        self.assertEqual(pacing_failures(report), ["first remote movement"])
+        ticks.update(over50Ms=1)
+        updates.update(p99Ms=50)
+        peer.pop("sendBytesPerSec")
+        self.assertEqual(len(pacing_failures(report)), 4)
+
+    def test_motion(self):
+        rows = [f"{i/4},0,{i*10},0,98,120,{(-1)**i*120},{(-1)**i*150},320,{i},{i//28},{i//36},45"
+                for i in range(120)]
+        self.assertEqual(motion_metrics(rows, 0)["medianPingMs"], 45)
+        rates = motion_metrics([r + (",99999,99999" if i < 12 else ",30000,1200")
+                                for i, r in enumerate(rows)], 0)
+        self.assertEqual(rates["receiveBytesPerSec"], dict(median=30000, peak=30000))
+        self.assertEqual(rates["sendBytesPerSec"]["peak"], 1200)
+        for missing in (2, 6, 7, 9, 10, 11):
+            broken = [row.split(",") for row in rows]
+            for row in broken:
+                row[missing] = "0"
+            with self.assertRaises(ValueError):
+                motion_metrics([",".join(row) for row in broken], 0)
+        with self.assertRaises(ValueError):
+            motion_metrics(rows, 1)
+        with self.assertRaises(ValueError):
+            motion_metrics(rows[:60], 0)
+        with self.assertRaises(ValueError):
+            motion_metrics(rows[::-1], 0)
+
+    def test_correction_log(self):
+        marker = 'p.NetShowCorrections = "1"'
+        sample = "*** Client: Error for VaelPawn at Time=4.321 is 20.000 LocDiff(X=20)"
+        self.assertEqual(correction_stats(marker)["total"], 0)
+        self.assertEqual(correction_stats(marker + "\n" + sample)["above10cm"], 1)
+        for text in (sample, marker + "\n*** Client: Error for unknown"):
+            with self.assertRaises(ValueError):
+                correction_stats(text)
+
+    def test_match_confirmed_wave_once(self):
+        lines = ["2,0,30,41,98,0,0,0,0,0,0,0,10", "2.25,0,-1300,510,98,0,0,0,320,0,0,0,10"]
+        marker = 'p.NetShowCorrections = "1"'
+        hit = "*** Client: Error for Vael at Time=2 is 1400.0 LocDiff() ClientLoc(X=30 Y=41 Z=98) ServerLoc(X=-1310 Y=510 Z=98)"
+        log = "\n".join([marker,hit,hit])
+        stats = correction_stats(log, wave_returns(lines, 0))
+        self.assertEqual(stats["waveReturnsCm"], [1400])
+        self.assertEqual(stats["above10cm"], 1)
+        self.assertEqual(correction_stats(log, wave_returns(lines, 1))["above10cm"], 2)
+        self.assertEqual(correction_stats(log.replace("X=30", "X=50"), wave_returns(lines, 0))["above10cm"], 2)
+
+    def test_remote_updates(self):
+        stream = [1+i/64 for i in range(129)]
+        stats = remote_updates(stream+[-4, 9, 9, 9.1])
+        self.assertEqual(stats["intervals"], 130)
+        self.assertAlmostEqual(stats["movingSeconds"], 2.1)
+        self.assertAlmostEqual(stats["p95Ms"], 15.625)
+        self.assertAlmostEqual(stats["maxMs"], 100)
+        self.assertEqual(stats["above50Ms"], 1)
+        for broken in ([], [-1]*120, stream+[float('nan')], stream+[-2]):
+            with self.assertRaises(ValueError):
+                remote_updates(broken)
 
     def test_server_intervals(self):
         stamps = [i/60 for i in range(1801)]

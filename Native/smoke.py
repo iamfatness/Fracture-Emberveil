@@ -4,6 +4,7 @@ import json
 import math
 from pathlib import Path
 import socket
+import re
 import subprocess
 import time
 from typing import NamedTuple
@@ -104,7 +105,158 @@ def movement_warnings(directory, listen=False):
     return counts
 
 
+def motion_metrics(lines, team):
+    rows = []
+    for line in lines:
+        sample = tuple(map(float, line.split(",")))
+        if len(sample) not in (13, 15) or not all(map(math.isfinite, sample)) or sample[1] not in (0, 1):
+            raise ValueError("Invalid motion sample")
+        if sample[1] == team and sample[0] < 29:
+            rows.append(sample)
+    if (len(rows) < 80 or rows[-1][0] - rows[0][0] < 26 or
+            any(b[0] <= a[0] for a, b in zip(rows, rows[1:]))):
+        raise ValueError(f"Missing or invalid team {team} movement trace")
+    alive = [r for r in rows if r[8] > 0]
+    if not alive:
+        raise ValueError("No living movement samples")
+    # Exclude respawn displacements and don't count standing still as a reversal.
+    steps = [math.dist(a[2:4], b[2:4]) for a, b in zip(rows, rows[1:])
+             if min(a[8], b[8]) > 0 and b[0]-a[0] < .4]
+    pings = sorted(r[12] for r in alive if r[12] > 0)
+    result = dict(samples=len(rows), travelM=round(sum(d for d in steps if d < 190)/100, 2),
+                  left=min(r[6] for r in alive), right=max(r[6] for r in alive),
+                  ascent=max(r[7] for r in alive), descent=min(r[7] for r in alive),
+                  sweeps=len({r[9] for r in alive if r[9] > rows[0][9]}),
+                  veils=len({r[10] for r in alive if r[10] > rows[0][10]}),
+                  rallies=len({r[11] for r in alive if r[11] > rows[0][11]}),
+                  medianPingMs=pings[len(pings)//2] if pings else None)
+    for channel, index in (("receive", 13), ("send", 14)):
+        # Skip the initial connection burst and include time spent waiting for a wave.
+        rates = sorted(r[index] for r in rows if r[0] >= 3 and len(r) == 15 and r[index] >= 0)
+        if rates:
+            result[channel + "BytesPerSec"] = dict(median=rates[len(rates)//2], peak=rates[-1])
+    if (result["travelM"] < 5 or result["left"] >= -60 or result["right"] <= 60 or
+            result["ascent"] < 100 or result["descent"] > -100 or
+            result["sweeps"] < 3 or not result["veils"] or not result["rallies"]):
+        raise ValueError(f"Insufficient team {team} motion or ability activation {result}")
+    return result
+
+
+def wave_returns(lines, team):
+    # Require a server-confirmed defeat followed by life on the correct side.
+    # One transition can explain at most one client adjustment.
+    previous, returns = None, []
+    for line in lines:
+        row = tuple(map(float, line.split(",")))
+        if row[1] != team:
+            continue
+        if previous and previous[8] <= 0 < row[8] and row[2]*(1 if team else -1) > 1100:
+            returns.append((previous[2:4], row[2:4]))
+        previous = row
+    return returns
+
+
+def correction_stats(log, returns=()):
+    if not re.search(r'p\.NetShowCorrections\s*=\s*"?1', log):
+        raise ValueError("Movement correction diagnostics inactive")
+    corrections, wave = [], []
+    unmatched = list(returns)
+    for line in log.splitlines():
+        if "*** Client: Error for" in line:
+            match = re.search(r" is ([0-9.]+) LocDiff", line)
+            if not match:
+                raise ValueError("Unknown correction log format")
+            magnitude = float(match[1])
+            if not math.isfinite(magnitude):
+                raise ValueError("Invalid correction distance")
+            coords = re.findall(r"(?:Client|Server)Loc\(X=([-0-9.]+) Y=([-0-9.]+)", line)
+            if magnitude > 300 and len(coords) == 2:
+                old, new = [tuple(map(float, pair)) for pair in coords]
+                # The original pose was stationary. The first live sample
+                # can include a quarter second of movement after respawn.
+                event = next((e for e in unmatched if math.dist(e[0], old) < 5 and
+                              math.dist(e[1], new) < 150), None)
+                if event:
+                    unmatched.remove(event)
+                    wave.append(magnitude)
+                    continue
+            corrections.append(magnitude)
+    positive = sorted(v for v in corrections if v > 0)
+    return dict(total=len(corrections)+len(wave), waveReturnsCm=wave,
+                positive=len(positive), noDisplacement=len(corrections)-len(positive),
+                maxCm=max(positive, default=0), above10cm=sum(v > 10 for v in positive),
+                p95Cm=positive[math.ceil(.95*len(positive))-1] if positive else None)
+
+
+def remote_updates(stamps):
+    # Signed by whether the proxy was alive and moving at least 1 m/s.
+    # Include coalesced deliveries. Only adjacent moving samples form a gap.
+    if any(not math.isfinite(t) or not t for t in stamps):
+        raise ValueError("Invalid remote movement clock")
+    gaps = []
+    for a, b in zip(stamps, stamps[1:]):
+        if abs(b) < abs(a):
+            raise ValueError("Remote movement clock reversed")
+        if a > 0 and b > 0:
+            gaps.append((b-a)*1000)
+    if len(gaps) < 100 or sum(gaps) < 1000:
+        raise ValueError("Too little moving proxy evidence")
+    gaps.sort()
+    return dict(intervals=len(gaps), movingSeconds=sum(gaps)/1000,
+                meanHz=1000*len(gaps)/sum(gaps), medianMs=gaps[len(gaps)//2],
+                p95Ms=gaps[math.ceil(.95*len(gaps))-1], p99Ms=gaps[math.ceil(.99*len(gaps))-1],
+                maxMs=gaps[-1], above50Ms=sum(t > 50 for t in gaps))
+
+
+def measure_motion(directory, report):
+    def read(name, team):
+        path = directory / f"{report[name]}.motion"
+        return motion_metrics(path.read_text(encoding="utf-8-sig").splitlines(), team)
+    result = {"authority": [read("server", side) for side in (0, 1)]}
+    for name, side in (("first", 0), ("second", 1)):
+        if name not in report:
+            continue
+        motion = read(name, side)
+        log = (directory / f"{name}.log").read_text(encoding="utf8", errors="replace")
+        lag = report["requestedOneWayMs"]
+        if lag:
+            for key in ("PktLag", "PktIncomingLagMin", "PktIncomingLagMax"):
+                if not re.search(rf"LogNet: {key} set to {lag}\b", log):
+                    raise ValueError(f"Missing {key} confirmation for {name}")
+            if (motion["medianPingMs"] or 0) < 2*lag:
+                raise ValueError("Measured ping inconsistent with requested delay")
+        server = directory / f"{report['server']}.motion"
+        events = wave_returns(server.read_text(encoding="utf-8-sig").splitlines(), side)
+        updates = directory / f"{report[name]}.updates"
+        result[name] = dict(motion, corrections=correction_stats(log, events),
+                            remoteUpdates=remote_updates([float(t) for t in updates.read_text().splitlines()]))
+    return result
+
+
+
+def pacing_failures(report):
+    """Local regression thresholds for the controlled two-player motion test."""
+    failures = []
+    ticks = report["serverPacing"]
+    if ticks["hz"] < 60 or ticks["p99Ms"] > 20 or ticks["over50Ms"]:
+        failures.append("server frame pacing")
+    for name in (("second",) if report["packaged"] else ("first", "second")):
+        peer = report["motion"][name]
+        updates = peer["remoteUpdates"]
+        if updates["meanHz"] < 55 or updates["p99Ms"] > 35 or updates["movingSeconds"] < 5:
+            failures.append(f"{name} remote movement")
+        if any(peer.get(direction + "BytesPerSec", {}).get("median", 0) <= 0
+               for direction in ("send", "receive")):
+            failures.append(f"{name} missing traffic counters")
+    return failures
+
+
 class Session:
+    check_pacing = False
+    client_fps = 60
+    motion = False
+    lag = 0
+
     def __init__(self, editor, timeout, packaged=False):
         self.packaged = packaged
         self.editor, self.timeout = editor, timeout
@@ -131,8 +283,15 @@ class Session:
         command = [str(self.editor), *project_args, *role,
                    "-MULTIHOME=127.0.0.1", "-RenderOffScreen", "-nullrhi", "-nosound", "-unattended",
                    "-nosplash", "-NoSteam", "-NoCrashDialog", "-NoLiveCoding",
-                   *([] if name == "server" else ["-ExecCmds=t.MaxFPS 60"]), f"-FractureSmoke={self.token}",
+                   *([] if name == "server" else [f"-ExecCmds=t.MaxFPS {self.client_fps}"]), f"-FractureSmoke={self.token}",
                    f"-abslog={self.directory / (name + '.log')}"]
+        if self.motion:
+            command.append("-FractureMotion")
+            if name != "server":
+                command[command.index(f"-ExecCmds=t.MaxFPS {self.client_fps}")] += ",p.NetShowCorrections 1"
+                if self.lag:
+                    command.extend([f"-PktLag={self.lag}", f"-PktIncomingLagMin={self.lag}",
+                                    f"-PktIncomingLagMax={self.lag}"])
         peer = subprocess.Popen(command, cwd=self.editor.parent if self.packaged else ROOT, creationflags=subprocess.CREATE_NO_WINDOW)
         self.peers[name] = peer
         self.report[name] = peer.pid
@@ -194,6 +353,9 @@ class Session:
                       lambda rows: all(r.sun_score+r.moon_score >= 1 for r in rows.values()))
             # Measure real server frames, including hitches, while both clients
             # stay connected. The periodic scoreboard samples cannot show these.
+            if self.motion:
+                for peer in self.peers.values():
+                    self.path(peer, "drive").touch()
             hold = 30
             deadline = time.monotonic() + hold
             while time.monotonic() < deadline:
@@ -214,6 +376,13 @@ class Session:
             self.report["movementWarnings"] = warnings
             if any(warnings.values()):
                 raise RuntimeError(f"Unresolved movement bases or ignored corrections {warnings}")
+            if self.motion:
+                self.report["motion"] = measure_motion(self.directory, self.report)
+                print(self.report["motion"])
+                failures = pacing_failures(self.report)
+                self.report["pacingFailures"] = failures
+                if self.check_pacing and failures:
+                    raise RuntimeError(f"Local pacing regression {failures}")
             self.report["result"] = "passed"
         except BaseException as error:
             self.report.update(result="failed", error=str(error))
@@ -235,7 +404,21 @@ if __name__ == "__main__":
     parser.add_argument("editor", type=Path)
     parser.add_argument("--timeout", type=int, default=180, help="seconds per phase")
     parser.add_argument("--packaged", action="store_true", help="Run the cooked Win64 Development executable")
+    parser.add_argument("--motion", action="store_true")
+    parser.add_argument("--lag", type=int, default=0, help="Simulated one-way ms per direction on remote clients")
+    parser.add_argument("--client-fps", type=int, default=60, choices=(60, 120, 144, 240))
+    parser.add_argument("--check-pacing", action="store_true", help="Fail on local motion timing regressions")
     args = parser.parse_args()
+    if args.check_pacing and not args.motion:
+        parser.error("--check-pacing requires --motion")
     if not args.editor.is_file() or args.timeout < 1:
         parser.error("Provide an Unreal executable and a positive per-phase timeout")
-    Session(args.editor.resolve(), args.timeout, args.packaged).run()
+    if not 0 <= args.lag <= 100 or (args.lag and not args.motion):
+        parser.error("Use --motion with a lag between 0 and 100 ms")
+    session = Session(args.editor.resolve(), args.timeout, args.packaged)
+    session.check_pacing = args.check_pacing
+    session.client_fps = args.client_fps
+    session.report["clientFpsCap"] = args.client_fps
+    session.lag, session.motion = args.lag, args.motion
+    session.report["requestedOneWayMs"] = args.lag
+    session.run()

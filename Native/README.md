@@ -117,3 +117,20 @@ The capture command uses the Windows null application with D3D11 rendering, requ
 The first textured review used a fresh isolated import under UE 5.9. The first camera pass exposed missing material usage, high contrast bloom over the score and dense health labels. The revised capture uses the sky, the atlas multiplied by vertex colors, a vertex-painted gauntlet, health bars with overlap checks and HUD backing plates. Motion blur is disabled on the Vael camera. Open review items include bright armor, thin trailing cape geometry, mirrored team silhouettes, first-person finger animation and near-wall clipping.
 
 For a fixed-step silent clip add `--movie output/Basalt-native.mp4` to the capture command on a fresh game copy. It requests 320 frames, verifies the complete image sequence, then uses FFmpeg. Keep the local captures and logs private. For an uncapped offscreen profile use `python -B Native/pacing.py output/UE7verified/Saved/WindowsDev`. A 9,000-frame capture is meaningful only on machines that can finish before the timeout. The script omits the first 500 frames and rejects incomplete samples and nonzero exits.
+
+### Moving two-client test
+
+Build the editor and run the following from the repository root in PowerShell. Use a separate run for each delay. The default smoke test retains its stationary clients.
+
+~~~powershell
+$editor = "D:/Epic/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
+python -B Native/smoke.py $editor --motion
+python -B Native/smoke.py $editor --motion --lag 40
+python -B Native/smoke.py $editor --motion --lag 80
+~~~
+
+The motion probe needs a smoke ID, offscreen rendering, null RHI, unattended mode and a per-process start file. Both peers inject local Enhanced Input actions after the second possession. The 4 s pattern advances, reverses strafe, jumps, holds and releases Sweep. Veil and Rally have a separate 10 s cycle. It does not inject physical keyboard or mouse events. The test exercises the mapped actions, movement prediction and server ability requests. It cannot verify physical key binding or mouse feel.
+
+The optional one-way delay is applied to both incoming and outgoing traffic on remote clients only. The judge checks that the engine acknowledged all three settings and that measured median ping reflects the delay. Logs contain local and per-process details. Only share aggregate results. Motion evidence includes sampled velocities, horizontal travel, ability timestamps, server tick timing, correction distances and movement notification gaps. A passing functional test is separate from the measured frequency and jitter.
+
+Add `--client-fps 144` to raise the remote process frame cap independently of the server. Add `--check-pacing` to require at least 60 Hz authority, P99 at most 20 ms, zero server intervals over 50 ms, and per remote client at least five seconds of moving samples averaging 55 Hz or better with P99 gap at most 35 ms and positive median traffic counters. These are provisional loopback regression thresholds. Keep separate records for real routes and player feedback.
