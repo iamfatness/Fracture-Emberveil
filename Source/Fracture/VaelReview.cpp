@@ -101,6 +101,8 @@ void AVaelPawn::LoadReview()
     USkeletalMeshComponent* Visual = GetMesh();
     Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Visual->SetOwnerNoSee(true);
+    Visual->SetLightingChannels(true,true,false);
+    Arm->SetLightingChannels(true,true,false);
     Visual->SetSkeletalMesh(Model);
     Visual->SetAnimInstanceClass(UVaelPerformance::StaticClass());
     if (UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr,
@@ -297,6 +299,7 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
             Glove->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             Glove->SetOnlyOwnerSee(true);
             Glove->SetCastShadow(false);
+            Glove->SetLightingChannels(true,true,false);
             Glove->SetSkeletalMesh(Palm);
             Glove->SetMaterial(0,Finish);
             Glove->RegisterComponent();

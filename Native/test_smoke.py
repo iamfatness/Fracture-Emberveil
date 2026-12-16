@@ -9,6 +9,7 @@ from court_load import Court, shared_gaps, sweep_response, film_counts, paired_m
 from capture import check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 from online_round import check_results
+from lighting import tones
 from sightline import difference
 import zipfile
 from smoke import pacing_failures, remote_updates, wave_returns, correction_stats, motion_metrics, movement_warnings, tick_report, Sample, Session, progressed, replicated
@@ -55,6 +56,14 @@ class SmokeJudge(unittest.TestCase):
                     good.replace("0 12 0\n","0 12 nan\n",1),good.replace(" 18 "," 10 ")):
             with self.assertRaises(ValueError):
                 plant_motion(bad)
+
+    def test_lighting_tones(self):
+        self.assertEqual(tones(bytes([0,0,0,255,255,255])),
+                         dict(mean=127.5,whitePct=50,blackPct=50))
+        self.assertEqual(tones(bytes([255,0,0]))["whitePct"],0)
+        for invalid in (b"",b"ab"):
+            with self.assertRaises(ValueError):
+                tones(invalid)
 
     def test_steps(self):
         good = "".join(f"Court step {f} {r} {x} {x*f} {x*r} 12 0.1 0.001\n"

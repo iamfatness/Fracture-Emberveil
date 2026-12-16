@@ -397,7 +397,7 @@ def check_seal(screens):
         raise ValueError("Missing or mismatched Dominion transitions")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -407,6 +407,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             "-nosound", "-nop4", "-NoLiveCoding", "-NoCrashDialog", "-NoSteam",
             f"-ResX={width}", f"-ResY={height}", "-d3d11", "-ExecCmds=t.MaxFPS 45",
             "-NoScreenMessages", "-abslog=" + str(log)]
+    if flat_light:
+        args.append("-CaptureFlatLight")
     if sightline:
         args.extend(["-CaptureSightline","-BENCHMARK","-FPS=30"])
         if sightline=="steps":
@@ -447,6 +449,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
     subprocess.run(args, cwd=exe.parent, timeout=180, check=True,
                    creationflags=subprocess.CREATE_NO_WINDOW)
     text = log.read_text(encoding="utf8", errors="replace")
+    if flat_light is not None and ("Basalt eclipse lighting ready" in text)==flat_light:
+        raise ValueError("Unexpected court lighting mode")
     if full_round:
         if drive_return:
             print("Wave travel",check_return(text,moon),wave_entries(text,moon))

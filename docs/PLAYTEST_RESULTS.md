@@ -379,3 +379,18 @@ The paired ankle check compared the same pose before and after contact correctio
 The contact adjustment reached the 9 cm cap. The Sun clip Vael-steps-64.mp4 passed the 320-frame verification and matched the Sun measurements. Inspected sampled frames of the turn and retreat. The knees still lift high, recovery travel increased slightly and considerable drift remains. An ankle within 14 cm of the mesh origin in height is a proxy for ground contact. The fixture uses scripted movement on level ground and cannot establish traction or human preference.
 
 The packaged mixed FPS listen 5v5 run passed 81/81 movement streams at fixed 40 ms delay per direction. Host 64.00 Hz, P99 16.35 ms, peak 16.60 ms. The rendered seat averaged 143.98 FPS with an 8.85 ms peak frame time. Movement gaps peaked at 35.11 ms. Eight eligible presses showed 7.22 ms median preparation time. This session had no requested jitter or packet loss.
+
+### Build 66 - lighting and team visibility
+
+The first lighting trial (65) gave the distant walls a cooler haze but drove the fraction of nearly black pixels in the Moon fight crop from 7.40 to 12.08 percent. Build 66 reorients the warm key across the lane, restores sky fill, and adds two opposing unshadowed lights restricted to character meshes and the glove. Reduced bloom, ambient occlusion and distance fog are configured in the review scene. The lighting change does not modify map collision.
+
+Verified all 44 Windows Development archive files. SHA256 2e0633aadeac5240a3a84988db20305caff05ca7f4d29d68d5eea9cb8d56c553. All 66 Python judge tests passed. Matched frame 150 comparisons from Native/lighting.py used the same deterministic fight and one build with two light settings.
+
+| Spawn | Mean face brightness old / new | Nearly black scene pixels old / new | Nearly white scene pixels old / new |
+| --- | ---: | ---: | ---: |
+| Sun | 136.69 / 109.86 | 2.29% / 0.79% | 4.09% / 3.63% |
+| Moon | 54.55 / 101.41 | 7.40% / 4.24% | 3.52% / 3.62% |
+
+The fixed face crop differed by 82.14 out of 255 across spawns under the control and 8.45 with the revised lighting. Inspection showed better separation of face and red chest armor from shadow in the Moon fight. Distant fighters are still clustered against a bright eclipse. Results cover one facing and one rival. The 320-frame stereo Basalt-native-66.mp4 passed face and lower-body evaluation, cyan miss and gold contact traversal, and the Moon advantage floor signal. No player preference test yet.
+
+Packaged mixed FPS 5v5 listen trial at fixed 40 ms per direction. All 81 movement checks passed and the longest gap was 35.00 ms. Host averaged 64.00 Hz with 16.33 ms P99. The offscreen 1080p observer averaged 143.97 FPS with 7.60 ms P99 and 10.42 ms maximum. Seven windups had median 7.13 ms. This run had no requested jitter or loss and does not establish GPU cost on other machines.

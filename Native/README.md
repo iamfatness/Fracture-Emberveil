@@ -391,3 +391,14 @@ Run `python -B Native/sightline.py output/verified64 --steps --require-plant` an
 Only the marked subject logs Court plant. The two positions per foot and evaluation share the mesh transform, animation clock, and direction correction. The baseline precedes the contact adjustment. The second point comes from the final ankle transform. Low intervals require both adjacent samples at most 14 cm above the mesh origin before adjustment. The other set includes lift, descent and transitions. The check requires lower mean horizontal travel for low intervals, under 30 cm peak for other intervals and a bounded adjustment. Per-frame distances depend on frame rate. They do not measure skin contact against geometry.
 
 Build 64 also caps the local direction vector's rate of change at six units per second before both samples. The before/after data cannot isolate that change. During grounded travel, the contact correction follows the previous low ankle position in world space, limits horizontal offset to 9 cm, protects leg length and releases on lift. It does not query terrain or control collision. Check for visible drift and transitions separately.
+
+### Basalt lighting comparison (build 66)
+
+Use an extracted Windows Development archive with ffmpeg on PATH. Choose unused output paths.
+
+```powershell
+python -B Native/lighting.py output/verified66 output/sun66.png
+python -B Native/lighting.py output/verified66 output/moon66.png --moon
+```
+
+Each sheet shows the old light on the left and the eclipse lighting on the right. The script captures the same approach, fight and recap with the fixed 30 FPS offline driver. The control switch is restricted to offscreen FractureCapture. The central 1280 by 500 region excludes the score and bottom HUD but still includes the crosshair and any recap. The mean and near-white and near-black percentages use an 8-bit weighted RGB brightness estimate. The 42 by 38 face crop is fixed to the rival at frame 150. Recheck its location if framing, poses or timing change. These figures are image comparisons and cannot establish fairness or preference.

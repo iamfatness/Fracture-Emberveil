@@ -11,11 +11,57 @@
 #if UE_BUILD_DEVELOPMENT
 #include "Materials/Material.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/PostProcessComponent.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
 namespace CourtReview
 {
+    static bool Eclipse()
+    {
+        // A control view for the standalone, offscreen capture harness only.
+        return !(FParse::Param(FCommandLine::Get(),TEXT("CaptureFlatLight")) &&
+                 FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")) &&
+                 FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")));
+    }
+
+    static void LightCourt(AActor* Arena)
+    {
+        // Leave the melee space and the painted sky clear. Cool the more
+        // distant walls so the brass rim and the two uniform colors separate.
+        auto* Haze = NewObject<UExponentialHeightFogComponent>(Arena);
+        Arena->AddInstanceComponent(Haze);
+        Haze->SetWorldLocation(FVector(0,0,90));
+        Haze->SetFogDensity(.075f);
+        Haze->SetFogHeightFalloff(.45f);
+        Haze->SetFogInscatteringColor(FLinearColor(.085f,.119f,.265f));
+        Haze->SetDirectionalInscatteringColor(FLinearColor::Black);
+        Haze->SetStartDistance(570.f);
+        Haze->SetFogMaxOpacity(.24f);
+        Haze->SetFogCutoffDistance(5400.f);
+        Haze->RegisterComponent();
+
+        auto* Finish = NewObject<UPostProcessComponent>(Arena);
+        Arena->AddInstanceComponent(Finish);
+        Finish->bUnbound = true;
+        auto& Settings = Finish->Settings;
+        Settings.bOverride_BloomIntensity = true;
+        Settings.BloomIntensity = .29f;
+        Settings.bOverride_AutoExposureBias = true;
+        Settings.AutoExposureBias = .65f;
+        Settings.bOverride_AmbientOcclusionIntensity = true;
+        Settings.AmbientOcclusionIntensity = .76f;
+        Settings.bOverride_AmbientOcclusionRadiusInWS = true;
+        Settings.AmbientOcclusionRadiusInWS = true;
+        Settings.bOverride_AmbientOcclusionRadius = true;
+        Settings.AmbientOcclusionRadius = 54.f;
+        Settings.bOverride_VignetteIntensity = true;
+        Settings.VignetteIntensity = .26f;
+        Finish->RegisterComponent();
+        UE_LOG(LogTemp,Display,TEXT("Basalt eclipse lighting ready"));
+    }
+
     static bool FitsCourt(const FBoxSphereBounds& Bounds, int32 Yaw)
     {
         // A diagonal rotation would move the visible pillars off their blockers.
@@ -119,9 +165,10 @@ void ACourtState::BeginPlay()
             Arena->AddInstanceComponent(Fill);
             Fill->SetMobility(EComponentMobility::Movable);
             Fill->SkyDistanceThreshold = 25000;
-            Fill->SetIntensity(1.4f);
+            Fill->SetIntensity(CourtReview::Eclipse() ? 1.55f : 1.4f);
             Fill->RegisterComponent();
             Fill->RecaptureSky();
+            if (CourtReview::Eclipse()) CourtReview::LightCourt(Arena);
         }
     }
 #endif
@@ -186,6 +233,31 @@ void ACourtState::BeginPlay()
         Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
         Sun->SetActorRotation(FRotator(-57,32,0));
         if (bReviewVisible) Sun->GetLightComponent()->SetIntensity(3.2f);
+#if UE_BUILD_DEVELOPMENT
+        if (bReviewVisible && CourtReview::Eclipse())
+        {
+            auto* Key = CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent());
+            Key->SetLightColor(FLinearColor(1.f,.87f,.735f),false);
+            Key->SetLightSourceAngle(1.3f);
+            Key->SetIntensity(4.1f);
+            Sun->SetActorRotation(FRotator(-43,88,0));
+
+            // Both spawns face the eclipse. Give the silhouettes the same soft
+            // frontal light in both directions without washing out the stone.
+            for (const float Yaw : {0.f,180.f})
+            {
+                auto* Bounce = GetWorld()->SpawnActor<ADirectionalLight>();
+                auto* Light = CastChecked<UDirectionalLightComponent>(Bounce->GetLightComponent());
+                Light->SetMobility(EComponentMobility::Movable);
+                Light->SetCastShadows(false);
+                Light->SetLightingChannels(false,true,false);
+                Light->SetLightColor(FLinearColor(.65f,.79f,1.f),false);
+                Light->SetSpecularScale(.16f);
+                Light->SetIntensity(.90f);
+                Bounce->SetActorRotation(FRotator(-14,Yaw,0));
+            }
+        }
+#endif
     }
 }
 
