@@ -68,6 +68,8 @@ Other free listings checked on Fab, pending entitlement, engine compatibility an
 
 | Resource | Trial | Acceptance check |
 | --- | --- | --- |
+| [Polytope Lowpoly Modular Armors](https://www.fab.com/listings/d32023d6-cc7c-4a6b-bbc6-b0821c3d3391?lang=en) | Check UE5 skeleton proportions and recolorable surfaces in an isolated character study. The listing excludes AI usage and supplies no animations. | Compare shoulder and shield silhouettes at opposite edges of the circle, inspect elbow clipping, retain original character designs and record draw calls |
+| [Hyperdense Ancient Ruins](https://www.fab.com/listings/c6bd4209-8420-499f-99b7-f47b8492b2d1?lang=en) | Evaluate distant arches as route landmarks. Listing discloses AI generation. Keep out of the build pending provenance review. | Test behind existing opaque boundaries with collision disabled. Reject changes to lane visibility or confusion with walkable openings |
 | [Control Rig Samples Pack](https://www.fab.com/listings/2ce3fe44-9ee6-4fa7-99fc-b9424a402386) | Study hand constraints and foot placement for Vael | Grip contact through guard and sweep, no wrist flips |
 | [Lyra Starter Game](https://www.fab.com/listings/93faede1-4434-47c0-85f1-bf27c0820ad0) | Compare control-point feedback, ability replication and scalability | Profile the same local ten-seat drill, preserve Dominion rules |
 | [City of Brass Environments](https://www.fab.com/listings/8224e77b-a274-4426-b073-977f47224ed8) | Assess modular palace proportions as reference for original architecture | Preserve the pier visibility boundaries, floor contrast and 6.25 m radius |
