@@ -371,9 +371,14 @@ def sweep_response(log):
             prep.append(a)
         if confirmed=="1":
             observed.append(b)
+    observed.sort()
     return dict(presses=len(rows), windups=len(prep), confirmed=len(observed),
                 medianPrepMs=median(prep) if prep else None, maxPrepMs=max(prep,default=None),
-                medianObservedMs=median(observed) if observed else None)
+                medianObservedMs=median(observed) if observed else None,
+                p95ObservedMs=observed[math.ceil(.95*len(observed))-1] if observed else None,
+                maxObservedMs=max(observed,default=None),
+                observedOver200Ms=sum(x>200 for x in observed),
+                unconfirmed=len(rows)-len(observed))
 
 
 def buffered_sweeps(server, seats):
@@ -1179,8 +1184,10 @@ if __name__ == "__main__":
     parser.add_argument("--require-hud",action="store_true",help="Require Dominion and damage indicator samples")
     parser.add_argument("--require-windup",action="store_true",
                         help="Require local glove response within two frame budgets on a delayed rendered peer")
-    parser.add_argument("--ally-spacing",action="store_true",help="Also preserve teammate spacing during the trial")
-    parser.add_argument("--spacing",action="store_true",help="Offscreen opposing movement trial")
+    contact = parser.add_mutually_exclusive_group()
+    contact.add_argument("--capsule-only",action="store_true",help="Baseline without ground spacing")
+    contact.add_argument("--ally-spacing",action="store_true",help="Force both intervals on older trial builds")
+    contact.add_argument("--spacing",action="store_true",help="Offscreen opponent-only spacing")
     parser.add_argument("--pairs",action="store_true",help="Test tap pairs 580 ms apart")
     parser.add_argument("--taps",action="store_true",help="Match individual client sweep attempts against server damage")
     parser.add_argument("--require-finishes",action="store_true",help="Match each remote final blow to its owner and server time")
@@ -1265,8 +1272,9 @@ if __name__ == "__main__":
     session.last_seat = f"seat{2*session.team_size-1}"
     session.jitter, session.loss = args.jitter, args.loss
     session.centered = session.report["centered"] = args.centered
-    session.spacing = session.report["spacing"] = args.spacing or args.ally_spacing
-    session.ally_spacing = session.report["allySpacing"] = args.ally_spacing
+    session.force_spacing = args.spacing or args.ally_spacing
+    session.spacing = session.report["spacing"] = not args.capsule_only
+    session.ally_spacing = session.report["allySpacing"] = session.spacing and not args.spacing
     session.pairs = session.report["pairs"] = args.pairs
     session.taps = session.report["taps"] = args.taps
     session.split_continuity = session.report["splitContinuity"] = args.split_continuity

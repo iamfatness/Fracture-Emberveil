@@ -89,14 +89,14 @@ def run(game, hz, baseline, blocker=None, spacing=False):
         args.append("-CaptureContact")
         if blocker=="ally":
             args.append("-ContactAlly")
-        if spacing:
-            args.extend(["-CourtSpacing","-CourtAllySpacing"])
+        if not spacing:
+            args.append("-CourtCapsuleOnly")
     elif baseline:
         args.append("-BaselineFootwork")
     subprocess.run(args,cwd=exe.parent,check=True,timeout=150,creationflags=subprocess.CREATE_NO_WINDOW)
     if blocker:
         result = contact(log.read_text(encoding="utf8",errors="replace"),hz,blocker=="ally",spacing)
-        print(hz,blocker,"spaced" if spacing else "normal",result,log,flush=True)
+        print(hz,blocker,"default" if spacing else "capsule control",result,log,flush=True)
         return result
     print(hz,"baseline" if baseline else "current",log,flush=True)
     result=measure(log.read_text(encoding="utf8",errors="replace"),hz)

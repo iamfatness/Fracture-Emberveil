@@ -12,12 +12,16 @@
 void UCourtMovement::MoveAlongFloor(const FVector& InVelocity,float Dt,FStepDownResult* Down)
 {
 #if !UE_BUILD_SHIPPING
-    static const bool Trial=FParse::Param(FCommandLine::Get(),TEXT("CourtSpacing")) &&
-        FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+    static const bool Test=FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
         FParse::Param(FCommandLine::Get(),TEXT("unattended"));
-    static const bool Allies=FParse::Param(FCommandLine::Get(),TEXT("CourtAllySpacing"));
+    static const bool Baseline=Test && FParse::Param(FCommandLine::Get(),TEXT("CourtCapsuleOnly"));
+    static const bool Allies=!Test || !FParse::Param(FCommandLine::Get(),TEXT("CourtSpacing")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("CourtAllySpacing"));
+#else
+    constexpr bool Baseline=false, Allies=true;
+#endif
     const auto* Walker=Cast<AVaelPawn>(CharacterOwner);
-    if (Trial && Walker && Walker->HP>0 && Walker->GetLocalRole()!=ROLE_SimulatedProxy &&
+    if (!Baseline && Walker && Walker->HP>0 && Walker->GetLocalRole()!=ROLE_SimulatedProxy &&
         Dt>SMALL_NUMBER && InVelocity.SizeSquared2D()>0.)
     {
         CourtSpacing::Limits Limits;
@@ -28,23 +32,25 @@ void UCourtMovement::MoveAlongFloor(const FVector& InVelocity,float Dt,FStepDown
             const bool Ally=It->Team==Walker->Team;
             if (*It==Walker || (Ally && !Allies) || It->HP<=0 || !It->GetActorEnableCollision()) continue;
             const FVector Gap=It->GetActorLocation()-Here;
-            Limits.Add({Gap.X,Gap.Y},Gap.Z,Travel,Ally);
+            const FVector OtherTravel=It->GetVelocity()*Dt;
+            Limits.Add({Gap.X,Gap.Y},Gap.Z,Travel,Ally,{OtherTravel.X,OtherTravel.Y});
         }
         const CourtSpacing::Step Wanted{InVelocity.X*Dt,InVelocity.Y*Dt};
         if (!Limits.Allowed(Wanted))
         {
             const auto S=Limits.Slide(Wanted);
+#if !UE_BUILD_SHIPPING
             static bool Logged=false;
             if (!Logged)
             {
                 UE_LOG(LogTemp,Display,TEXT("Court opposing slide active allies %d"),int32(Allies));
                 Logged=true;
             }
+#endif
             Super::MoveAlongFloor(FVector(S.X/Dt,S.Y/Dt,InVelocity.Z),Dt,Down);
             return;
         }
     }
-#endif
     Super::MoveAlongFloor(InVelocity,Dt,Down);
 }
 

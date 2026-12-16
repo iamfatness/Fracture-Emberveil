@@ -236,6 +236,10 @@ class SmokeJudge(unittest.TestCase):
         stats = sweep_response(first+late)
         self.assertEqual((stats["presses"],stats["windups"],stats["confirmed"]),(2,1,1))
         self.assertEqual((stats["medianPrepMs"],stats["medianObservedMs"]),(6.1,95))
+        tail = sweep_response(first.replace("95.0","255.0")+first*19+late)
+        self.assertEqual((tail["p95ObservedMs"],tail["maxObservedMs"]),(95,255))
+        self.assertEqual((tail["observedOver200Ms"],tail["unconfirmed"]),(1,1))
+        self.assertIsNone(sweep_response(late)["p95ObservedMs"])
         for bad in ("",first+"Sweep response ?",first.replace("6.1","96.1"),first.replace("glove 1","glove 0")):
             with self.assertRaises(ValueError):
                 sweep_response(bad)
@@ -323,6 +327,22 @@ class SmokeJudge(unittest.TestCase):
                 check_round(bad,False)
         with self.assertRaises(ValueError):
             check_round(text,True)
+
+    @patch("capture.subprocess.check_output")
+    def test_sun_seal_transition(self, read):
+        def cyan(area,count,at):
+            return b"".join((bytes((55,200,255)) if i>=at else bytes((245,245,240)))*area
+                            for i in range(count))
+        title = cyan(120*18,60,6)
+        floor = cyan(48*32,13,6)
+        tail = cyan(48*32,10,0)
+        read.side_effect = [title,floor,tail]
+        check_seal(Path("test"),True,True)
+        for bad in ([title,cyan(48*32,13,7),tail],[title,floor,cyan(48*32,10,2)],
+                    [cyan(120*18,60,5),floor,tail]):
+            read.side_effect=bad
+            with self.assertRaises(ValueError):
+                check_seal(Path("test"),True,True)
 
     @patch("capture.subprocess.check_output")
     def test_seal_transition(self, read):

@@ -377,9 +377,9 @@ def check_sweep(screens, events):
             raise ValueError("Expected a brief right-to-left sweep")
 
 
-def check_seal(screens, pair=False):
+def check_seal(screens, pair=False, sun=False):
     """Sun fight at 720p. After defeat the camera fixes the eastern diamond in view."""
-    def red_frames(rect,start,count):
+    def colored_frames(rect,start,count):
         width,height,x,y = rect
         raw = subprocess.check_output([
             "ffmpeg","-v","error","-start_number",str(start),"-i",screens/"MovieFrame%05d.png",
@@ -388,27 +388,40 @@ def check_seal(screens, pair=False):
         size = width*height*3
         if len(raw)!=size*count:
             raise ValueError("Incomplete transition capture")
-        red = []
+        colored = []
         for n in range(count):
             pixels = raw[n*size:(n+1)*size]
-            amount = sum(r-max(g,b)>65 for r,g,b in zip(pixels[0::3],pixels[1::3],pixels[2::3]))
+            rgb = zip(pixels[0::3],pixels[1::3],pixels[2::3])
+            amount = sum(b-r>80 and g-r>55 for r,g,b in rgb) if sun else sum(r-max(g,b)>65 for r,g,b in rgb)
             if amount>40:
-                red.append(n+start)
-        return red
+                colored.append(n+start)
+        return colored
+    if sun:
+        # The later defeat in the spaced approach leaves Sun on the point.
+        # The right-hand floor stripe is clear until a shield crosses at 273.
+        title = colored_frames((120,18,580,36),260,60)
+        if title!=list(range(266,320)):
+            raise ValueError("Missing or mistimed Sun advantage")
+        for start,count in ((260,13),(310,10)):
+            floor = colored_frames((48,32,1040,530),start,count)
+            print("Sun seal window",start,"cyan floor frames",floor)
+            if floor!=[i for i in title if start<=i<start+count]:
+                raise ValueError("Mismatched Sun transition")
+        return
     # A rival shield crosses the diamond mid-fight. Inspect the exposed stripe
     # just to its left on both edges of the status change.
     end = 228 if pair else 207
-    title = red_frames((120,18,580,36),184,end-182)
+    title = colored_frames((120,18,580,36),184,end-182)
     if title!=list(range(186,end)):
         raise ValueError("Missing or mistimed Moon advantage")
     for start in (184,end-9):
-        floor = red_frames((48,32,854,514),start,11)
+        floor = colored_frames((48,32,854,514),start,11)
         print("Seal window",start,"red floor frames",floor)
         if floor!=[i for i in title if start<=i<start+11]:
             raise ValueError("Mismatched Dominion transition")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -418,6 +431,10 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             "-nosound", "-nop4", "-NoLiveCoding", "-NoCrashDialog", "-NoSteam",
             f"-ResX={width}", f"-ResY={height}", "-d3d11", "-ExecCmds=t.MaxFPS 45",
             "-NoScreenMessages", "-abslog=" + str(log)]
+    if capsule_only:
+        args.append("-CourtCapsuleOnly")
+    if ally_spacing:
+        args.extend(["-CourtSpacing","-CourtAllySpacing"])
     if sweep_pair:
         args.append("-CaptureSweepPair")
     if flat_light:
@@ -462,6 +479,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
     subprocess.run(args, cwd=exe.parent, timeout=180, check=True,
                    creationflags=subprocess.CREATE_NO_WINDOW)
     text = log.read_text(encoding="utf8", errors="replace")
+    if ally_spacing and "Court opposing slide active allies 1" not in text:
+        raise ValueError("No ground spacing event recorded")
     if flat_light is not None and ("Basalt eclipse lighting ready" in text)==flat_light:
         raise ValueError("Unexpected court lighting mode")
     if full_round:
@@ -552,6 +571,10 @@ if __name__ == "__main__":
     parser.add_argument("--movie", type=Path)
     parser.add_argument("--moon", action="store_true", help="Observe from the Moon spawn")
     parser.add_argument("--advance", action="store_true", help="Walk forward into the objective fight")
+    spacing = parser.add_mutually_exclusive_group()
+    spacing.add_argument("--capsule-only",action="store_true",help="Earlier ground movement for the Moon transition")
+    spacing.add_argument("--ally-spacing",action="store_true",help="Enable spacing on trial builds")
+    parser.add_argument("--check-sun-seal",action="store_true",help="Check the spaced Sun approach and floor timing")
     parser.add_argument("--fight", action="store_true", help="Run a fixed 30 Hz opening fight")
     parser.add_argument("--rival-dawn",action="store_true",help="Cast Dawn from the nearest visible opposing bot")
     parser.add_argument("--dawn", action="store_true",help="Give the local player one full charge in the offline fight")
@@ -584,8 +607,10 @@ if __name__ == "__main__":
     if args.check_sweep and (not args.movie or not args.fight or args.moon or args.height!=720
                              or not args.sound or not args.review or args.dawn or args.rival_dawn):
         parser.error("--check-sweep requires a 720p Sun fight movie with --sound and --review")
+    if args.check_sun_seal and (not args.check_sweep or args.check_seal or args.capsule_only):
+        parser.error("--check-sun-seal requires --check-sweep with spacing and no Moon check")
     if args.check_seal and (not args.movie or not args.fight or args.moon or args.height!=720):
         parser.error("--check-seal requires a 720p Sun fight movie")
-    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep)
-    if args.check_seal:
-        check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows",args.check_sweep)
+    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only)
+    if args.check_seal or args.check_sun_seal:
+        check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows",args.check_sweep,args.check_sun_seal)

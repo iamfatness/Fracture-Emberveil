@@ -275,8 +275,9 @@ class Session:
     split_continuity = None
     taps = False
     pairs = False
-    spacing = False
-    ally_spacing = False
+    spacing = True
+    ally_spacing = True
+    force_spacing = False
 
     def smoothing_args(self, name):
         if name=="server":
@@ -373,7 +374,9 @@ class Session:
             command.extend(["-trace=cpu,frame",f"-tracefile={self.directory / (name+'.utrace')}"])
         if self.full_court:
             command.extend(["-FullCourt", "-corelimit=4"])
-            if self.spacing:
+            if not self.spacing:
+                command.append("-CourtCapsuleOnly")
+            elif self.force_spacing:
                 command.append("-CourtSpacing")
                 if self.ally_spacing:
                     command.append("-CourtAllySpacing")

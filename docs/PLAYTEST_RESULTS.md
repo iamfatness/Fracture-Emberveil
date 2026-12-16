@@ -580,3 +580,28 @@ The default controls produced the same results against either team. These are co
 The first 5v5 combined spacing trial FAILED a motion trace check. On the rendered seat the sampling interval from 14.247 to 14.804 s was followed by a duplicate timestamp. A 387.68 ms client frame overlapped that interval. No other peer had a frame over 18 ms in the 14 to 15 s window. Cause unconfirmed. The repeat with unchanged timing checks passed 81/81 delivery streams, 38/38 paired windups and confirmations, and a 64.00 Hz host. Ally under 105 cm 100/1102, rival under 105 cm 26/1107, rival within 310 cm 233/1107. Remote corrections over 10 cm numbered 146. All nine remote seats and the host exercised the trial.
 
 Same-build control with spacing off passed 81/81 streams. Ally under 105 cm 350/1058, rival under 105 cm 49/1055, rival within 310 cm 236/1055. Remote corrections over 10 cm numbered 135. The spacing trial did reduce crowding but its greater correction count and the isolated hitch mean the fixed blocker result is insufficient to change defaults.
+
+### Builds 90 and 91 - Following a moving player
+
+Build 90 allows up to one step along the positive opening velocity of a neighbor. Only the motion toward that neighbor is limited. The 108 cm teammate and 135 cm opponent intervals are unchanged. Build 91 enabled this for normal ground movement and the local prediction path. Simulated proxy playback, collision capsule size, jumps, physical map boundaries, combat distance, damage and cooldowns are unchanged. Applying floor movement through Unreal still allows wall contact, physics correction or a landing inside the desired space.
+
+| Run | Teammate under 105 cm | Opponent under 105 cm | Opponent within 310 cm | Remote corrections over 10 cm |
+| --- | --- | --- | --- | --- |
+| 89 capsule control | 350/1058 | 49/1055 | 236/1055 | 135 |
+| 90 opening velocity | 84/1135 | 21/1141 | 266/1141 | 72 |
+| 90 repeat | 91/1157 | 36/1157 | 248/1157 | 74 |
+| 91 default | 91/1154 | 28/1158 | 221/1158 | 83 |
+
+All four packaged runs passed 81/81 delivery streams at fixed 40 ms each way. This is a small set of scripted sessions with differing match outcomes. A lower correction count does not guarantee smaller individual corrections or good delivery under loss.
+
+Build 91 archive 721bec5be7308191cad6b81a39e6eda61764b987ecd99fd9b1ccf8b417758a8e. Two extractions of the same package ran the 320-frame Sun fight at 30 Hz. With spacing the nearest opponent was 166.19 cm, with no sampled rival under 150 cm, compared with 125.70 cm and six samples in the capsule control. First damage moved from frame 96 to 99, point entry stayed on frame 70, and living frames increased from 185 to 224. The old fixed Moon advantage check failed in build 90 as the point remained contested and Sun gained the edge later. Both the floor and title changed to cyan at 266 in build 91. The capsule control retained the red Moon transition at 186 and exit at 228. Only exposed floor patches are checked. The earlier marker check also failed because the first opponent remained centered at frame 97 and the health bar disappeared under the incoming damage indicator in subsequent frames.
+
+### Build 92 - Ground contact and focused health during impact
+
+Win64 Development archive SHA256 1925a505055be4bae1b54c1a330c1dfd6216c98f47c480cddbe75b8d3e7dbbda. All 45 extracted files matched the zip before testing. The same 320-frame fight repeated the build 91 approach, damage and point timing. Extra vertical placement options kept the segmented bar visible at 71, 83 and every frame 97 through 102, moving from x640 to x540. The damage arrow can still cross the opponent's face. Side-by-side video uses the 91 capsule control and 92 default. The stereo clip is the new default. No human playtest.
+
+At 60 Hz with a stationary rival, closest center distance increased from 84.07 to 135 cm and sideways travel from 56.76 to 58.97 cm. For a stationary teammate those results were 108 and 58.25 cm. All four retreats traveled 219.42 cm.
+
+Packaged local 5v5, mixed client rates, one rendered offscreen. At fixed 40 ms each way, paired presses, server 63.98 Hz (p99 16.40 ms), rendered client 143.81 Hz (p99 7.67 ms). 81/81 delivery streams passed, longest remote gap 39.68 ms. Teammates under 105 cm in 112/1156 host samples and rivals in 27/1159. 96 corrections above 10 cm. Rendered glove feedback 38/38 windups with 7.25 ms median and 38 confirmed with 115.90 ms median, 139.30 ms p95 and 142.22 ms worst.
+
+With 12 ms jitter and 1 percent loss, single taps, the delivery test failed. Server 63.97 Hz (p99 16.64 ms), rendered client 143.75 Hz (p99 7.80 ms), 0/72 remote and 3/9 host streams passed. Median remote update rate 48.13 Hz, longest remote gap 104.13 ms. Rendered seat 31/31 local windups and confirmations with medians 7.26 and 98.18 ms, confirmation p95 124.98 ms, maximum 132.56 ms. Different press patterns and samples prevent attributing timing differences to jitter alone. Across nine remote clients, 342 requests, 14 while down, 328 swings, 311 exact target sets. Input arrival p95 69.78 ms, p99 74.89 ms and worst 204.23 ms. A steady host tick does not guarantee smooth remote movement. 79 Python tests passed including the new response tail checks.

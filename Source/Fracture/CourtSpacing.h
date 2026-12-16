@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cmath>
 
 namespace CourtSpacing
@@ -18,13 +19,17 @@ namespace CourtSpacing
         struct Plane { Step N; double Room; };
         Plane Faces[12];
         int Count=0;
-        void Add(Step Delta,double Z,double Travel,bool Ally=false)
+        void Add(Step Delta,double Z,double Travel,bool Ally=false,Step OtherTravel={})
         {
             const double Gap=Ally ? 108. : 135.;
             const double D2=Delta.Dot(Delta);
             if (std::abs(Z)>100. || D2<.0001 || D2>=(Gap+Travel)*(Gap+Travel) || Count>=12) return;
             const double D=std::sqrt(D2);
-            Faces[Count++]={Delta*(1./D),std::fmax(0.,D-Gap)};
+            const Step N=Delta*(1./D);
+            // Follow a moving player without braking at their old position.
+            // Allow at most one step of opening, never push a stationary owner.
+            const double Opening=std::clamp(N.Dot(OtherTravel),0.,Travel);
+            Faces[Count++]={N,std::fmax(0.,D-Gap+Opening)};
         }
         bool Allowed(Step S) const
         {

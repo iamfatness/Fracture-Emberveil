@@ -572,7 +572,9 @@ void ACourtHUD::DrawMarkers(AVaelPawn* Hero,float Now,float Scale)
             const float Lower=(Bar.Height+13)*Scale;
             if (Pos.X<Half || Pos.X>2*X-Half || Pos.Y>Bottom-Lower) continue;
             bool Placed=false;
-            for (int32 Step=0;Step<=(Item.Rank>=2 ? 2 : 0);++Step)
+            // Give the focused rival enough room to clear a frontal hit arrow.
+            const int32 Attempts=Emphasis ? 5 : Item.Rank>=2 ? 3 : 1;
+            for (int32 Step=0;Step<Attempts;++Step)
             {
                 Pos.Y=Item.Anchor.Y-Step*12*Scale;
                 if (Pos.Y<Rise) break;

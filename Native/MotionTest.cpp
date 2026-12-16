@@ -53,6 +53,14 @@ int main()
         Step Along=Party.Slide({3,6});
         assert(Along.X==0 && std::abs(Along.Y-4)<1e-6);
         assert(Party.Slide({-5,0}).X==-5);
+        Limits Follow;
+        Follow.Add({108,0},0,6,true,{6,0});
+        assert(Follow.Slide({6,0}).X==6);
+        Follow.Add({0,135},0,6,false,{4,2});
+        assert(Follow.Slide({3,5}).Y==2);
+        Limits Approach;
+        Approach.Add({0,135},0,6,false,{0,-8});
+        assert(Approach.Slide({2,4}).Y==0 && Approach.Slide({2,4}).X==2);
         Limits Inside;
         Inside.Add({95,0},0,9);
         assert(Inside.Slide({4,5}).X==0 && Inside.Slide({4,5}).Y==5);
