@@ -239,7 +239,7 @@ void AVaelPawn::SpawnAtHome()
             break;
         }
     if (!bPlaced) { SetActorEnableCollision(false); HP = 0; return; }
-    if (Controller) Controller->SetControlRotation(Facing);
+    if (Controller) Controller->SetControlRotation(FVector(1440*Sign,-GetActorLocation().Y,0).Rotation());
     GetCharacterMovement()->StopMovementImmediately();
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     bReturning = ReviveAt > 0;

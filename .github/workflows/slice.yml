@@ -1,0 +1,28 @@
+name: Competitive slice
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: ./scripts/Build.ps1 -Setup
+      - run: ./Native/Build.ps1 Rules
+      - run: git diff --exit-code -- Web Forge/assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fracture-0.14-dev-${{ github.sha }}
+          path: |
+            Forge/build/Emberveil-Competitive-v014.html
+            Forge/build/report.json
+            output/*.png
+            output/*.jpg
+          retention-days: 7

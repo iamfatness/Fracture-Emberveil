@@ -5,7 +5,7 @@
  "type": "module",
  "scripts": {
   "fixture": "node tools/fixture.mjs",
-  "check": "node tools/check.mjs assets/vael.glb",
+  "check": "node tools/check.mjs generated/vael.glb",
   "studio": "node tools/studio.mjs && node tools/match.mjs && node tools/competitive.mjs",
   "test": "node --test tests/*.test.mjs",
   "build": "npm run fixture && npm run check && npm test && npm run studio"

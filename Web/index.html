@@ -81,7 +81,7 @@ main select:disabled{opacity:.75}
 </dialog><script>
 /*WORLD*/
 const quality=document.querySelector('#quality')
-let showStats=false,frameTimes=[],stats='',nextStats=0
+let showStats=false,frameTimes=[],stats='',nextStats=0,ackMs=0
 function performanceHUD(now,elapsed){
  if(!showStats||!court3)return
  if(elapsed>0&&elapsed<2000)frameTimes.push(elapsed)
@@ -91,10 +91,12 @@ function performanceHUD(now,elapsed){
   stats=Math.round(1000*samples.length/samples.reduce((a,b)=>a+b))+' FPS   P95 '+samples[Math.ceil(.95*samples.length)-1].toFixed(1)+' ms'
   nextStats=now+400
  }
- g.save();g.fillStyle='#06101ee6';g.fillRect(16,16,252,55)
+ g.save();g.fillStyle='#06101ee6';g.fillRect(16,16,320,76)
  g.font='bold 15px monospace';g.fillStyle='#7fffe6';g.textAlign='left'
  g.fillText(stats,27,38);g.fillStyle='#fff'
- g.fillText(quality.value+' · '+renderStats.calls+' calls',27,58);g.restore()
+ g.fillText(quality.value+' · '+renderStats.calls+' calls',27,58)
+ g.fillText('GPU '+(renderStats.gpuMs?.toFixed(2)??'—')+' ms   '+(online?'ACK '+ackMs+' ms':'LOCAL'),27,79)
+ g.restore()
 }
 const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),menu=$('main'),size=$('#size'),msg=$('#status')
 let w,id=0,angle=0,keys={},sock,online=location.protocol==='https:',url=new URL(location.href)
@@ -163,6 +165,11 @@ function soloSupport(world,player){
  return !world.players.some(q=>q!==player&&!q.dead&&q.team===player.team&&role(q.h)===2&&dist(player,q)<=7)
 }
 /*REPLAY*/
+function entryAngle(world,player){
+ if(world.n===5&&!world.forge&&Math.abs(player.x)>13)
+  return Math.atan2(-player.y,-player.x)
+ return player.a
+}
 function start(i){
  if(sock)return
  wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
@@ -171,9 +178,11 @@ function start(i){
  url.searchParams.set('room',room);url.searchParams.set('n',size.value);url.searchParams.set('hero',i);url.searchParams.set('team',team.value)
  sock=new WebSocket('wss://'+location.host+'/play'+url.search)
  msg.textContent='Joining court…'
- const current=sock; sock.onmessage=e=>{if(current!==sock||current.readyState!==1)return;let data=JSON.parse(e.data);w=data.w;if(!menu.hidden){id=data.id;angle=w.players[id].a;menu.hidden=true}capture(w);if(w.win>=0)end()}
+ const current=sock; sock.onmessage=e=>{if(current!==sock||current.readyState!==1)return;let data=JSON.parse(e.data);w=data.w
+ if(data.echo>0)ackMs=Math.round(performance.now()-data.echo)
+ if(!menu.hidden){id=data.id;angle=entryAngle(w,w.players[id]);menu.hidden=true}capture(w);if(w.win>=0)end()}
  sock.onclose=e=>{if(current!==sock)return;sock=null;document.exitPointerLock();if(!w||w.win<0){menu.hidden=false;msg.textContent=e.reason||'Disconnected. Select a hero to retry.'}}
- }else{w=match(+size.value,arena.value==="forge",plans());id=join(w,i,+team.value);angle=w.players[id].a;menu.hidden=true}
+ }else{w=match(+size.value,arena.value==="forge",plans());id=join(w,i,+team.value);angle=entryAngle(w,w.players[id]);menu.hidden=true}
  c.requestPointerLock()?.catch(()=>{})
 }
 function end(){menu.hidden=false;msg.textContent=(w.win===w.players[id].team?'Victory':'Defeat')+'  ·  '+Math.floor(w.score[w.players[id].team])+'–'+Math.floor(w.score[1-w.players[id].team])+'  ·  '+Math.round(w.time)+'s  ·  '+w.players[id].kills+' KO  ·  '+Math.round(w.players[id].heal)+' healed';document.exitPointerLock();sock?.close()}
@@ -390,8 +399,9 @@ function frame(now){
  let m={a:angle,pitch:court3?pitch:0,jump:jumpTap||!!keys.Space,f:(keys.KeyW||0)-(keys.KeyS||0),r:(keys.KeyD||0)-(keys.KeyA||0),fire:fireTap||!!keys.Mouse||!!keys.KeyF,alt:altTap,ultimate:ultTap,skill:abilityTap||!!keys.KeyE}
  anticipate(w.players[id],m,now)
  if(!online){tickLocal(w,id,m,dt);capture(w)}
- else if(sock?.readyState===1&&now-sent>=1000/30){sock.send(JSON.stringify(m));sent=now;altTap=ultTap=false;fireTap=jumpTap=abilityTap=false}
- let display=displayFrame(w,dt);trackCombat(display,id,now);draw(display);performanceHUD(now,elapsed);if(!online&&w.win>=0)end()
+ else if(sock?.readyState===1&&now-sent>=1000/30){sock.send(JSON.stringify({...m,stamp:Math.floor(now)}));sent=now;altTap=ultTap=false;fireTap=jumpTap=abilityTap=false}
+ const renderAt=performance.now()
+ let display=displayFrame(w,dt);trackCombat(display,id,now);draw(display);renderStats.cpuMs=performance.now()-renderAt;performanceHUD(now,elapsed);if(!online&&w.win>=0)end()
  }
  requestAnimationFrame(frame)
 }

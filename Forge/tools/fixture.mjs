@@ -66,4 +66,4 @@ json.scenes[0].nodes=json.nodes.pop().children
 json.nodes.forEach(n=>{if(n.skin!==undefined)n.skin=0});json.skins=json.skins.slice(0,1)
 const j=pad(Buffer.from(JSON.stringify(json)),32),headbuf=Buffer.from(bytes.subarray(0,20)),chunk=Buffer.from(bytes.subarray(end,end+8))
 headbuf.writeUInt32LE(28+j.length+binary.length,8);headbuf.writeUInt32LE(j.length,12);chunk.writeUInt32LE(binary.length)
-fs.writeFileSync('assets/vael.glb',Buffer.concat([headbuf,j,chunk,binary]))
+fs.writeFileSync('generated/vael.glb',Buffer.concat([headbuf,j,chunk,binary]))

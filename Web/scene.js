@@ -5,6 +5,25 @@ const presets={low:[960,0,2,3,7],competitive:[1280,0,3,4,9],medium:[1280,512,5,5
 function buildCourt(T){
  const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(73,16/9,.025,140)
  renderer.info.autoReset=false
+ // Read completed GPU queries later. Waiting on an active query stalls rendering.
+ const gl=renderer.getContext(),timer=gl.getExtension('EXT_disjoint_timer_query_webgl2')
+ const pending=[]
+ function beginTiming(){
+  if(!timer)return null
+  if(gl.getParameter(timer.GPU_DISJOINT_EXT)){
+   pending.splice(0).forEach(q=>gl.deleteQuery(q))
+   delete renderStats.gpuMs
+  }
+  while(pending.length&&gl.getQueryParameter(pending[0],gl.QUERY_RESULT_AVAILABLE)){
+   const q=pending.shift()
+   renderStats.gpuMs=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6
+   gl.deleteQuery(q)
+  }
+  if(pending.length>=8)return null
+  const q=gl.createQuery()
+  if(q)gl.beginQuery(timer.TIME_ELAPSED_EXT,q)
+  return q
+ }
  let preset
  function configure(){
   preset=presets[quality.value]
@@ -544,7 +563,9 @@ function fieldsView(w,p,t){
  flames.position.copy(focus.position)
  flames.children.forEach((m,i)=>{let u=(t*1.6+i*.381)%1;m.position.set(sin(i*9+u*5)*.044,u*.154-.039,cos(i*7+u*5)*.035);m.scale.setScalar((1-u)*.117)})
  bands.forEach((m,i)=>{m.rotation.set(p.h===1?t*(i+1):.14*cos(t+i),p.h===1?t+i:.42*sin(t+i),0);m.material.color.setHex(color);m.scale.setScalar(.68+pulse*.28)})
+ const query=showStats?beginTiming():null
   renderer.info.reset();renderer.autoClear=true;renderer.render(scene,cam);renderer.autoClear=false;renderer.clearDepth();renderer.render(hands,eye)
+ if(query){gl.endQuery(timer.TIME_ELAPSED_EXT);pending.push(query)}
  Object.assign(renderStats,renderer.info.render)
  g.drawImage(renderer.domElement,0,0,1280,720)
  if(pulse||p.active||p.wind||p.secondary||p.ult)effects(p,color,t,pulse,cycle)

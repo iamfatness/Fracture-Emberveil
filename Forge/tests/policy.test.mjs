@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {inspect} from '../policy.mjs'
-let b=readFileSync('assets/vael.glb')
+let b=readFileSync('generated/vael.glb')
 test('Vael rig',()=>assert.equal(inspect(b).bones,28))
 test('truncation',()=>assert.throws(()=>inspect(b.subarray(0,600)),/complete/))
 for(let [label,edit,re] of [

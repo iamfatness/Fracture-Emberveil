@@ -536,7 +536,7 @@ function step(w,inputs,dt){
 }
 
 const quality=document.querySelector('#quality')
-let showStats=false,frameTimes=[],stats='',nextStats=0
+let showStats=false,frameTimes=[],stats='',nextStats=0,ackMs=0
 function performanceHUD(now,elapsed){
  if(!showStats||!court3)return
  if(elapsed>0&&elapsed<2000)frameTimes.push(elapsed)
@@ -546,10 +546,12 @@ function performanceHUD(now,elapsed){
   stats=Math.round(1000*samples.length/samples.reduce((a,b)=>a+b))+' FPS   P95 '+samples[Math.ceil(.95*samples.length)-1].toFixed(1)+' ms'
   nextStats=now+400
  }
- g.save();g.fillStyle='#06101ee6';g.fillRect(16,16,252,55)
+ g.save();g.fillStyle='#06101ee6';g.fillRect(16,16,320,76)
  g.font='bold 15px monospace';g.fillStyle='#7fffe6';g.textAlign='left'
  g.fillText(stats,27,38);g.fillStyle='#fff'
- g.fillText(quality.value+' · '+renderStats.calls+' calls',27,58);g.restore()
+ g.fillText(quality.value+' · '+renderStats.calls+' calls',27,58)
+ g.fillText('GPU '+(renderStats.gpuMs?.toFixed(2)??'—')+' ms   '+(online?'ACK '+ackMs+' ms':'LOCAL'),27,79)
+ g.restore()
 }
 const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),menu=$('main'),size=$('#size'),msg=$('#status')
 let w,id=0,angle=0,keys={},sock,online=location.protocol==='https:',url=new URL(location.href)
@@ -713,6 +715,11 @@ $('#saveTrace').onclick=()=>{
  a.download='Fracture-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 
+function entryAngle(world,player){
+ if(world.n===5&&!world.forge&&Math.abs(player.x)>13)
+  return Math.atan2(-player.y,-player.x)
+ return player.a
+}
 function start(i){
  if(sock)return
  wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
@@ -721,9 +728,11 @@ function start(i){
  url.searchParams.set('room',room);url.searchParams.set('n',size.value);url.searchParams.set('hero',i);url.searchParams.set('team',team.value)
  sock=new WebSocket('wss://'+location.host+'/play'+url.search)
  msg.textContent='Joining court…'
- const current=sock; sock.onmessage=e=>{if(current!==sock||current.readyState!==1)return;let data=JSON.parse(e.data);w=data.w;if(!menu.hidden){id=data.id;angle=w.players[id].a;menu.hidden=true}capture(w);if(w.win>=0)end()}
+ const current=sock; sock.onmessage=e=>{if(current!==sock||current.readyState!==1)return;let data=JSON.parse(e.data);w=data.w
+ if(data.echo>0)ackMs=Math.round(performance.now()-data.echo)
+ if(!menu.hidden){id=data.id;angle=entryAngle(w,w.players[id]);menu.hidden=true}capture(w);if(w.win>=0)end()}
  sock.onclose=e=>{if(current!==sock)return;sock=null;document.exitPointerLock();if(!w||w.win<0){menu.hidden=false;msg.textContent=e.reason||'Disconnected. Select a hero to retry.'}}
- }else{w=match(+size.value,arena.value==="forge",plans());id=join(w,i,+team.value);angle=w.players[id].a;menu.hidden=true}
+ }else{w=match(+size.value,arena.value==="forge",plans());id=join(w,i,+team.value);angle=entryAngle(w,w.players[id]);menu.hidden=true}
  c.requestPointerLock()?.catch(()=>{})
 }
 function end(){menu.hidden=false;msg.textContent=(w.win===w.players[id].team?'Victory':'Defeat')+'  ·  '+Math.floor(w.score[w.players[id].team])+'–'+Math.floor(w.score[1-w.players[id].team])+'  ·  '+Math.round(w.time)+'s  ·  '+w.players[id].kills+' KO  ·  '+Math.round(w.players[id].heal)+' healed';document.exitPointerLock();sock?.close()}
@@ -917,6 +926,25 @@ const presets={low:[960,0,2,3,7],competitive:[1280,0,3,4,9],medium:[1280,512,5,5
 function buildCourt(T){
  const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(73,16/9,.025,140)
  renderer.info.autoReset=false
+ // Read completed GPU queries later. Waiting on an active query stalls rendering.
+ const gl=renderer.getContext(),timer=gl.getExtension('EXT_disjoint_timer_query_webgl2')
+ const pending=[]
+ function beginTiming(){
+  if(!timer)return null
+  if(gl.getParameter(timer.GPU_DISJOINT_EXT)){
+   pending.splice(0).forEach(q=>gl.deleteQuery(q))
+   delete renderStats.gpuMs
+  }
+  while(pending.length&&gl.getQueryParameter(pending[0],gl.QUERY_RESULT_AVAILABLE)){
+   const q=pending.shift()
+   renderStats.gpuMs=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6
+   gl.deleteQuery(q)
+  }
+  if(pending.length>=8)return null
+  const q=gl.createQuery()
+  if(q)gl.beginQuery(timer.TIME_ELAPSED_EXT,q)
+  return q
+ }
  let preset
  function configure(){
   preset=presets[quality.value]
@@ -2031,7 +2059,9 @@ function fieldsView(w,p,t){
  flames.position.copy(focus.position)
  flames.children.forEach((m,i)=>{let u=(t*1.6+i*.381)%1;m.position.set(sin(i*9+u*5)*.044,u*.154-.039,cos(i*7+u*5)*.035);m.scale.setScalar((1-u)*.117)})
  bands.forEach((m,i)=>{m.rotation.set(p.h===1?t*(i+1):.14*cos(t+i),p.h===1?t+i:.42*sin(t+i),0);m.material.color.setHex(color);m.scale.setScalar(.68+pulse*.28)})
+ const query=showStats?beginTiming():null
   renderer.info.reset();renderer.autoClear=true;renderer.render(scene,cam);renderer.autoClear=false;renderer.clearDepth();renderer.render(hands,eye)
+ if(query){gl.endQuery(timer.TIME_ELAPSED_EXT);pending.push(query)}
  Object.assign(renderStats,renderer.info.render)
  g.drawImage(renderer.domElement,0,0,1280,720)
  if(pulse||p.active||p.wind||p.secondary||p.ult)effects(p,color,t,pulse,cycle)
@@ -2233,8 +2263,9 @@ function frame(now){
  let m={a:angle,pitch:court3?pitch:0,jump:jumpTap||!!keys.Space,f:(keys.KeyW||0)-(keys.KeyS||0),r:(keys.KeyD||0)-(keys.KeyA||0),fire:fireTap||!!keys.Mouse||!!keys.KeyF,alt:altTap,ultimate:ultTap,skill:abilityTap||!!keys.KeyE}
  anticipate(w.players[id],m,now)
  if(!online){tickLocal(w,id,m,dt);capture(w)}
- else if(sock?.readyState===1&&now-sent>=1000/30){sock.send(JSON.stringify(m));sent=now;altTap=ultTap=false;fireTap=jumpTap=abilityTap=false}
- let display=displayFrame(w,dt);trackCombat(display,id,now);draw(display);performanceHUD(now,elapsed);if(!online&&w.win>=0)end()
+ else if(sock?.readyState===1&&now-sent>=1000/30){sock.send(JSON.stringify({...m,stamp:Math.floor(now)}));sent=now;altTap=ultTap=false;fireTap=jumpTap=abilityTap=false}
+ const renderAt=performance.now()
+ let display=displayFrame(w,dt);trackCombat(display,id,now);draw(display);renderStats.cpuMs=performance.now()-renderAt;performanceHUD(now,elapsed);if(!online&&w.win>=0)end()
  }
  requestAnimationFrame(frame)
 }

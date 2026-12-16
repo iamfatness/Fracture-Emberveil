@@ -3,7 +3,7 @@
 
 namespace FractureRules
 {
-    constexpr float Radius = 465.f;
+    constexpr float Radius = 515.f;
     constexpr float Health = 320.f;
     enum Input { Sweep, Veil, Rally, Dawn, Count };
 

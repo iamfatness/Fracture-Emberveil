@@ -1,7 +1,7 @@
 import {build} from 'esbuild'
 import fs from 'node:fs'
 const {outputFiles}=await build({entryPoints:['match.js'],globalName:'ForgePilot',bundle:true,minify:true,write:false,legalComments:'inline'})
-const bundle=outputFiles[0].text.replace('EMBED_VAEL',fs.readFileSync('assets/vael.glb').toString('base64')).replaceAll('</script','<\\/script')
+const bundle=outputFiles[0].text.replace('EMBED_VAEL',fs.readFileSync('generated/vael.glb').toString('base64')).replaceAll('</script','<\\/script')
 let html=fs.readFileSync('../Web/Basalt-Court.html','utf8')
 function patch(a,b){
  if(!html.includes(a))throw Error('Web adapter no longer matches '+a.slice(0,50))

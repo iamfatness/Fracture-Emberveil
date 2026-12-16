@@ -22,8 +22,8 @@ with sync_playwright() as pw:
   p.keyboard.down('w')
   p.wait_for_timeout(1300)
   p.keyboard.down('f')
-  p.evaluate("""()=>{window.samples=[];let prev;requestAnimationFrame(function sample(t){
-    if(prev)samples.push([t-prev,renderStats.calls,renderStats.triangles])
+  p.evaluate("""()=>{showStats=true;window.samples=[];let prev;requestAnimationFrame(function sample(t){
+    if(prev)samples.push([t-prev,renderStats.calls,renderStats.triangles,renderStats.cpuMs??null,renderStats.gpuMs??null])
     prev=t;requestAnimationFrame(sample)})}""")
   if '--video' in sys.argv:p.screenshot(path=dest/(label+'-approach.jpg'))
   p.wait_for_timeout(1800)
@@ -37,7 +37,10 @@ with sync_playwright() as pw:
   p.wait_for_timeout(900)
   data=p.evaluate('()=>({frames:samples,time:w.time,players:w.players.length,h:w.players[id].h,heap:performance.memory?.usedJSHeapSize})')
   assert not errors and data['players']==2*n and data['h']==h,(errors,data['time'])
-  dt,calls,tris=zip(*data.pop('frames'))
+  dt,calls,tris,cpu,gpuMs=zip(*data.pop('frames'))
+  for key,values in [('gpuMedianMs',gpuMs),('cpuRenderMedianMs',cpu)]:
+   valid=[v for v in values if v is not None]
+   data[key]=round(statistics.median(valid),3) if valid else None
   data.update(hero=label,gpu=gpu,fps=round(1000/statistics.mean(dt),1),p95=round(sorted(dt)[int(len(dt)*.95)],2),calls=max(calls),triangles=max(tris))
   print(data,flush=True)
   report.append(data)
