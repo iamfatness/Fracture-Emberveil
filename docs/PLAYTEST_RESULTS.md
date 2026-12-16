@@ -851,3 +851,9 @@ In the Unreal Development court the carried model is 139 cm high at unit scale. 
 Build 120 obscured the hit trail. Lowering the wrist in 121 helped but the observed movement of the gold centroid reached 344 pixels and failed the existing 350 pixel check. The revised arc in 122 passed at 403 pixels for gold and 652 for cyan. Stereo, leg motion, facial poses, equipment and movie checks passed in a 320 frame 720p capture. The 96 Python checks include rejecting incorrect counts and a stale owner scale. Checked the idle view, approach, 16 consecutive opening swing frames and raised guard. DawnArc122.png pairs 118 at left with 122 at right. The head moves partly out of frame at extension and high guard. Large props can obscure nearby faces in the mirror match. No human readability claim.
 
 The scripted 118 and 122 openings matched on point entry frame 62, first damage frame 96, 206 live frames and four bypasses. The package was re-extracted and compared with 44 staged files. SHA256 e30cbce58e302e102e1e960547768bef1f96a3d05683b1b94fcba838980d3798.
+
+### Build 122 mixed frame rates
+
+One dedicated editor loopback test with ten packaged clients capped at 144, 60, 60, 120, 120, 144, 144, 240, 240 and 144 FPS in seat order. Nine clients used null RHI. Seat 9 rendered offscreen at 1080p, averaging 143.85 FPS, p99 7.61 ms and worst 15.00 ms. Server average 63.92 Hz. Variable 28-52 ms requested delay and 1 percent loss each way failed all 90 stream delivery checks. Worst stream p99 gap 66.72 ms, longest 116.32 ms.
+
+Steady mesh error in cm, displayed / trial, by observer cap. At 60 FPS 3.327 / 2.988, 120 FPS 1.235 / 1.113, 144 FPS 1.043 / .903, 240 FPS .672 / .594. Overall median stream p99 separation grew from 8.436 to 8.643 cm and steps exceeding 5 cm error dropped from 23 to 18. Both calculations resolved all 1056 qualifying reversals with no backslide over half a cm. The trial remains a diagnostic.
