@@ -24,6 +24,14 @@ namespace FractureRules
         return static_cast<unsigned char>((int(std::round(Yaw/22.5f))%16+16)%16);
     }
 
+    // One owner-only byte. Low four bits are relative sectors at impact.
+    constexpr unsigned char FallOnPoint = 16, FallBlocked = 32, FallBypassed = 64;
+    inline unsigned char FallSummary(float RelativeYaw,bool Inside,bool VeilUp,bool Blocked)
+    {
+        return Sector(RelativeYaw) | (Inside ? FallOnPoint : 0) |
+            (VeilUp ? (Blocked ? FallBlocked : FallBypassed) : 0);
+    }
+
     inline bool Sheltered(int Side, float X, float Until, float Now)
     {
         return Until > Now && (Side ? X : -X) >= 1260.f;

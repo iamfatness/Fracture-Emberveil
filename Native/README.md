@@ -504,3 +504,7 @@ $script=(Resolve-Path Forge/pipeline/ue_equipment.py).Path
 Import once into an unused /Game/Review/Equipment directory before cooking. Build with the current C++ sources. On a fresh verified extraction run Native/capture.py with --review --measure --fight --sound --require-stride --require-face --require-equipment --check-sweep --check-sun-seal --movie <unused.mp4>. Run Native/markers.py on the resulting screenshots with --wide. Inspect first person occlusion and remote hand placement separately. Attachment counts alone missed a severe inherited skeletal scale issue in build 96.
 
 The court manifest uses terraces(false,5). This corrects the recorded stair positions. Both exports produced identical Basalt.glb bytes (SHA256 18fd0ba0263105e54d31ebc352890c6b21bca00a3553ab79484e099a9deba89a).
+
+## First defeat in build 99
+
+Run python -B Native/capture.py output/verified99 --review --fall. The 30 Hz standalone probe uses the scripted approach for 300 frames, then waits at the player's position until a defeat. It checks the recap data and saves one offscreen view. Add --moon for the opposite side. Direction is relative to facing when struck. The last contact's side, point membership and Veil result are recorded once before the effects end. These bits replicate to the owner and clear on respawn. The native drill fields Vael on both teams and has no healer sight report.

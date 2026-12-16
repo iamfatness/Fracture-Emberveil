@@ -482,7 +482,7 @@ def check_seal(screens, pair=False, sun=False, wide=False, trace=None):
             raise ValueError("Mismatched Dominion transition")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -508,6 +508,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             args.append("-CaptureSignals")
         if sightline=="solid":
             args.append("-SolidAllies")
+    if fall:
+        args.extend(["-CaptureRound","-CaptureFall","-BENCHMARK","-FPS=30"])
     if full_round:
         args.append("-CaptureRound")
         if drive_return:
@@ -608,6 +610,18 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             check_sweep(screens,sweep_events(text),"Vael first person equipment ready" in text)
         encode_fight(screens,inputs,movie)
         return text
+    if fall:
+        rows = re.findall(r"Court fall ([^\r\n]+)",text)
+        if len(rows)!=1 or len(fresh)!=1:
+            raise ValueError("Expected exactly one defeat and one recap screenshot")
+        frame,packed,hits,loss,distance = map(float,rows[0].split())
+        code=int(packed)
+        if (not 0<frame<=1500 or not 0<=code<96 or code!=packed or hits<1 or
+                not 0<loss<=39 or bool(code&16)!=(distance<POINT_RADIUS_CM)):
+            raise ValueError("Invalid final position")
+        print("Fall frame, sector, on point, reduced, bypassed",int(frame),code&15,
+              bool(code&16),bool(code&32),bool(code&64),fresh[0])
+        return fresh
     expected = 5 if drive_return else 3
     if len(fresh) != expected:
         raise RuntimeError(f"Expected {expected} new captures, check {log}")
@@ -625,6 +639,7 @@ if __name__ == "__main__":
     parser.add_argument("game", type=Path)
     parser.add_argument("--check-guide",action="store_true",help="Verify the first two route arrows in build 48+")
     parser.add_argument("--drive-return",action="store_true",help="Capture a straight run from the first wave spawn")
+    parser.add_argument("--fall",action="store_true",help="Capture the first defeat of the scripted offline player")
     parser.add_argument("--round",action="store_true",help="Play through the score limit and verify offline replay")
     parser.add_argument("--controls",action="store_true",help="Test the controls overlay without desktop input")
     parser.add_argument("--require-stride",action="store_true",help="Verify evaluated moving combat poses in a build 61+ fight")
@@ -649,6 +664,9 @@ if __name__ == "__main__":
     parser.add_argument("--measure",action="store_true",help="Run with fixed steps and summarize spacing")
     parser.add_argument("--hz",type=int,choices=(30,45,60),default=30)
     args = parser.parse_args()
+    if args.fall and (args.round or args.fight or args.movie or args.measure or args.controls or
+                      args.advance or args.sound or args.hz!=30 or not args.review):
+        parser.error("--fall needs --review and the default 30 Hz probe without other capture modes")
     if args.check_guide and not args.drive_return:
         parser.error("--check-guide requires --drive-return")
     if args.drive_return and not args.round:
@@ -680,6 +698,6 @@ if __name__ == "__main__":
         parser.error("--check-sun-seal requires --check-sweep with spacing and no Moon check")
     if args.check_seal and (not args.movie or not args.fight or args.moon or args.height!=720):
         parser.error("--check-seal requires a 720p Sun fight movie")
-    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment)
+    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment,fall=args.fall)
     if args.check_seal or args.check_sun_seal:
         check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows",args.check_sweep,args.check_sun_seal,wide=True,trace=trace)

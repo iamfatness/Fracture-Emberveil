@@ -7,6 +7,10 @@
 int main()
 {
     using namespace FractureRules;
+    assert(FallSummary(-90,true,true,false)==(12|FallOnPoint|FallBypassed));
+    assert(FallSummary(360,false,true,true)==FallBlocked);
+    assert(FallSummary(450,false,false,false)==4);
+    assert(FallSummary(-180,true,false,false)==(8|FallOnPoint));
     assert(Sector(0)==0 && Sector(359)==0 && Sector(-90)==12 && Sector(180)==8);
     assert(Sector(-11)==0 && Sector(12)==1 && Sector(-12)==15);
     for (int A=0; A<=5; ++A) for (int B=0; B<=5; ++B)

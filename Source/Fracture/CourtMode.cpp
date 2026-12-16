@@ -219,6 +219,18 @@ void ACourtHUD::ProbeRound(int32 Frame)
     if (!FinishedFrame && State->Winner<0)
     {
         if (Frame<=300) Hero->CaptureFight(Frame);
+        if (FParse::Param(FCommandLine::Get(),TEXT("CaptureFall")))
+        {
+            if (Hero->HP<=0 && !FallFrame)
+            {
+                FallFrame=Frame;
+                UE_LOG(LogTemp,Display,TEXT("Court fall %d %d %d %.2f %.2f"),Frame,
+                    int32(Hero->RecapPosition),Hero->RecapHits,Hero->LastLoss,Hero->GetActorLocation().Size2D());
+            }
+            if (FallFrame && Frame==FallFrame+3) FScreenshotRequest::RequestScreenshot(true,true);
+            if ((FallFrame && Frame>=FallFrame+12) || Frame>1500) FPlatformMisc::RequestExit(false);
+            return;
+        }
         if (Hero->HP<=0) bProbeDown = true;
         if (bProbeDown && Hero->HP>0 && !ReturnFrame) ReturnFrame = Frame;
         if (ReturnFrame && FParse::Param(FCommandLine::Get(),TEXT("CaptureReturn")))
@@ -454,9 +466,9 @@ void ACourtHUD::DrawHUD()
     if (Hero->HP <= 0)
     {
         const float Wait = FMath::Max(0.f,Hero->ReviveAt-Now);
-        const float Top = FMath::Min(Y+46,2*Y-166);
-        DrawRect(Plate,X-208,Top,416,145);
-        DrawRect(Sun,X-208,Top,4,145);
+        const float Top = FMath::Min(Y+46,2*Y-194);
+        DrawRect(Plate,X-208,Top,416,173);
+        DrawRect(Sun,X-208,Top,4,173);
         DrawText(Hero->Team ? TEXT("MOON    /    DOWN") : TEXT("SUN    /    DOWN"),Sun,X-184,Top+13,nullptr,1.1f);
         DrawText(FString::Printf(TEXT("Regroup in %.1f s"),Wait),FLinearColor::White,
                  X-185,Top+36,nullptr,1.8f);
@@ -468,6 +480,14 @@ void ACourtHUD::DrawHUD()
                 Hero->RecapDuration),FLinearColor::White,X-184,Top+84,nullptr,1.25f);
             DrawText(FString::Printf(TEXT("Final hit    Vael sweep    %.1f HP at %.1f m"),Hero->LastLoss,
                 Hero->LastRange),FLinearColor(1.f,.72f,.46f),X-184,Top+111,nullptr,1.1f);
+            const uint8 Fall=Hero->RecapPosition;
+            static const TCHAR* const Bearings[] = {TEXT("Front"),TEXT("Front right"),TEXT("Right"),
+                TEXT("Rear right"),TEXT("Behind"),TEXT("Rear left"),TEXT("Left"),TEXT("Front left")};
+            const TCHAR* Guard=Fall&FractureRules::FallBypassed ? TEXT("   /   Outside Veil") :
+                Fall&FractureRules::FallBlocked ? TEXT("   /   Veil reduced hit") : TEXT("");
+            DrawText(FString::Printf(TEXT("%s   /   %s%s"),Bearings[(((Fall&15)+1)/2)%8],
+                Fall&FractureRules::FallOnPoint ? TEXT("On point") : TEXT("Off point"),Guard),
+                Sun,X-184,Top+137,nullptr,1.15f);
         }
         return;
     }

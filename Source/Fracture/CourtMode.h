@@ -77,6 +77,7 @@ public:
     UPROPERTY(Replicated) float DawnUntil = 0.f;
     UPROPERTY(Replicated) float ReviveAt = 0.f;
     UPROPERTY(Replicated) float ShelterUntil = 0.f;
+    UPROPERTY(Replicated) uint8 RecapPosition = 0;
     UPROPERTY(Replicated) int32 RecapHits = 0;
     UPROPERTY(Replicated) int32 RecapSources = 0;
     UPROPERTY(Replicated) float RecapDuration = 0;
@@ -200,6 +201,7 @@ private:
     void ProbeRound(int32 Frame);
     int32 FinishedFrame = 0;
     int32 ReturnFrame = 0;
+    int32 FallFrame = 0;
     bool bProbeDown = false;
 #endif
     void DrawControls(const class UCourtViewport& Controls,float Scale);

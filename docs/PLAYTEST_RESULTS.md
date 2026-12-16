@@ -655,3 +655,9 @@ Private offline Windows development archive Fracture-Win64-Basalt-014-98.zip, 31
 The initial ten-seat attempt was incomplete. The probe now reports aggregate completion and seat counts on failure without exposing room or invite data. Two subsequent approximately 60-second sessions on one workstation observed combat, 60 Hz simulation and 30 snapshots/s. The server timestamp interval reached at most 34 ms in each sample.
 
 During overlapping workstation activity, 43 of 18,000 client intervals exceeded 75 ms. Median/p95/p99/max delivery intervals were 33.07/38.07/52.72/526.04 ms. With capture and simulations stopped, 63 of 17,990 exceeded 75 ms. Delivery intervals were 33.15/39.15/65.86/198.76 ms and median/p95 echo age was 42/69 ms. Sixty of those long intervals overlapped across all seats. Neither longest event coincided with a local probe stall over 25 ms. These correlated intervals cannot identify the responsible transport segment. Independent connections in different states remain untested. Avoid masking a half-second stall by adding that much routine interpolation delay.
+
+### Unreal build 99 | final contact
+
+The offscreen Sun probe fell on frame 451 to a 27.5 HP hit. The reviewed panel showed front right, on point, 13 hits from three opponents over 11.8 s. The 320-frame stereo probe separately passed both sweep colors, 10+1 attachments, face and leg motion, marker motion and 113 Sun HUD and floor frames. Six C++ suites and 82 Python checks passed. No human playtest or fresh native network benchmark in this pass.
+
+Fracture-Win64-Basalt-014-99.zip, SHA256 d4bef749b23751d30361cbf1b8dbbc5198777490ffea08b2f73ba0bbf7d3faad. Verified 44 staged files, 315962538 archive bytes.

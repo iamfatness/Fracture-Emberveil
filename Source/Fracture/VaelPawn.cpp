@@ -147,6 +147,7 @@ void AVaelPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
     DOREPLIFETIME(AVaelPawn,ReviveAt);
     DOREPLIFETIME(AVaelPawn,MovementSpeed);
     DOREPLIFETIME(AVaelPawn,ShelterUntil);
+    DOREPLIFETIME_CONDITION(AVaelPawn,RecapPosition,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,RecapHits,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,RecapSources,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,RecapDuration,COND_OwnerOnly);
@@ -435,6 +436,10 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             FinishAt=Now;
             ++FinishCount;
             ++It->Record.Defeats;
+            const FVector Incoming=GetActorLocation()-It->GetActorLocation();
+            It->RecapPosition=FractureRules::FallSummary(
+                float(Incoming.Rotation().Yaw-It->GetActorRotation().Yaw),
+                It->GetActorLocation().Size2D()<FractureRules::Radius,It->VeilUntil>Now,Veiled);
             It->RecapHits = It->DamageHistory.Hits;
             It->RecapSources = It->DamageHistory.Sources;
             It->RecapDuration = FMath::Max(0.f,Now-It->DamageHistory.First);
@@ -495,6 +500,7 @@ void AVaelPawn::SpawnAtHome()
     bReturning = bWave;
     ShelterUntil = bReturning ? GetWorld()->GetTimeSeconds()+1.25f : 0.f;
     DamageHistory = {};
+    RecapPosition = 0;
     RecapHits = RecapSources = 0;
     RecapDuration = 0;
     GuardUntil = 0;
