@@ -675,3 +675,22 @@ The isolated repeat after shutting down the animation commandlets measured 64.00
 Private Worker updated to f2beb23 after 25 Node tests, two balance checks, local Forge build and private CI run 49817152948 passed. Original invitation and temporary digest bindings preserved. Missing and invalid codes returned 403, and the temporary invite returned 200 with the matching HTML. The private browser capture showed a 90 degree left hit bypassing Veil, a blocked healer sightline and the fall marker off point. First exchange samples the next five seconds after the first observed elimination, or to recording end for a partial encounter. An open healer lane only checks cover and range. It cannot establish that the healer had time or aim to intervene.
 
 The isolated Fab study retargeted eight clips to Vael, reloaded them and measured 488 poses. The corrected lower ankle envelope was 8.26 to 12.77 cm with zero net root travel. No marketplace asset or retargeted clip was included in the playable builds. This test did not assess visual quality.
+
+### Build 100 | directional run cadence, 16 December 2026
+
+Selected 100 after reviewing the control and two further experiments. The original run cycle advances 30% faster straight ahead and up to 57% faster laterally, capped at 1.8 times playback. Ground movement, collision and hit resolution retain their original code. The optional local Fab study remains a separate project.
+
+Native/sightline.py with --steps --require-plant captured 620 ankle samples per run at 30 Hz with 240 cm/s scripted travel. Moon used --moon --height 1080. Native/shuttle.py accepts the log paths printed by the probes for a phase breakdown. Each cell is mean / p95 / peak in cm per frame at or below 14 cm ankle height. The number of qualifying intervals varies with cadence. Compare these as pose samples, not matched motion at every frame.
+
+| Build | Sun | Moon |
+| --- | --- | --- |
+| 99 control | 5.72 / 9.08 / 12.25 | 5.78 / 9.65 / 11.17 |
+| 100 cadence | 4.85 / 9.51 / 12.50 | 4.73 / 9.02 / 11.76 |
+| 101 wider leading step | 4.75 / 9.89 / 13.79 | 4.59 / 9.95 / 14.04 |
+| 102 earlier contact with slower cadence | 5.50 / 10.43 / 12.65 | 5.60 / 10.42 / 12.65 |
+
+Build 100 reduced mean low travel on both sides. Sun p95 rose, both low peaks rose slightly and Sun raised peak increased from 18.34 to 20.07. The extra reach in 101 worsened the worst movements. Build 102 retained more slide. Inspect the side-by-side half-speed footage for high knees and residual sliding. No acceptance claim.
+
+Builds 99 and 100 matched within 0.01 on all Native/footwork.py measures at each fixed simulation rate (60 and 144). At 144 the time to 90% speed was 90.28 ms and a full reversal to 90% took 138.89 ms. These exclude input device and display delay. The 320-frame stereo fight passed markers, leg and facial animation, equipment, cyan and gold arcs and 113 scoring frames. The selected build passed six native suites. The Python judge passed 82 tests. No new throughput result or human assessment.
+
+Verified 44 staging files in Fracture-Win64-Basalt-014-100.zip (315965979 bytes, SHA256 c96726682ab4d272fb12055b1925e00584a9bd4ca869731b42ab4c7b441dd85f).

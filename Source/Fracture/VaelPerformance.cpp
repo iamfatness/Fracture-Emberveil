@@ -56,7 +56,9 @@ void UVaelPerformance::Drive(UAnimSequence* Clip, VaelMotion::Pose Pose, UAnimSe
     if (Travel.Phase<0)
     {
         double& Cycle = Travel.Action==VaelMotion::Idle ? Idle : Gait;
-        Cycle = FMath::Fmod(Cycle+Dt*Travel.Rate/Duration,1.);
+        const float Rate = Travel.Action==VaelMotion::Run ?
+            VaelMotion::Cadence(Travel.Rate,Direction.Right) : Travel.Rate;
+        Cycle = FMath::Fmod(Cycle+Dt*Rate/Duration,1.);
         TravelTime = Duration*Cycle;
     }
     Time = Pose.Phase>=0 ? Clip->GetPlayLength()*Pose.Phase : TravelTime;

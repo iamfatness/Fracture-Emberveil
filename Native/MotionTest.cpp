@@ -10,6 +10,9 @@
 int main()
 {
     using namespace VaelMotion;
+    assert(Cadence(1,0)==1.30f);
+    assert(Cadence(1,1)==Cadence(1,-1) && Cadence(1,1)>Cadence(1,0));
+    assert(Cadence(1.6f,1)==1.8f);
     assert(ShowCast(0,150,true) && ShowCast(.14f,1200,false));
     assert(!ShowCast(.141f,300,true) && !ShowCast(-.01f,350,false));
     assert(!ShowCast(.04f,149,true) && !ShowCast(.04f,309,false));

@@ -32,6 +32,13 @@ namespace VaelMotion
         }
     };
 
+    // Shorter lateral reach needs a faster cadence to match ground travel.
+    // Derive it from smoothed heading so a reversal never resets the phase.
+    inline float Cadence(float Base,float Right)
+    {
+        return std::fmin(1.8f,Base*(1.30f+.27f*Right*Right));
+    }
+
     struct Expression
     {
         float Blink, Flinch, Tension;
