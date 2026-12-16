@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet("Rules","Editor","Game","Server","Package","Drill","Host","Join")]
+    [ValidateSet("Rules","Editor","Game","Server","Package","Smoke","Drill","Host","Join")]
     [string]$Action = "Rules",
     [string]$EngineRoot = $env:UE_ROOT,
     [string]$Address = "127.0.0.1:7777"
@@ -43,7 +43,9 @@ try {
         throw "Set UE_ROOT to your UE5 install (parent of Engine). Dedicated Server requires a source build."
     }
     $batch = "$EngineRoot/Engine/Build/BatchFiles"
-    if ($Action -eq "Package") {
+    if ($Action -eq "Smoke") {
+        & python "$PSScriptRoot/smoke.py" "$EngineRoot/Engine/Binaries/Win64/UnrealEditor.exe"
+    } elseif ($Action -eq "Package") {
         & "$batch/RunUAT.bat" BuildCookRun "-project=$project" -nop4 -platform=Win64 -clientconfig=Development -build -cook -map=/Engine/Maps/Entry -stage -pak -archive "-archivedirectory=$root/Saved/WindowsDev"
     } elseif ($Action -in "Drill","Host","Join") {
         $editor = "$EngineRoot/Engine/Binaries/Win64/UnrealEditor.exe"
