@@ -19,7 +19,7 @@ try {
         $vs = & $locator -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
         if (!$vs) { throw "MSVC x64 workload missing" }
         $out = New-Item -ItemType Directory -Force Intermediate/Rules
-        foreach ($test in "Tests/round.cpp","Native/RulesTest.cpp","Native/RoutesTest.cpp","Native/MotionTest.cpp") {
+        foreach ($test in "Tests/round.cpp","Native/RulesTest.cpp","Native/RoutesTest.cpp","Native/MotionTest.cpp","Native/AudioTest.cpp") {
             $exe = Join-Path $out ([IO.Path]::GetFileNameWithoutExtension($test) + ".exe")
             $obj = [IO.Path]::ChangeExtension($exe,"obj")
             $command = 'call "{0}\Common7\Tools\VsDevCmd.bat" -arch=x64 -no_logo && cl.exe /nologo /W4 /WX /EHsc /std:c++17 "{1}" /Fo"{2}" /Fe"{3}"' -f $vs,$test,$obj,$exe

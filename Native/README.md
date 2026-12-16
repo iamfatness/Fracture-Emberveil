@@ -147,3 +147,19 @@ python -B Native/capture.py output/UE7verified/Saved/WindowsDev --review --advan
 Both switches affect only standalone offscreen Development capture. The optional advance sends movement to the local pawn for the first 204 capture frames. It never sends input to the operating system. The optional Moon switch starts on the east side. Compare the score, health display, friendly and opposing armor from both views. Check that the colors remain distinguishable against the eclipse, in shade and during close encounters.
 
 For a verified local extraction, append `--extract output/verified-review` to the archive command. Use a new directory. The archiver reopens its own ZIP, extracts into that directory, then compares every staged file by SHA-256. Use the same directory as the game argument for capture and pacing. The network check takes the game executable under Fracture/Binaries/Win64.
+
+### Native combat sound
+
+Press M in the game to toggle the local mix. The HUD owns a stereo synth component for the local player. No sound events are sent across the network. The local client reads the existing replicated timestamps and health changes, so a delayed update can delay a cue and several simultaneous hits can become one hurt sound. The first sample after possession is a baseline. The hit cue uses the owner's confirmed contact time. Other players' hit confirmations stay private.
+
+The twelve original procedural patches cover a step, landing, sweep, veil, rally, dawn warning, confirmed hit, damage, defeat, return, win and loss. The generator uses equal-power stereo panning with distance falloff, a lower level behind the listener and attenuation when the controller lacks line of sight. This is an approximation of occlusion. Direction is sampled at onset. A step travels up to 8.5 m and the Dawn warning up to 28 m. The other remote cues have a 15.5 m radius. Pitch and gain distinguish allies from opponents.
+
+Six of twenty voices are reserved for local feedback. Other players share a 45 ms cooldown per cue type. Within an audio block the loudest remote event of a given type wins. A bounded 64-event queue avoids blocking when audio output stalls. The game thread creates the sound bank once per HUD. The render callback reads the bank and has no world or actor references.
+
+For a fixed-step audio review, set the game directory to a fresh extraction and use an unused video name.
+
+~~~powershell
+python -B Native/capture.py output/verified16 --review --fight --sound --movie output/Basalt-fight.mp4
+~~~
+
+The capture uses the same generator and a 48 kHz stereo buffer with 1,600 sample frames per image. The test disables device output and drives mapped actions in a standalone offscreen Development process. It checks the image sequence, event log, buffer size, peak, average power and channel difference before muxing AAC. Playback through the Windows sound device, speaker orientation, headset intelligibility, perceptual timing and the live mix under network load need separate checks.

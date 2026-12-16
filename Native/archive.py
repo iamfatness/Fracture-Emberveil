@@ -50,7 +50,7 @@ def build(target, project=ROOT, extract=None):
         archive.writestr("PLAY.txt", f"""Emberveil Fracture | Windows development | Private internal testing
 Extract the entire folder. Run Fracture.exe manually for the {title} drill.
 The game can capture your mouse. Alt+F4 exits. WASD moves. Space jumps.
-Left click sweeps. E guards. R rallies. X casts Dawn Wall at full charge.
+M toggles combat sound. Left click sweeps. E guards. R rallies. X casts Dawn Wall at full charge.
 This prototype has no invite checks. Keep it offline. Do not forward.
 """)
     with zipfile.ZipFile(target) as archive:

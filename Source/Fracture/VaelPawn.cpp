@@ -426,3 +426,20 @@ void AVaelPawn::RunDrill(float Now)
     }
     AddMovementInput(Steering,1.f,true);
 }
+
+#if !UE_BUILD_SHIPPING
+void AVaelPawn::CaptureFight(int32 Frame)
+{
+    // Called only by the standalone offscreen HUD probe.
+    if (!LocalInput || !Mapping || !IsLocallyControlled() || GetNetMode()!=NM_Standalone) return;
+    for (const FEnhancedActionKeyMapping& Binding : Mapping->GetMappings())
+    {
+        const FKey& Key = Binding.Key;
+        if ((Key==EKeys::W && Frame<105) ||
+            (Key==EKeys::R && Frame==38) ||
+            (Key==EKeys::E && Frame==93) ||
+            (Key==EKeys::LeftMouseButton && Frame>=96 && Frame<289))
+            LocalInput->InjectInputForAction(Binding.Action,FInputActionValue(1.f),{},{});
+    }
+}
+#endif

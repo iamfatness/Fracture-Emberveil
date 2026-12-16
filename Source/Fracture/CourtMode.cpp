@@ -1,4 +1,5 @@
 #include "CourtMode.h"
+#include "CourtSynth.h"
 #include "UnrealClient.h"
 #if WITH_EDITOR
 #include "ShaderCompiler.h"
@@ -145,7 +146,12 @@ void ACourtHUD::DrawHUD()
 #endif
         static int32 Frames = 0;
         ++Frames;
-        if (FParse::Param(FCommandLine::Get(),TEXT("CaptureAdvance")) && Frames < 205)
+        if (Soundscape) Soundscape->CaptureFrame(Frames);
+        if (FParse::Param(FCommandLine::Get(),TEXT("CaptureFight")))
+        {
+            if (auto* Subject = Cast<AVaelPawn>(GetOwningPawn())) Subject->CaptureFight(Frames);
+        }
+        else if (FParse::Param(FCommandLine::Get(),TEXT("CaptureAdvance")) && Frames < 205)
             if (APawn* Subject = GetOwningPawn())
                 Subject->AddMovementInput(Subject->GetActorForwardVector(),1.f);
         if (Frames==45 || Frames==150 || Frames==300)

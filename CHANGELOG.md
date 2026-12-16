@@ -30,3 +30,4 @@ Preserved 17 original commits through c941ace. See Balance/tempo/README.md.
 - Added blue and red team materials, restored the back faces of Vael's cloak and aligned the native score colors to the local player on both sides.
 - Widened the native approach after the gate and added bot sidesteps inside the objective. Protected the scoreboard from overhead markers and gave the defeat recap its own panel.
 - Added optional full archive extraction verification against staged file hashes.
+- Added twelve synthesized native cues, stereo direction and distance falloff, M to mute, a scripted opening fight and verified stereo recording in offscreen review clips.

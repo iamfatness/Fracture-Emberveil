@@ -1,6 +1,10 @@
 """Capture a cooked Development match without creating a desktop game window."""
 from pathlib import Path
 import argparse
+import array
+import math
+import re
+from collections import Counter
 import subprocess
 import uuid
 
@@ -14,7 +18,30 @@ def check_livery(text, moon):
                 raise ValueError(f"Unexpected livery count for {viewer=} {side=} {rival=} {count=}")
 
 
-def capture(game, review, movie=None, moon=False, advance=False):
+def audio_stats(samples, frames):
+    if len(samples) != frames*2 or not all(map(math.isfinite, samples)):
+        raise ValueError("Incomplete or invalid stereo recording")
+    peak = max(map(abs, samples))
+    rms = math.sqrt(sum(x*x for x in samples)/len(samples))
+    side = math.sqrt(sum((l-r)**2 for l,r in zip(samples[::2],samples[1::2]))/frames)
+    if peak >= 1 or rms < .001 or side < .0001:
+        raise ValueError(f"Clipping, silence or mono recording {peak=} {rms=} {side=}")
+    return peak, rms, side
+
+
+def check_mix(raw, text, fight):
+    if "Court stereo mix complete" not in text:
+        raise ValueError("Missing audio capture marker")
+    local = Counter(map(int, re.findall(r"Court cue (\d+) local 1", text)))
+    remote = Counter(map(int, re.findall(r"Court cue (\d+) local 0", text)))
+    print("Local cues", local, "remote cues", remote)
+    if not remote[2] or (fight and not all(local[k] for k in (0,2,3,4))):
+        raise ValueError("Missing remote sweep or local fight cues")
+    samples = array.array("f", raw.read_bytes())
+    print("Stereo peak, RMS, difference RMS", *audio_stats(samples, 320*1600))
+
+
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False):
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
     existing = set(screens.glob("*.png"))
@@ -27,6 +54,13 @@ def capture(game, review, movie=None, moon=False, advance=False):
         args.append("-CaptureMoon")
     if advance:
         args.append("-CaptureAdvance")
+    if fight:
+        args.append("-CaptureFight")
+    inputs = ["-an"]
+    if sound:
+        args.append("-CourtMix=" + log.stem)
+        raw = log.with_suffix(".f32")
+        inputs = ["-f", "f32le", "-ar", "48000", "-ac", "2", "-i", raw, "-c:a", "aac", "-b:a", "192k"]
     if movie:
         if movie.exists() or any(path.name.startswith("MovieFrame") for path in existing):
             raise FileExistsError("Use an unused output path and an empty movie frame folder")
@@ -44,8 +78,10 @@ def capture(game, review, movie=None, moon=False, advance=False):
     if movie:
         if fresh != [screens / f"MovieFrame{i:05d}.png" for i in range(320)]:
             raise ValueError("Incomplete frame sequence")
+        if sound:
+            check_mix(raw, text, fight)
         subprocess.run(["ffmpeg", "-loglevel", "error", "-n", "-framerate", "30",
-                        "-i", screens / "MovieFrame%05d.png", "-an", "-pix_fmt", "yuv420p",
+                        "-i", screens / "MovieFrame%05d.png", *inputs, "-pix_fmt", "yuv420p",
                         "-c:v", "libx264", "-crf", "16", "-movflags", "+faststart", movie], check=True)
         return
     if len(fresh) != 3:
@@ -60,5 +96,11 @@ if __name__ == "__main__":
     parser.add_argument("--movie", type=Path)
     parser.add_argument("--moon", action="store_true", help="Observe from the Moon spawn")
     parser.add_argument("--advance", action="store_true", help="Walk forward into the objective fight")
+    parser.add_argument("--fight", action="store_true", help="Run a fixed 30 Hz opening fight")
+    parser.add_argument("--sound", action="store_true", help="Record generated stereo offline for the clip")
     args = parser.parse_args()
-    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance)
+    if (args.fight or args.sound) and not args.movie:
+        parser.error("--fight and --sound require --movie")
+    if args.advance and args.fight:
+        parser.error("Choose either --advance or --fight")
+    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound)

@@ -33,6 +33,7 @@ public:
     virtual void Tick(float DeltaSeconds) override;
 #if !UE_BUILD_SHIPPING
     virtual void OnRep_ReplicatedMovement() override;
+    void CaptureFight(int32 Frame);
 #endif
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -105,5 +106,9 @@ class FRACTURE_API ACourtHUD : public AHUD
 {
     GENERATED_BODY()
 public:
+    virtual void BeginPlay() override;
+    virtual void Tick(float Delta) override;
     virtual void DrawHUD() override;
+private:
+    UPROPERTY(Transient) TObjectPtr<class UCourtSynth> Soundscape;
 };

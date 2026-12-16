@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from capture import check_livery
+from capture import audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
 from smoke import pacing_failures, remote_updates, wave_returns, correction_stats, motion_metrics, movement_warnings, tick_report, Sample, Session, progressed, replicated
@@ -29,6 +29,12 @@ class SmokeJudge(unittest.TestCase):
                          "-MULTIHOME=127.0.0.1"):
                 self.assertIn(flag, args)
             self.assertEqual(launch.call_args.kwargs["creationflags"], 0x08000000)
+
+    def test_recorded_audio(self):
+        self.assertEqual(audio_stats([.25,-.25]*100, 100), (.25,.25,.5))
+        for data in ([0]*200, [.5]*200, [float("nan"),0]*100, [1.,-.5]*100, [.25,-.25]*99):
+            with self.assertRaises(ValueError):
+                audio_stats(data, 100)
 
     def test_relative_livery(self):
         for viewer in (0, 1):
