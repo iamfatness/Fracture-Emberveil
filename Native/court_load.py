@@ -1,6 +1,6 @@
 """Ten or twelve offscreen Development players against an editor authority or cooked listen host."""
 import argparse
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 import json
 import math
@@ -169,6 +169,55 @@ def streams(path, ids, own, frames=None, remote_traces=None):
             views[key]["frameOverlap"] = frame_overlap(stamps,frames)
             views[key]["frameDelivery"] = frame_delivery(stamps,frames)
     return views
+
+
+def gap_motion(stamps, lines, buckets):
+    """Classify steady visual steps on the observer's clock, once per frame."""
+    ticks = list(map(abs,stamps))
+    if not ticks or not all(t>0 and math.isfinite(t) for t in ticks) or any(
+            a>b for a,b in zip(ticks,ticks[1:])):
+        raise ValueError("Invalid arrival order")
+    ends = [b for a,b in zip(stamps,stamps[1:]) if a>0 and b>0 and b-a>.050]
+    previous = None
+    for line in lines:
+        row = tuple(map(float,line.split(",")))
+        t,x,y,m,n,u,v = row
+        if not all(map(math.isfinite,row)) or (previous and t<=previous[0]):
+            raise ValueError("Invalid visual clock or position")
+        if previous:
+            last,px,py,pm,pn,pu,pv = previous
+            dt = t-last
+            if (ticks[0]<=last and t<=ticks[-1] and math.hypot(pu,pv)>=200 and
+                    math.hypot(u-pu,v-pv)<=10):
+                # A returning packet takes priority over another gap starting.
+                j = bisect_right(ends,t)
+                i = bisect_right(ticks,t)
+                if j and ends[j-1]>last:
+                    phase = "arrival"
+                elif j and t-ends[j-1]<=.050:
+                    phase = "recovery"
+                elif i<len(ticks) and stamps[i]>0 and stamps[i-1]>0 and t-ticks[i-1]>.050:
+                    phase = "late"
+                else:
+                    phase = "other"
+                buckets[phase].append((math.hypot(x-px-pu*dt,y-py-pv*dt),
+                                       math.hypot(m-pm-pu*dt,n-pn-pv*dt)))
+        previous = row
+    if not previous or previous[0]<ticks[0] or float(lines[0].split(",")[0])>ticks[-1]:
+        raise ValueError("No common visual clock")
+
+
+def gap_summary(buckets):
+    result = {}
+    for phase,rows in buckets.items():
+        if not rows:
+            continue
+        stats = result[phase] = dict(frames=len(rows))
+        for field,values in zip(("capsule","mesh"),zip(*rows)):
+            ordered = sorted(values)
+            stats[field] = dict(p99Cm=ordered[math.ceil(.99*len(rows))-1],
+                                above5Cm=sum(d>5 for d in values),maxCm=ordered[-1])
+    return result
 
 
 def continuity_reference(lines, shifts):
@@ -835,6 +884,7 @@ def report_court(session):
     clients = report["clients"] = {}
     observed = set()
     movement_traces = {}
+    gaps_by_origin = defaultdict(lambda: defaultdict(list))
     for name, side in session.full.items():
         if name=="server":
             continue
@@ -934,6 +984,7 @@ def report_court(session):
                 failed.append(f"{name} client pacing")
         for player, data in views.items():
             data["steady"] = displacement(visuals[player])
+            gap_motion(movement_traces[own,player],visuals[player],gaps_by_origin[player])
             if stats["continuity"]:
                 data["reference"],data["continuity"] = continuity_reference(visuals[player],shifts[player])
             if not meets_delivery(data):
@@ -988,6 +1039,12 @@ def report_court(session):
     report["deliveryByFps"] = delivery_by_fps(clients)
     # The listen host bypasses the upload path. Compare remote origins only.
     remote = {key:v for key,v in movement_traces.items() if key[1] in observed}
+    phases = defaultdict(list)
+    for origin in observed:
+        for phase,rows in gaps_by_origin[origin].items():
+            phases[phase].extend(rows)
+    report["gapMotion"] = gap_summary(phases)
+    print("Remote movement after gaps",report["gapMotion"],flush=True)
     shared = report["sharedGaps"] = shared_gaps(remote)
     if shared["probes"]!=report["delivery"]["remote"]["above50Ms"]:
         raise ValueError("Inconsistent remote movement gap count")

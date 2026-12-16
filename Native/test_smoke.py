@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 import pose_alignment
 from markers import focused_strip
-from court_load import crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from footwork import measure as footwork, contact as ground_contact
 from archive import verify_extraction
@@ -229,6 +229,22 @@ class SmokeJudge(unittest.TestCase):
         for bad in ("",row*2,row.replace("8 6","8 9"),row.replace("16.1","1.0"),row.replace("90.0","nan")):
             with self.assertRaises(ValueError):
                 burst_report(bad,{2})
+
+    def test_visible_gap_motion(self):
+        from collections import defaultdict
+        bins = defaultdict(list)
+        ticks = [1,1.08,1.08,1.10,-1.12,1.20]
+        rows = [f"{t},{x},0,{m},0,200,0" for t,x,m in
+                [(1,0,0),(1.06,12,12),(1.08,28,19),(1.09,30,21),(1.19,50,41)]]
+        gap_motion(ticks,rows,bins)
+        report = gap_summary(bins)
+        self.assertEqual({key:r["frames"] for key,r in report.items()},
+                         dict(other=1,late=1,arrival=1,recovery=1))
+        self.assertAlmostEqual(report["arrival"]["capsule"]["p99Cm"],12)
+        self.assertAlmostEqual(report["arrival"]["mesh"]["p99Cm"],3)
+        for invalid in ([],[2,1],[4,5],[1,float("nan")]):
+            with self.assertRaises(ValueError):
+                gap_motion(invalid,rows,defaultdict(list))
 
     def test_sweep_response(self):
         first = "Sweep response prep_ms 6.1 observed_ms 95.0 confirmed 1 glove 1\n"
