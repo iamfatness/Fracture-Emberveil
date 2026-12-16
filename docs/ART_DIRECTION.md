@@ -15,3 +15,19 @@ Compare Idle, Guard, Sweep and Run at 3, 10 and 20 m in both arenas with labels 
 ## Palette revision
 
 Use Forge/assets/reference.jpg for the ivory cape, silver plate and gilt trim. Navy belongs in underlayers. The new expression study follows that supplied turnaround. The earlier navy-plate brief is an alternate, pending art review.
+
+## Basalt Court art transfer
+
+Use the same checkout for all stages and fresh output paths. The exporter needs the installed Forge dependencies and FFmpeg on PATH. Run the DCC script in a dedicated background process with bpy 4.5.18. It resets the scene in that process. The Vael input below comes from the animation pipeline.
+
+```powershell
+node Forge/tools/court.mjs output/court-review7
+D:/FractureTools/bpy/Scripts/python.exe Forge/pipeline/court.py output/court-review7
+python -B Forge/pipeline/review_project.py output/native6/vael-basalt-014-06 output/UE7 --court output/court-review7
+```
+
+The static model uses the 5v5 placement functions from Web. It includes the floor, stairs, trim, piers, parapets, galleries and gate sightlines. Dynamic lights, contact decals, sky, objective and characters are separate. For FBX the exporter folds the two stone tints into their textures in linear space and assigns distinct paths to packed images. Otherwise Blender collapses the embedded images or loses the multiply node on export. The aligned bounds are approximately 39.16 by 29.16 by 9.028 m with the origin at the center of the floor.
+
+On Windows, the Khronos validator reported no errors or warnings. Repeated GLBs had SHA-256 4c35ebcc78ecbdab0962c487fd1ee87486621ef41956f821c86494dcfb25cabd. Blender reimport recovered all 51,458 triangles and 21 material slots. Four distinct packed image hashes matched across all five textured assignments. The source and FBX audits also check bounds and pivot. Other FFmpeg versions may encode the textures differently.
+
+By default the last command only prepares a copy. With an installed licensed engine and legacy FBX import enabled, add --engine "$env:UE_ROOT" using a new destination to build and import. The court importer checks source hashes, dimensions, texture count, project-local materials and absence of simple collision before writing Saved/CourtReview.json. The runtime disables collision on the art component. Native/README.md covers the two review switches, fallback and exterior boundary mismatch. The current combined mesh uses one origin for alignment review. Assess partitioning, lighting, surface response, collision fit and draw cost in Unreal before production use.
