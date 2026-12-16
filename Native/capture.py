@@ -286,6 +286,39 @@ def guard_contests(text,straight=False):
                 flank=outcomes["flank"],flankAfterOpportunity=outcomes["flankAfterOpportunity"])
 
 
+def check_weave(text):
+    rows = [tuple(map(float,line.split())) for line in re.findall(r"Court weave ([^\r\n]+)",text)]
+    if len(rows)!=320:
+        raise ValueError("Expected 320 turning samples")
+    turns = {-1:0,1:0}
+    movement = {-1:0,1:0}
+    delays = []
+    pending = None
+    for i,(frame,side,yaw,speed,hp,pitch) in enumerate(rows):
+        beat = (frame-108)%48
+        requested = (1 if beat<12 or beat>=36 else -1) if 108<=frame<252 and hp>0 else 0
+        if frame!=i+1 or not all(map(math.isfinite,rows[i])) or side!=requested or not 0<=hp<=320:
+            raise ValueError("Invalid turning sample")
+        if not side:
+            pending = None
+            continue
+        if side!=rows[i-1][1]:
+            pending = frame
+        delta = (rows[i+1][2]-yaw+180)%360-180
+        vertical = rows[i+1][5]-pitch
+        if rows[i+1][4]>0 and (abs(delta+side*2.88)>.01 or abs(vertical+side*.36)>.01):
+            raise ValueError(f"Unexpected default look gain at {frame}: {delta=} {vertical=}")
+        turns[int(side)] += 1
+        if side*speed>100:
+            movement[int(side)] += 1
+            if pending is not None:
+                delays.append(int(frame-pending))
+                pending = None
+    if min(turns.values())<30 or min(movement.values())<15 or len(delays)<3:
+        raise ValueError("Missing measured turns or lateral reversals")
+    return dict(turnFrames=sum(turns.values()), turnDirections=turns, lateralFrames=movement, framesTo100cmPerSec=delays)
+
+
 def approach_stats(text, moon, samples=320):
     rows = []
     for line in text.splitlines():
@@ -759,7 +792,7 @@ def check_seal(screens, pair=False, sun=False, wide=False, trace=None):
             raise ValueError("Mismatched Dominion transition")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False, crossfire=False, straight_guard=False, sliding_clock=False, escort=None, counter=False, support=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False, crossfire=False, straight_guard=False, sliding_clock=False, escort=None, counter=False, support=False, weave=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -823,6 +856,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         args.append("-CaptureAdvance")
     if fight:
         args.extend(["-CaptureFight",f"-FightRate={hz}"])
+        if weave:
+            args.append("-CaptureFightWeave")
         if support:
             args.append("-CourtSupport")
         if straight_guard:
@@ -847,6 +882,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
     subprocess.run(args, cwd=exe.parent, timeout=180, check=True,
                    creationflags=subprocess.CREATE_NO_WINDOW)
     text = log.read_text(encoding="utf8", errors="replace")
+    if weave:
+        print("Turning drill",check_weave(text),approach_stats(text,moon))
     if fight and ("Drill decision " in text or sliding_clock or hz in (64,144)):
         print("Decision timing",decision_timing(text,hz,sliding_clock,support))
     if fight and ("Guard step " in text or "Guard contest " in text or straight_guard):
@@ -992,6 +1029,7 @@ if __name__ == "__main__":
     parser.add_argument("--check-sun-seal",action="store_true",help="Check the spaced Sun approach and floor timing")
     parser.add_argument("--sliding-clock",action="store_true",help="Compare the build 117 bot decision timer")
     parser.add_argument("--straight-guard",action="store_true",help="Baseline without outer lane guard footwork")
+    parser.add_argument("--weave",action="store_true",help="Alternate strafes and countersteer through player input")
     parser.add_argument("--support",action="store_true",help="Check Sera on both teams in the offline opening")
     parser.add_argument("--fight", action="store_true", help="Run a fixed-step opening fight")
     parser.add_argument("--rival-dawn",action="store_true",help="Cast Dawn from the nearest visible opposing bot")
@@ -1026,6 +1064,8 @@ if __name__ == "__main__":
         parser.error("--dawn requires --fight and a separate recording from --check-seal")
     if args.require_stride and not (args.review and args.fight):
         parser.error("--require-stride needs --review and --fight")
+    if args.weave and (not args.fight or not args.movie or args.hz!=30 or args.check_sweep or args.check_seal):
+        parser.error("--weave needs a separate 30 Hz --fight --movie")
     if args.support and not (args.fight and args.review and args.movie and args.require_equipment):
         parser.error("--support requires --fight --review --movie and --require-equipment")
     if args.require_equipment and not (args.fight and args.review):
@@ -1063,6 +1103,6 @@ if __name__ == "__main__":
         raise SystemExit(0)
     if args.close_pass and not args.check_sun_seal:
         parser.error("--close-pass requires --check-sun-seal")
-    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment,fall=args.fall,close_pass=args.close_pass,straight_guard=args.straight_guard,sliding_clock=args.sliding_clock,support=args.support)
+    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment,fall=args.fall,close_pass=args.close_pass,straight_guard=args.straight_guard,sliding_clock=args.sliding_clock,support=args.support,weave=args.weave)
     if args.check_seal or args.check_sun_seal:
         check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows",args.check_sweep,args.check_sun_seal,wide=True,trace=trace)

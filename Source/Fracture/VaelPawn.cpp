@@ -1151,6 +1151,18 @@ void AVaelPawn::CaptureFight(int32 Frame)
     // Called only by the standalone offscreen HUD probe.
     if (!LocalInput || !Mapping || !IsLocallyControlled() || GetNetMode()!=NM_Standalone) return;
     const bool bDawn = FParse::Param(FCommandLine::Get(),TEXT("CaptureDawn"));
+    // Open-loop input only. No target data, actor transforms or desktop input.
+    static const bool Moving=FParse::Param(FCommandLine::Get(),TEXT("CaptureFightWeave")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("CaptureFight")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("unattended"));
+    const int32 Beat=(Frame-108)%48;
+    const int32 Side=Beat<12 || Beat>=36 ? 1 : -1;
+    const bool Weave=Moving && Frame>=108 && Frame<252 && HP>0;
+    if (Moving)
+        UE_LOG(LogTemp,Display,TEXT("Court weave %d %d %.3f %.3f %.2f %.3f"),
+            Frame,Weave ? Side : 0,GetActorRotation().Yaw,GetVelocity().Dot(GetActorRightVector()),HP,GetControlRotation().GetNormalized().Pitch);
     // Start outside range for the paired Niagara miss/contact recording only.
     const int32 FirstSweep=FParse::Param(FCommandLine::Get(),TEXT("CaptureSweepPair")) ? 87 : 96;
     if (bDawn && Frame==77) Charge = 100;
@@ -1171,7 +1183,12 @@ void AVaelPawn::CaptureFight(int32 Frame)
     for (const FEnhancedActionKeyMapping& Binding : Mapping->GetMappings())
     {
         const FKey& Key = Binding.Key;
-        if ((Key==EKeys::W && Frame<105) ||
+        if (Weave && Key==EKeys::MouseY)
+            LocalInput->InjectInputForAction(Binding.Action,FInputActionValue(3.f*Side),{},{});
+        if (Weave && Key==EKeys::MouseX)
+            LocalInput->InjectInputForAction(Binding.Action,FInputActionValue(-24.f*Side),{},{});
+        if ((Weave && Key==(Side>0 ? EKeys::D : EKeys::A)) ||
+            (Key==EKeys::W && Frame<105) ||
             (Key==EKeys::R && Frame==38) ||
             (Key==EKeys::X && bDawn && Frame==77) ||
             (Key==EKeys::E && Frame==(bDawn ? 217 : 93)) ||

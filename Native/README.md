@@ -662,3 +662,7 @@ python -B Native/capture.py $game --review --fight --support --sound --require-e
 ```
 
 The check requires both teams to heal, damage and apply Sanctuary. It checks the direct health deltas, activation timing, range, staff seat assignments, eight Vael equipment sets, the local pair and all three new sound event types. Face and leg counts are aggregate overlap checks. Inspect Sera separately in the resulting film.
+
+### Moving player comparison
+
+Add `--weave` to the support movie command above for a separate 30 Hz run. Repeat with `--moon` in another clean extraction. Keep the unmodified command for the fixed-heading control. Starting at frame 108 the moving script alternates A/D with opposing MouseX deltas and smaller MouseY deltas at default sensitivity and inversion for three cycles. It uses Enhanced Input and never reads targets or sets player transforms. The test records both signs of actor yaw change and lateral velocity. Each delay counts simulation frames from an input change to exceeding 100 cm/s in the requested direction, including the initial start. Collisions and active buffs can affect the result. These measurements exclude physical input latency, display latency and network transport.
