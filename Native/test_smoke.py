@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import Court, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import Court, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 from online_round import check_results
@@ -19,6 +19,21 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_shared_gaps(self):
+        long = [1,1.08]
+        short = [1,1.03,1.03,1.06,1.08]
+        gaps = shared_gaps({(1,2):long,(3,2):long,(1,4):short,(3,4):[-1,1.08]})
+        self.assertEqual(gaps["probes"],2)
+        self.assertEqual(gaps["sameOrigin"],dict(moving=2,long=2,fraction=1))
+        for name in ("sameObserver","neither"):
+            self.assertEqual(gaps[name],dict(moving=1,long=0,fraction=0))
+        flat = shared_gaps({(1,2):short,(1,3):short})
+        self.assertEqual(flat["probes"],0)
+        self.assertIsNone(flat["sameObserver"]["fraction"])
+        for bad in ([1.1,1], [1,float("nan")], [2,2.08], [0,1.08]):
+            with self.assertRaises(ValueError):
+                shared_gaps({(1,2):long,(1,3):bad})
+
     def test_sweep_response(self):
         first = "Sweep response prep_ms 6.1 observed_ms 95.0 confirmed 1 glove 1\n"
         late = "Sweep response prep_ms -1.000 observed_ms 301.0 confirmed 0 glove 1\n"

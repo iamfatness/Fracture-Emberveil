@@ -121,7 +121,41 @@ def frame_delivery(stamps, frames):
                 p99Ms=gaps[math.ceil(.99*len(gaps))-1],maxMs=gaps[-1])
 
 
-def streams(path, ids, own, frames=None):
+def shared_gaps(traces):
+    """Probe other moving streams at each long gap's midpoint on the local Windows clock."""
+    clocks = {}
+    probes = []
+    for key, stamps in traces.items():
+        ticks = list(map(abs,stamps))
+        if len(ticks)<2 or any(not t or not math.isfinite(t) for t in ticks) or any(
+                b<a for a,b in zip(ticks,ticks[1:])):
+            raise ValueError("Invalid shared movement clock")
+        clocks[key] = ticks
+        probes.extend((key,(a+b)/2) for a,b in zip(stamps,stamps[1:])
+                      if a>0 and b>0 and (b-a)*1000>50)
+    if not clocks or max(ts[0] for ts in clocks.values())>=min(ts[-1] for ts in clocks.values()):
+        raise ValueError("No common movement clock window")
+    counts = {k:dict(moving=0, long=0) for k in ("sameOrigin","sameObserver","neither")}
+    for (observer,origin),mid in probes:
+        for key, ticks in clocks.items():
+            if key==(observer,origin):
+                continue
+            i = bisect_left(ticks,mid)
+            if not 0<i<len(ticks):
+                continue
+            a,b = traces[key][i-1:i+1]
+            if a<0 or b<0:
+                continue
+            category = "sameOrigin" if key[1]==origin else "sameObserver" if key[0]==observer else "neither"
+            counts[category]["moving"] += 1
+            counts[category]["long"] += (b-a)*1000>50
+    for group_counts in counts.values():
+        n = group_counts["moving"]
+        group_counts["fraction"] = group_counts["long"]/n if n else None
+    return dict(probes=len(probes), **counts)
+
+
+def streams(path, ids, own, frames=None, remote_traces=None):
     traces = group(path)
     if set(traces) != set(ids)-{own}:
         raise ValueError(f"Incorrect remote identities for {own}: {set(traces)}")
@@ -129,6 +163,8 @@ def streams(path, ids, own, frames=None):
     for key, raw in traces.items():
         stamps = list(map(float,raw))
         views[key] = remote_updates(stamps)
+        if remote_traces is not None:
+            remote_traces[own,key] = stamps
         if frames is not None:
             views[key]["frameOverlap"] = frame_overlap(stamps,frames)
             views[key]["frameDelivery"] = frame_delivery(stamps,frames)
@@ -570,6 +606,7 @@ def report_court(session):
         report["authority"][k]["lives"] = life_times(lines)
     clients = report["clients"] = {}
     observed = set()
+    movement_traces = {}
     for name, side in session.full.items():
         if name=="server":
             continue
@@ -620,7 +657,7 @@ def report_court(session):
             failed.append(f"{name} traffic")
         frame_file = evidence(name,"frames")
         frames = list(map(float,frame_file.read_text().splitlines())) if frame_file.exists() else None
-        views = stats["streams"] = streams(evidence(name,"updates"),sides,own,frames)
+        views = stats["streams"] = streams(evidence(name,"updates"),sides,own,frames,movement_traces)
         visuals = group(evidence(name,"visual"))
         if set(visuals)!=set(views):
             raise ValueError(f"Missing proxy frames for {name}")
@@ -674,6 +711,12 @@ def report_court(session):
         report["pairedMotion"] = paired_motion(clients)
     report["delivery"] = delivery_by_origin(clients)
     report["deliveryByFps"] = delivery_by_fps(clients)
+    # The listen host bypasses the upload path. Compare remote origins only.
+    remote = {key:v for key,v in movement_traces.items() if key[1] in observed}
+    shared = report["sharedGaps"] = shared_gaps(remote)
+    if shared["probes"]!=report["delivery"]["remote"]["above50Ms"]:
+        raise ValueError("Inconsistent remote movement gap count")
+    print("Concurrent remote gaps",shared,flush=True)
     print("Movement by origin",report["delivery"],flush=True)
     source = evidence("server","moves")
     traces = group(source)

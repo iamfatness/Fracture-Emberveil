@@ -313,3 +313,19 @@ Two 31 second packaged listen 5v5 runs used paired 60/120/144/240 FPS clients an
 | +/-12 ms and 1 percent loss each way | 63.998 | 16.38 | 143.98 | 6 | 7.24 / 7.38 | 118.55 | 1/81 |
 
 All sampled presses crossed the local 2.5 mm threshold before a newer swing arrived. The variable run failed the movement gate. All 72 remote-origin streams failed with median delivery 48.97 Hz and longest gap 100.07 ms. Only one of nine host-origin streams passed. The fixed run had a longest remote gap of 35.20 ms. The sample is small, excludes hardware and display latency, and cannot establish player preference or exact input-to-hit time. No human signoff.
+
+### Build 59 - localizing remote motion gaps
+
+The same packaged mixed FPS test kept 40 ms base latency each way. Variable legs added +/-12 ms. All variable trials requested 1 percent loss in both directions, including the leg with fixed delay. Each row represents one 31 second match. The first two rows reuse the windup runs above. The new concurrent gap metric was calculated from the original traces for the first four rows and emitted by court_load.py in the final run. All 62 Python judge tests passed.
+
+| Variation | Host Hz | Fresh server moves Hz | Received Hz | Client upload B/s | Remote gaps >50 ms | Same origin | Same observer | Neither |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fixed, no loss | 64.00 | 60.80 | 60.88 | 6252 | 0 | - | - | - |
+| Both | 64.00 | 49.08 | 48.97 | 6237 | 1833 | 21.32% | 24.74% | 6.53% |
+| Both, separate moves | 63.89 | 49.56 | 49.36 | 8801 | 1746 | 21.19% | 26.40% | 7.49% |
+| Upload | 63.99 | 48.99 | 48.78 | 6379 | 599 | 27.88% | 8.12% | 1.39% |
+| Download | 63.97 | 59.89 | 59.37 | 6232 | 350 | 7.05% | 28.92% | 1.42% |
+
+Rates for fresh server moves, received movement and upload are medians across remote players, remote-origin streams and per-client medians respectively. At the midpoint of each long moving interval, percentages measure the fraction of other concurrent moving intervals also exceeding 50 ms. Only remote origins count. Comparisons can share an incident. See Native/README.md for the sampling method.
+
+Upload variation coincided with fewer fresh moves at the server and more concurrent gaps across viewers of one player. Download variation more often grouped gaps on one screen. Separate moves cost 41 percent more upload than the both-directions baseline. All four variable trials failed all 72 remote-origin delivery checks. Keep the existing move combining setting. Gameplay, loss, timing and contacts vary across matches. This experiment cannot isolate every gap or demonstrate a smooth internet match.
