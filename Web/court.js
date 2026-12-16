@@ -56,9 +56,20 @@
     const plaque=wide?1.18:Math.min(.84,width-.13)
     const body=wide?0x19283e:cool?0x17334a:0x312536
     box(face,0,1.65,.016,width,2.6,.055,body)
-    box(face,0,1.81,.056,plaque+.055,plaque+.055,.04,trim)
-    const m=mesh(face,geo('relief',()=>new T.PlaneGeometry()),relief,0,1.81,.082)
-    m.scale.set(plaque,plaque,1)
+    if(wide&&!axis){
+     box(face,0,1.81,.056,plaque+.055,plaque+.055,.04,trim)
+     const m=mesh(face,geo('relief',()=>new T.PlaneGeometry()),relief,0,1.81,.082)
+     m.scale.set(plaque,plaque,1)
+    }else{
+     box(face,0,1.66,.053,width-.14,1.9,.043,ashlar)
+     const shard=geo('facet',()=>new T.OctahedronGeometry(1))
+     const tint=cool?0x89d3eb:0xffbf70
+     const h=wide?.49:.34
+     mesh(face,shard,trim,0,1.71,.105).scale.set(.197,h+.16,.075)
+     mesh(face,shard,tint,0,1.71,.14,true).scale.set(.094,h,.083)
+     for(const k of [-1,1])
+      box(face,k*.205,1.71,.1,.019,1.14,.032,trim)
+    }
     for(const k of [-1,1]){
      const u=k*(width/2-.038)
      box(face,u,1.64,.057,.037,2.59,.068,trim)

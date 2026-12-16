@@ -136,9 +136,13 @@ function buildCourt(T){
    box(b,side*13.36+sign*.16,.027,flank*(4.55+i*.53),.09,.02,.45,enamel,true).rotation.y=-flank*sign*.89
  }
  const stone=forge?0x322836:slate
+ const parapet=ashlar.clone()
+ parapet.map=masonry.clone()
+ parapet.map.repeat.x=10;parapet.map.needsUpdate=true
+ parapet.bumpMap=parapet.map
  for(let [a,z,c,f] of courtBlocks(forge,n)){
  let x=(a+c)/2,y=(z+f)/2,w=c-a,d=f-z,edge=w>5||d>5,h=edge?1.35:forge?2.8:3.25
- box(b,x,h/2,y,w,h,d,slice?ashlar:stone)
+ box(b,x,h/2,y,w,h,d,slice?(edge?parapet:ashlar):stone)
  if(slice&&!edge)pierDetail(b,x,y,w,d,h)
  else if(!edge)shade(b,x,y,w*2.35,d*2.35)
  for(let j of [.1,.26,h-.18,h])box(b,x,j,y,w+.07,.085,d+.07,j===h?metal:coal)

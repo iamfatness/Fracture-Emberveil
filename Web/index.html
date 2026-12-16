@@ -84,6 +84,11 @@ body:has(main:not([hidden])) #worldLayer,body:has(main:not([hidden])) #hud{visib
 </dialog><script>
 /*WORLD*/
 const quality=document.querySelector('#quality')
+try{
+ const saved=localStorage.getItem('fracture.quality')
+ if([...quality.options].some(o=>o.value===saved))quality.value=saved
+}catch{}
+quality.onchange=()=>{try{localStorage.setItem('fracture.quality',quality.value)}catch{}}
 let showStats=false,frameTimes=[],stats='',nextStats=0,ackMs=0
 function performanceHUD(now,elapsed){
  if(!showStats||!court3)return
