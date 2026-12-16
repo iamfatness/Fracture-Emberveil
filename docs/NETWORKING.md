@@ -120,3 +120,22 @@ Default NetDriver scheduling can add up to one server frame of delay before an a
 With the project setting enabled, measured median client ping was 116.04 / 116.57 ms. Largest local position corrections were 7.08 / 3.09 cm after separating one 19.4 m wave return confirmed by server defeat and spawn positions. Corrections are logged client adjustments, including small changes that smoothing can hide. No server interval exceeded 25 ms.
 
 Gaps are between consecutive OnRep_ReplicatedMovement notifications for a living remote player moving at least 1 m/s on both samples. Multiple deliveries in a frame count separately. These values exclude stationary intervals, measure no presented frames and do not establish human input feel. Matches can differ in deaths and time moving. This setting applies across actors so recheck bursts with ten real connections, more actors, bandwidth limits, jitter and loss before production.
+
+### Native review build 09
+
+The private internal Fracture-Win64-Basalt-014-09.zip was created from 7f6b4ba. SHA-256 ed62cb7487a9267a170bc903187b3a21b032aa98b84a7d93b167c887d2a4178d. The independently extracted Development binary passed three offscreen screenshot checks with the Basalt materials, ten Vael meshes and their six clips loaded. The desktop launcher and prerequisites were outside this test.
+
+The listen host used a 64 FPS test cap. One remote client was capped at 60 FPS, with 40 ms delay each way. Both players used scripted actions. The host averaged 63.975 Hz for 1,973 intervals. P99 was 16.12 ms and worst 23.38 ms. The remote client saw 63.94 moving opponent notifications per second, P99 gap 16.89 ms, maximum gap 33.38 ms, median ping 117.43 ms, median receive 11,389 B/s and maximum owner correction 3.57 cm. A listen host controls one character directly. Treat this as a separate workload from the dedicated editor tests. Several movement messages can arrive during one display frame.
+
+### High-refresh movement batching
+
+Two 144 FPS clients on the editor dedicated server, 40 ms simulated one-way delay, 64 Hz cap and randomized actor delays already removed. The first attempt stopped on a missing replication check. The saved score and roster samples around shutdown were consistent. The precise cause is unknown. The judge now retries Windows sharing conflicts for up to 20 ms and includes observed rows in the failure. Loss of a player or score disagreement still fails immediately.
+
+| Moving send interval setting | Server Hz | Moving opponent Hz | Median gap ms | P99 gap ms | Peak gap ms | Median send B/s |
+| --- | --- | --- | --- | --- | --- | --- |
+| 16.6 ms | 63.70 | 45.58 / 45.61 | 20.77 / 20.81 | 34.92 / 34.93 | 41.95 / 47.91 | 5,100 / 5,325 |
+| 10.5 ms | 63.76 | 63.66 / 63.83 | 13.93 / 13.93 | 20.99 / 21.04 | 21.14 / 21.17 | 5,888 / 6,077 |
+
+UE checks whether to delay a saved move at client frame boundaries. At 144 FPS, two frame intervals span about 13.9 ms and three span 20.8 ms. The old send interval could therefore require a third frame. The smaller value in DefaultGame.ini allows delivery on the second frame. The default stationary and constrained-link rules stay in place. Compare peers in dedicated mode because the listen host generates its own movement locally.
+
+The adjusted run measured 95.18 / 95.14 ms median ping with server P99 of 16.75 ms. Two corrections on Sun exceeded 10 cm. Maximum correction excluding wave returns was 10.89 / 4.94 cm. The first row failed the 55 Hz movement regression threshold on both clients and the second passed. Repeat across refresh rates, bandwidth limits and frame time fluctuations before choosing final settings.

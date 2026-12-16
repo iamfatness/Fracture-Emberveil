@@ -58,8 +58,18 @@ def finish(project, engine, bpy):
     data = project / "Content/ReviewData"
     data.mkdir()
     shutil.copyfile(project / "Saved/VaelReview.json", data / "VaelReview.json")
-    with (project / "Config/DefaultGame.ini").open("x") as out:
-        out.write('[/Script/UnrealEd.ProjectPackagingSettings]\n+DirectoriesToAlwaysCook=(Path="/Game/Review")\n+DirectoriesToAlwaysStageAsUFS=(Path="ReviewData")\n')
+    add_review_settings(project)
+
+
+def add_review_settings(project):
+    config = project / "Config/DefaultGame.ini"
+    section = "[/Script/UnrealEd.ProjectPackagingSettings]"
+    if section in config.read_text():
+        raise ValueError("Unexpected existing packaging settings")
+    with config.open("a") as out:
+        out.write("\n" + section + "\n")
+        out.write('+DirectoriesToAlwaysCook=(Path="/Game/Review")\n')
+        out.write('+DirectoriesToAlwaysStageAsUFS=(Path="ReviewData")\n')
 
 
 if __name__ == "__main__":

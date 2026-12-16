@@ -1,6 +1,6 @@
 # Emberveil Fracture
 
-Private v0.14 development candidate for Basalt Court 5v5. Human acceptance is outstanding. The v0.13 baseline ends at c941ace. The browser is playable offline. The UE 5.9 Win64 development target runs a separate Vael-only 5v5 graybox. See the native instructions for build and loopback checks.
+Private v0.14 development candidate for Basalt Court 5v5. Human acceptance is outstanding. The v0.13 baseline ends at c941ace. The browser is playable offline and on the private playtest site. The UE 5.9 Win64 development build runs a separate Vael-only 5v5 drill. The source checkout uses graybox visuals. The local internal review package includes textured Basalt Court, the Vael mesh and six clips. See the native instructions for build and loopback checks.
 
 ## Play
 
@@ -12,6 +12,7 @@ Run ./scripts/Build.ps1 -Setup from PowerShell 7, then open Forge/build/Embervei
 - [Roadmap](ROADMAP.md), [game design](docs/GAME_DESIGN.md) and [map](docs/MAP_DESIGN.md)
 - [Playability findings](docs/PLAYTEST_RESULTS.md) and [balance method](docs/BALANCE_METHODOLOGY.md)
 - [Measured performance](docs/PERFORMANCE_BUDGETS.md) and [asset register](docs/ASSET_PROVENANCE.md)
+- [Network timing and client movement tests](docs/NETWORKING.md)
 
 ## Historical notes
 

@@ -29,6 +29,22 @@ class Mesh(Properties):
         return self.bounds
 
 
+class ReviewSettings(unittest.TestCase):
+    def test_preserve_network_settings(self):
+        from finish_review import add_review_settings
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = root / "Config/DefaultGame.ini"
+            config.parent.mkdir()
+            original = (Path(__file__).resolve().parents[2] / "Config/DefaultGame.ini").read_text()
+            config.write_text(original)
+            add_review_settings(root)
+            self.assertTrue(config.read_text().startswith(original))
+            self.assertIn('Path="/Game/Review"', config.read_text())
+            with self.assertRaises(ValueError):
+                add_review_settings(root)
+
+
 class Court(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

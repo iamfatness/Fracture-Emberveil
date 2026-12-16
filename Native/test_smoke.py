@@ -173,6 +173,19 @@ class SmokeJudge(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Sample.parse(f"1,1,1,-1,5,5,4,5,7,3,0,{value},13")
 
+    def test_telemetry_sharing(self):
+        session = Session.__new__(Session)
+        session.directory = Path("logs")
+        peer = Mock(pid=42)
+        peer.poll.return_value = None
+        session.peers = {"server": peer}
+        line = "1,1,1,-1,5,5,4,5,7,3,0,4.2,13\n"
+        with patch.object(Path, "read_text", side_effect=[PermissionError(), line]):
+            self.assertEqual(session.collect(), {"server": HOST})
+        with patch.object(Path, "read_text", side_effect=PermissionError()):
+            with self.assertRaises(PermissionError):
+                session.collect()
+
     def test_read_only_complete_rows_and_fail_on_exit(self):
         with tempfile.TemporaryDirectory() as folder:
             session = Session.__new__(Session)

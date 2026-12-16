@@ -304,10 +304,19 @@ class Session:
         for name, peer in self.peers.items():
             if peer.poll() is not None:
                 raise RuntimeError(f"{name} exited unexpectedly ({peer.returncode})")
-            try:
-                text = self.path(peer, "csv").read_text(encoding="utf-8-sig")
-            except (FileNotFoundError, PermissionError):
-                continue
+            # Windows may deny the read while UE appends its 250 ms sample.
+            # Retry only a sharing conflict. Never reuse cached player state.
+            text = ""
+            for attempt in range(5):
+                try:
+                    text = self.path(peer, "csv").read_text(encoding="utf-8-sig")
+                    break
+                except FileNotFoundError:
+                    break
+                except PermissionError:
+                    if attempt == 4:
+                        raise
+                    time.sleep(.005)
             complete, _, _ = text.rpartition("\n")
             if complete:
                 rows[name] = Sample.parse(complete.splitlines()[-1])
@@ -360,8 +369,9 @@ class Session:
             deadline = time.monotonic() + hold
             while time.monotonic() < deadline:
                 time.sleep(.25)
-                if not replicated(self.collect(), 2, self.packaged):
-                    raise RuntimeError("Lost replicated duel during pacing capture")
+                rows = self.collect()
+                if not replicated(rows, 2, self.packaged):
+                    raise RuntimeError(f"Lost replicated duel during pacing capture {rows!r}")
             self.stop("second")
             self.wait("bot refill after Moon leaves", 1)
             if not self.packaged:
