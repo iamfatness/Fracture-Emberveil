@@ -49,6 +49,9 @@ public:
     UPROPERTY(Replicated) int32 LastCount = 0;
     UPROPERTY(Replicated) float MovementSpeed = 340.f;
     UPROPERTY(Replicated) float LastSwing = -1.f;
+    UPROPERTY(Replicated) bool bDrillBot = false;
+    int32 Lane = 0;
+    void SetDrillBot(bool bEnabled);
     void ExecuteAction(int32 Slot);
     void SpawnAtHome();
     void ResetForRound();
@@ -59,6 +62,10 @@ private:
     UPROPERTY() TObjectPtr<class UEnhancedInputLocalPlayerSubsystem> LocalInput;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Arm;
+    void RunDrill(float Now);
+    void ActivateSlot(uint8 Slot);
+    float NextDecision = 0.f;
+    FVector Steering = FVector::ZeroVector;
     float NextSwing = 0.f;
     bool bReturning = false;
     bool bHeld = false;

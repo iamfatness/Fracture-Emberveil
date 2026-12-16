@@ -1,10 +1,53 @@
 #include "../Source/Fracture/VaelRules.h"
 #include "../Source/Fracture/Dominion.h"
+#include "../Source/Fracture/Drill.h"
 #include <cassert>
 
 int main()
 {
     using namespace FractureRules;
+    // Exhaust all 1,024 human occupancy patterns with and without filler bots.
+    for (int Mask = 0; Mask < 1024; ++Mask)
+    {
+        Roster Seats;
+        for (int Side = 0; Side < 2; ++Side)
+        {
+            for (int Lane = 0; Lane < TeamSize; ++Lane)
+            {
+                if (Mask & (1 << (Side*TeamSize+Lane))) assert(Seats.Add(Side,Lane,true));
+                assert(std::abs(LaneY(Lane)) + 42 < 275);
+                for (int Other = 0; Other < Lane; ++Other)
+                    assert(std::abs(LaneY(Lane)-LaneY(Other)) > 84);
+            }
+        }
+        const int Side = Seats.JoinSide();
+        const int Lane = Seats.FreeLane(Side,true);
+        if (Mask == 1023) assert(Side == -1 && Lane == -1);
+        else
+        {
+            assert(Side >= 0 && Lane >= 0 && !Seats.Occupied[Side][Lane]);
+            assert(Seats.Players[Side] <= Seats.Players[1-Side]);
+        }
+        for (int Team = 0; Team < 2; ++Team)
+        {
+            while (Seats.FreeLane(Team,false) >= 0)
+            {
+                const int Vacant = Seats.FreeLane(Team,false);
+                const bool Added = Seats.Add(Team,Vacant,false);
+                assert(Added && !Seats.Add(Team,Vacant,true));
+            }
+            for (int Index = 0; Index < TeamSize; ++Index) assert(Seats.Occupied[Team][Index]);
+        }
+        assert(Seats.JoinSide() == Side && Seats.FreeLane(Side,true) == Lane);
+    }
+    const auto Opening = Decide(650,320,false,false,false,false,0);
+    assert(Opening.RallyTeam && !Opening.Attack && !Opening.Defend && !Opening.CastDawn);
+    assert(!Decide(650,320,false,true,false,false,0).RallyTeam);
+    assert(!Decide(650,320,false,false,true,false,0).RallyTeam);
+    const auto Contact = Decide(300,210,true,false,false,false,100);
+    assert(Contact.Attack && Contact.Defend && Contact.CastDawn && !Contact.RallyTeam);
+    const auto Covered = Decide(301,210,true,false,true,true,100);
+    assert(!Covered.Attack && !Covered.Defend && !Covered.CastDawn);
     assert(Sheltered(0,-1260,10,9));
     assert(Sheltered(1,1440,10,9));
     assert(!Sheltered(1,-1440,10,9));

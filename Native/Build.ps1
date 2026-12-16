@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet("Rules","Editor","Game","Server","Package","Host","Join")]
+    [ValidateSet("Rules","Editor","Game","Server","Package","Drill","Host","Join")]
     [string]$Action = "Rules",
     [string]$EngineRoot = $env:UE_ROOT,
     [string]$Address = "127.0.0.1:7777"
@@ -45,9 +45,11 @@ try {
     $batch = "$EngineRoot/Engine/Build/BatchFiles"
     if ($Action -eq "Package") {
         & "$batch/RunUAT.bat" BuildCookRun "-project=$project" -nop4 -platform=Win64 -clientconfig=Development -build -cook -map=/Engine/Maps/Entry -stage -pak -archive "-archivedirectory=$root/Saved/WindowsDev"
-    } elseif ($Action -in "Host","Join") {
+    } elseif ($Action -in "Drill","Host","Join") {
         $editor = "$EngineRoot/Engine/Binaries/Win64/UnrealEditor.exe"
-        if ($Action -eq "Host") {
+        if ($Action -eq "Drill") {
+            & $editor $project /Engine/Maps/Entry -game -windowed -ResX=1280 -ResY=720 "-trace=cpu,frame,gpu"
+        } elseif ($Action -eq "Host") {
             & $editor $project /Engine/Maps/Entry -server -port=7777 -log "-trace=cpu,frame,net"
         } else {
             & $editor $project $Address -game -windowed -ResX=1280 -ResY=720 "-trace=cpu,frame,gpu,net"
