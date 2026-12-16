@@ -186,7 +186,9 @@ public:
 private:
     FractureTiming::Window FrameWindow;
     bool bShowTiming = false;
+    TWeakObjectPtr<AVaelPawn> MarkerFocus;
     void DrawObjective(const class ACourtState& State,const AVaelPawn& Hero,float Scale);
+    void DrawMarkers(AVaelPawn* Hero,float Now,float Scale);
     void DrawCombat(const AVaelPawn& Hero,float Now,float Scale);
     void DrawResult(const ACourtState& State,const AVaelPawn& Hero,float Scale);
 #if UE_BUILD_DEVELOPMENT

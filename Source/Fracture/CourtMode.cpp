@@ -1,4 +1,6 @@
 #include "CourtMode.h"
+#include "CourtMarkers.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "CourtViewport.h"
 #include "CourtSynth.h"
 #include "UnrealClient.h"
@@ -423,6 +425,7 @@ void ACourtHUD::DrawHUD()
     const float Scale = FMath::Clamp(FMath::Min(X/640.f,Y/360.f),.72f,1.7f);
     State->UpdateSeal(Hero->Team);
     auto* View = Cast<UCourtViewport>(GetWorld()->GetGameViewport());
+    if (Hero->HP<=0 || State->Winner>=0) MarkerFocus.Reset();
     if (State->Winner>=0 && GetNetMode()==NM_Standalone && View) View->FinishOffline();
     if (View && View->IsMenu() && !View->IsResult())
     {
@@ -456,8 +459,16 @@ void ACourtHUD::DrawHUD()
         return;
     }
     DrawCombat(*Hero,Now,Scale);
+    DrawMarkers(Hero,Now,Scale);
+}
+
+void ACourtHUD::DrawMarkers(AVaelPawn* Hero,float Now,float Scale)
+{
+    if (!PlayerOwner) return;
+    const float X=Canvas->ClipX*.5f, Y=Canvas->ClipY*.5f;
+    const FLinearColor Plate(.004f,.009f,.023f,.93f), Sun(.1f,.78f,1.f);
     const float Bottom = 2*Y-88*Scale;
-    TArray<FBox2D> Occupied;
+    TArray<FBox2D,TInlineAllocator<32>> Occupied;
     Occupied.Emplace(FVector2D(X-216*Scale,0),FVector2D(X+216*Scale,106*Scale));
     Occupied.Emplace(FVector2D(X-40*Scale,Y-40*Scale),FVector2D(X+40*Scale,Y+40*Scale));
     if (Hero->ShowFinish(Now))
@@ -474,34 +485,120 @@ void ACourtHUD::DrawHUD()
         const float Top = Canvas->ClipX >= 890 ? 15.f : 84.f;
         Occupied.Emplace(FVector2D(20,Top-2),FVector2D(269,Top+77));
     }
+    struct FPlate
+    {
+        AVaelPawn* Pawn;
+        FVector2D Anchor;
+        float Distance;
+        FString Status;
+        int32 Rank;
+    };
+    TArray<FPlate,TInlineAllocator<12>> Plates;
+    AVaelPawn* Focus=nullptr;
+    float Best=MAX_flt;
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
     {
-        if (It->HP <= 0) continue;
-        const bool bSelf = *It == Hero;
+        if (It->HP<=0) continue;
+        const bool bSelf=*It==Hero;
         FVector2D Pos(X,Bottom-5);
-        if (!bSelf && (!PlayerOwner->LineOfSightTo(*It) ||
-            !PlayerOwner->ProjectWorldLocationToScreen(It->GetActorLocation()+FVector(0,0,118),Pos))) continue;
-        const FLinearColor Tint = It->Team == Hero->Team ?
-            FLinearColor(.11f,.78f,1.f) : FLinearColor(1.f,.19f,.1f);
+        float Cost=-1.f;
+        const float Distance=Hero->GetDistanceTo(*It);
+        if (!bSelf)
+        {
+            if (!PlayerOwner->LineOfSightTo(*It)) continue;
+            FVector Center=It->GetActorLocation();
+            // Match the displayed horizontal pose while keeping a steady height.
+            const FVector Mesh=It->GetMesh()->GetComponentLocation();
+            Center.X=Mesh.X;
+            Center.Y=Mesh.Y;
+            FVector2D Chest,Face;
+            if (!PlayerOwner->ProjectWorldLocationToScreen(Center+FVector(0,0,118),Pos) ||
+                !PlayerOwner->ProjectWorldLocationToScreen(Center+FVector(0,0,22),Chest) ||
+                !PlayerOwner->ProjectWorldLocationToScreen(Center+FVector(0,0,72),Face)) continue;
+            const float HalfHeight=FMath::Abs(float(Pos.Y-Chest.Y));
+            const double Radius=FMath::Max(6.f*Scale,.22f*HalfHeight);
+            Occupied.Emplace(Face-FVector2D(Radius,Radius),Face+FVector2D(Radius,Radius));
+            // Keep the marker near the crown at close range, with clearance
+            // for the largest health strip, team shape and projected face.
+            Pos.Y=FMath::Min(Pos.Y+.17*HalfHeight,Face.Y-Radius-21*Scale);
+            if (It->Team!=Hero->Team && Pos.Y>=4*Scale && Pos.Y<Bottom)
+            {
+                Cost=CourtMarkers::FocusCost((Chest.X-X)/Scale,(Chest.Y-Y)/Scale,
+                    HalfHeight/Scale,Distance,MarkerFocus.Get()==*It);
+                if (Cost>=0 && Cost<Best) { Best=Cost; Focus=*It; }
+            }
+        }
         FString Label;
         if (It->DawnUntil > Now) Label = It->DawnUntil > Now+FractureRules::DawnProtection ? TEXT("DAWN INCOMING") : TEXT("DAWN");
         else if (It->ShelterUntil > Now) Label = TEXT("PROTECTED");
         else if (It->VeilUntil > Now) Label = TEXT("VEIL");
         else if (It->RallyUntil > Now) Label = TEXT("RALLY");
-        if (!bSelf)
+        Plates.Add(FPlate{*It,Pos,Distance,MoveTemp(Label),0});
+    }
+    MarkerFocus=Focus;
+    for (auto& Item:Plates)
+        Item.Rank=CourtMarkers::Priority(Item.Pawn->DawnUntil>Now,Item.Pawn==Focus,
+            Item.Pawn->HP<FractureRules::Health,!Item.Status.IsEmpty());
+    Plates.Sort([](const FPlate& A,const FPlate& B)
+    {
+        return A.Rank!=B.Rank ? A.Rank>B.Rank : A.Distance<B.Distance;
+    });
+    for (const auto& Item:Plates)
+    {
+        const auto* Pawn=Item.Pawn;
+        const bool Ally=Pawn->Team==Hero->Team;
+        const bool Emphasis=Pawn==Focus;
+        const auto& Label=Item.Status;
+        const FLinearColor Tint=Ally ? Sun : FLinearColor(1.f,.19f,.10f);
+        FVector2D Pos=Item.Anchor;
+        float TW=0,TH=0;
+        if (!Label.IsEmpty()) GetTextSize(Label,TW,TH,nullptr,Scale);
+        if (Pawn!=Hero)
         {
-            const double W = 42;
-            const double Half = FMath::Max(23.,Label.Len()*4.+6.);
-            const double Rise = Label.IsEmpty() ? 3. : 20.;
-            if (Pos.X < Half || Pos.X > 2*X-Half || Pos.Y < Rise || Pos.Y > Bottom-8) continue;
-            const FBox2D Rect(Pos-FVector2D(Half,Rise),Pos+FVector2D(Half,8));
-            if (Occupied.ContainsByPredicate([&](const FBox2D& R){return R.Intersect(Rect);})) continue;
-            Occupied.Add(Rect);
-            DrawRect(FLinearColor(.005f,.01f,.02f,.88f),Pos.X-W*.5-1,Pos.Y-1,W+2,6);
-            DrawRect(Tint,Pos.X-W*.5,Pos.Y,W*FMath::Clamp(It->HP/320.f,0.f,1.f),4);
+            const float HP=FMath::Clamp(Pawn->HP/FractureRules::Health,0.f,1.f);
+            const auto Bar=CourtMarkers::HealthBar(Emphasis,HP,!Label.IsEmpty());
+            const float Half=FMath::Max(TW*.5f+5*Scale,(Bar.Width ? Bar.Width*.5f+3 : 9.f)*Scale);
+            const float Rise=Label.IsEmpty() ? 4*Scale : TH+8*Scale;
+            const float Lower=(Bar.Height+13)*Scale;
+            if (Pos.X<Half || Pos.X>2*X-Half || Pos.Y>Bottom-Lower) continue;
+            bool Placed=false;
+            for (int32 Step=0;Step<=(Item.Rank>=2 ? 2 : 0);++Step)
+            {
+                Pos.Y=Item.Anchor.Y-Step*12*Scale;
+                if (Pos.Y<Rise) break;
+                const FBox2D Rect(Pos-FVector2D(Half,Rise),Pos+FVector2D(Half,Lower));
+                if (Occupied.ContainsByPredicate([&](const FBox2D& R){ return R.Intersect(Rect); })) continue;
+                Occupied.Add(Rect);
+                Placed=true;
+                break;
+            }
+            if (!Placed) continue;
+            const float W=Bar.Width*Scale,H=Bar.Height*Scale;
+            const float Left=Pos.X-W*.5f;
+            if (W>0)
+            {
+                DrawRect(Plate,Left-2*Scale,Pos.Y-2*Scale,W+4*Scale,H+4*Scale);
+                DrawRect(FLinearColor(.065f,.085f,.13f),Left,Pos.Y,W,H);
+                DrawRect(Tint,Left,Pos.Y,W*HP,H);
+                for (int32 Part=1;Part<Bar.Divisions;++Part)
+                    DrawRect(Plate,Left+Part*W/Bar.Divisions,Pos.Y,Scale,H);
+            }
+            // Shape carries team identity even when the two colors are hard to separate.
+            const float Tip=Pos.Y+H+9*Scale;
+            for (int32 Pass=0;Pass<2;++Pass)
+            {
+                const auto Ink=Pass ? Tint : Plate;
+                const float Weight=(Pass ? 2.f : 5.f)*Scale;
+                for (int32 Side:{-1,1})
+                {
+                    const float Wing=Pos.X+Side*(Ally ? 4 : Emphasis ? 7 : 5)*Scale;
+                    DrawLine(Wing,Tip-4*Scale,Pos.X,Tip,Ink,Weight);
+                    if (Ally) DrawLine(Wing,Tip-4*Scale,Pos.X,Tip-8*Scale,Ink,Weight);
+                }
+            }
         }
         if (Label.IsEmpty()) continue;
-        DrawRect(Plate,Pos.X-Label.Len()*3.5f-3,Pos.Y-18,Label.Len()*7.5f+6,16);
-        DrawText(Label,Tint,Pos.X-Label.Len()*3.5f,Pos.Y-17,nullptr,1.f);
+        DrawRect(Plate,Pos.X-TW*.5f-4*Scale,Pos.Y-TH-7*Scale,TW+8*Scale,TH+4*Scale);
+        DrawText(Label,Tint,Pos.X-TW*.5f,Pos.Y-TH-5*Scale,nullptr,Scale);
     }
 }

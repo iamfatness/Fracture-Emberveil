@@ -1,5 +1,6 @@
 #include "../Source/Fracture/VaelMotion.h"
 #include "../Source/Fracture/CourtAim.h"
+#include "../Source/Fracture/CourtMarkers.h"
 #include "../Source/Fracture/VaelHand.h"
 #include "../Source/Fracture/ViewCorrection.h"
 #include <cassert>
@@ -12,6 +13,20 @@ int main()
     assert(!ShowCast(.141f,300,true) && !ShowCast(-.01f,350,false));
     assert(!ShowCast(.04f,149,true) && !ShowCast(.04f,309,false));
     assert(ShowCast(.04f,310,false) && !ShowCast(.04f,1201,true));
+    {
+        using namespace CourtMarkers;
+        assert(FocusCost(0,0,100,150,false)<FocusCost(0,0,100,600,false));
+        assert(FocusCost(0,0,100,130,true)>=0);
+        assert(FocusCost(3,0,100,200,true)<FocusCost(0,0,100,200,false));
+        assert(FocusCost(90,0,100,200,true)<0);
+        assert(FocusCost(0,130,100,200,true)<0);
+        assert(HealthBar(false,1,false).Width==0);
+        assert(HealthBar(false,.3f,false).Width>0);
+        assert(HealthBar(false,1,true).Width>0);
+        assert(HealthBar(true,1,false).Divisions==4);
+        assert(Priority(true,false,false,true)>Priority(false,true,true,true));
+        assert(Priority(false,true,false,false)>Priority(false,false,true,true));
+    }
     CourtAim::Settings Aim;
     assert(Aim.Fov==96 && std::abs(Aim.Look(10,true)-1.2f)<.0001f);
     assert(Aim.Look(10,false)==-Aim.Look(10,true));

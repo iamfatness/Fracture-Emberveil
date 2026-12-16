@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import pose_alignment
+from markers import focused_strip
 from court_load import buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from footwork import measure as footwork
@@ -37,6 +38,14 @@ class SmokeJudge(unittest.TestCase):
                     text.replace("footwork 12 ","footwork 13 ")):
             with self.assertRaises(ValueError):
                 footwork(bad,60)
+
+    def test_focus_bar(self):
+        color, gap = bytes([255,121,89]),bytes(3)
+        full = color*17+(gap+color*16)*3
+        self.assertEqual(focused_strip(full*6,68,6),(34,0))
+        for invalid in (color*68*6,(full*6)[:-1],(full+full)*6):
+            with self.assertRaises(ValueError):
+                focused_strip(invalid,len(invalid)//18,6)
 
     def test_smoothing_switches(self):
         session = Court.__new__(Court)
