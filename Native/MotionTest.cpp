@@ -1,5 +1,6 @@
 #include "../Source/Fracture/VaelMotion.h"
 #include "../Source/Fracture/VaelHand.h"
+#include "../Source/Fracture/ViewCorrection.h"
 #include <cassert>
 #include <cstdio>
 
@@ -28,6 +29,25 @@ int main()
     {
         VaelHand::Motion Hand;
         const float Dt = 1.f/Hz;
+        CourtView::Correction View;
+        View.Advance(Dt,0,0,0);
+        assert(View.X==0 && View.Y==0 && View.Z==0);
+        View.Advance(Dt,6,-8,0);
+        assert(View.X<0 && View.Y>0 && View.Z==0);
+        assert(std::abs(View.X + 6*std::exp(-Dt/.023))<1e-5);
+        for (int I=0; I<Hz; ++I) View.Advance(Dt,0,0,0);
+        assert(View.X==0 && View.Y==0);
+        for (int I=0; I<Hz; ++I)
+        {
+            View.Advance(Dt,15,15,-20);
+            assert(std::sqrt(View.X*View.X+View.Y*View.Y+View.Z*View.Z)<=12.0001);
+        }
+        View.Advance(Dt,41,0,0);
+        assert(View.X==0 && View.Y==0 && View.Z==0);
+        View.Advance(Dt,0,0,7);
+        assert(View.Z<0);
+        View.Advance(.2,0,0,1);
+        assert(View.Z==0);
         const auto Rest = Hand.Update(Dt,0,0,0,false,0,-1,-10,-10,0);
         assert(Rest.Open==.5f && Rest.Y>20);
         const auto Salute = Hand.Update(Dt,1.2f,0,0,false,0,-1,-10,3,0);

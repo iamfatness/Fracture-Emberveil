@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
@@ -17,6 +17,22 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_eye_motion(self):
+        base = [f"{i},0,0,100,0,0,146,0,0,0" for i in range(101)]
+        samples = base + ["101,13,0,100,6,0,146,10,0,0",
+                          "102,16,0,100,12,0,146,0,0,0",
+                          "103,19,0,100,19,0,146,0,0,0",
+                          "104,1019,0,100,1019,0,146,1000,0,0"]
+        result = eye_motion(samples)
+        self.assertEqual(result["largeDiscontinuities"],1)
+        self.assertEqual(result["capsule"]["maxCm"],10)
+        self.assertEqual(result["eye"]["maxCm"],4)
+        self.assertEqual(result["eye"]["squaredCm"],34)
+        for bad in ["101,0,0,100,13,0,146,0,0,0","101,0,0,100,1,0,146,1000,0,0",
+                    "100,0,0,100,0,0,146,0,0,0","101,nan,0,100,0,0,146,0,0,0"]:
+            with self.assertRaises(ValueError):
+                eye_motion(base+[bad])
+
     def test_rendered_court(self):
         log = ('systemresolution.resx="1280" systemresolution.resx="1920" systemresolution.resy="1080" '
                'LogRHI: Using Forced RHI: D3D11 Basalt court visuals loaded '

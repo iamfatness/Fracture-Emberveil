@@ -30,7 +30,7 @@ class FRACTURE_API AVaelPawn : public ACharacter, public IAbilitySystemInterface
 {
     GENERATED_BODY()
 public:
-    AVaelPawn();
+    AVaelPawn(const FObjectInitializer& Initializer);
     virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
@@ -67,6 +67,8 @@ public:
     void ResetForRound();
 
 private:
+    friend class UCourtMovement;
+    UPROPERTY() TObjectPtr<class UCameraComponent> Eye;
     FractureRules::LifeDamage DamageHistory;
     UPROPERTY() TObjectPtr<UAbilitySystemComponent> Abilities;
     UPROPERTY() TObjectPtr<UInputMappingContext> Mapping;

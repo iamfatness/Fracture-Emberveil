@@ -107,6 +107,12 @@ void ACourtState::RecordProxyFrame(const AVaelPawn& Pawn)
             Pawn.HP > 0 ? Pawn.GetVelocity() : FVector::ZeroVector});
 }
 
+void ACourtState::RecordEye(const AVaelPawn& Pawn,FVector Eye,FVector Shift)
+{
+    if (bFullCourt && DriveStart && !bSamplingEnded && EyeSamples.Num()<16384)
+        EyeSamples.Add(FEyeSample{GFrameCounter,Pawn.GetActorLocation(),Eye,Shift});
+}
+
 void ACourtState::SampleDrill()
 {
     const ENetMode Mode = GetNetMode();
@@ -125,6 +131,17 @@ void ACourtState::SampleDrill()
                 Times.Appendf(TEXT("%.9f\n"),Stamps[I]);
             }
             FFileHelper::SaveStringToFile(Times, *(SmokePath+(HasAuthority() ? TEXT(".ticks") : TEXT(".updates"))),
+                FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+        }
+        if (!EyeSamples.IsEmpty())
+        {
+            FString Rows;
+            Rows.Reserve(EyeSamples.Num()*112);
+            for (const FEyeSample& F : EyeSamples)
+                Rows.Appendf(TEXT("%llu,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n"),
+                    static_cast<unsigned long long>(F.Frame), F.Location.X,F.Location.Y,F.Location.Z,
+                    F.Eye.X,F.Eye.Y,F.Eye.Z,F.Shift.X,F.Shift.Y,F.Shift.Z);
+            FFileHelper::SaveStringToFile(Rows,*(SmokePath+TEXT(".eye")),
                 FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
         }
         if (!ClientFrames.IsEmpty())

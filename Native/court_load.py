@@ -174,6 +174,40 @@ def recap_reports(log, expected):
     return dict(episodes=episodes,resets=resets)
 
 
+def eye_motion(lines):
+    """Isolate replay-induced displacement by subtracting the same frame's ordinary movement."""
+    last = previous = None
+    large = 0
+    raw, shown, offsets = [], [], []
+    for line in lines:
+        frame, *values = line.split(",")
+        frame = int(frame)
+        data = list(map(float,values))
+        if len(data)!=9 or not all(map(math.isfinite,data)) or (last is not None and frame<=last):
+            raise ValueError("Invalid owner eye sample")
+        x,y,z,ex,ey,ez,*shift = data
+        offset = (ex-x,ey-y,ez-z-46)
+        size = math.hypot(*shift)
+        offsets.append(math.hypot(*offset))
+        if offsets[-1] > 12.001:
+            raise ValueError("Camera escaped its correction limit")
+        if size>40.001:
+            large += 1
+            if offsets[-1]>.001:
+                raise ValueError("Camera trailed a discontinuity")
+        elif last is not None and frame==last+1:
+            raw.append(size)
+            shown.append(math.hypot(*(d+b-a for d,a,b in zip(shift,previous,offset))))
+        last, previous = frame, offset
+    if len(raw)<100:
+        raise ValueError("Missing owner eye samples")
+    def summary(values):
+        return dict(above5Cm=sum(v>5 for v in values), above10Cm=sum(v>10 for v in values),
+                    maxCm=max(values), squaredCm=sum(v*v for v in values))
+    return dict(intervals=len(raw),largeDiscontinuities=large,maxOffsetCm=max(offsets),
+                changed=sum(v>.01 for v in raw),capsule=summary(raw),eye=summary(shown))
+
+
 def rendered_timing(log, stamps, visuals):
     for axis, size in (("x","1920"),("y","1080")):
         sizes = re.findall(rf'systemresolution\.res{axis}="(\d+)"',log)
@@ -244,6 +278,11 @@ def report_court(session):
         if (stats["medianPingMs"] or 0) < 2*(session.lag-session.jitter):
             raise ValueError(f"Low ping {name}")
         stats["corrections"] = correction_stats(log,wave_returns(authority[own],side))
+        eye = evidence(name,"eye")
+        if eye.exists():
+            stats["view"] = eye_motion(eye.read_text().splitlines())
+        elif session.require_eye:
+            raise ValueError(f"Missing eye trace for {name}")
         if any(stats.get(k+"BytesPerSec",{}).get("median",0)<=0 for k in ("send","receive")):
             failed.append(f"{name} traffic")
         views = stats["streams"] = streams(evidence(name,"updates"),sides,own)
@@ -276,6 +315,16 @@ def report_court(session):
         rates = [c["streams"][player]["meanHz"] for c in clients.values() if c["id"]!=player]
         result["meanObserverHz"] = sum(rates)/len(rates)
         report["authority"][player]["cadence"] = result
+    if session.require_eye:
+        views = [c["view"] for c in clients.values()]
+        def total(key):
+            return sum(v[key]["squaredCm"] for v in views)
+        raw, shown = total("capsule"),total("eye")
+        report["ownerView"] = dict(events=sum(v["changed"] for v in views),
+                                   capsuleSquaredCm=raw,eyeSquaredCm=shown)
+        print("Owner view",report["ownerView"],flush=True)
+        if raw<=0 or shown>=raw:
+            failed.append("owner camera correction")
     report["pacingFailures"] = failed
     if failed:
         raise RuntimeError(f"Local regression in {len(failed)} measurements: {failed[:6]}")
@@ -381,6 +430,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game",type=Path)
     parser.add_argument("--editor",type=Path,help="UE editor dedicated mode, otherwise use a listen host")
+    parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
     parser.add_argument("--render",action="store_true",help="Render the last client offscreen at 1080p D3D11")
     parser.add_argument("--client-fps",type=int,choices=(60,120,144,240),default=144)
     parser.add_argument("--lag",type=int,default=40)
@@ -396,6 +446,7 @@ if __name__ == "__main__":
         parser.error("Check executable paths and one-way delay (0-100 ms)")
     session = Court(args.game.resolve(),args.editor.resolve() if args.editor else None,args.lag,args.client_fps)
     session.jitter, session.loss = args.jitter, args.loss
+    session.require_eye = args.require_eye
     session.rendered_peer = session.report["renderedPeer"] = "seat9" if args.render else None
     session.variation = args.variation
     session.uncombined = args.uncombined

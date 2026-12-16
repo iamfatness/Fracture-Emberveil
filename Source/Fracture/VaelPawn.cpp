@@ -1,4 +1,5 @@
 #include "CourtMode.h"
+#include "CourtMovement.h"
 #include "CourtState.h"
 #include "DrillRoutes.h"
 #include "AbilitySystemComponent.h"
@@ -40,7 +41,8 @@ void UVaelAction::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
     EndAbility(Handle, Info, Activation, false, false);
 }
 
-AVaelPawn::AVaelPawn()
+AVaelPawn::AVaelPawn(const FObjectInitializer& Initializer)
+    : Super(Initializer.SetDefaultSubobjectClass<UCourtMovement>(ACharacter::CharacterMovementComponentName))
 {
     PrimaryActorTick.bCanEverTick = true;
     bReplicates = true;
@@ -54,7 +56,7 @@ AVaelPawn::AVaelPawn()
     GetCharacterMovement()->NetworkSimulatedSmoothLocationTime = .060f;
     Abilities = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("Abilities"));
     Abilities->SetIsReplicated(true);
-    UCameraComponent* Eye = CreateDefaultSubobject<UCameraComponent>(TEXT("Eye"));
+    Eye = CreateDefaultSubobject<UCameraComponent>(TEXT("Eye"));
     Eye->SetupAttachment(GetCapsuleComponent());
     Eye->SetRelativeLocation(FVector(0,0,46));
     Eye->bUsePawnControlRotation = true;

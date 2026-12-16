@@ -251,3 +251,25 @@ Host and rendered-client timing passed the initial thresholds in all three trial
 The installed UE 5.9 NetConnection.cpp processes the delayed outgoing queue in order under PktLagVariance. A packet waiting for its scheduled release can hold subsequent packets. The separate PktJitter mode changes that behavior and was off. These results measure gameplay under engine emulation on loopback. Validate real routing, packet arrival timing and display presentation separately.
 
 All 44 extracted files matched staging for Fracture-Win64-Basalt-014-25.zip with SHA-256 73f53bb57abaf94c37f85edbecaf53e02c1bca905a3a251a406c19af307e9b39.
+
+### Build 26 first-person corrections
+
+The owner movement component measures net translation between the first incoming server adjustment and the end of saved-move replay. It applies the opposite offset to the camera component and decays it exponentially with a 23 ms time constant. The residual is capped at 12 cm. A shift over 40 cm, an interval of at least 100 ms or a defeat clears it. Collision, control rotation, movement replay and ability queries continue to use the original rules.
+
+Both mixed-rendering trials used 144 FPS caps. An eye interval is a consecutive pair of living game frames on a remote client. The raw correction is the displacement from applying and replaying the server update. The camera equivalent adds the change in eye offset over that interval, including settling frames. This compares the same underlying trajectory. Large discontinuities are checked for immediate reset and excluded. These are component positions sampled after movement, before final presentation.
+
+| Metric across nine clients | Fixed 40 ms | Variable 28–52 ms with 1% loss |
+|---|---:|---:|
+| Eye intervals | 36,795 | 35,668 |
+| Discontinuities over 40 cm | 5 | 9 |
+| Corrections over 10 cm before / after camera offset | 136 / 11 | 181 / 58 |
+| Worst correction before / after, cm | 33.76 / 21.76 | 36.59 / 25.38 |
+| Summed squared corrections before / after, cm² | 43,495 / 9,020 | 72,744 / 19,496 |
+| Host Hz | 63.996 | 63.998 |
+| Rendered client frames/s | 143.98 | 143.99 |
+| Median remote delivery Hz | 63.98 | 48.80 |
+| Transport passes | 81/81 | 3/81 |
+
+In the variable run 980 remote gaps exceeded 50 ms with a 90.29 ms maximum. Smoothing local corrections leaves that failure open. The sole rendered client in that run still had five camera corrections over 10 cm with a 19.60 cm maximum. Eight clients used null RHI. Validate camera comfort, near-cover alignment and hit feedback with people before acceptance.
+
+All 44 staged files matched extraction of Fracture-Win64-Basalt-014-26.zip. SHA-256 was 9cf67371eba49e0c0be29c4792e342c84688f2791c9f8498976612e4eb22376c.

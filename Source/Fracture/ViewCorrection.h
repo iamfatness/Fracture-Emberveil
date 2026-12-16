@@ -1,0 +1,33 @@
+#pragma once
+#include <cmath>
+
+namespace CourtView
+{
+    // World-space camera translation only. Keep the eye inside the 42 cm capsule.
+    struct Correction
+    {
+        double X = 0, Y = 0, Z = 0;
+
+        void Advance(double Dt, double Dx, double Dy, double Dz)
+        {
+            // Never trail a teleport, respawn or long stall.
+            if (!(Dt > 0 && Dt < .1 && Dx*Dx+Dy*Dy+Dz*Dz <= 40.*40.))
+            {
+                *this = {};
+                return;
+            }
+            const double Decay = std::exp(-Dt/.023);
+            X = (X-Dx)*Decay;
+            Y = (Y-Dy)*Decay;
+            Z = (Z-Dz)*Decay;
+            const double Length = std::sqrt(X*X+Y*Y+Z*Z);
+            if (Length < .01) *this = {};
+            else if (Length > 12.)
+            {
+                X *= 12./Length;
+                Y *= 12./Length;
+                Z *= 12./Length;
+            }
+        }
+    };
+}
