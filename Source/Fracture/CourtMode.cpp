@@ -180,13 +180,30 @@ void ACourtMode::RestartFinishedRound()
     State->ResetRound();
 }
 
+void AVaelPawn::OnRep_ReplicatedMovement()
+{
+    TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_MovementReceived);
+    Super::OnRep_ReplicatedMovement();
+    if (GetLocalRole() != ROLE_SimulatedProxy || GetNetMode()!=NM_Client) return;
+    const bool bPlayer = !bDrillBot && IsPlayerControlled();
+    const bool bMoving = bPlayer && HP > 0 && GetVelocity().Size2D() >= 100.;
+    RemoteGaps.Receive(FPlatformTime::Seconds(),bMoving);
+#if !UE_BUILD_SHIPPING
+    if (bPlayer)
+        if (ACourtState* State = GetWorld()->GetGameState<ACourtState>())
+            if (const APlayerState* PS = GetPlayerState())
+                State->RecordRemoteMove(bMoving,PS->GetPlayerId());
+#endif
+}
+
 void ACourtHUD::DrawTiming(const ACourtState& State)
 {
     const FLinearColor Panel(.004f,.009f,.023f,.93f), Cyan(.1f,.78f,1.f), Gold(1.f,.66f,.22f);
     const bool bOnline = GetNetMode()!=NM_Standalone;
     const float Top = Canvas->ClipX >= 890 ? 15.f : 84.f;
-    DrawRect(Panel,22,Top,245,bOnline ? 75.f : 50.f);
-    DrawRect(Cyan,22,Top,3,bOnline ? 75.f : 50.f);
+    const float Height = GetNetMode()==NM_Client ? 96.f : (bOnline ? 75.f : 50.f);
+    DrawRect(Panel,22,Top,245,Height);
+    DrawRect(Cyan,22,Top,3,Height);
     auto Line = [&](float Y, const FString& Text, FLinearColor Ink)
     {
         DrawText(Text,Ink,35,Top+Y,nullptr,1.12f);
@@ -205,6 +222,13 @@ void ACourtHUD::DrawTiming(const ACourtState& State)
         Line(48,FString::Printf(TEXT("Server %.1f Hz    peak %.1f ms"),P->Hz,P->PeakMs),
             P->Hz<60 || P->PeakMs>25 ? Gold : FLinearColor::White);
     else Line(48,TEXT("Server   --"),Gold);
+    if (GetNetMode()!=NM_Client) return;
+    const double Now = FPlatformTime::Seconds();
+    double Gap = 0;
+    for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+        Gap = FMath::Max(Gap,It->RemoteGaps.RecentMs(Now));
+    Line(69,Gap>0 ? FString::Printf(TEXT("Remote move gap   %.1f ms"),Gap) : FString(TEXT("Remote move gap   --")),
+        Gap>50. ? Gold : FLinearColor::White);
 }
 
 #if UE_BUILD_DEVELOPMENT
@@ -516,7 +540,7 @@ void ACourtHUD::DrawMarkers(AVaelPawn* Hero,float Now,float Scale)
     if (bShowTiming)
     {
         const float Top = Canvas->ClipX >= 890 ? 15.f : 84.f;
-        Occupied.Emplace(FVector2D(20,Top-2),FVector2D(269,Top+77));
+        Occupied.Emplace(FVector2D(20,Top-2),FVector2D(269,Top+(GetNetMode()==NM_Client ? 98 : 77)));
     }
     struct FPlate
     {

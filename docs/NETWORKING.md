@@ -357,3 +357,17 @@ The native server can remember one new press during the last 80 ms before the ne
 For simulated pawns on native clients, exponential smoothing uses a 42 ms location time during the smoothing call. The final horizontal mesh adjustment follows the previous visible position at the current velocity, with a 16 ms decay constant and at most 1.5 cm of extra displacement. A turn or stop releases the adjustment. A gap of 60 ms or more or a large discontinuity resets it. The engine's original offsets are restored after updating the visible mesh. Authority, locally controlled pawns, collision and input replay keep their existing paths.
 
 The 42 ms value is a smoothing parameter. It is independent of the server tick rate and the arrival interval between movement updates. Compare the default with the engine-only 60 ms baseline via the paired observer protocol in Native/README.md. Track visual step changes, position relative to local collision, distance to the latest sampled authoritative position and raw delivery separately. The last measure continues to fail under variable delay and loss.
+
+## Separating simulated upload and download jitter
+
+Native 100, ten local seats, mixed frame caps, one rendered observer, nominal 40 ms and requested 1% loss each way. Only variation changes. Each row is one run. Values in the last three columns cover client-origin players as viewed on other clients.
+
+| 12 ms variation | Host views passing | Other views passing | Median delivery Hz | Worst gap ms | Gaps over 50 ms per moving minute |
+| --- | --- | --- | --- | --- | --- |
+| Upload | 9/9 | 0/72 | 48.78 | 116.70 | 20.80 |
+| Download | 0/9 | 0/72 | 60.14 | 83.50 | 12.86 |
+| Both | 1/9 | 0/72 | 47.93 | 97.43 | 65.96 |
+
+The listen host averaged 64.00 Hz rounded in all three. Download variation batched 15,550 client-origin updates versus 805 for upload variation. Upload variation alone reduced the rate even with a stable return path. Separate the upstream sampling and downstream presentation problems when evaluating changes. These runs cannot attribute a specific stutter to a specific packet.
+
+F6 on native clients now shows the largest held gap in completed movement callbacks across remote human-controlled pawns. Each pawn holds a peak for one second, replaced immediately by equal or larger gaps. A stopped, dead or slow update breaks the interval. Both endpoints must be alive and moving at least 100 cm/s horizontally. Gold indicates over 50 ms. A dash means no recent sample. An ongoing outage is visible only after the next qualifying update. The display includes client scheduling time and can include turns. It measures neither packet transit time nor rendered model displacement.

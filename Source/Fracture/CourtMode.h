@@ -52,7 +52,6 @@ public:
 #if !UE_BUILD_SHIPPING
     virtual void PreReplication(IRepChangedPropertyTracker& Tracker) override;
     uint32 ReplicationPasses = 0;
-    virtual void OnRep_ReplicatedMovement() override;
     void CaptureFootwork(int32 Frame);
     void CaptureFight(int32 Frame);
 #if UE_BUILD_DEVELOPMENT
@@ -64,6 +63,8 @@ public:
 #endif
     bool ShowsDawn() const;
 #endif
+    virtual void OnRep_ReplicatedMovement() override;
+    FractureTiming::MoveGaps RemoteGaps;
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;

@@ -84,16 +84,6 @@ void AVaelPawn::PreReplication(IRepChangedPropertyTracker& Tracker)
     ++ReplicationPasses;
 }
 
-void AVaelPawn::OnRep_ReplicatedMovement()
-{
-    TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_MovementReceived);
-    Super::OnRep_ReplicatedMovement();
-    if (GetLocalRole() != ROLE_SimulatedProxy || bDrillBot || !IsPlayerControlled()) return;
-    if (ACourtState* State = GetWorld()->GetGameState<ACourtState>())
-        if (const APlayerState* PS = GetPlayerState())
-            State->RecordRemoteMove(HP > 0 && GetVelocity().Size2D() >= 100.,PS->GetPlayerId());
-}
-
 void ACourtState::RecordRemoteMove(bool bMoving,int32 PlayerId)
 {
     if (DriveStart && !bSamplingEnded && GetNetMode()==NM_Client && RemoteMoveTimes.Num()<65536)

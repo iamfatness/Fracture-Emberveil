@@ -2,6 +2,26 @@
 
 namespace FractureTiming
 {
+    // Hold a completed gap for a second unless a larger one arrives.
+    struct MoveGaps
+    {
+        double Last = -1, PeakAt = -1, Peak = 0;
+        double RecentMs(double Now) const
+        {
+            return Now >= PeakAt && Now - PeakAt < 1. ? Peak * 1000. : 0.;
+        }
+        void Receive(double Now, bool Moving)
+        {
+            if (Now < Last || Now < PeakAt) *this = MoveGaps{};
+            if (Moving && Last >= 0 && Now > Last && (Now - Last >= Peak || Now - PeakAt >= 1.))
+            {
+                Peak = Now - Last;
+                PeakAt = Now;
+            }
+            Last = Moving ? Now : -1.;
+        }
+    };
+
     // Non-overlapping wall-clock windows. Include the crossing interval even on stalls.
     struct Window
     {
