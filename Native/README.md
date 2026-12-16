@@ -145,3 +145,5 @@ python -B Native/capture.py output/UE7verified/Saved/WindowsDev --review --advan
 ~~~
 
 Both switches affect only standalone offscreen Development capture. The optional advance sends movement to the local pawn for the first 204 capture frames. It never sends input to the operating system. The optional Moon switch starts on the east side. Compare the score, health display, friendly and opposing armor from both views. Check that the colors remain distinguishable against the eclipse, in shade and during close encounters.
+
+For a verified local extraction, append `--extract output/verified-review` to the archive command. Use a new directory. The archiver reopens its own ZIP, extracts into that directory, then compares every staged file by SHA-256. Use the same directory as the game argument for capture and pacing. The network check takes the game executable under Fracture/Binaries/Win64.

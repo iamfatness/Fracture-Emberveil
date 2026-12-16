@@ -136,13 +136,61 @@ namespace FractureRules
         }
     };
 
+    // On the point, keep space for the sweep animation. Preserve facing
+    // independently of footwork so a sidestep never changes the aim cone.
+    inline Point Engage(Point Here, Point Target, const Point* Neighbors, int N)
+    {
+        const Point Delta = Target-Here;
+        const float Range = Delta.Length();
+        const Point Forward = Delta.Unit();
+        const Point Right{-Forward.Y,Forward.X};
+        auto Cost = [&](Point P)
+        {
+            const float D = (P-Target).Length();
+            const float Error = D-std::clamp(D,170.f,230.f);
+            float Penalty = Error*Error;
+            for (int I=0; I<N; ++I)
+            {
+                const float Shortfall = std::max(0.f,155.f-(P-Neighbors[I]).Length());
+                Penalty += Shortfall*Shortfall;
+            }
+            return Penalty;
+        };
+        // Compare a short stride to standing still. Require a meaningful gain
+        // before changing position to avoid shuffling at the preferred range.
+        float Best = Cost(Here)-100.f;
+        if (Best <= 0 || Range < 1.f) return {};
+        Point Heading{};
+        for (float Angle : {0.f,3.14159265f,.7854f,-.7854f,1.5708f,-1.5708f,2.3562f,-2.3562f})
+        {
+            const Point Dir = Forward*std::cos(Angle)+Right*std::sin(Angle);
+            const Point Next = Here+Dir*34;
+            const Point Brake = Here+Dir*65;
+            if (Brake.Length() > Radius-15 && Brake.Length() > Here.Length()) continue;
+            bool Blocked = false;
+            for (int I=0; I<N; ++I)
+            {
+                const Point Peer = Neighbors[I]-Here;
+                if (Peer.Dot(Dir)>0 && (Peer-Dir*50).Length() < 90) Blocked = true;
+            }
+            if (Blocked) continue;
+            const float Score = Cost(Next);
+            if (Score < Best) { Best = Score; Heading = Dir; }
+        }
+        return Heading;
+    }
+
     inline Point Approach(Point Here, int Side, int Lane, const Point* Neighbors, int N)
     {
         // Solve both ends in the same reference frame so equal-cost choices mirror.
         static const Routes Graph;
         const float Sign = Side ? -1.f : 1.f;
         Here = Here*Sign;
-        const Point Goal{-110,LaneY(Lane)*(Here.X < -600 ? 1.f : 1.55f)};
+        // Peel away from the center lane once the last pair of pillars is
+        // behind the pawn. Meet the fight on a shallow arc inside the point.
+        const bool ThroughGate = Here.X > -585.f;
+        const Point Goal{ThroughGate && Lane ? -205.f : -110.f,
+                         LaneY(Lane)*(ThroughGate ? 2.f : 1.f)};
         // Displaced pawns can begin inside the planning margin. Exit along the nearest face.
         for (const auto& Box : RouteBoxes())
         {

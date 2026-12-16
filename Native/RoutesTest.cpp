@@ -73,9 +73,65 @@ static bool Recover(Point P)
     return false;
 }
 
+// Five opponents converge on one stationary player, starting one lane apart.
+// Exercise the same sightline from both ends with a 100 ms decision interval.
+static void CheckSpacing(float Side)
+{
+    Point Line[TeamSize]{};
+    for (int I=0; I<TeamSize; ++I)
+        Line[I] = {Side*110, Side*LaneY(I)};
+    for (int Tick=0; Tick<30; ++Tick)
+    {
+        Point Next[TeamSize]{};
+        for (int I=0; I<TeamSize; ++I)
+        {
+            Point Others[TeamSize]{}; // Include the player at (0,0).
+            int N = 1;
+            for (int J=0; J<TeamSize; ++J)
+                if (I!=J) Others[N++] = Line[J];
+            const auto Step = Engage(Line[I],{},Others,N);
+            Next[I] = Line[I] + Step*34;
+            assert(Next[I].Length() < Radius);
+            for (int J=0; J<I; ++J)
+                assert((Next[I]-Next[J]).Length() >= 84);
+        }
+        std::copy(Next,Next+TeamSize,Line);
+    }
+    for (const auto& P : Line) std::printf("Slot center (%.1f,%.1f) distance %.1f\n",P.X,P.Y,P.Length());
+    std::fflush(stdout);
+    float MinGap = Radius;
+    for (int I=0; I<TeamSize; ++I)
+    {
+        assert(Line[I].Length() >= 155 && Line[I].Length() <= 310);
+        for (int J=0; J<I; ++J)
+            MinGap = std::min(MinGap,(Line[I]-Line[J]).Length());
+    }
+    std::printf("On-point minimum bot spacing %.1f cm, center distance %.1f cm\n",MinGap,Line[0].Length());
+    std::fflush(stdout);
+    assert(MinGap > 125);
+}
+
 int main()
 {
+    CheckSpacing(1);
+    CheckSpacing(-1);
     assert(Pillars().size() == 14);
+    for (float Sign : {-1.f,1.f})
+    {
+        Point Here{0,0}, Close{110*Sign,0}, Hold{205*Sign,0}, Far{280*Sign,0};
+        Point Wing{0,108*Sign}, Behind{-104*Sign,0};
+        assert(Engage(Here,Close,nullptr,0).X*Sign < 0);
+        assert(Engage(Here,Hold,nullptr,0).Length()==0);
+        assert(Engage(Here,Far,nullptr,0).X*Sign > 0);
+        assert(Engage(Here,Hold,&Wing,1).Y*Sign < 0);
+        const Point Evade = Engage(Here,Close,&Behind,1);
+        assert(std::abs(Evade.Y) > .6f);
+        assert((Behind-Evade*50).Length() >= 90);
+        assert((Close-Evade*34).Length() > Close.Length());
+        const Point Edge{480*Sign,0};
+        const auto Escape = Engage(Edge,{355*Sign,0},nullptr,0);
+        assert((Edge+Escape*65).Length() < Radius);
+    }
     int Missed = 0;
     for (const auto& Box : RouteBoxes())
         for (float S : {-1.f,1.f})

@@ -1,12 +1,28 @@
 """Create a private Win64 preview from the current staged game. Omit local logs and symbols."""
 import hashlib
 from pathlib import Path
-import sys
+import argparse
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 
-def build(target, project=ROOT):
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def verify_extraction(target, directory, expected):
+    # Read back the just-created private archive into a fresh folder only.
+    directory.mkdir(exist_ok=False)
+    with zipfile.ZipFile(target) as archive:
+        archive.extractall(directory)
+    for rel, source in expected.items():
+        if digest(directory / rel) != digest(source):
+            raise ValueError(f"Extracted file differs from stage at {rel}")
+    print("Verified extraction", directory, len(expected), "staged files")
+
+
+def build(target, project=ROOT, extract=None):
     stage = project / "Saved/StagedBuilds/Windows"
     game = project / "Saved/WindowsDev"
     review = (project / "Content/ReviewData/VaelReview.json").is_file()
@@ -41,8 +57,14 @@ This prototype has no invite checks. Keep it offline. Do not forward.
         bad = archive.testzip()
         if bad:
             raise ValueError(f"Corrupt entry {bad}")
-    with target.open("rb") as src:
-        print(target, target.stat().st_size, hashlib.file_digest(src, "sha256").hexdigest())
+    print(target, target.stat().st_size, digest(target), flush=True)
+    if extract:
+        verify_extraction(target, extract, items)
 
 if __name__ == "__main__":
-    build(Path(sys.argv[1]), Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else ROOT)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("target", type=Path)
+    parser.add_argument("project", nargs="?", type=Path, default=ROOT)
+    parser.add_argument("--extract", type=Path, help="Verify all staged files in a new extraction folder")
+    args = parser.parse_args()
+    build(args.target, args.project.resolve(), args.extract)

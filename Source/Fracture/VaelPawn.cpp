@@ -412,7 +412,12 @@ void AVaelPawn::RunDrill(float Now)
         if (Face.SizeSquared2D() > .01)
             SetActorRotation(FRotator(0,Face.Rotation().Yaw,0));
         if (Target && OnPoint && Target->GetActorLocation().Size2D() < Radius)
-            Steering = Range <= 195 ? FVector::ZeroVector : Face.GetSafeNormal2D();
+        {
+            const FVector Other = Target->GetActorLocation();
+            const auto Step = Engage({float(Position.X),float(Position.Y)}, {float(Other.X),float(Other.Y)},
+                                     Neighbors,NeighborCount);
+            Steering = FVector(Step.X,Step.Y,0);
+        }
         const auto Input = Decide(Range,HP,OnPoint,bReturning,HasField(false,Now),bDawnCommitted,Charge);
         if (Input.CastDawn) ActivateSlot(Dawn);
         if (Input.Defend && Now >= VeilUntil+5) ActivateSlot(Veil);

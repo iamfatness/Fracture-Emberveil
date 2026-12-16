@@ -5,6 +5,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 from capture import check_livery
+from archive import verify_extraction
+import zipfile
 from smoke import pacing_failures, remote_updates, wave_returns, correction_stats, motion_metrics, movement_warnings, tick_report, Sample, Session, progressed, replicated
 
 
@@ -40,6 +42,22 @@ class SmokeJudge(unittest.TestCase):
                     check_livery(text, viewer)
             with self.assertRaises(ValueError):
                 check_livery(valid, 1-viewer)
+
+    def test_extraction_identity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            exe = folder/"staged.exe"
+            target = folder/"build.zip"
+            exe.write_bytes(b"current")
+            with zipfile.ZipFile(target, "x") as archive:
+                archive.write(exe, "Game/Game.exe")
+            expected = {"Game/Game.exe": exe}
+            verify_extraction(target, folder/"fresh", expected)
+            with self.assertRaises(FileExistsError):
+                verify_extraction(target, folder/"fresh", expected)
+            exe.write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                verify_extraction(target, folder/"different", expected)
 
     def test_package_layout(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -177,16 +177,22 @@ void ACourtHUD::DrawHUD()
         FLinearColor::White,X-57,48,nullptr,1.f);
     if (State->Winner >= 0)
     {
+        DrawRect(Plate,X-185,Y-12,370,55);
         DrawText(FString::Printf(TEXT("%s wins    Next round %.0f"),Side(State->Winner),FMath::Max(0.f,State->RestartAt-Now)),FLinearColor::Yellow,X-125,Y,nullptr,2);
         return;
     }
     if (Hero->HP <= 0)
     {
-        DrawText(FString::Printf(TEXT("Regroup in %.1f"),FMath::Max(0.f,Hero->ReviveAt-Now)),
-            FLinearColor::White,X-75,Y,nullptr,1.7f);
+        const float Wait = FMath::Max(0.f,Hero->ReviveAt-Now);
+        const float Top = Y+62;
+        DrawRect(Plate,X-184,Top,368,102);
+        DrawRect(Sun,X-184,Top,4,102);
+        DrawText(Hero->Team ? TEXT("MOON   /   DOWN") : TEXT("SUN   /   DOWN"),Sun,X-163,Top+12,nullptr,1.f);
+        DrawText(FString::Printf(TEXT("Regroup in %.1f s"),Wait),FLinearColor::White,
+                 X-163,Top+30,nullptr,1.8f);
         if (Hero->LastLoss > 0)
-            DrawText(FString::Printf(TEXT("Vael  /  Close Sweep   %.1f HP at %.1f m"),Hero->LastLoss,Hero->LastRange),
-                FLinearColor::White,X-132,Y+42,nullptr,1.2f);
+            DrawText(FString::Printf(TEXT("Vael   /   Close Sweep    %.0f HP at %.1f m"),Hero->LastLoss,Hero->LastRange),
+                     FLinearColor(1.f,.72f,.46f),X-163,Top+69,nullptr,1.15f);
         return;
     }
     if (Hero->LastCount && Now-Hero->LastContact < .25f)
@@ -213,6 +219,7 @@ void ACourtHUD::DrawHUD()
     Slot(234,TEXT("R   RALLY"),Hero->RallyUntil+7-Now,false);
     Slot(124,TEXT("X   DAWN"),Hero->Charge,true);
     TArray<FBox2D> Occupied;
+    Occupied.Emplace(FVector2D(X-172,10),FVector2D(X+172,77));
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
     {
         if (It->HP <= 0) continue;
@@ -222,20 +229,23 @@ void ACourtHUD::DrawHUD()
             !PlayerOwner->ProjectWorldLocationToScreen(It->GetActorLocation()+FVector(0,0,118),Pos))) continue;
         const FLinearColor Tint = It->Team == Hero->Team ?
             FLinearColor(.11f,.78f,1.f) : FLinearColor(1.f,.19f,.1f);
-        if (!bSelf)
-        {
-            const double W = 42;
-            const FBox2D Rect(Pos-FVector2D(W*.5+2,3),Pos+FVector2D(W*.5+2,10));
-            if (Occupied.ContainsByPredicate([&](const FBox2D& R){return R.Intersect(Rect);})) continue;
-            Occupied.Add(Rect);
-            DrawRect(FLinearColor(.005f,.01f,.02f,.88f),Pos.X-W*.5-1,Pos.Y-1,W+2,6);
-            DrawRect(Tint,Pos.X-W*.5,Pos.Y,W*FMath::Clamp(It->HP/320.f,0.f,1.f),4);
-        }
         FString Label;
         if (It->DawnUntil > Now) Label = It->DawnUntil > Now+4 ? TEXT("DAWN INCOMING") : TEXT("DAWN");
         else if (It->ShelterUntil > Now) Label = TEXT("PROTECTED");
         else if (It->VeilUntil > Now) Label = TEXT("VEIL");
         else if (It->RallyUntil > Now) Label = TEXT("RALLY");
+        if (!bSelf)
+        {
+            const double W = 42;
+            const double Half = FMath::Max(23.,Label.Len()*4.+6.);
+            const double Rise = Label.IsEmpty() ? 3. : 20.;
+            if (Pos.X < Half || Pos.X > 2*X-Half || Pos.Y < Rise || Pos.Y > Bottom-8) continue;
+            const FBox2D Rect(Pos-FVector2D(Half,Rise),Pos+FVector2D(Half,8));
+            if (Occupied.ContainsByPredicate([&](const FBox2D& R){return R.Intersect(Rect);})) continue;
+            Occupied.Add(Rect);
+            DrawRect(FLinearColor(.005f,.01f,.02f,.88f),Pos.X-W*.5-1,Pos.Y-1,W+2,6);
+            DrawRect(Tint,Pos.X-W*.5,Pos.Y,W*FMath::Clamp(It->HP/320.f,0.f,1.f),4);
+        }
         if (Label.IsEmpty()) continue;
         DrawRect(Plate,Pos.X-Label.Len()*3.5f-3,Pos.Y-18,Label.Len()*7.5f+6,16);
         DrawText(Label,Tint,Pos.X-Label.Len()*3.5f,Pos.Y-17,nullptr,1.f);

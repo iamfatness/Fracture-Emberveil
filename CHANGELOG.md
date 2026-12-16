@@ -27,3 +27,6 @@ Preserved 17 original commits through c941ace. See Balance/tempo/README.md.
 - Fixed discarded movement corrections caused by an unresolvable runtime floor and measured dedicated editor and cooked listen host timing separately.
 - Added isolated art preparation, packaged network checks, screenshots, footage, archives and frame budget measurements. Review content is restricted to internal use. Human acceptance remains open.
 - Removed randomized actor update delays in the native court. Added offscreen moving peers, configurable client frame caps and latency, per-client traffic counters, server correction analysis and an optional pacing regression check.
+- Added blue and red team materials, restored the back faces of Vael's cloak and aligned the native score colors to the local player on both sides.
+- Widened the native approach after the gate and added bot sidesteps inside the objective. Protected the scoreboard from overhead markers and gave the defeat recap its own panel.
+- Added optional full archive extraction verification against staged file hashes.

@@ -61,3 +61,13 @@ Run node Balance/slice/revival.cjs 64 9900001 open,split,sheltered in a checkout
 | West wins | 193 | 200 | 192 |
 
 Selected sheltered for playtesting to reduce exposure at revival. No extra speed was retained. Line of sight ignores aim, cooldown, shields and other players. Incomplete returns include those cut off by round end. Three down followed by three simultaneously on point counts as recovery. 1,776 of 2,116 such breaks recovered in sheltered games. Poke won 110 of 256 appearances versus 133 open. Track Poke, repeat deaths and the tank’s longer approach before accepting this layout. Results are paired bot observations and cannot establish human preference.
+
+## Native point spacing experiment
+
+The opening drill previously sent every engaged bot straight toward the nearest target until the gap fell below 195 cm. Once in reach, a bot could stay motionless even when a player walked into its capsule. The new rule only applies while both participants are inside the circle. At each decision it compares staying put with eight possible steps. It prefers 170 to 230 cm to the target and at least 155 cm between nearby centers. A braking check avoids choosing an outward step near the edge. Aim still tracks the closest visible opponent. Movement outside the circle continues to use the route graph.
+
+The C++ spacing fixture starts five bots at 108 cm lateral spacing, 110 cm in front of a stationary player. The initial radial retreat experiment left the outer pairs 108 cm apart. After adding sidesteps, three seconds of 34 cm steps yielded minimum separation of 149.0 cm. Final target distances ranged from 212.0 to 247.8 cm. Both mirrored starts produced the same measurements. This fixture approximates movement without acceleration, network latency, collision resolution, hit reactions or player counterplay.
+
+Before widening the opening approach, the separate route fixture retained all 64 cover recovery cases. With 100 ms decisions and no Rally, all five arrived in 3.00 s from the opening formation or 3.25 s from revival. A stationary obstruction increased those times to 3.50 s and 3.82 s. These times are for the native route fixture only.
+
+The next approach keeps the narrow lanes through the gate and widens the goals after the final pillars. Outer goals land at 205 cm from the halfway line and 432 cm from the central lane. Both sides still recovered all 64 cover cases in the route fixture. With the same 100 ms decisions and no Rally the full opening wave took 3.18 s and the return took 3.45 s. With the stationary obstruction the times were 3.50 s and 3.83 s. This trades about 0.2 s on an open route for a wider front at contact.
