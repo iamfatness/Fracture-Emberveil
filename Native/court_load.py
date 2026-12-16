@@ -423,6 +423,7 @@ def burst_report(log, players):
     return dict(players=stats,arrivals=add("packets"),held=add("processedAfterHold"),
                 nextFrame=add("nextFrame"),cancelled=add("cancelled"),
                 meanAddedMs=add("waitTotalMs")/add("packets"),
+                meanHeldMs=add("waitTotalMs")/add("processedAfterHold") if add("processedAfterHold") else None,
                 maxWaitMs=max(r["maxWaitMs"] for r in stats.values()))
 
 
@@ -1512,6 +1513,7 @@ if __name__ == "__main__":
     parser.add_argument("--require-finishes",action="store_true",help="Match each remote final blow to its owner and server time")
     parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
     parser.add_argument("--film",type=Path,help="Separate 720p visual run only, no timing verdict")
+    parser.add_argument("--open-burst",action="store_true",help="Defer steady movement only outside close contact")
     parser.add_argument("--burst",action="store_true",help="Experimental one-tick burst deferral on the offscreen host")
     parser.add_argument("--insights",action="store_true",help="Record local CPU and frame traces for the host and rendered client")
     parser.add_argument("--render",action="store_true",help="Render the last client offscreen at 1080p D3D11")
@@ -1546,8 +1548,10 @@ if __name__ == "__main__":
         parser.error("--pairs requires a separate packaged 5v5 test")
     if args.taps and (args.film or args.dawn or args.twelve):
         parser.error("--taps requires the 31 second 5v5 test")
-    if args.burst and (args.film or args.editor):
-        parser.error("--burst requires packaged listen timing")
+    if args.open_burst:
+        args.burst=True
+    if args.burst and args.film:
+        parser.error("--burst requires a timing run without --film")
     if args.insights and (args.film or args.editor or not args.render):
         parser.error("--insights requires a packaged --render run without --film")
     if args.film:
@@ -1622,6 +1626,7 @@ if __name__ == "__main__":
     session.extended = session.report["extended"] = args.dawn
     if args.require_windup and not args.render:
         parser.error("--require-windup needs --render")
+    session.open_burst = session.report["openBurst"] = args.open_burst
     session.burst = session.report["burst"] = args.burst
     session.insights = session.report["insights"] = args.insights
     session.require_windup = args.require_windup

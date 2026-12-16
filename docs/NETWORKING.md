@@ -484,3 +484,19 @@ Build 155 Windows archive fc82576cb047331da36411c5dbaaf278c28749840db14695fbac23
 | Gradual | 64.10 | 44.39 | 0/90 | 30 | 29 | 93/1185 |
 
 Both runs completed all rolling 60-tick windows within a second. The gradual trial had fewer large steps and more close ally samples. Keep standard spacing for play. The experiment is available for offscreen tests only.
+
+## Dedicated input timing trials after build 174
+
+Ten verified build 174 clients, one local UE 5.9 editor authority on loopback with requested 28 to 52 ms delay and 1% loss each way. One rendered offscreen observer, nine null RHI clients, 144 FPS caps. Each trial used a 31-second drive with taps at a 64 Hz server target. Baseline used the original 174 authority. Rebuilt only the editor target for the dedicated burst trial and again for the proximity restriction. The client executable remained unchanged. No normal play override.
+
+The burst experiment holds at most one extra unchanged movement input until the next movement tick or earlier flush. Server sampling can precede that movement tick, so the processed timestamp is an indirect indicator. The delivery and fresh columns use actual callbacks and distinct receiving frames during qualifying movement. Timing includes scheduling. Camera jumps exclude discontinuities over 40 cm.
+
+| Trial | Server Hz | Processed Hz | Median delivery Hz | Median fresh Hz | Worst delivery P99 ms | Gaps over 50 ms per moving minute | Eye steps over 10 cm |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 63.98 | 48.78 | 48.57 | 44.00 | 55.63 | 31.66 | 49 |
+| Burst | 63.82 | 49.46 | 53.70 | 47.98 | 55.49 | 20.96 | 78 |
+| Open lanes only | 63.87 | 49.13 | 50.93 | 45.89 | 55.57 | 27.82 | 33 |
+
+Every trial completed every rolling 60-tick window in one second. All three failed 90 of 90 delivery checks. The first burst trial also failed coverage with two cancellations. It completed 3258 holds across 27228 arrivals, adding 1.66 ms per arrival and 13.87 ms per completed hold with a 34.18 ms peak. Open lanes completed 1285 holds across 27353 arrivals with zero cancellations, adding 0.64 ms per arrival and 13.71 ms per completed hold with a 21.89 ms peak. These times cover movement handling on the server including join time. They do not measure input to display.
+
+The proximity restriction traded away part of the delivery gain. The camera count was lower in that trial, but each setting has only one run and encounters differ. Median steady mesh P99 discrepancy was 0.96, 1.04 and 0.96 cm respectively. Keep normal input processing for play. Neither trial addresses batching on the download leg. Repeat with upload and download variation separated before considering a default change.

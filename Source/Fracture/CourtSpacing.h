@@ -4,6 +4,14 @@
 
 namespace CourtSpacing
 {
+    // Timing trial only. Preserve immediate movement near collision and
+    // avoid holding an input during a potential finishing exchange.
+    inline bool ImmediateMove(double DistanceSq,bool Ally,float Health)
+    {
+        const double Radius=!Ally && Health<=100.f ? 360. : 155.;
+        return DistanceSq<=Radius*Radius;
+    }
+
     struct Step
     {
         double X=0, Y=0;

@@ -437,6 +437,8 @@ class SmokeJudge(unittest.TestCase):
         stats = burst_report(row+"Court burst 3 60 0 0 0 0 0\n",{2,3})
         self.assertEqual((stats["nextFrame"],stats["held"],stats["cancelled"]),(6,8,1))
         self.assertAlmostEqual(stats["meanAddedMs"],.5)
+        self.assertAlmostEqual(stats["meanHeldMs"],11.25)
+        self.assertIsNone(burst_report("Court burst 3 60 0 0 0 0 0",{3})["meanHeldMs"])
         for bad in ("",row*2,row.replace("8 6","8 9"),row.replace("16.1","1.0"),row.replace("90.0","nan")):
             with self.assertRaises(ValueError):
                 burst_report(bad,{2})
@@ -973,11 +975,23 @@ class SmokeJudge(unittest.TestCase):
             self.assertEqual("-trace=cpu,frame" in args,seat!="seat2")
             self.assertEqual(f"-tracefile={session.directory/(seat+'.utrace')}" in args,seat!="seat2")
         session.insights = False
-        session.burst = session.packaged = True
+        session.burst = session.full_court = True
+        for session.packaged in (True,False):
+            for seat in ("server","seat9"):
+                session.start(seat)
+                args = launch.call_args.args[0]
+                self.assertEqual("-CourtBurst" in args,seat=="server")
+                if seat=="server":
+                    for flag in ("-RenderOffScreen","-nullrhi","-nosound","-unattended","-FullCourt"):
+                        self.assertIn(flag,args)
+                self.assertNotIn("-CourtOpenBurst",args)
+        session.open_burst=True
         for seat in ("server","seat9"):
             session.start(seat)
-            self.assertEqual("-CourtBurst" in launch.call_args.args[0],seat=="server")
-        session.burst = session.packaged = False
+            args=launch.call_args.args[0]
+            for flag in ("-CourtBurst","-CourtOpenBurst"):
+                self.assertEqual(flag in args,seat=="server")
+        session.open_burst = session.burst = session.packaged = False
         session.motion = session.uncombined = session.full_court = True
         session.lag, session.jitter, session.loss = 40,12,1
         for name in ("server","seat0"):

@@ -276,7 +276,7 @@ void UCourtMovement::ServerMove_HandleMoveData(const FCharacterNetworkMoveDataCo
         FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
         FParse::Param(FCommandLine::Get(),TEXT("unattended")) &&
         FParse::Param(FCommandLine::Get(),TEXT("nullrhi"));
-    if (Trial && GetNetMode()==NM_ListenServer && HasValidData())
+    if (Trial && (GetNetMode()==NM_ListenServer || GetNetMode()==NM_DedicatedServer) && HasValidData())
     {
         DrainBurst();
         const bool Extra = LastArrival==GFrameCounter;
@@ -291,9 +291,24 @@ void UCourtMovement::ServerMove_HandleMoveData(const FCharacterNetworkMoveDataCo
                 M->Acceleration.Equals(Acceleration,1.) &&
                 M->ControlRotation.Equals(CharacterOwner->GetControlRotation(),.1);
         };
+        auto ClearLane = [&]()
+        {
+            static const bool OpenOnly=FParse::Param(FCommandLine::Get(),TEXT("CourtOpenBurst"));
+            if (!OpenOnly) return true;
+            const auto* Walker=CastChecked<AVaelPawn>(CharacterOwner);
+            if (Walker->HP<=0) return false;
+            for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+            {
+                if (*It==Walker || It->HP<=0) continue;
+                const double DistanceSq=FVector::DistSquared2D(Walker->GetActorLocation(),It->GetActorLocation());
+                if (CourtSpacing::ImmediateMove(DistanceSq,It->Team==Walker->Team,Walker->HP))
+                    return false;
+            }
+            return true;
+        };
         if (Extra && IsMovingOnGround() && Velocity.SizeSquared2D()>10000. &&
             !Moves.bHasOldMove && !Moves.bDisableCombinedScopedMove && !Moves.bIsDualHybridRootMotionMove &&
-            Steady(Moves.GetNewMoveData()) && (!Moves.bHasPendingMove || Steady(Moves.GetPendingMoveData())))
+            Steady(Moves.GetNewMoveData()) && (!Moves.bHasPendingMove || Steady(Moves.GetPendingMoveData())) && ClearLane())
         {
             // The container points into its own storage. Copy payloads individually.
             *DelayedMoves.GetNewMoveData() = *Moves.GetNewMoveData();

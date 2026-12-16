@@ -88,6 +88,11 @@ int main()
     }
     {
         using namespace CourtSpacing;
+        assert(ImmediateMove(155.*155.,true,320));
+        assert(!ImmediateMove(156.*156.,true,50));
+        assert(ImmediateMove(360.*360.,false,100));
+        assert(!ImmediateMove(361.*361.,false,100));
+        assert(!ImmediateMove(200.*200.,false,101));
         Limits L;
         L.Add({136,0},0,9);
         Step S=L.Slide({5,4});
