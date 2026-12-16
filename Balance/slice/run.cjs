@@ -10,7 +10,7 @@ const variants = ['reference','sharedTactics','noisyDps','slowDps','delaySkills'
 const round = x => +x.toFixed(3)
 
 // Treat one roster, preserving the intervention when it changes spawns.
-function game({seed,map,a,b,variant,split}, side, formationOffset) {
+function game({seed,map,a,b,variant,split,tanks}, side, formationOffset) {
   const plans = side ? [b,a] : [a,b]
   const w = match(5, Boolean(map), plans)
   if (formationOffset !== undefined) w.pokeOffset=formationOffset
@@ -20,6 +20,13 @@ function game({seed,map,a,b,variant,split}, side, formationOffset) {
     const p = w.players[slot*2+side]
     p.h = heroes.findIndex((_,i) => i%3 === p.h%3 && !lineups[a].slice(0,5).includes(i))
     p.hp = heroes[p.h][4]
+  }
+  if(tanks) {
+    for(const team of [0,1]) {
+      const p=w.players[team]
+      p.h=tanks[team^side]
+      p.hp=heroes[p.h][4]
+    }
   }
   const stats = w.players.map(p=>{
     p.human=true

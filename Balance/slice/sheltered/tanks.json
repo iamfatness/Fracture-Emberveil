@@ -1,0 +1,122 @@
+{
+  "revision": "fd69731b2fa52a1cf5cdb23ceb8c46057d2001b7c944e324bf6259e2d55c1bba",
+  "n": 32,
+  "start": 17000001,
+  "games": 1728,
+  "matrix": {
+    "Dive": {
+      "Vael": {
+        "wins": 270,
+        "games": 384,
+        "deaths": 1467,
+        "on": 1160010,
+        "alive": 1529813,
+        "vs": {
+          "Vael": 63,
+          "Korr": 96,
+          "Iven": 111
+        }
+      },
+      "Korr": {
+        "wins": 192,
+        "games": 384,
+        "deaths": 2588,
+        "on": 749665,
+        "alive": 1156836,
+        "vs": {
+          "Vael": 55,
+          "Korr": 51,
+          "Iven": 86
+        }
+      },
+      "Iven": {
+        "wins": 258,
+        "games": 384,
+        "deaths": 852,
+        "on": 1615490,
+        "alive": 1871034,
+        "vs": {
+          "Vael": 48,
+          "Korr": 97,
+          "Iven": 113
+        }
+      }
+    },
+    "Brawl": {
+      "Vael": {
+        "wins": 219,
+        "games": 384,
+        "deaths": 1563,
+        "on": 1239581,
+        "alive": 1628504,
+        "vs": {
+          "Vael": 59,
+          "Korr": 82,
+          "Iven": 78
+        }
+      },
+      "Korr": {
+        "wins": 178,
+        "games": 384,
+        "deaths": 2175,
+        "on": 766207,
+        "alive": 1125622,
+        "vs": {
+          "Vael": 35,
+          "Korr": 97,
+          "Iven": 46
+        }
+      },
+      "Iven": {
+        "wins": 104,
+        "games": 384,
+        "deaths": 1306,
+        "on": 1640179,
+        "alive": 1980003,
+        "vs": {
+          "Vael": 17,
+          "Korr": 53,
+          "Iven": 34
+        }
+      }
+    },
+    "Poke": {
+      "Vael": {
+        "wins": 250,
+        "games": 384,
+        "deaths": 1382,
+        "on": 1252063,
+        "alive": 1626783,
+        "vs": {
+          "Vael": 70,
+          "Korr": 88,
+          "Iven": 92
+        }
+      },
+      "Korr": {
+        "wins": 113,
+        "games": 384,
+        "deaths": 2866,
+        "on": 714785,
+        "alive": 1160184,
+        "vs": {
+          "Vael": 28,
+          "Korr": 44,
+          "Iven": 41
+        }
+      },
+      "Iven": {
+        "wins": 144,
+        "games": 384,
+        "deaths": 1086,
+        "on": 1969510,
+        "alive": 2288706,
+        "vs": {
+          "Vael": 38,
+          "Korr": 61,
+          "Iven": 45
+        }
+      }
+    }
+  }
+}

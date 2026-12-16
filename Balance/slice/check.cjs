@@ -20,3 +20,10 @@ for(const [index,variant] of variants.slice(6,11).entries()){
   }
 }
 console.log('Seed partition, deterministic replay, substitutions and timing invariants passed')
+for(const side of [0,1]){
+  const r=game({...check,tanks:[6,3]},side)
+  assert.equal(r.stats[side].hero,'Iven')
+  assert.equal(r.stats[1-side].hero,'Korr')
+  for(const p of r.stats.slice(2))
+    assert.equal(p.hero,result.stats[2*p.slot+(p.team^side)].hero)
+}
