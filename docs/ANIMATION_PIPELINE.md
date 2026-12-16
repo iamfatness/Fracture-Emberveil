@@ -63,3 +63,25 @@ The vael-brace-014 development fixture uses the same rig, six clips and 19,964 b
 Compare the two tiers directories using the identical Cycles camera and lights in lod.py. Blender measurements at Guard frame 24 place the shield bone 14.6 cm from the centerline, down from 48.6 cm, and 117.8 cm above the floor, up from 101.2 cm. At Run frame 11 the vertical drop from cape origin to the lowest evaluated vertex with tip influence above 0.9 increased from 62.2 to 111.6 cm. In LOD2-Idle the dark speck on the ivory forearm is gone. Small edge artifacts remain on the knee and shoulder. The cape still needs collision and contact review through complete clips.
 
 The regenerated fixture passed 13 Forge tests and the six-clip pose check. LOD2 used 7,183 triangles with maximum sampled deviation of 46.645 mm. This comparison is local and has no human readability rating or native validation.
+
+## Full-clip cape check
+
+The vael-brace-014 Blender mesh intersected the shoulder in Idle frames 70–74, Guard 28–29 and Jump 15. The vael-cape-014 rig moves the outer folds up to 5 mm rearward, tapering to zero at the center fastening. The browser and the generated fixture both use this geometry. The pinned v0.13 GLB stays unchanged.
+
+| Blender mesh | Earlier frames with shoulder contact | Revised frames with shoulder contact |
+| --- | ---: | ---: |
+| Base | 8 / 267 | 0 / 267 |
+| LOD1 | 8 / 267 | 0 / 267 |
+| LOD2 | 5 / 267 | 0 / 267 |
+
+The revised cape also cleared the arms and legs and stayed at least 51.66 mm above the floor across the sampled clips. The GLB passed validation with 19,964 triangles and all six exported clips passed pose comparison. LOD2 has 7,184 triangles.
+
+After intake and LOD generation, set $folder to the candidate directory and $py to the bpy Python executable. Use fresh output filenames on reruns.
+
+~~~powershell
+& $py -B Forge/pipeline/contact.py "$folder/build/Vael.blend" "$folder/qa-cape0.json" --strict
+& $py -B Forge/pipeline/contact.py "$folder/tiers/Vael_LOD1.blend" "$folder/qa-cape1.json" --strict
+& $py -B Forge/pipeline/contact.py "$folder/tiers/Vael_LOD2.blend" "$folder/qa-cape2.json" --strict
+~~~
+
+The check evaluates the six named clips at integer frames through their rounded endpoints. It selects triangles with nonzero regional bone weight on all three vertices and checks overlaps between the cape and each limb group. It also measures the lowest selected cape vertex against world Z zero. Reports identify the source hash, Blender version and overlapping triangle counts by frame. Strict mode fails on intersections or floor penetration. The earlier base mesh failed as expected. The test excludes the torso attachment, self-intersections, subframe motion, blended gameplay poses and Unreal playback.

@@ -53,7 +53,10 @@ function cloak(parent){
  let g=new T.PlaneGeometry(1,1,[32,14,7][lod],[24,10,5][lod]),p=g.attributes.position
  for(let i=0;i<p.count;i++){
   let u=p.getX(i)+.5,v=.5-p.getY(i)
-  p.setXYZ(i,(u-.5)*(.46+.59*v)+.14+.2*v,-v*(1.35-.28*(1-u)**4)-.048*sin(12*u)*v,-.038-.21*v+.049*cos(u*31)*(.26+v))
+  // Ease the outer folds behind the left pauldron without shifting the central attachment.
+  const x=(u-.5)*(.46+.59*v)+.14+.2*v
+  const clearance=.005*Math.min(1,Math.max(0,(x-.05)/.15))
+  p.setXYZ(i,x,-v*(1.35-.28*(1-u)**4)-.048*sin(12*u)*v,-.038-clearance-.21*v+.049*cos(u*31)*(.26+v))
  }
  const cloth=sunSurface(mesh(parent,g,ivory,0,0,0),2)
  cloth.userData.cloth=tip
