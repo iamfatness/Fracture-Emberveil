@@ -415,3 +415,17 @@ python -B Native/insights.py D:/Epic/UE_5.9/Engine/Binaries/Win64/UnrealInsights
 The opt-in trace records CPU and frame events for the listen host and the last rendered seat. The exporter runs without a UI. It first checks every host and rendered-frame marker against the raw timing logs, then exports the game thread around the longest interval per process. Read insights.json beside court.json. peakClock is the common Windows performance counter in seconds. traceWindow is relative to that process's trace. The trace reader rejects missing samples and interval discrepancies above 1 ms. The selected CPU scopes use inclusive wall times and can nest or include waits. Do not sum them or interpret them as GPU cost.
 
 Build 68 moves the full-court sampler's append operations into a worker task chain. Check Fracture_WriteSample, gameThreadWrites and Fracture_SampleDrill for evidence of remaining stalls. File checks for local control signals and the actual measurement still run on the game thread. The writer drains on the quit signal. Retain an untraced control because diagnostics change resource usage. These probes are disabled for ordinary play.
+
+### Single queued movement packet (build 69 experiment)
+
+Run each command on a fresh local packaged session. Include the stable-delay control when evaluating the extra latency.
+
+```powershell
+python -B Native/court_load.py $game --render --mixed-fps --require-windup --require-eye --require-hud --jitter 12 --loss 1
+python -B Native/court_load.py $game --render --mixed-fps --require-windup --require-eye --require-hud --jitter 12 --loss 1 --burst
+python -B Native/court_load.py $game --render --mixed-fps --require-windup --require-eye --require-hud --burst
+```
+
+Only the offscreen null-RHI listen host receives -CourtBurst. The first arrival per frame goes straight to Unreal. A later packet can wait if its input flags, movement mode, acceleration, view and base meet the steady-ground checks. An old move or root motion transition bypasses the experiment. The next arrival, input action or following movement tick drains the one slot through Unreal's normal validation. Invalid owners, disabled movement or defeat cancel the hold and the test reports a failure. Packet counters measure receipt through the end signal, including join time. nextFrame counts holds crossing a frame boundary, meanAddedMs divides completed wait time by all arrivals, and maxWaitMs is the worst completed wait. A stalled frame can exceed the tick budget.
+
+The server timestamp probe samples in GameMode before some movement component ticks. Use the receiving stream rates for delivery and separate them from how often the timestamp changed at this probe. Neither indicates how closely the displayed character matches the server during a hit. No change to normal movement is enabled.

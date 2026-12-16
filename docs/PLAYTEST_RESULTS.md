@@ -406,3 +406,17 @@ Build 68 records separate sampling and writing scopes and queues owned strings i
 The fixed-delay repeat passed server pacing, rendered frame pacing and all movement streams. Host 64.00 Hz, peak 16.62 ms. Rendered observer 143.97 FPS, peak 11.07 ms. All 1984 host and 4463 client markers aligned within 0.021 ms. Both processes recorded 123 complete writes inside the measurement window and zero writes on the game thread. Peak game-thread sampler durations were 0.43 ms and 0.32 ms. This evidence locates a test harness stall and verifies worker execution. It cannot identify the OS cause of the earlier delay or establish that normal play is hitch-free.
 
 The untraced mixed FPS repeat with 40 +/-12 ms and 1 percent loss in both directions passed frame pacing at 64.00 Hz host and 143.98 FPS client, but failed 80/81 movement streams. Remote origins had 48.16 Hz median delivery with 1887 gaps above 50 ms and a 91.64 ms maximum. The sampler change did not resolve jitter.
+
+### Build 69 - single movement packet deferral
+
+Verified 44 files after extracting the Windows Development archive, SHA256 3127d40385e5a3fb485fd2c97bdb6f9ba525665ede8ca2addc99f5ea81362e57. All 68 Python judge cases passed. A non-shipping opt-in offscreen listen host can defer the last eligible steady movement packet in a batch for at most one server frame. No change is enabled in normal play.
+
+Three 31 second mixed FPS local 5v5 trials used a 40 ms base per direction. Variable trials added +/-12 ms and requested 1 percent loss each way. The following measurements cover the 72 streams of other remote players. Gap counts are normalized by summed moving time.
+
+| Conditions | Median delivery Hz | Over 50 ms per moving minute | Worst P99 ms | Longest ms | Checks passed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Variable, stock | 48.87 | 63.39 | 66.66 | 83.40 | 0/72 |
+| Variable, deferred | 53.33 | 42.07 | 66.57 | 83.42 | 0/72 |
+| Fixed, deferred | 62.49 | 1.01 | 34.87 | 93.86 | 72/72 |
+
+The variable trial held 2583 packets through processing, including 2238 across a frame boundary. One pending packet was canceled and the coverage gate failed. Mean added wait over 24320 arrivals was 1.45 ms and peak wait 16.70 ms. Owner correction events increased from 435 to 524 and median stream P99 step change rose from 1.34 to 1.40 cm. Variable runs both sustained 64 Hz. The fixed trial passed the existing checks but saw 28 long remote gaps. Mean added wait was 0.56 ms across 24448 arrivals and peak wait reached 37.22 ms with a 36.91 ms worst host interval. Timing varied between matches. Keep the experiment disabled by default. A reduction in gap frequency alone cannot establish improved aiming or hit registration.

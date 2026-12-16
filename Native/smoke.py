@@ -252,6 +252,7 @@ def pacing_failures(report):
 
 
 class Session:
+    burst = False
     insights = False
     full_court = False
     team_size = 5
@@ -328,6 +329,8 @@ class Session:
                 if name == "server" else [f"127.0.0.1:{self.port}", "-game"])
         if self.packaged and name == "server":
             role = ["/Engine/Maps/Entry?listen", f"-port={self.port}", f"-ExecCmds=t.MaxFPS {self.host_hz}"]
+            if self.burst:
+                role.append("-CourtBurst")
             if self.fast_replication:
                 role.append("-CourtFastReplication")
             if self.host_hz != 64:

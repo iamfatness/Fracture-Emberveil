@@ -3,6 +3,7 @@
 
 #if !UE_BUILD_SHIPPING
 #include "CourtMode.h"
+#include "CourtMovement.h"
 #include "VaelRules.h"
 #include "EngineUtils.h"
 #include "Engine/GameViewportClient.h"
@@ -233,7 +234,13 @@ void ACourtState::SampleDrill()
         DriveStart = FPlatformTime::Seconds();
     }
     if (bFullCourt && DriveStart && !bSamplingEnded && IFileManager::Get().FileExists(*(SmokePath+TEXT(".end"))))
+    {
         bSamplingEnded = true;
+        if (HasAuthority())
+            for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+                if (const auto* Player = It->GetPlayerState())
+                    CastChecked<UCourtMovement>(It->GetCharacterMovement())->ReportBurst(Player->GetPlayerId());
+    }
     FString Motion;
     int32 Fields = 0, Displayed = 0;
     int32 Team[2]{}, Bots[2]{}, Owned = -1, Players = 0, Active = 0, Hits = 0;

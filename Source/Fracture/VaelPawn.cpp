@@ -213,6 +213,9 @@ void AVaelPawn::Release() { ServerInput(FractureRules::Count); }
 
 void AVaelPawn::ServerInput_Implementation(uint8 Slot)
 {
+#if !UE_BUILD_SHIPPING
+    CastChecked<UCourtMovement>(GetCharacterMovement())->DrainBurst();
+#endif
     if (Slot == FractureRules::Count) { bHeld = false; return; }
     if (HP <= 0 || Slot >= FractureRules::Count) return;
     if (Slot == FractureRules::Sweep) bHeld = true;

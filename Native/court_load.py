@@ -300,6 +300,27 @@ def move_cadence(lines, times):
                 unchangedTicks=intervals-processed,longestUnchangedMs=longest*1000)
 
 
+def burst_report(log, players):
+    stats = {}
+    for line in re.findall(r"Court burst ([^\r\n]+)",log):
+        player, packets, held, later, cancelled, total, peak = line.split()
+        key,n,k,m,c = map(int,(player,packets,held,later,cancelled))
+        wait,high = float(total),float(peak)
+        if (key in stats or not 0<=m<=k<=n or n<1 or not 0<=c<=n-k or
+                not 0<=high<=wait<math.inf or wait>high*k+.001*(1+k)):
+            raise ValueError("Invalid burst timing")
+        stats[key] = dict(packets=n,processedAfterHold=k,nextFrame=m,cancelled=c,
+                          waitTotalMs=wait,maxWaitMs=high)
+    if set(stats)!=set(players):
+        raise ValueError("Missing burst timing by player")
+    def add(field):
+        return sum(r[field] for r in stats.values())
+    return dict(players=stats,arrivals=add("packets"),held=add("processedAfterHold"),
+                nextFrame=add("nextFrame"),cancelled=add("cancelled"),
+                meanAddedMs=add("waitTotalMs")/add("packets"),
+                maxWaitMs=max(r["maxWaitMs"] for r in stats.values()))
+
+
 def sweep_response(log):
     rows = re.findall(r"Sweep response prep_ms ([\d.-]+) observed_ms ([\d.]+) confirmed ([01]) glove ([01])\b",log)
     if not rows or len(rows)!=log.count("Sweep response "):
@@ -528,6 +549,11 @@ def summarize_delivery(groups):
                       above50Ms=sum(r["above50Ms"] for r in rows))
             for key, rows in groups.items()}
     for key, rows in groups.items():
+        seconds = sum(r["movingSeconds"] for r in rows)
+        if seconds<=0 or not math.isfinite(seconds):
+            raise ValueError("Invalid movement duration")
+        summary[key].update(movingSeconds=seconds,
+                            gapsAbove50PerMovingMinute=60*summary[key]["above50Ms"]/seconds)
         if all("frameDelivery" in r for r in rows):
             samples = [r["frameDelivery"] for r in rows]
             summary[key].update(medianFreshHz=median(r["meanHz"] for r in samples),
@@ -706,6 +732,12 @@ def report_court(session):
               stats["medianPingMs"], stats["corrections"]["maxCm"],flush=True)
     if session.listen and [sides[k] for k in set(sides)-observed] != [0]:
         raise ValueError("Missing listen host")
+    if session.burst:
+        delays = report["burstTiming"] = burst_report(
+            (root/"server.log").read_text(encoding="utf8",errors="replace"),observed)
+        print("Burst delay", {k:v for k,v in delays.items() if k!="players"},flush=True)
+        if not delays["nextFrame"] or delays["cancelled"]:
+            failed.append("burst deferral coverage")
     report["modelMotion"] = model_motion(clients)
     print("Remote model motion", report["modelMotion"],flush=True)
     if session.split_catchup or session.split_remainder:
@@ -925,6 +957,7 @@ if __name__ == "__main__":
                         help="Require local glove response within two frame budgets on a delayed rendered peer")
     parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
     parser.add_argument("--film",type=Path,help="Separate 720p visual run only, no timing verdict")
+    parser.add_argument("--burst",action="store_true",help="Experimental one-tick burst deferral on the offscreen host")
     parser.add_argument("--insights",action="store_true",help="Record local CPU and frame traces for the host and rendered client")
     parser.add_argument("--render",action="store_true",help="Render the last client offscreen at 1080p D3D11")
     parser.add_argument("--mixed-fps",action="store_true",help="5v5 listen test with paired 60/120/144/240 FPS clients and last seat at --client-fps")
@@ -948,6 +981,8 @@ if __name__ == "__main__":
     parser.add_argument("--loss",type=int,default=0,help="Requested packet loss percent per direction")
     parser.add_argument("--uncombined",action="store_true",help="Measure the cost of sending each move separately")
     args = parser.parse_args()
+    if args.burst and (args.film or args.editor):
+        parser.error("--burst requires packaged listen timing")
     if args.insights and (args.film or args.editor or not args.render):
         parser.error("--insights requires a packaged --render run without --film")
     if args.film:
@@ -999,6 +1034,7 @@ if __name__ == "__main__":
     session.extended = session.report["extended"] = args.dawn
     if args.require_windup and not args.render:
         parser.error("--require-windup needs --render")
+    session.burst = session.report["burst"] = args.burst
     session.insights = session.report["insights"] = args.insights
     session.require_windup = args.require_windup
     session.require_hud = args.require_hud

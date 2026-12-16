@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import Court, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 from online_round import check_results
@@ -101,6 +101,15 @@ class SmokeJudge(unittest.TestCase):
                     good.replace("0.42","nan",1),"Court stride 7 0.02 0.3\n"*30):
             with self.assertRaises(ValueError):
                 check_stride(bad)
+
+    def test_burst_timing(self):
+        row = "Court burst 2 120 8 6 1 90.0 16.1\n"
+        stats = burst_report(row+"Court burst 3 60 0 0 0 0 0\n",{2,3})
+        self.assertEqual((stats["nextFrame"],stats["held"],stats["cancelled"]),(6,8,1))
+        self.assertAlmostEqual(stats["meanAddedMs"],.5)
+        for bad in ("",row*2,row.replace("8 6","8 9"),row.replace("16.1","1.0"),row.replace("90.0","nan")):
+            with self.assertRaises(ValueError):
+                burst_report(bad,{2})
 
     def test_sweep_response(self):
         first = "Sweep response prep_ms 6.1 observed_ms 95.0 confirmed 1 glove 1\n"
@@ -347,6 +356,11 @@ class SmokeJudge(unittest.TestCase):
             self.assertEqual("-trace=cpu,frame" in args,seat!="seat2")
             self.assertEqual(f"-tracefile={session.directory/(seat+'.utrace')}" in args,seat!="seat2")
         session.insights = False
+        session.burst = session.packaged = True
+        for seat in ("server","seat9"):
+            session.start(seat)
+            self.assertEqual("-CourtBurst" in launch.call_args.args[0],seat=="server")
+        session.burst = session.packaged = False
         session.motion = session.uncombined = session.full_court = True
         session.lag, session.jitter, session.loss = 40,12,1
         for name in ("server","seat0"):
@@ -498,6 +512,7 @@ class SmokeJudge(unittest.TestCase):
         self.assertEqual(views["host"]["passed"],2)
         self.assertEqual(views["remote"]["passed"],1)
         self.assertEqual(views["remote"]["above50Ms"],2)
+        self.assertAlmostEqual(views["remote"]["gapsAbove50PerMovingMinute"],12)
         self.assertEqual(views["remote"]["medianHz"],54.5)
         del a["streams"]["9"], b["streams"][9]
         self.assertNotIn("host",delivery_by_origin(dict(a=a,b=b)))

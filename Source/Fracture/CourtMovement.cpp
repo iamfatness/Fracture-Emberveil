@@ -89,9 +89,77 @@ bool UCourtMovement::ClientUpdatePositionAfterServerUpdate()
     return Replayed;
 }
 
+#if !UE_BUILD_SHIPPING
+void UCourtMovement::DrainBurst()
+{
+    if (!HeldAt) return;
+    const double Delay = 1000.*(FPlatformTime::Seconds()-HeldAt);
+    HeldAt = 0;
+    if (!HasValidData() || !DelayedOwner.IsValid() || CharacterOwner->GetController()!=DelayedOwner.Get() ||
+        CastChecked<AVaelPawn>(CharacterOwner)->HP<=0 || MovementMode==MOVE_None)
+    {
+        ++Cancelled;
+        return;
+    }
+    WaitTotal += Delay;
+    WaitPeak = FMath::Max(WaitPeak,Delay);
+    ++Drained;
+    NextFrame += GFrameCounter!=LastArrival;
+    Super::ServerMove_HandleMoveData(DelayedMoves);
+}
+
+void UCourtMovement::ReportBurst(int32 PlayerId)
+{
+    if (Arrivals)
+        UE_LOG(LogTemp,Display,TEXT("Court burst %d %d %d %d %d %.4f %.4f"),
+            PlayerId,Arrivals,Drained,NextFrame,Cancelled,WaitTotal,WaitPeak);
+}
+
+void UCourtMovement::ServerMove_HandleMoveData(const FCharacterNetworkMoveDataContainer& Moves)
+{
+    static const bool Trial = FParse::Param(FCommandLine::Get(),TEXT("CourtBurst")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("FullCourt")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("unattended")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("nullrhi"));
+    if (Trial && GetNetMode()==NM_ListenServer && HasValidData())
+    {
+        DrainBurst();
+        const bool Extra = LastArrival==GFrameCounter;
+        LastArrival = GFrameCounter;
+        ++Arrivals;
+        // Only plain, unchanged movement can wait. Never retain an old move,
+        // a dynamic base reference, a rotation change or a root motion change.
+        auto Steady = [&](const FCharacterNetworkMoveData* M)
+        {
+            return M && !M->MovementBasePhysicsObjectOwner && !M->CompressedMoveFlags &&
+                M->MovementMode==PackNetworkMovementMode() &&
+                M->Acceleration.Equals(Acceleration,1.) &&
+                M->ControlRotation.Equals(CharacterOwner->GetControlRotation(),.1);
+        };
+        if (Extra && IsMovingOnGround() && Velocity.SizeSquared2D()>10000. &&
+            !Moves.bHasOldMove && !Moves.bDisableCombinedScopedMove && !Moves.bIsDualHybridRootMotionMove &&
+            Steady(Moves.GetNewMoveData()) && (!Moves.bHasPendingMove || Steady(Moves.GetPendingMoveData())))
+        {
+            // The container points into its own storage. Copy payloads individually.
+            *DelayedMoves.GetNewMoveData() = *Moves.GetNewMoveData();
+            DelayedMoves.bHasPendingMove = Moves.bHasPendingMove;
+            if (Moves.bHasPendingMove) *DelayedMoves.GetPendingMoveData() = *Moves.GetPendingMoveData();
+            HeldAt = FPlatformTime::Seconds();
+            DelayedOwner = CharacterOwner->GetController();
+            return;
+        }
+    }
+    Super::ServerMove_HandleMoveData(Moves);
+}
+#endif
+
 void UCourtMovement::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_Movement);
+#if !UE_BUILD_SHIPPING
+    if (HeldAt && LastArrival!=GFrameCounter) DrainBurst();
+#endif
     Super::TickComponent(DeltaTime,TickType,TickFunction);
     AVaelPawn* Pawn = Cast<AVaelPawn>(CharacterOwner);
     if (!Pawn || !Pawn->Eye) return;
