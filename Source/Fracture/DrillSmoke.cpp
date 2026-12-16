@@ -62,7 +62,8 @@ void ACourtState::MeasureServerFrame(int32 Humans)
             const FVector Pos = It->GetActorLocation();
             AuthorityFrames.Add(FAuthorityFrame{PS->GetPlayerId(),Index,
                 Data->LastReceivedClientTimeStamp, Data->CurrentClientTimeStamp,
-                Pos.X, Pos.Y, It->HP > 0 ? It->GetVelocity().Size2D() : 0.});
+                Pos.X, Pos.Y, It->HP > 0 ? It->GetVelocity().Size2D() : 0.,
+                It->ReplicationPasses,It->GetNetUpdateFrequency()});
         }
     }
 }
@@ -70,6 +71,12 @@ void ACourtState::MeasureServerFrame(int32 Humans)
 float ACourtState::DriveTime() const
 {
     return DriveStart > 0 ? float(FPlatformTime::Seconds()-DriveStart) : -1.f;
+}
+
+void AVaelPawn::PreReplication(IRepChangedPropertyTracker& Tracker)
+{
+    Super::PreReplication(Tracker);
+    ++ReplicationPasses;
 }
 
 void AVaelPawn::OnRep_ReplicatedMovement()
@@ -156,8 +163,8 @@ void ACourtState::SampleDrill()
             FString Rows;
             Rows.Reserve(AuthorityFrames.Num()*80);
             for (const FAuthorityFrame& F : AuthorityFrames)
-                Rows.Appendf(TEXT("%d,%d,%.9f,%.9f,%.3f,%.3f,%.3f\n"),
-                    F.Id,F.Tick,F.Received,F.Processed,F.X,F.Y,F.Speed);
+                Rows.Appendf(TEXT("%d,%d,%.9f,%.9f,%.3f,%.3f,%.3f,%u,%.2f\n"),
+                    F.Id,F.Tick,F.Received,F.Processed,F.X,F.Y,F.Speed,F.Passes,F.Frequency);
             FFileHelper::SaveStringToFile(Rows,*(SmokePath+TEXT(".moves")),
                 FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
         }
@@ -175,7 +182,14 @@ void ACourtState::SampleDrill()
         return;
     }
     if (bDriveRequested && !DriveStart && IFileManager::Get().FileExists(*(SmokePath+TEXT(".drive"))))
+    {
+        if (bFullCourt && HasAuthority() && FParse::Param(FCommandLine::Get(),TEXT("CourtFastReplication")))
+        {
+            for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+                if (It->IsPlayerControlled()) It->SetNetUpdateFrequency(160.f);
+        }
         DriveStart = FPlatformTime::Seconds();
+    }
     if (bFullCourt && DriveStart && !bSamplingEnded && IFileManager::Get().FileExists(*(SmokePath+TEXT(".end"))))
         bSamplingEnded = true;
     FString Motion;

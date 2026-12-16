@@ -53,6 +53,8 @@ class FRACTURE_API ACourtState : public AGameStateBase
  {
      int32 Id, Tick;
      double Received, Processed, X, Y, Speed;
+     uint32 Passes;
+     float Frequency;
  };
  TArray<FAuthorityFrame> AuthorityFrames;
  bool bFullCourt = false;

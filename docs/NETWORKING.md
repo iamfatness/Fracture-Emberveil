@@ -302,3 +302,19 @@ One offscreen 1080p client rendered on the test PC. The remaining processes used
 Fresh input is the median rate of server ticks with a new processed movement timestamp per moving remote player. Delivery is the median across remote-origin streams. Receive traffic is the median of client medians. At 128 Hz the host's own movement arrived at a median 63.46 Hz compared with 95.04 Hz at 96 Hz. Unreal's default 100 Hz pawn update frequency could make a 10 ms replication interval span two 7.81 ms ticks. Trace actual replication scheduling before attributing the result to that mechanism.
 
 A separate 31-second 64 Hz variable-delay repeat failed both frame timing checks. The server averaged 62.82 Hz with a 416.87 ms worst tick. The rendered client averaged 137.00 game frames/s with a 316.17 ms maximum interval. Zero of 81 views passed. The longest remote gap reached 525.94 ms. A system CPU sample after shutdown reported 100% utilization. This does not establish the cause of the stall. Repeat on an isolated host before comparing rates. Keep the 64 Hz default pending reliable improvements in remote delivery and gap duration.
+
+### Build 33 pawn replication timing
+
+All 44 files matched after extraction of Fracture-Win64-Basalt-014-33.zip. SHA-256 was 40588b1ab7ad43cc5830a52bc299a0611da1913379834771da2ec177a58bb502. The ten packaged players ran on loopback with a 128 Hz listen host, nine clients capped at 144 FPS, one 1080p offscreen view, 28-52 ms delay and 1% requested loss each way. Each trial lasted about 31 seconds. Movement figures here exclude the host's own pawn. The scheduling counter measures PreReplication calls before per-connection delivery. Fresh input is the processed movement timestamp changing on a moving server tick.
+
+| Pawn frequency and input mode | Server Hz | Scheduled Hz | Fresh Hz | Delivered Hz | Median P99 gap ms | Streams at 55 Hz or more | Streams at 35 ms P99 or less | Receive / send B/s |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 100 combined | 127.97 | 64.10 | 57.28 | 48.94 | 55.38 | 0/72 | 0/72 | 15694 / 6236 |
+| 160 combined | 127.99 | 128.00 | 57.73 | 57.98 | 48.70 | 72/72 | 0/72 | 24716 / 6205 |
+| 160 separate | 127.99 | 127.99 | 57.60 | 57.83 | 48.69 | 72/72 | 0/72 | 24516 / 8756 |
+
+The faster setting brought replication checks up to the host rate. The remaining delivery rate closely tracked fresh upstream input. Sending each move separately increased median upload by 41% without a material improvement in the median P99 gap. All three runs failed the movement check. Retain the 64 Hz test default, normal pawn frequency and move combining. The 160 Hz override is confined to the explicit local test.
+
+Of 874, 792 and 811 remote gaps above 50 ms, respectively 0, 3 and 0 overlapped a single receiving client game frame by at least 25 ms. The second trial also failed client pacing. Its rendered client had one 144.30 ms game frame. All eight observers of that player's movement saw a gap between 138.95 and 166.78 ms beginning 40-54 ms after that frame started. This comparison uses the same Windows machine's performance counter across processes. It suggests an upstream effect from the stalled client. It cannot establish causation or explain most gaps. All gaps still count toward the timing check.
+
+Two 64 Hz trials with default pawn settings, fixed 40 ms each way and no requested loss passed all 81 stream checks. The first failed client pacing with an 87.30 ms frame. Eight of 16 remote gaps above 50 ms overlapped a receiving frame by at least 25 ms. The repeat passed all checks. Server timing averaged 64.00 Hz with 16.22 ms P99 and 16.42 ms maximum. The rendered client averaged 143.97 game frames/s with 7.50 ms P99 and 9.51 ms maximum. The longest movement gap was 34.91 ms. Machine load varied during testing. These observations do not establish stable performance on separate machines or over residential internet.

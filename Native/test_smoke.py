@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
@@ -147,15 +147,18 @@ class SmokeJudge(unittest.TestCase):
         args = launch.call_args.args[0]
         self.assertIn("-ExecCmds=t.MaxFPS 64",args)
         self.assertFalse(any(a.startswith("-ini:") for a in args))
+        session.fast_replication = True
         session.host_hz = 96
         session.start("server")
         args = launch.call_args.args[0]
+        self.assertIn("-CourtFastReplication",args)
         self.assertIn("-ExecCmds=t.MaxFPS 96",args)
         self.assertIn("-ini:Engine:[/Script/Engine.Engine]:NetClientTicksPerSecond=1152",args)
         self.assertIn("-ini:Engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:NetServerMaxTickRate=96",args)
         session.start("seat9")
         args = launch.call_args.args[0]
         self.assertFalse(any(a.startswith("-ini:") for a in args))
+        self.assertNotIn("-CourtFastReplication",args)
 
     def test_origin(self):
         good = dict(meanHz=55,p99Ms=35,maxMs=40,above50Ms=0,movingSeconds=5)
@@ -297,6 +300,34 @@ class SmokeJudge(unittest.TestCase):
                     ["0,0,nan,0,0,200"]+rows[1:]):
             with self.assertRaises(ValueError):
                 move_cadence(bad,times)
+
+    def test_frame_overlap(self):
+        frames = [1.,1.01,1.08,1.09,1.1,1.12,1.14,1.16]
+        stats = frame_overlap([1.005,1.08,1.145,-1.2,1.3],frames)
+        self.assertEqual(stats["overlapCount"],1)
+        self.assertAlmostEqual(stats["maxOverlapMs"],70)
+        self.assertAlmostEqual(stats["maxOtherGapOver50Ms"],65)
+        self.assertEqual(frame_overlap([1.07,1.14],frames)["overlapCount"],0)
+        for bad in ([],[1,1],[1,float("nan")],[2,1]):
+            with self.assertRaises(ValueError):
+                frame_overlap([1.,1.1],bad)
+
+    def test_replication_passes(self):
+        times = [i/128 for i in range(1281)]
+        rows = [f"{i},{i},{i},{i},0,200,{i//2},100" for i in range(1281)]
+        stats = move_cadence(rows,times)
+        self.assertEqual(stats["scheduledHz"],64)
+        self.assertEqual(stats["passesHz"],64)
+        self.assertEqual(stats["pawnHz"],100)
+        rows = [f"{i},{i},{i},{i},0,200,{i},160" for i in range(1281)]
+        self.assertEqual(move_cadence(rows,times)["scheduledHz"],128)
+        for suffix in ("",",-1,160",",0,160",",5.1,160",",5,100",",5,nan"):
+            bad = rows.copy()
+            bad[5] = "5,5,5,5,0,200"+suffix
+            with self.assertRaises(ValueError):
+                move_cadence(bad,times)
+        with self.assertRaises(ValueError):
+            move_cadence([f"{i},{i},{i},{i},0,200,0,100" for i in range(1281)],times)
 
     def test_proxy_displacement(self):
         rows = [f"{i/100},{2*i+6*(i%2)},0,{2*i},0,200,0" for i in range(201)]

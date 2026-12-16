@@ -35,6 +35,8 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
 #if !UE_BUILD_SHIPPING
+    virtual void PreReplication(IRepChangedPropertyTracker& Tracker) override;
+    uint32 ReplicationPasses = 0;
     virtual void OnRep_ReplicatedMovement() override;
     void CaptureFight(int32 Frame);
     bool ShowsDawn() const;

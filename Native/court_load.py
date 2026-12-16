@@ -45,11 +45,39 @@ def seated(rows, sides, listen):
     return ("server" in sides) == listen
 
 
-def streams(path, ids, own):
+def frame_overlap(stamps, frames):
+    # The two clocks come from the same client process. Never subtract
+    # overlaps from delay or discard samples from the delivery judge.
+    if len(frames)<2 or any(not math.isfinite(t) for t in frames) or any(
+            b<=a for a,b in zip(frames,frames[1:])):
+        raise ValueError("Invalid client frame trace")
+    pauses = [(a,b) for a,b in zip(frames,frames[1:]) if b-a>.025]
+    coincident = 0
+    maximum = longest = 0.
+    for a,b in zip(stamps,stamps[1:]):
+        if a<=0 or b<=0 or b-a<=.05:
+            continue
+        shared = max((min(b,end)-max(a,start) for start,end in pauses
+                      if start<b and end>a),default=0.)
+        coincident += shared>=.025
+        maximum = max(maximum,shared)
+        if shared<.025:
+            longest = max(longest,b-a)
+    return dict(overlapCount=coincident,maxOverlapMs=maximum*1000,
+                maxOtherGapOver50Ms=longest*1000)
+
+
+def streams(path, ids, own, frames=None):
     traces = group(path)
     if set(traces) != set(ids)-{own}:
         raise ValueError(f"Incorrect remote identities for {own}: {set(traces)}")
-    return {key: remote_updates(list(map(float, stamps))) for key, stamps in traces.items()}
+    views = {}
+    for key, raw in traces.items():
+        stamps = list(map(float,raw))
+        views[key] = remote_updates(stamps)
+        if frames is not None:
+            views[key]["frameOverlap"] = frame_overlap(stamps,frames)
+    return views
 
 
 def displacement(lines):
@@ -95,12 +123,18 @@ def move_cadence(lines, times):
     """Report server ticks with fresh movement. Several moves may share a tick."""
     previous = None
     seconds = longest = stale = 0.
+    scheduled = passes = 0
     intervals = received = processed = moved = 0
     for line in lines:
         index, raw = line.split(",",1)
         tick = int(index)
         row = tuple(map(float,raw.split(",")))
-        incoming, accepted, x, y, speed = row
+        incoming, accepted, x, y, speed = row[:5]
+        if len(row) not in (5,7) or (previous and len(previous[1])!=len(row)):
+            raise ValueError("Inconsistent replication trace")
+        if len(row)==7 and (row[5]<0 or not row[5].is_integer() or row[6]<=0 or
+                            (previous and (row[5]<previous[1][5] or row[6]!=previous[1][6]))):
+            raise ValueError("Invalid replication counter or frequency")
         if not 0 <= tick < len(times) or not all(map(math.isfinite,row)) or speed < 0:
             raise ValueError("Invalid server move sample")
         if previous:
@@ -111,6 +145,9 @@ def move_cadence(lines, times):
                 dt = times[tick]-times[last]
                 seconds += dt
                 intervals += 1
+                if len(row)==7:
+                    scheduled += row[5]>old[5]
+                    passes += row[5]-old[5]
                 received += incoming != old[0]
                 processed += accepted != old[1]
                 moved += (x,y) != old[2:4]
@@ -121,7 +158,12 @@ def move_cadence(lines, times):
         previous = tick,row
     if seconds < 5 or previous[0] != len(times)-1:
         raise ValueError("Insufficient server movement coverage")
-    return dict(movingSeconds=seconds,intervals=intervals,receivedHz=received/seconds,
+    replication = {}
+    if len(row)==7:
+        if not scheduled:
+            raise ValueError("No replication passes while moving")
+        replication = dict(pawnHz=row[6],scheduledHz=scheduled/seconds,passesHz=passes/seconds)
+    return dict(**replication,movingSeconds=seconds,intervals=intervals,receivedHz=received/seconds,
                 processedHz=processed/seconds,positionHz=moved/seconds,
                 unchangedTicks=intervals-processed,longestUnchangedMs=longest*1000)
 
@@ -392,12 +434,16 @@ def report_court(session):
             raise ValueError(f"Missing eye trace for {name}")
         if any(stats.get(k+"BytesPerSec",{}).get("median",0)<=0 for k in ("send","receive")):
             failed.append(f"{name} traffic")
-        views = stats["streams"] = streams(evidence(name,"updates"),sides,own)
+        frame_file = evidence(name,"frames")
+        frames = list(map(float,frame_file.read_text().splitlines())) if frame_file.exists() else None
+        views = stats["streams"] = streams(evidence(name,"updates"),sides,own,frames)
         visuals = group(evidence(name,"visual"))
         if set(visuals)!=set(views):
             raise ValueError(f"Missing proxy frames for {name}")
         if "view" in stats:
-            count = len(evidence(name,"frames").read_text().splitlines())
+            if frames is None:
+                raise ValueError("Missing client frames")
+            count = len(frames)
             stats["previousSpacing"] = proximity(eyes,visuals,count)
         if name == session.rendered_peer:
             timing = stats["clientFrames"] = rendered_timing(
@@ -424,9 +470,18 @@ def report_court(session):
         raise ValueError("Missing or extraneous authority move traces")
     for player, lines in traces.items():
         result = move_cadence(lines,times)
+        if session.fast_replication and result.get("pawnHz")!=160:
+            raise ValueError("Missing 160 Hz pawn override")
         rates = [c["streams"][player]["meanHz"] for c in clients.values() if c["id"]!=player]
         result["meanObserverHz"] = sum(rates)/len(rates)
         report["authority"][player]["cadence"] = result
+    cadence = [v["cadence"] for v in report["authority"].values() if "cadence" in v]
+    if any("scheduledHz" in c for c in cadence):
+        if not all("scheduledHz" in c for c in cadence):
+            raise ValueError("Incomplete pawn scheduling coverage")
+        report["medianCadence"] = {k:median(c[k] for c in cadence)
+            for k in ("processedHz","positionHz","pawnHz","scheduledHz","passesHz","meanObserverHz")}
+        print("Median pawn cadence",report["medianCadence"],flush=True)
     if session.require_eye:
         views = [c["view"] for c in clients.values()]
         def total(key):
@@ -554,6 +609,7 @@ if __name__ == "__main__":
     parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
     parser.add_argument("--render",action="store_true",help="Render the last client offscreen at 1080p D3D11")
     parser.add_argument("--client-fps",type=int,choices=(60,120,144,240),default=144)
+    parser.add_argument("--fast-replication",action="store_true",help="Request 160 Hz pawn scheduling on build 33+")
     parser.add_argument("--host-hz",type=int,choices=(64,96,128),default=64,help="Listen host timing experiment")
     parser.add_argument("--lag",type=int,default=40)
     parser.add_argument("--jitter",type=int,default=0,help="Variation either way around one-way delay, ms")
@@ -562,7 +618,7 @@ if __name__ == "__main__":
     parser.add_argument("--loss",type=int,default=0,help="Requested packet loss percent per direction")
     parser.add_argument("--uncombined",action="store_true",help="Measure the cost of sending each move separately")
     args = parser.parse_args()
-    if args.editor and args.host_hz!=64:
+    if args.editor and (args.fast_replication or args.host_hz!=64):
         parser.error("Host timing experiment requires a packaged listen host")
     if args.dawn and args.host_hz==128:
         parser.error("48 seconds at 128 Hz exceeds the authority sample buffer")
@@ -574,6 +630,7 @@ if __name__ == "__main__":
         parser.error("Check executable paths and one-way delay (0-100 ms)")
     session = Court(args.game.resolve(),args.editor.resolve() if args.editor else None,args.lag,args.client_fps)
     session.jitter, session.loss = args.jitter, args.loss
+    session.fast_replication = session.report["fastReplication"] = args.fast_replication
     session.host_hz = session.report["hostHz"] = args.host_hz
     session.extended = session.report["extended"] = args.dawn
     session.require_hud = args.require_hud
