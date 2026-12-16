@@ -85,8 +85,32 @@ function buildCourt(T){
  key.position.set(13,22,11);rim.position.set(-6,3,-5);scene.add(hemi,key,rim)
  const skyline=new T.TextureLoader().load('SKYLINE')
  skyline.colorSpace=T.SRGBColorSpace;skyline.wrapS=T.MirroredRepeatWrapping
- const skyMat=new T.MeshBasicMaterial({map:skyline,side:T.BackSide,fog:false})
- let horizon=mesh(scene,new T.CylinderGeometry(68,68,59,96,1,true),skyMat,0,14,0)
+ // Preserve the eclipse projection below the clouds. Extend the upper sky
+ // into a fading dome so a wide view or upward aim never exposes the clear color.
+ scene.background=new T.Color(0x0b1126)
+ const skyBands=[[0,86,1,0],[63,34,1,0],[67,29,.99,.12],[68,26,.94,.72],[68,22,.5+22/59,1],[68,-29.5,0,1]]
+ const dome=new T.CylinderGeometry(68,68,59,96,skyBands.length-1,true)
+ const tint=[],{position,uv}=dome.attributes
+ for(let i=0;i<position.count;i++){
+  const [radius,height,v,alpha]=skyBands[Math.floor(i/97)]
+  position.setXYZ(i,position.getX(i)*radius/68,height,position.getZ(i)*radius/68)
+  uv.setY(i,v)
+  tint.push(1,1,1,alpha)
+ }
+ dome.setAttribute('color',new T.Float32BufferAttribute(tint,4))
+ const skyMat=new T.MeshBasicMaterial({map:skyline,side:T.BackSide,fog:false,vertexColors:true,transparent:true,depthWrite:false})
+ const horizon=mesh(scene,dome,skyMat,0,13,0)
+ horizon.renderOrder=-100
+ const stars=[]
+ for(let i=0;i<520;i++){
+  const h=.51+.49*(i+.5)/520,r=Math.sqrt(1-h*h),a=i*2.39996+sin(i*74)*.19
+  stars.push(62*r*cos(a),62*h,62*r*sin(a))
+ }
+ const night=new T.BufferGeometry()
+ night.setAttribute('position',new T.Float32BufferAttribute(stars,3))
+ const specks=new T.Points(night,new T.PointsMaterial({size:1.25,sizeAttenuation:false,color:0xc9dfff,opacity:.56,transparent:true,depthWrite:false}))
+ specks.renderOrder=-99
+ horizon.add(specks)
  skyline.repeat.x=3;skyline.offset.x=-.25
  const tile=texture(512,(ctx,s)=>{
  ctx.fillStyle='#1a1c29';ctx.fillRect(0,0,s,s)
@@ -336,7 +360,7 @@ function buildCourt(T){
  head.rotation.set(-.05-.14*move-.7*q.pitch+.084*impact,-torso.rotation.y*.72,0)
  cape.rotation.x=.22+move*.35+.065*sin(t*4);tip.rotation.x=.19*sin(t*5-phase*.21)+.5*move
  tip.rotation.z=.12*sin(t*3)+.12*move*strafe
- locks.rotation.x=.11*sin(t*5)+.25*move;locks.rotation.z=.092*sin(t*4)*(move+.27)
+ locks.rotation.x=.052*sin(t*5)+.095*move-.08*air;locks.rotation.z=.092*sin(t*4)*(move+.27)
  hips.forEach(({hip,knee,foot},j)=>{
  let k=j?1:-1,cycle=phase+pi*j,gait=sin(cycle)*move
  let bend=.112+move*(.2+.96*Math.pow(Math.max(0,cos(cycle)),2))+air*(j?.92:.55)

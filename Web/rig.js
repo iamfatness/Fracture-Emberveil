@@ -169,8 +169,8 @@
     oval(locks,.094*cos(a)*sin(b),-.062+.082*cos(b),.095*sin(a)*sin(b),.034,.035,.032,extra?hair:i%3?0x635754:0x958a81)
    }
   }else if(h===1)for(let i=-10;i<=10;i+=extra?4:1){
-   let s=Math.sign(i)||1,u=i/10,k=Math.abs(u),z=h===1?-.59:-.18
-   plume(locks,[[u*.037,.016,.041],[s*(.052+.052*k),.004-.034*k,.045-.094*k],[s*(.107+.029*k),-.098+.065*k,-.075],[u*.136,-.214+.102*k,z*.51],[u*.208,-.431+.231*k,z-.077*sin(i)]],.026+.013*k,extra?hair:h===1?(i%3?hair:0xd53e0c):(i%3?hair:0xffedcc))
+   let s=Math.sign(i)||1,u=i/10,k=Math.abs(u),z=extra?-.285:-.36
+   plume(locks,[[u*.037,.016,.041],[s*(.052+.052*k),.004-.034*k,.045-.094*k],[s*(.107+.029*k),-.098+.065*k,-.075],[u*.129,-.204+.04*k,z*.71],[u*.175,-.52+.165*k+.034*cos(i),z-.039*sin(i)]],.026+.013*k,extra?hair:h===1?(i%3?hair:0xd53e0c):(i%3?hair:0xffedcc))
   }
   if(!h){
    crownVael(locks)
