@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
@@ -126,6 +126,12 @@ class SmokeJudge(unittest.TestCase):
         frames = [str(i/144) for i in range(4321)]
         traces = dict.fromkeys(range(9),frames)
         self.assertAlmostEqual(rendered_timing(log,frames,traces)["hz"],144)
+        full = dict.fromkeys(range(11),frames)
+        stress = log+'Vael review mesh and six clips loaded. '*2
+        self.assertAlmostEqual(rendered_timing(stress,frames,full,6)["hz"],144)
+        for text, streams in ((stress,traces),(log,full)):
+            with self.assertRaises(ValueError):
+                rendered_timing(text,frames,streams,6)
         for bad in [log.replace("16","1"),log.replace("D3D11","Null"),
                     log+' systemresolution.resy="720"']:
             with self.assertRaises(ValueError):
@@ -168,6 +174,12 @@ class SmokeJudge(unittest.TestCase):
         args = launch.call_args.args[0]
         self.assertIn("-ExecCmds=t.MaxFPS 64",args)
         self.assertFalse(any(a.startswith("-ini:") for a in args))
+        self.assertNotIn("-CourtTwelve",args)
+        session.team_size = 6
+        for name in ("server","seat11"):
+            session.start(name)
+            self.assertIn("-CourtTwelve",launch.call_args.args[0])
+        session.team_size = 5
         session.spring = True
         session.fast_replication = True
         session.host_hz = 96
@@ -269,7 +281,12 @@ class SmokeJudge(unittest.TestCase):
         rate = engine.getint("/Script/OnlineSubsystemUtils.IpNetDriver","NetServerMaxTickRate")
         self.assertGreaterEqual(rate,60)
         budget = engine.getint("/Script/Engine.Engine","NetClientTicksPerSecond")
-        self.assertGreaterEqual(budget,9*rate)
+        self.assertGreaterEqual(budget,11*rate)
+        game = ConfigParser()
+        game.read(Path(__file__).resolve().parents[1]/"Config"/"DefaultGame.ini")
+        settings = game["/Script/Engine.GameNetworkManager"]
+        self.assertGreaterEqual(settings.getint("ClientNetSendMoveThrottleOverPlayerCount"),12)
+        self.assertLess(settings.getfloat("ClientNetSendMoveDeltaTime"),1/rate)
 
     def test_network_emulation(self):
         session = Session.__new__(Session)
@@ -300,6 +317,31 @@ class SmokeJudge(unittest.TestCase):
         sides["server"] = 0
         rows["server"] = rows["server"]._replace(owned=0)
         self.assertTrue(seated(rows,sides,True))
+
+    def test_life_times(self):
+        def row(t,x,hp):
+            return f"{t},0,{x},0,100,0,0,0,{hp},0,0,0,0"
+        lines = [row(0,-1400,320),row(1,-515,320),row(2,-500,281),row(3,0,240),
+                 row(4,0,0),row(5,0,0),row(8,-1310,320),row(9,-600,281)]
+        self.assertEqual(life_times(lines),[
+            dict(start=0,point=2,damage=2,defeat=4),
+            dict(start=8,point=None,damage=9,defeat=None)])
+        for bad in ([],[row(1,0,0)],lines+[row(8,0,200)],lines+[row(10,0,321)]):
+            with self.assertRaises(ValueError):
+                life_times(bad)
+
+    def test_twelve(self):
+        sides = {f"seat{i}":i%2 for i in range(1,12)}
+        rows = {name:FIRST._replace(players=12, owned=side, sun=6, moon=6, sun_bots=0, moon_bots=0)
+                for name, side in sides.items()}
+        sides["server"] = 0
+        rows["server"] = HOST._replace(players=12, owned=0, sun=6, moon=6, sun_bots=0, moon_bots=0)
+        self.assertTrue(seated(rows,sides,True,6))
+        self.assertFalse(seated(rows,sides,True))
+        del sides["seat11"], rows["seat11"]
+        rows = {k:r._replace(players=11, moon_bots=1) for k,r in rows.items()}
+        self.assertTrue(seated(rows,sides,True,6))
+        self.assertFalse(seated(dict(rows,server=rows["server"]._replace(moon_bots=0)),sides,True,6))
 
     def test_recap(self):
         live = "Court recap 281 0 0 0 39\n"

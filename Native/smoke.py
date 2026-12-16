@@ -253,6 +253,7 @@ def pacing_failures(report):
 
 class Session:
     full_court = False
+    team_size = 5
     rendered_peer = None
     uncombined = False
     spring = False
@@ -324,6 +325,8 @@ class Session:
                    f"-abslog={self.directory / (name + '.log')}"]
         if self.full_court:
             command.extend(["-FullCourt", "-corelimit=4"])
+            if self.team_size==6:
+                command.append("-CourtTwelve")
         if name == self.rendered_peer:
             command.remove("-nullrhi")
             command.extend(["-CourtRenderTest","-d3d11","-ResX=1920","-ResY=1080","-CourtStats"])

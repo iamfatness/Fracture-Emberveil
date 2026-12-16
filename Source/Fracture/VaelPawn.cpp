@@ -275,7 +275,7 @@ void AVaelPawn::ExecuteAction(int32 Slot)
         It->HurtAt = Now;
         It->HurtSector = FractureRules::Sector(float((GetActorLocation()-It->GetActorLocation()).Rotation().Yaw));
         It->HP -= It->LastLoss;
-        It->DamageHistory.Record(Lane,Now);
+        It->DamageHistory.Record(Lane,Now,CourtTeamSize());
         LastContact = Now;
         ++LastCount;
         if (It->HP <= 0)
@@ -314,9 +314,10 @@ void AVaelPawn::SpawnAtHome()
     bool bPlaced = false;
     Steering = FVector::ZeroVector;
     NextDecision = 0;
-    for (int32 I = 0; I < FractureRules::TeamSize; ++I)
+    const int32 Slots = CourtTeamSize();
+    for (int32 I = 0; I < Slots; ++I)
     {
-        const int32 Slot = (Lane+I)%FractureRules::TeamSize;
+        const int32 Slot = (Lane+I)%Slots;
         const auto Pose = FractureRules::Entry(Team,Slot,bWave);
         const FRotator Facing = FVector(Pose.Forward,Pose.Right,0).Rotation();
         if (TeleportTo(FVector(Pose.X,Pose.Y,100),Facing))
@@ -441,7 +442,7 @@ void AVaelPawn::RunDrill(float Now)
         NextDecision = Now + .10f;
         const FVector Position = GetActorLocation();
         const bool OnPoint = Position.Size2D() < Radius;
-        FractureRules::Point Neighbors[2*TeamSize]{};
+        FractureRules::Point Neighbors[2*StressSize]{};
         int32 NeighborCount = 0;
 
         AVaelPawn* Target = nullptr;
@@ -451,7 +452,7 @@ void AVaelPawn::RunDrill(float Now)
         {
             if (It->HP <= 0) continue;
             const FVector Other = It->GetActorLocation();
-            if (*It != this && NeighborCount < 2*TeamSize && FVector::DistSquared2D(Position,Other) < 225.*225.)
+            if (*It != this && NeighborCount < 2*StressSize && FVector::DistSquared2D(Position,Other) < 225.*225.)
                 Neighbors[NeighborCount++] = {float(Other.X),float(Other.Y)};
             if (It->Team == Team)
             {

@@ -335,3 +335,11 @@ Results below cover the 72 views of remote players. The three distance columns a
 In the variable trials median remote delivery was 48.82 Hz with the engine filter and 49.03 Hz with the spring. All six large spring errors occurred during frames lasting approximately 6.68 to 7.83 ms and ended with an offset below 11 cm. The largest error was 6.12 cm. The rendered client's trace placed that error one sample before a rapid velocity change. These observations do not establish why it occurred. Gameplay interactions and random delay vary between runs.
 
 Keep the spring experimental. Both the increase in offset and the large errors warrant further evaluation before changing the default. A 57% reduction in the median P99 step change under variable delay measures the continuity of the simulated model on the game thread. It does not establish that aiming feels better or that hits register more accurately.
+
+## Native twelve-player movement threshold
+
+Build 42 exposed a drop in upstream movement cadence in a six-per-side stress session on Basalt. With 40 ms per direction and no added jitter or loss, the authority scheduled moving pawns at 64.00 Hz but processed fresh movement at a median 36.46 Hz. The host's own movement bypassed the upstream leg and arrived at 63.98 Hz. Remote-origin movement arrived at 36.85 Hz.
+
+In the installed UE 5.9 source, UCharacterMovementComponent::GetClientNetSendDeltaTime in Components/CharacterMovementComponent.cpp uses the regular interval when the connection speed exceeds the configured minimum and the player array count is at or below ClientNetSendMoveThrottleOverPlayerCount. BaseGame.ini sets this limit to ten. The throttled branch chooses the larger of 22.2 ms and the bandwidth-derived interval. Frame boundaries and move combining affect actual delivery.
+
+Build 43 sets that limit to twelve in Config/DefaultGame.ini, keeping the existing 10.5 ms regular interval. Low-speed and stationary conditions still apply. This setting changes the client send decision. It does not raise either the server tick cap or the 100 Hz pawn scheduling target. The offline configuration check covers the player threshold and enough connections per second for eleven listen clients. Verify actual movement with the packaged twelve-player test in Native/README.md.

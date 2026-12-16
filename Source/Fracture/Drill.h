@@ -5,6 +5,7 @@
 namespace FractureRules
 {
     constexpr int TeamSize = 5;
+    constexpr int StressSize = 6;
     // Seat identity survives a bot handoff. Record the current life only.
     struct LifeDamage
     {
@@ -12,9 +13,9 @@ namespace FractureRules
         int Hits = 0, Sources = 0;
         unsigned Seen = 0;
 
-        void Record(int Lane, float Now)
+        void Record(int Lane, float Now, int Limit = TeamSize)
         {
-            if (Lane<0 || Lane>=TeamSize) return;
+            if (Lane<0 || Lane>=Limit || Lane>=StressSize) return;
             const unsigned Bit = 1u << Lane;
             if (!Hits) First = Now;
             if (!(Seen & Bit)) ++Sources;
@@ -25,13 +26,15 @@ namespace FractureRules
 
     struct Roster
     {
-        bool Occupied[2][TeamSize]{};
-        bool Human[2][TeamSize]{};
+        explicit Roster(int Size = TeamSize) : Limit(Size==StressSize ? StressSize : TeamSize) {}
+        const int Limit;
+        bool Occupied[2][StressSize]{};
+        bool Human[2][StressSize]{};
         int Players[2]{};
 
         bool Add(int Side, int Lane, bool IsHuman)
         {
-            if (Side < 0 || Side > 1 || Lane < 0 || Lane >= TeamSize || Occupied[Side][Lane])
+            if (Side < 0 || Side > 1 || Lane < 0 || Lane >= Limit || Occupied[Side][Lane])
                 return false;
             Occupied[Side][Lane] = true;
             Human[Side][Lane] = IsHuman;
@@ -42,13 +45,13 @@ namespace FractureRules
         int JoinSide() const
         {
             const int Side = Players[0] > Players[1] ? 1 : 0;
-            return Players[Side] < TeamSize ? Side : -1;
+            return Players[Side] < Limit ? Side : -1;
         }
 
         int FreeLane(int Side, bool ReplaceBot) const
         {
             if (Side < 0 || Side > 1) return -1;
-            for (int Lane = 0; Lane < TeamSize; ++Lane)
+            for (int Lane = 0; Lane < Limit; ++Lane)
                 if (!Occupied[Side][Lane] || (ReplaceBot && !Human[Side][Lane])) return Lane;
             return -1;
         }
@@ -69,6 +72,10 @@ namespace FractureRules
     inline EntryPose Entry(int Side, int Lane, bool Returning)
     {
         const float Sign = Side ? -1.f : 1.f;
+        // Sixth stress player starts one row back and returns opposite lane zero.
+        if (Lane==StressSize-1)
+            return Returning ? EntryPose{-1310.f*Sign,-510.f*Sign,Sign,.5f*Sign}
+                             : EntryPose{-1580.f*Sign,0.f,Sign,0.f};
         if (!Returning || Lane < 0 || Lane >= TeamSize)
             return {-1440.f*Sign,Sign*LaneY(Lane),Sign,-Sign*LaneY(Lane)/1440.f};
         // Same five slots as Basalt stageReturn, expressed in centimetres.

@@ -1,4 +1,4 @@
-"""Ten offscreen Development players against an editor authority or cooked listen host."""
+"""Ten or twelve offscreen Development players against an editor authority or cooked listen host."""
 import argparse
 from collections import defaultdict
 import json
@@ -24,7 +24,7 @@ def group(path):
     return dict(data)
 
 
-def seated(rows, sides, listen):
+def seated(rows, sides, listen, size=5):
     expected = set(sides) | {"server"}
     if set(rows) != expected:
         return False
@@ -38,7 +38,7 @@ def seated(rows, sides, listen):
         if not count:
             if r[4:12] != (0,)*8:
                 return False
-        elif (r.sun, r.moon, r.sun_bots, r.moon_bots) != (5, 5, 5-sun, 5-(count-sun)):
+        elif (r.sun, r.moon, r.sun_bots, r.moon_bots) != (size, size, size-sun, size-(count-sun)):
             return False
         if max(abs(r.sun_score-host.sun_score), abs(r.moon_score-host.moon_score)) > 3:
             return False
@@ -140,6 +140,32 @@ def displacement(lines):
                 movingAbove20cmMs=large_seconds*1000,longestAbove20cmMs=longest*1000)
 
 
+def life_times(lines):
+    """Quarter-second authority samples. Damage received can follow first enemy contact."""
+    lives = []
+    previous = None
+    for line in lines:
+        row = tuple(map(float,line.split(",")))
+        t, side, x, y = row[:4]
+        hp = row[8]
+        if (not all(map(math.isfinite,row)) or not 0<=hp<=320 or t<0 or
+                (previous and (t<=previous[0] or side!=previous[1]))):
+            raise ValueError("Invalid life trace")
+        if hp>0 and (not previous or previous[8]==0):
+            lives.append(dict(start=t, point=None, damage=None, defeat=None))
+        if previous and previous[8]>0 and hp<previous[8]:
+            if lives[-1]["damage"] is None:
+                lives[-1]["damage"] = t
+            if hp==0:
+                lives[-1]["defeat"] = t
+        if hp>0 and math.hypot(x,y)<515 and lives[-1]["point"] is None:
+            lives[-1]["point"] = t
+        previous = row
+    if not lives:
+        raise ValueError("No lives observed")
+    return lives
+
+
 def move_cadence(lines, times):
     """Report server ticks with fresh movement. Several moves may share a tick."""
     previous = None
@@ -207,7 +233,7 @@ def pacing_reports(log):
                 maximumMs=max(peaks))
 
 
-def dawn_reports(log, expected):
+def dawn_reports(log, expected, size=5):
     rows = re.findall(r"Court dawn ([^\r\n]+)",log)
     fields = re.findall(r"Court fields (\d+) (\d+)",log)
     if len(rows)!=expected or len(fields)!=expected or expected<180:
@@ -220,7 +246,7 @@ def dawn_reports(log, expected):
         t,charge,left,guard,shown,hp = map(float,line.split())
         if (not all(map(math.isfinite,(t,charge,left,guard,hp))) or not 0<=charge<=100 or
                 shown not in (0,1) or not 0<=hp<=320 or left>4.8 or guard>4.3 or
-                not 0<=int(total)<=10 or not 0<=int(visible)<=10):
+                not 0<=int(total)<=2*size or not 0<=int(visible)<=2*size):
             raise ValueError("Invalid field state")
         if left>0:
             if t<33 or hp<=0 or charge>16 or highest_charge<98.5:
@@ -265,7 +291,7 @@ def status_reports(log, expected):
     return dict(states=sorted(states),directions=sorted({s for _,s in hits}),hitsObserved=len(hits))
 
 
-def recap_reports(log, expected):
+def recap_reports(log, expected, size=5):
     rows = re.findall(r"Court recap ([^\r\n]+)",log)
     if len(rows)!=expected or not rows:
         raise ValueError("Incomplete recap evidence")
@@ -285,7 +311,7 @@ def recap_reports(log, expected):
             down = False
             continue
         # Vael has 320 HP and each successful sweep deals 9.75 to 39 before clamping.
-        if not (9<=hits<=33 and 1<=opponents<=5 and 0<=seconds<=33 and final>0):
+        if not (9<=hits<=33 and 1<=opponents<=size and 0<=seconds<=33 and final>0):
             raise ValueError("Invalid Vael defeat recap")
         current = dict(hits=hits,opponents=opponents,seconds=seconds,finalHp=final)
         if down and episodes[-1]!=current:
@@ -330,10 +356,10 @@ def eye_motion(lines):
                 changed=sum(v>.01 for v in raw),capsule=summary(raw),eye=summary(shown))
 
 
-def proximity(eyes, visuals, frame_count):
+def proximity(eyes, visuals, frame_count, team_size=5):
     """Compare the previous frame's XY spacing to the next replay displacement."""
     start, end = (int(line.split(",",1)[0]) for line in (eyes[0],eyes[-1]))
-    if end-start+1 != frame_count or len(visuals)!=9 or any(len(v)!=frame_count for v in visuals.values()):
+    if end-start+1 != frame_count or len(visuals)!=2*team_size-1 or any(len(v)!=frame_count for v in visuals.values()):
         # Living traces can legitimately start late or stop early. Never shift them to fit.
         return None
     counts = {k:dict(intervals=0,above10Cm=0) for k in ("near","far")}
@@ -352,17 +378,17 @@ def proximity(eyes, visuals, frame_count):
     return counts
 
 
-def rendered_timing(log, stamps, visuals):
-    for axis, size in (("x","1920"),("y","1080")):
+def rendered_timing(log, stamps, visuals, size=5):
+    for axis, pixels in (("x","1920"),("y","1080")):
         sizes = re.findall(rf'systemresolution\.res{axis}="(\d+)"',log)
-        if not sizes or sizes[-1] != size:
+        if not sizes or sizes[-1] != pixels:
             raise ValueError("Unexpected offscreen resolution")
     if ("LogRHI: Using Forced RHI: D3D11" not in log or
             "Basalt court visuals loaded" not in log or
-            log.count("Vael review mesh and six clips loaded.") < 10 or
+            log.count("Vael review mesh and six clips loaded.") < 2*size or
             "Vael articulated hand ready. Bones 16" not in log):
         raise ValueError("Missing rendered court or player assets")
-    if len(visuals)!=9 or any(len(trace)!=len(stamps) for trace in visuals.values()):
+    if len(visuals)!=2*size-1 or any(len(trace)!=len(stamps) for trace in visuals.values()):
         raise ValueError("Incomplete proxy frame coverage")
     return tick_report(list(map(float,stamps)),30)
 
@@ -423,16 +449,18 @@ def report_court(session):
     if any(warnings.values()):
         failed.append("movement base errors")
     authority = group(evidence("server","motion"))
-    if len(authority)!=10:
-        raise ValueError(f"Expected ten server player traces, saw {len(authority)}")
+    size = session.team_size
+    if len(authority)!=2*size:
+        raise ValueError(f"Expected {2*size} server player traces, saw {len(authority)}")
     sides = {k:int(v[0].split(",")[1]) for k,v in authority.items()}
-    if sorted(sides.values()) != [0]*5+[1]*5:
+    if sorted(sides.values()) != [0]*size+[1]*size:
         raise ValueError("Unbalanced teams")
     report["authority"] = {}
     for k, lines in authority.items():
         if any(int(line.split(",")[1]) != sides[k] for line in lines):
             raise ValueError("Seat changed while driving")
         report["authority"][k] = motion_metrics(lines, sides[k])
+        report["authority"][k]["lives"] = life_times(lines)
     clients = report["clients"] = {}
     observed = set()
     for name, side in session.full.items():
@@ -446,9 +474,9 @@ def report_court(session):
         stats["id"] = own
         log = (root/f"{name}.log").read_text(encoding="utf8", errors="replace")
         stats["serverDisplay"] = pacing_reports(log)
-        stats["recaps"] = recap_reports(log,len(lines))
+        stats["recaps"] = recap_reports(log,len(lines),size)
         if session.extended:
-            stats["dawn"] = dawn_reports(log,len(lines))
+            stats["dawn"] = dawn_reports(log,len(lines),size)
         if session.require_hud or "Court status " in log:
             stats["hud"] = status_reports(log,len(lines))
             if not any(stats["hud"]["states"]):
@@ -489,10 +517,10 @@ def report_court(session):
             if frames is None:
                 raise ValueError("Missing client frames")
             count = len(frames)
-            stats["previousSpacing"] = proximity(eyes,visuals,count)
+            stats["previousSpacing"] = proximity(eyes,visuals,count,size)
         if name == session.rendered_peer:
             timing = stats["clientFrames"] = rendered_timing(
-                log, evidence(name,"frames").read_text().splitlines(),visuals)
+                log, evidence(name,"frames").read_text().splitlines(),visuals,size)
             timing["slowestWindow"] = slowest_window(frames, session.client_fps)
             print(name, "offscreen game frames", timing, flush=True)
             if (timing["hz"] < session.client_fps*.95 or
@@ -587,7 +615,7 @@ class Court(Session):
         while time.monotonic() < limit:
             time.sleep(.25)
             rows = self.collect()
-            if seated(rows,self.sides,self.listen):
+            if seated(rows,self.sides,self.listen,self.team_size):
                 self.report["phases"].append(label)
                 print(label, rows["server"],flush=True)
                 return rows
@@ -604,11 +632,11 @@ class Court(Session):
                 self.start("server")
                 self.editor, self.packaged = game, True
             self.await_seats("authority ready")
-            for index in range(int(self.listen),10):
+            for index in range(int(self.listen),2*self.team_size):
                 name = f"seat{index}"
                 self.start(name)
                 self.sides[name] = index%2
-                self.await_seats(f"joined {index+1}/10")
+                self.await_seats(f"joined {index+1}/{2*self.team_size}")
             self.full = dict(self.sides)
             for peer in self.peers.values():
                 self.path(peer,"drive").touch()
@@ -617,7 +645,7 @@ class Court(Session):
             while time.monotonic()<deadline:
                 time.sleep(.25)
                 rows = self.collect()
-                if not seated(rows,self.sides,self.listen):
+                if not seated(rows,self.sides,self.listen,self.team_size):
                     raise RuntimeError(f"Lost full court: {rows}")
                 scores.append(rows["server"].sun_score+rows["server"].moon_score)
             self.report["objective"] = dict(samples=len(scores), start=scores[0], end=scores[-1])
@@ -626,8 +654,8 @@ class Court(Session):
             for peer in self.peers.values():
                 self.path(peer,"end").touch()
             time.sleep(.55)
-            self.stop("seat9")
-            del self.sides["seat9"]
+            self.stop(self.last_seat)
+            del self.sides[self.last_seat]
             self.await_seats("Moon bot replacement")
             for name in list(self.sides):
                 if name!="server":
@@ -662,6 +690,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game",type=Path)
     parser.add_argument("--editor",type=Path,help="UE editor dedicated mode, otherwise use a listen host")
+    parser.add_argument("--twelve",action="store_true",help="Stress six players per team on Development build 42+")
     parser.add_argument("--dawn",action="store_true",help="Drive for 48 seconds and use naturally charged ultimates")
     parser.add_argument("--require-hud",action="store_true",help="Require Dominion and damage indicator samples")
     parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
@@ -681,6 +710,8 @@ if __name__ == "__main__":
     parser.add_argument("--loss",type=int,default=0,help="Requested packet loss percent per direction")
     parser.add_argument("--uncombined",action="store_true",help="Measure the cost of sending each move separately")
     args = parser.parse_args()
+    if args.split_catchup and args.twelve:
+        parser.error("Balanced catchup groups require 5v5")
     if args.editor and (args.split_catchup or args.fast_replication or args.host_hz!=64):
         parser.error("Host timing experiment requires a packaged listen host")
     if args.dawn and args.host_hz==128:
@@ -692,6 +723,8 @@ if __name__ == "__main__":
     if not args.game.is_file() or (args.editor and not args.editor.is_file()) or not 0<=args.lag<=100:
         parser.error("Check executable paths and one-way delay (0-100 ms)")
     session = Court(args.game.resolve(),args.editor.resolve() if args.editor else None,args.lag,args.client_fps)
+    session.team_size = session.report["teamSize"] = 6 if args.twelve else 5
+    session.last_seat = f"seat{2*session.team_size-1}"
     session.jitter, session.loss = args.jitter, args.loss
     session.split_catchup = session.report["splitCatchup"] = args.split_catchup
     session.catchup = session.report["catchup"] = args.catchup
@@ -701,7 +734,7 @@ if __name__ == "__main__":
     session.extended = session.report["extended"] = args.dawn
     session.require_hud = args.require_hud
     session.require_eye = args.require_eye
-    session.rendered_peer = session.report["renderedPeer"] = "seat9" if args.render else None
+    session.rendered_peer = session.report["renderedPeer"] = session.last_seat if args.render else None
     session.variation = args.variation
     session.uncombined = args.uncombined
     session.report["uncombined"] = args.uncombined

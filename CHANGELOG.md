@@ -2,6 +2,10 @@
 
 ## 0.14-dev
 
+- Native Basalt opens with a free pointer. Enter activates mouse look and Escape opens sensitivity, field of view and inversion controls. The sky now blends above the eclipse.
+- Added short-window timing and matched remote smoothing experiments. The new filter remains off in regular play.
+- Added an offscreen twelve-player Unreal stress test and corrected the drop in movement send frequency above ten players. Normal Basalt games remain 5v5. See the [build 43 measurements](docs/PLAYTEST_RESULTS.md) for the repeat and the earlier frame stall.
+
 - Basalt 5v5 now has a 10.3 m point, paired staging piers, flank markings, revised separation, reversal acceleration and brief revival protection.
 - Added entry facing, aim preferences, threat direction, grouped rapid contacts, distinct callouts, defense motion and GPU timing.
 - Added fixed-step host catch-up, acknowledgments, a 12-client test, deterministic paired balance trials, Windows CI and offline captures.

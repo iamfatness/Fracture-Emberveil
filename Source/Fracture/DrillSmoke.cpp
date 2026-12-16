@@ -47,10 +47,10 @@ void ACourtState::StartSmokeProbe()
 void ACourtState::MeasureServerFrame(int32 Humans)
 {
     if (SmokePath.IsEmpty() || !HasAuthority()) return;
-    if (Humans == (bFullCourt ? 10 : 2) && (!bFullCourt || (DriveStart && !bSamplingEnded)) && DuelTimes.Num() < 65536)
+    if (Humans == (bFullCourt ? 2*CourtTeamSize() : 2) && (!bFullCourt || (DriveStart && !bSamplingEnded)) && DuelTimes.Num() < 65536)
     {
         const int32 Index = DuelTimes.Add(FPlatformTime::Seconds());
-        if (!bFullCourt || AuthorityFrames.Num()>=50000) return;
+        if (!bFullCourt || AuthorityFrames.Num()>=60000) return;
         // Look without allocating prediction state or changing the movement pipeline.
         for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
         {

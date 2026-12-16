@@ -169,3 +169,31 @@ Two 31-second 5v5 sessions swapped the small correction filter between balanced 
 Both sessions failed all 72 remote-origin delivery checks. Median rates were 48.42 and 49.38 Hz. In the first, eight clients had frames of 47 to 222 ms ending near 4.78 seconds. The rendered client peaked at 128.94 ms. The cause is unknown. As a secondary check, over seconds 6 to 30 of that trace, step change measured 1.25 vs 0.63 cm and separation measured 7.49 vs 8.18 cm. This retrospective interval does not replace full-run results. The swapped session had no client frame over 25 ms, a 64.00 Hz host and an 83.36 ms longest remote gap.
 
 A third session with fixed 40 ms each way, no requested loss and all nine clients using catchup passed all 81 movement checks. Server mean was 64.00 Hz, P99 16.29 ms, maximum 16.58 ms. The rendered client averaged 143.99 game frames/s, P99 7.58 ms and maximum 8.03 ms. Eight of 206,012 steady steps exceeded 5 cm error. Keep the change experimental. It reduced measured changes in step speed but increased typical high-end separation in the run without stalls. It cannot repair missing movement updates.
+
+### Build 42 native twelve-player load baseline
+
+All 44 files matched extraction of Fracture-Win64-Basalt-014-42.zip. SHA-256 was 3498dbc4ed5dd59215d120a270643f147f6519a330935ef2d515149183adfe4f. The listen host and eleven remote players filled six seats per side. One remote client rendered at 1080p with D3D11. The remaining eleven processes used null RHI. Requested latency was 40 ms per direction with no added jitter or loss. This test simulates combat on loopback using mapped actions in unattended clients.
+
+In 48 seconds the 64.00 Hz host reached 16.29 ms P99 and 16.72 ms maximum. The rendered client averaged 143.99 FPS, 7.59 ms P99 and 7.83 ms maximum. The host's movement passed in all eleven views. All 110 remote-origin streams failed. Their median delivery was 36.85 Hz. The median fresh server input rate was 36.46 Hz. Each remote cast Dawn and nine fields overlapped. The median of client median receive and send counters was 16,452 and 4,940 bytes/s respectively.
+
+Replaying authority samples, all 12 reached the point, median 5.63 seconds, and took damage, median 9.50 seconds from start. All nine defeats led to observed respawns, median 5.00 seconds, and another point entry, median 16.25 seconds from defeat. Seven subsequent lives showed damage received, median 11.25 seconds from defeat. Two ended the trace without a further recorded hit. These figures include scripted strafing, pauses in forward movement and sampling uncertainty near 250 ms.
+
+### Build 43 client movement cadence at twelve players
+
+All 44 files matched extraction of Fracture-Win64-Basalt-014-43.zip. SHA-256 was 64c57809c48a7af796272b8f182786dad53765d2f36c6ffc908c699ccc8ae30a. Compared with build 42, the project now uses the normal movement send interval through twelve players. Low-bandwidth and stationary throttles remain intact. Both 48-second 6v6 sessions used one listen host and eleven remote clients, one rendering at 1080p. Each direction used 40 ms simulated delay with no requested loss or jitter.
+
+| Metric | First run | Repeat |
+|---|---:|---:|
+| Server mean Hz | 63.70 | 63.98 |
+| Server P99 / worst ms | 18.06 / 33.54 | 16.51 / 24.87 |
+| Rendered game frames/s | 141.84 | 143.89 |
+| Client P99 / worst ms | 9.23 / 89.82 | 7.65 / 12.02 |
+| Median remote delivery Hz | 62.96 | 63.85 |
+| Remote worst P99 / longest gap ms | 34.77 / 105.26 | 21.10 / 48.90 |
+| Delivery passes including host | 121/121 | 121/121 |
+| Median receive / send bytes/s | 19627 / 6212 | 19973 / 6199 |
+| Overall | Failed client pacing | Passed |
+
+The first run had two rendered client frames above 50 ms. The repeat had none. The repeat included 415 sampled Sweep timestamps across twelve players during the first 29 seconds, eleven client Dawn casts over the full session and up to eleven simultaneous fields. All players entered the point, median 5.38 seconds, and took damage, median 9.25 seconds. All eleven defeats led to observed respawns, median 4.75 seconds, and point returns, median 15.00 seconds from defeat. Ten subsequent lives showed new damage received, median 9.38 seconds from defeat. One had no further hit before recording ended. These measurements depend on the test's movement pattern and 250 ms sampling. They do not establish reaction time, human experience or variable-delay performance.
+
+A default 5v5 regression on the same build with the same emulation passed 81/81 movement checks. Median remote delivery was 63.98 Hz. The longest remote gap was 34.85 ms. The host averaged 64.00 Hz, P99 16.32 ms, maximum 16.81 ms. The rendered client averaged 143.99 game frames/s, P99 7.53 ms and maximum 8.01 ms. All nine clients cast Dawn. Ten players had a median opening point entry of 5.50 seconds and first damage received of 9.25 seconds. All nine defeats were followed by a sampled respawn, point entry and new damage received. Median intervals from defeat were 4.75, 16.00 and 14.50 seconds respectively.

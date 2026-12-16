@@ -13,6 +13,24 @@
 #include "GameFramework/PlayerState.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
+int32 CourtTeamSize()
+{
+#if UE_BUILD_DEVELOPMENT
+    static const bool Stress = []()
+    {
+        const TCHAR* Cmd = FCommandLine::Get();
+        FString Token;
+        FGuid Id;
+        return FParse::Param(Cmd,TEXT("CourtTwelve")) && FParse::Param(Cmd,TEXT("FullCourt")) &&
+            FParse::Param(Cmd,TEXT("RenderOffScreen")) && FParse::Param(Cmd,TEXT("unattended")) &&
+            FParse::Param(Cmd,TEXT("FractureMotion")) && FParse::Value(Cmd,TEXT("FractureSmoke="),Token) &&
+            FGuid::ParseExact(Token,EGuidFormats::Digits,Id);
+    }();
+    if (Stress) return FractureRules::StressSize;
+#endif
+    return FractureRules::TeamSize;
+}
+
 ACourtMode::ACourtMode()
 {
     GameStateClass = ACourtState::StaticClass();
@@ -26,7 +44,7 @@ namespace
 {
     FractureRules::Roster ReadRoster(UWorld* World)
     {
-        FractureRules::Roster Roster;
+        FractureRules::Roster Roster(CourtTeamSize());
         for (TActorIterator<AVaelPawn> It(World); It; ++It)
         {
             const bool bUnique = Roster.Add(It->Team,It->Lane,It->IsPlayerControlled());
@@ -37,9 +55,9 @@ namespace
 
     FTransform Home(int32 Side, int32 Lane)
     {
-        const float Sign = Side ? -1.f : 1.f;
+        const auto Pose = FractureRules::Entry(Side,Lane,false);
         return FTransform(FRotator(0,Side ? 180 : 0,0),
-            FVector(-1440*Sign,FractureRules::LaneY(Lane)*Sign,100));
+            FVector(Pose.X,Pose.Y,100));
     }
 
     void FillDrill(UWorld* World, FractureRules::Roster Roster)

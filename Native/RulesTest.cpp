@@ -1,3 +1,4 @@
+#include <initializer_list>
 #include "../Source/Fracture/VaelRules.h"
 #include "../Source/Fracture/Dominion.h"
 #include "../Source/Fracture/Drill.h"
@@ -52,6 +53,29 @@ int main()
         const auto Opening = Entry(0,Lane,false);
         assert(Opening.X == -1440 && Opening.Y == LaneY(Lane));
     }
+    Roster Stress(StressSize);
+    Life = {};
+    for (int Lane=0; Lane<StressSize; ++Lane)
+    {
+        Life.Record(Lane,1,StressSize);
+        for (int Side=0; Side<2; ++Side)
+        {
+            assert(Stress.JoinSide()==Side && Stress.FreeLane(Side,true)==Lane);
+            assert(Stress.Add(Side,Lane,true));
+            for (bool Returning : {false,true})
+            {
+                const auto Pose = Entry(Side,Lane,Returning);
+                assert(Sheltered(Side,Pose.X,10,9));
+                for (int Other=0; Other<Lane; ++Other)
+                {
+                    const auto Peer = Entry(Side,Other,Returning);
+                    assert(std::hypot(Pose.X-Peer.X,Pose.Y-Peer.Y)>84);
+                }
+            }
+        }
+    }
+    assert(Life.Sources==6 && Stress.JoinSide()==-1 && !Stress.Add(0,6,true));
+    assert(!Roster().Add(0,5,true));
     // Exhaust all 1,024 human occupancy patterns with and without filler bots.
     for (int Mask = 0; Mask < 1024; ++Mask)
     {

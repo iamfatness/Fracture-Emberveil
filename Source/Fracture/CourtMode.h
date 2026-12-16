@@ -12,6 +12,8 @@
 #include "VaelHand.h"
 #include "CourtMode.generated.h"
 
+int32 CourtTeamSize();
+
 class UInputMappingContext;
 struct FInputActionValue;
 
