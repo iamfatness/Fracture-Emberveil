@@ -854,7 +854,7 @@ $('#sense').oninput=$('#fov').oninput=()=>setAim(true)
 setAim(false)
 let altTap=false,ultTap=false,fireTap=false,jumpTap=false,abilityTap=false,view=null
 onkeydown=e=>{
- if(e.code==='KeyM'&&!e.repeat){muted=!muted;if(muted)window.speechSynthesis?.cancel()}
+ if(e.code==='KeyM'&&!e.repeat)toggleSound()
  if(!menu.hidden)return
  if(!e.repeat){
  if(e.code==='Tab')e.preventDefault()
@@ -966,6 +966,7 @@ let audioCtx,muted=false,feedback={},shake=0,localCast=0,nextCast=0
 function soundStart(){
  if(!window.AudioContext)return
  audioCtx??=new AudioContext()
+ prepareSound(audioCtx)
  audioCtx.resume().catch(()=>{})
 }
 function note(a,b,d,v,type='sine',pan=0,offset=0){
@@ -973,19 +974,73 @@ function note(a,b,d,v,type='sine',pan=0,offset=0){
  const ctx=audioCtx,t=ctx.currentTime+offset,o=ctx.createOscillator(),gain=ctx.createGain(),pos=ctx.createStereoPanner()
  o.type=type;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+d)
  pos.pan.value=Math.max(-1,Math.min(1,pan));gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(v,t+.009);gain.gain.exponentialRampToValueAtTime(.0001,t+d)
- o.connect(gain).connect(pos).connect(ctx.destination);o.start(t);o.stop(t+d+.015)
+ o.connect(gain).connect(pos).connect(mixBus);o.start(t);o.stop(t+d+.015)
+}
+// Original synthesized cast cues. Frequencies, envelopes, air and transients are
+// generated in memory. Reuse one mono buffer per hero and pan each occurrence.
+let mixBus,castBuffers
+const voices=[
+ // length, air attack, release, low/high cutoff, air level, resonant layers
+ // Each layer specifies delay, start and end Hz, decay seconds and amplitude.
+ [.55,.064,.16,330,2600,.52,[[0,165,42,.16,.63],[.04,597,538,.19,.14],[.055,890,840,.15,.09]]],
+ [.18,.003,.045,1600,9300,.63,[[0,322,55,.043,.54],[.006,1160,380,.024,.23],[.016,480,82,.038,.16]]],
+ [.39,.015,.086,750,4200,.33,[[0,629,658,.092,.43],[.032,967,988,.12,.28],[.055,1320,1318,.073,.11]]],
+ [.57,.032,.105,120,1560,.91,[[.018,137,35,.148,.68],[.038,261,63,.081,.26],[.079,68,31,.14,.39]]],
+ [.21,.009,.052,1400,7200,.39,[[0,1920,319,.049,.26],[.012,420,112,.054,.41],[.043,1540,563,.045,.17]]],
+ [.35,.036,.085,530,3800,.69,[[0,383,392,.083,.3],[.047,571,586,.098,.22],[.095,760,784,.063,.12]]],
+ [.48,.006,.090,2950,10500,.39,[[0,190,78,.093,.39],[.008,1567,1491,.138,.14],[.023,2217,2120,.108,.12],[.044,3371,3346,.078,.073]]],
+ [.38,.025,.095,580,4450,.66,[[0,340,67,.086,.64],[.038,1289,1040,.094,.16],[.057,737,645,.118,.19]]],
+ [.50,.032,.129,520,2900,.33,[[0,348,329,.121,.42],[.037,652,659,.158,.21],[.078,988,985,.13,.19],[.097,1479,1480,.092,.08]]]
+]
+function makeCast(ctx,h){
+ const [duration,attack,release,lo,hi,air,layers]=voices[h],rate=ctx.sampleRate
+ const buffer=ctx.createBuffer(1,Math.ceil(duration*rate),rate),samples=buffer.getChannelData(0)
+ let seed=0x2468ace+h,slow=0,fast=0,peak=0
+ const high=1-Math.exp(-2*Math.PI*hi/rate),low=1-Math.exp(-2*Math.PI*lo/rate)
+ const phases=layers.map(()=>0)
+ for(let i=0;i<samples.length;i++){
+  const t=i/rate
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  const noise=seed/2147483648-1
+  slow+=low*(noise-slow);fast+=high*(noise-fast)
+  let sample=air*(fast-slow)*Math.min(t/attack,1)*Math.exp(-Math.max(0,t-attack)/release)
+  for(let j=0;j<layers.length;j++){
+   const [at,start,end,decay,volume]=layers[j],u=t-at
+   if(u<0)continue
+   phases[j]+=2*Math.PI*(end+(start-end)*Math.exp(-3*u/decay))/rate
+   sample+=Math.sin(phases[j])*volume*Math.min(1,u/.003)*Math.exp(-u/decay)
+  }
+  samples[i]=sample*Math.min(1,(duration-t)/.025)
+  peak=Math.max(peak,Math.abs(samples[i]))
+ }
+ for(let i=0;i<samples.length;i++)samples[i]*=.29/peak
+ return buffer
+}
+function prepareSound(ctx){
+ if(mixBus?.context===ctx)return
+ mixBus=ctx.createGain()
+ mixBus.gain.value=muted?0:.85
+ const compressor=ctx.createDynamicsCompressor()
+ compressor.threshold.value=-10;compressor.knee.value=8;compressor.ratio.value=8
+ compressor.attack.value=.002;compressor.release.value=.16
+ mixBus.connect(compressor).connect(ctx.destination)
+ castBuffers=voices.map((_,h)=>makeCast(ctx,h))
+}
+function toggleSound(){
+ muted=!muted
+ if(mixBus)mixBus.gain.setTargetAtTime(muted?0:.85,audioCtx.currentTime,.008)
+ if(muted)window.speechSynthesis?.cancel()
 }
 function castSound(h,v=1,pan=0){
- if(h===0){
-  note(148,39,.26,.17*v,'triangle',pan)
-  note(528,330,.32,.047*v,'sine',pan,.046)
-  note(791,686,.24,.026*v,'sine',pan,.059)
-  return
- }
- if(h%3===0){note(225,41,.35,.21*v,'triangle',pan);note(59,34,.25,.19*v,'sine',pan,.045);note(817,211,.16,.034*v,'sawtooth',pan)}
- if(h%3===1){note(660,90,.11,.075*v,'triangle',pan);note(244,57,.14,.15*v,'sine',pan)}
- if(h%3===2){note(440,880,.23,.065*v,'sine',pan);note(660,1320,.32,.043*v,'sine',pan,.037)}
+ if(!audioCtx||muted||!mixBus)return
+ const source=audioCtx.createBufferSource(),level=audioCtx.createGain(),position=audioCtx.createStereoPanner()
+ source.buffer=castBuffers[h]
+ position.pan.value=Math.max(-1,Math.min(1,pan))
+ level.gain.value=v
+ source.connect(level).connect(position).connect(mixBus)
+ source.start()
 }
+
 function anticipate(p,m,now){
  if(m.fire&&!p.dead&&now>=nextCast){
   localCast=now;nextCast=now+1000*heroes[p.h][7]/(formats[w.n].tempo[p.h]||1)/(p.haste||1)/(p.h===1&&floorAt(w.forge,p.x,p.y)>0?1.15:p.h===7&&p.hp<107.5?1.1:1)/(p.h===7&&p.active?1.3:1);castSound(p.h)
@@ -1031,7 +1086,7 @@ function trackCombat(w,id,now){
   heard(q,last,p,now,i===id)
   if(i!==id&&last&&q.shot!==last.shot){
    let d=dist(q,p),pan=Math.sin(Math.atan2(q.y-p.y,q.x-p.x)-angle)
-   if(d<14)castSound(q.h,.22/(1+d*.34),pan)
+   if(d<14)castSound(q.h,(sight(q,p)?.36:.12)/(1+d*.34),pan)
   }
   s.old[i]={...q}
  }
@@ -2142,8 +2197,155 @@ function dawnArm(shoulder,elbow,s){
  crest(guard,true)
  glow(guard,0,.065,.195,.22,sun)
  cyl(rod,0,-.43,0,.021,.016,.97,metal)
+ const haloStart=rod.children.length
  for(let r of [.06,.086,.107])ring(rod,0,.078,0,r,r>.08?metal:mint,.005)
  glow(rod,0,.078,0,.29,mint);oval(rod,0,.078,0,.022,.048,.022,mint,true)
+ const halo=rod.children.slice(haloStart)
+ // First-person silhouettes follow the third-person crest, color and movement.
+// Build once, animate locally. No particles or hit tests are added to the simulation.
+const facets=geo('focus-facet',()=>new T.OctahedronGeometry(1))
+function setting(parent,x,y,z,w,h,d,color,lit=false,turn=0){
+ const m=mesh(parent,facets,color,x,y,z,lit)
+ m.scale.set(w,h,d);m.rotation.z=turn
+ return m
+}
+const devices=heroes.map((_,h)=>{
+ const node=group(focus),tone=tones[h],wings=[]
+ const cuff=group(wrist)
+ if(h>2){
+  const trim=[0,0,0,0x572d22,0x442b62,0x154f45,0x2a5079,0x741f35,0x5b274e][h]
+  // Faceted backplates use the hero's own enamel and inlay.
+  oval(cuff,0,.036,0,.077,.088,.044,trim)
+  const edge=h===6?ivory:metal
+  for(const side of [-1,1]){
+   setting(cuff,.036*side,.032,.033,.042,.068,.02,edge,false,-side*.28)
+   setting(cuff,.036*side,.032,.042,.034,.061,.017,trim,false,-side*.28)
+  }
+  setting(cuff,0,.034,.055,.023,.046,.012,edge)
+  setting(cuff,0,.034,.062,.016,.034,.012,tone,true)
+  cyl(cuff,0,-.15,0,.097,.128,.225,trim,h===3?7:12)
+  for(const y of [-.056,-.218]){
+   const r=y===-.056?.104:.127
+   cyl(cuff,0,y,0,r,r,.019,h===6?ivory:metal,12)
+   cyl(cuff,0,y-.015,0,r,r,.008,tone,12,true)
+  }
+  for(let j=-1;j<=1;j++){
+   const a=j*.62
+   setting(cuff,.108*sin(a),-.135,.108*cos(a),.028,.078,.018,metal).rotation.y=a
+   setting(cuff,.12*sin(a),-.135,.12*cos(a),.016,.048,.011,tone,true).rotation.y=a
+  }
+  batch(cuff)
+ }
+ // Korr's split basalt core opens into glowing fault lines.
+ if(h===3){
+  for(let j=0;j<6;j++){
+   const shard=group(node);wings.push(shard)
+   setting(shard,0,.044,0,.027,.041,.029,0x472a24)
+   setting(shard,0,.047,.021,.012,.028,.011,0xff8e34,true)
+   setting(shard,0,.058,-.012,.018,.042,.015,metal)
+  }
+ }
+ // Kael alternates two narrow purple vanes with successive darts.
+ if(h===4){
+  for(const side of [-1,1]){
+   const wing=group(node);wings.push(wing)
+   setting(wing,0,0,0,.029,.105,.017,0x492375)
+   setting(wing,0,.015,.012,.015,.095,.008,tone,true)
+   setting(wing,0,-.014,.018,.006,.062,.005,ivory,true)
+   ring(wing,0,-.04,0,.026,metal,.003).rotation.x=1.1
+  }
+ }
+ // Iven forms a six-sided frost lattice with a bright axial shard.
+ if(h===6){
+  setting(node,0,0,0,.036,.084,.03,0x1e6dba)
+  setting(node,0,0,.018,.016,.071,.019,ivory,true)
+  ring(node,0,0,0,.05,0x91d8ff,.002)
+  for(let i=0;i<6;i++){
+   const a=i*tau/6
+   setting(node,-sin(a)*.067,cos(a)*.067,0,.012,.046,.012,tone,true,a)
+   for(const side of [-1,1]){
+    const b=a+side*.8
+    setting(node,-sin(a)*.063-sin(b)*.013,cos(a)*.063+cos(b)*.013,0,.005,.022,.006,ivory,true,b)
+   }
+  }
+  batch(node)
+ }
+ // Cass opens five forged petals. Their fan angle tracks the cleave.
+ if(h===7){
+  for(let i=-2;i<=2;i++){
+   const petal=group(node);wings.push(petal)
+   const len=.078-Math.abs(i)*.009
+   setting(petal,0,len,0,.028,len,.013,0x9c1838)
+   setting(petal,0,len,.008,.018,len*.89,.008,tone,true)
+   setting(petal,0,len,.016,.003,len*.84,.003,sun,true)
+  }
+  ring(node,0,0,0,.026,metal,.005)
+ }
+ return {node,wings,cuff}
+})
+const bloom=group(rod,0,.078),orbit=group(rod,0,.078)
+const petals=[]
+for(let i=0;i<7;i++){
+ const petal=group(bloom);petals.push(petal)
+ petal.rotation.z=i*tau/7
+ setting(petal,0,.073,0,.034,.079,.018,0x137456)
+ setting(petal,0,.087,.014,.016,.057,.009,tones[5],true)
+ setting(petal,0,.072,.022,.003,.061,.004,ivory,true)
+}
+glow(bloom,0,0,.01,.23,tones[5])
+setting(bloom,0,0,.024,.032,.048,.03,ivory,true)
+ring(orbit,0,0,0,.113,metal,.004)
+for(let i=0;i<8;i++){
+ const a=i*pi/4
+ setting(orbit,0,0,0,.016,i%2?.069:.102,.011,i%2?metal:tones[8],true,a)
+ setting(orbit,-.113*sin(a),.113*cos(a),0,.012,.024,.012,ivory,true,a)
+}
+batch(orbit)
+glow(orbit,0,0,0,.27,tones[8])
+function animateDevice(p,t,pulse,cycle){
+ const h=p.h
+ for(let i=0;i<devices.length;i++)devices[i].node.visible=devices[i].cuff.visible=i===h
+ const {node,wings}=devices[h]
+ for(let i=0;i<bands.length;i++)bands[i].visible=h<3||h===5||(h===8&&i===1)
+ if(h===6||h===7)core.scale.multiplyScalar(.53)
+ if(h===8||h===5){
+  // Opposed thumb and paired fingers open before a healing release.
+  fingers[0].rotation.x+=.22
+  fingers[3].rotation.x-=.46*(1-pulse)
+  fingers[4].rotation.x-=.55*(1-pulse)
+ }
+ for(const part of halo)part.visible=h===2
+ bloom.visible=h===5;orbit.visible=h===8
+ const flare=p.wind?1-p.wind*2:p.ult?.75:0
+ if(h===3){
+  node.rotation.set(sin(t)*.37,.3*sin(t*1.5),t*.6+cycle*tau)
+  wings.forEach((m,i)=>{m.rotation.z=i*tau/6;m.scale.setScalar(1+pulse*.45+flare*.4)})
+  fingers.forEach((f,i)=>f.rotation.x-=.51*(1-pulse)+.04*i)
+ }else if(h===4){
+  wings.forEach((m,i)=>{
+   const side=i?1:-1,launch=p.shot%2===i?pulse:0
+   m.position.set(side*(.051+.025*flare),.01*sin(t*3+i*pi)+launch*.055,-launch*.175)
+   m.rotation.set(-.35-launch,.1*side,-side*(.38+.25*launch))
+  })
+  fingers[2].rotation.x+=.36;fingers[3].rotation.x-=.61;fingers[4].rotation.x-=.62
+ }else if(h===5){
+  bloom.rotation.z=t*.42+sin(t*2)*.09
+  petals.forEach((m,i)=>m.rotation.x=.33+.25*sin(t*2+i*.45)-.73*pulse-.32*flare)
+ }else if(h===6){
+  node.rotation.set(.18*sin(t),.36*cos(t*.77),sin(t)*.21+sin(cycle*pi)*.82)
+  node.scale.setScalar(.87+pulse*.26+flare*.24)
+  wrist.rotation.y+=.26*(1-pulse)
+ }else if(h===7){
+  node.rotation.z=.23-.82*pulse
+  wings.forEach((m,i)=>m.rotation.z=(i-2)*(.27+.34*pulse+.11*flare))
+  fingers.forEach((f,i)=>f.rotation.x-=.38*(1-pulse))
+ }else if(h===8){
+  orbit.rotation.z=-t*.5-.23*pulse
+  orbit.rotation.y=.27*sin(t*2)
+  orbit.scale.setScalar(1+.16*pulse+.19*flare)
+ }
+}
+
  for(let i=0;i<15;i++)glow(flames,0,0,0,.042,fire)
  const lamp=new T.PointLight(sun,0,2.2,2)
  hands.add(lamp)
@@ -2347,11 +2549,11 @@ function fieldsView(w,p,t){
  const recoil=!p.h&&elapsed>=0&&elapsed<155?Math.sin(elapsed*Math.PI/155)*(1-elapsed/155):0
  const blockKick=!p.h&&p.active?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
  let color=tones[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.008*stride+.006*sin(t*2)
- guard.visible=p.h===0;rod.visible=role(p.h)===2;flames.visible=role(p.h)===1
+ guard.visible=p.h===0;rod.visible=role(p.h)===2;flames.visible=p.h===1
  guard.position.set(-.83+.16*guardEase-.034*blockKick,-.56+bob+.044*sweep+.046*guardEase,-.793+.061*blockKick)
  guard.rotation.set(-.31,.58+.26*sweep+.14*blockKick,.11)
  rod.position.set(-.488+.031*pulse,-.275+bob,-.665);rod.rotation.z=.17+.037*sin(t*2)
- sleeves.forEach((s,i)=>gloves[i].visible=s.visible=i===role(p.h))
+ sleeves.forEach((s,i)=>{s.visible=i===role(p.h);gloves[i].visible=i===p.h})
  wrist.position.set(.351-pulse*.044-sweep*.54,-.291+bob+.066*sweep-.047*load-.034*follow,-.486-pulse*.086+.062*recoil)
  wrist.rotation.set(-.71-pulse*.58,.28-sweep*.85,-.48+pulse*.31+.21*follow-.19*load)
  fingers.forEach((j,i)=>j.rotation.x=-.63+pulse*.46+.07*sin(3*t+i))
@@ -2363,6 +2565,7 @@ function fieldsView(w,p,t){
  flames.position.copy(focus.position)
  flames.children.forEach((m,i)=>{let u=(t*1.6+i*.381)%1;m.position.set(sin(i*9+u*5)*.044,u*.154-.039,cos(i*7+u*5)*.035);m.scale.setScalar((1-u)*.117)})
  bands.forEach((m,i)=>{m.rotation.set(p.h===1?t*(i+1):.14*cos(t+i),p.h===1?t+i:.42*sin(t+i),0);m.material.color.setHex(color);m.scale.setScalar(.68+pulse*.28)})
+ animateDevice(p,t,pulse,cycle)
  const query=showStats&&!preparing?beginTiming():null
   renderer.info.reset();renderer.autoClear=true;renderer.render(scene,cam);renderer.autoClear=false;renderer.clearDepth();renderer.render(hands,eye)
  if(query){gl.endQuery(timer.TIME_ELAPSED_EXT);pending.push(query)}

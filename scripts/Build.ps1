@@ -19,7 +19,7 @@ Invoke-FractureTool $py @('Web/build.py')
 Invoke-FractureTool npm @('--prefix','Forge','run','build')
 foreach ($file in Get-ChildItem Tests/*.cjs) { Invoke-FractureTool node @($file.FullName) }
 Invoke-FractureTool node @('Balance/slice/check.cjs')
-foreach ($file in 'Balance/tempo/verify.py','Balance/slice/test_replay.py','Balance/slice/test_session.py','Native/test_smoke.py','Forge/pipeline/test_intake.py','Tests/roster.py','Tests/render.py','Tests/replay.py','Forge/tests/competitive.py','Tests/entry.py') {
+foreach ($file in 'Balance/tempo/verify.py','Balance/slice/test_replay.py','Balance/slice/test_session.py','Native/test_smoke.py','Forge/pipeline/test_intake.py','Tests/sound.py','Tests/roster.py','Tests/render.py','Tests/replay.py','Forge/tests/competitive.py','Tests/entry.py') {
     Invoke-FractureTool $py @($file)
 }
 if ($Capture) {

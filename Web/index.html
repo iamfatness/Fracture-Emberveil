@@ -220,7 +220,7 @@ $('#sense').oninput=$('#fov').oninput=()=>setAim(true)
 setAim(false)
 let altTap=false,ultTap=false,fireTap=false,jumpTap=false,abilityTap=false,view=null
 onkeydown=e=>{
- if(e.code==='KeyM'&&!e.repeat){muted=!muted;if(muted)window.speechSynthesis?.cancel()}
+ if(e.code==='KeyM'&&!e.repeat)toggleSound()
  if(!menu.hidden)return
  if(!e.repeat){
  if(e.code==='Tab')e.preventDefault()

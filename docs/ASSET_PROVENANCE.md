@@ -16,3 +16,5 @@ For each replacement copy Forge/pipeline/reference.json and assign a unique revi
 ## Vael expression and hand study
 
 Forge/assets/vael-study-014.png was generated on 2026-12-15 using OpenAI image generation from Forge/assets/reference.jpg. The brief requested neutral, rally and pain expressions plus an orb cast and inner shield grip, in the existing silver, ivory and gold palette. The tool did not expose a seed or exact model revision. SHA-256 42b811e3a04fb2f51a686ef3065621fdb4d697af11a0caaedc8e1240206acc28. Internal concept review only. Verify finger count, handedness, grip and straps before modeling.
+
+The first-person spell ornaments in Web/focus.js use generated geometry and the existing game palette. Web/sound.js synthesizes cast buffers at runtime from numeric parameters and deterministic noise with no external samples. Browser speech uses system synthesis with original short lines. It is excluded from the recorded game mix.

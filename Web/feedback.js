@@ -52,6 +52,7 @@ let audioCtx,muted=false,feedback={},shake=0,localCast=0,nextCast=0
 function soundStart(){
  if(!window.AudioContext)return
  audioCtx??=new AudioContext()
+ prepareSound(audioCtx)
  audioCtx.resume().catch(()=>{})
 }
 function note(a,b,d,v,type='sine',pan=0,offset=0){
@@ -59,19 +60,9 @@ function note(a,b,d,v,type='sine',pan=0,offset=0){
  const ctx=audioCtx,t=ctx.currentTime+offset,o=ctx.createOscillator(),gain=ctx.createGain(),pos=ctx.createStereoPanner()
  o.type=type;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+d)
  pos.pan.value=Math.max(-1,Math.min(1,pan));gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(v,t+.009);gain.gain.exponentialRampToValueAtTime(.0001,t+d)
- o.connect(gain).connect(pos).connect(ctx.destination);o.start(t);o.stop(t+d+.015)
+ o.connect(gain).connect(pos).connect(mixBus);o.start(t);o.stop(t+d+.015)
 }
-function castSound(h,v=1,pan=0){
- if(h===0){
-  note(148,39,.26,.17*v,'triangle',pan)
-  note(528,330,.32,.047*v,'sine',pan,.046)
-  note(791,686,.24,.026*v,'sine',pan,.059)
-  return
- }
- if(h%3===0){note(225,41,.35,.21*v,'triangle',pan);note(59,34,.25,.19*v,'sine',pan,.045);note(817,211,.16,.034*v,'sawtooth',pan)}
- if(h%3===1){note(660,90,.11,.075*v,'triangle',pan);note(244,57,.14,.15*v,'sine',pan)}
- if(h%3===2){note(440,880,.23,.065*v,'sine',pan);note(660,1320,.32,.043*v,'sine',pan,.037)}
-}
+/*SOUND*/
 function anticipate(p,m,now){
  if(m.fire&&!p.dead&&now>=nextCast){
   localCast=now;nextCast=now+1000*heroes[p.h][7]/(formats[w.n].tempo[p.h]||1)/(p.haste||1)/(p.h===1&&floorAt(w.forge,p.x,p.y)>0?1.15:p.h===7&&p.hp<107.5?1.1:1)/(p.h===7&&p.active?1.3:1);castSound(p.h)
@@ -117,7 +108,7 @@ function trackCombat(w,id,now){
   heard(q,last,p,now,i===id)
   if(i!==id&&last&&q.shot!==last.shot){
    let d=dist(q,p),pan=Math.sin(Math.atan2(q.y-p.y,q.x-p.x)-angle)
-   if(d<14)castSound(q.h,.22/(1+d*.34),pan)
+   if(d<14)castSound(q.h,(sight(q,p)?.36:.12)/(1+d*.34),pan)
   }
   s.old[i]={...q}
  }

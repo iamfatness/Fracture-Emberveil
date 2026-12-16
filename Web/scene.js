@@ -433,8 +433,11 @@ function buildCourt(T){
  crest(guard,true)
  glow(guard,0,.065,.195,.22,sun)
  cyl(rod,0,-.43,0,.021,.016,.97,metal)
+ const haloStart=rod.children.length
  for(let r of [.06,.086,.107])ring(rod,0,.078,0,r,r>.08?metal:mint,.005)
  glow(rod,0,.078,0,.29,mint);oval(rod,0,.078,0,.022,.048,.022,mint,true)
+ const halo=rod.children.slice(haloStart)
+ /*FOCUS*/
  for(let i=0;i<15;i++)glow(flames,0,0,0,.042,fire)
  const lamp=new T.PointLight(sun,0,2.2,2)
  hands.add(lamp)
@@ -638,11 +641,11 @@ function fieldsView(w,p,t){
  const recoil=!p.h&&elapsed>=0&&elapsed<155?Math.sin(elapsed*Math.PI/155)*(1-elapsed/155):0
  const blockKick=!p.h&&p.active?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
  let color=tones[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.008*stride+.006*sin(t*2)
- guard.visible=p.h===0;rod.visible=role(p.h)===2;flames.visible=role(p.h)===1
+ guard.visible=p.h===0;rod.visible=role(p.h)===2;flames.visible=p.h===1
  guard.position.set(-.83+.16*guardEase-.034*blockKick,-.56+bob+.044*sweep+.046*guardEase,-.793+.061*blockKick)
  guard.rotation.set(-.31,.58+.26*sweep+.14*blockKick,.11)
  rod.position.set(-.488+.031*pulse,-.275+bob,-.665);rod.rotation.z=.17+.037*sin(t*2)
- sleeves.forEach((s,i)=>gloves[i].visible=s.visible=i===role(p.h))
+ sleeves.forEach((s,i)=>{s.visible=i===role(p.h);gloves[i].visible=i===p.h})
  wrist.position.set(.351-pulse*.044-sweep*.54,-.291+bob+.066*sweep-.047*load-.034*follow,-.486-pulse*.086+.062*recoil)
  wrist.rotation.set(-.71-pulse*.58,.28-sweep*.85,-.48+pulse*.31+.21*follow-.19*load)
  fingers.forEach((j,i)=>j.rotation.x=-.63+pulse*.46+.07*sin(3*t+i))
@@ -654,6 +657,7 @@ function fieldsView(w,p,t){
  flames.position.copy(focus.position)
  flames.children.forEach((m,i)=>{let u=(t*1.6+i*.381)%1;m.position.set(sin(i*9+u*5)*.044,u*.154-.039,cos(i*7+u*5)*.035);m.scale.setScalar((1-u)*.117)})
  bands.forEach((m,i)=>{m.rotation.set(p.h===1?t*(i+1):.14*cos(t+i),p.h===1?t+i:.42*sin(t+i),0);m.material.color.setHex(color);m.scale.setScalar(.68+pulse*.28)})
+ animateDevice(p,t,pulse,cycle)
  const query=showStats&&!preparing?beginTiming():null
   renderer.info.reset();renderer.autoClear=true;renderer.render(scene,cam);renderer.autoClear=false;renderer.clearDepth();renderer.render(hands,eye)
  if(query){gl.endQuery(timer.TIME_ELAPSED_EXT);pending.push(query)}
