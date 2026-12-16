@@ -117,7 +117,7 @@ function dawnLeg(hip,knee,foot,s){
 function dawnArm(shoulder,elbow,s){
  const upper=loft(shoulder,[[-.343,.058,.068],[-.273,.072,.076],[-.209,.092,.101,.019],[-.162,.102,.114,.018],[-.104,.094,.1],[-.038,.133,.13],[.034,.096,.104]],coal)
  upper.userData.flex={joint:elbow,y:-.312}
- const fore=loft(elbow,[[-.273,.054,.052],[-.176,.069,.084,.013],[-.079,.091,.098,.006],[.022,.067,.071]],0x13213c)
+ const fore=loft(elbow,[[-.273,.054,.052],[-.176,.059,.064,.004],[-.079,.074,.076,.002],[.022,.067,.071]],0x13213c)
  fore.userData.flex={joint:shoulder,y:0}
  for(let i=0;i<2;i++){
   const y=-.16+i*.082,r=.161+i*.018
@@ -126,6 +126,6 @@ function dawnArm(shoulder,elbow,s){
   forgeShape(shoulder,[[y-.015,r-.013,.144],[y-.008,r+.006,.166],[y+.013,r+.004,.165]],metal,wing)
  }
  const cuff=(x,z)=>[0,.042*s*x,.012*Math.max(z,0)]
- forgeShape(elbow,[[-.247,.071,.073],[-.174,.086,.089],[-.094,.107,.11],[-.059,.106,.105]],ivory,cuff)
- for(const [y,r] of [[-.246,.076],[-.084,.112]])forgeShape(elbow,[[y,r,r],[y+.021,r+.003,r+.003]],metal,cuff,12)
+ forgeShape(elbow,[[-.247,.074,.078],[-.174,.09,.095],[-.094,.107,.11],[-.059,.106,.105]],ivory,cuff)
+ for(const [y,r] of [[-.246,.081],[-.084,.112]])forgeShape(elbow,[[y,r,r],[y+.021,r+.003,r+.003]],metal,cuff,12)
 }
