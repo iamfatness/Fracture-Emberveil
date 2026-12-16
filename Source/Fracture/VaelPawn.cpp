@@ -1,6 +1,6 @@
 #include "CourtMode.h"
 #include "CourtState.h"
-#include "VaelRules.h"
+#include "Drill.h"
 #include "AbilitySystemComponent.h"
 #include "NativeGameplayTags.h"
 #include "Camera/CameraComponent.h"
@@ -43,6 +43,7 @@ AVaelPawn::AVaelPawn()
 {
     PrimaryActorTick.bCanEverTick = true;
     bReplicates = true;
+    AutoPossessAI = EAutoPossessAI::Disabled;
     bUseControllerRotationYaw = true;
     GetCapsuleComponent()->InitCapsuleSize(42,96);
     GetCharacterMovement()->MaxWalkSpeed = 340;
@@ -87,6 +88,7 @@ void AVaelPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AVaelPawn,Team);
+    DOREPLIFETIME(AVaelPawn,bDrillBot);
     DOREPLIFETIME(AVaelPawn,HP);
     DOREPLIFETIME(AVaelPawn,Charge);
     DOREPLIFETIME(AVaelPawn,VeilUntil);
@@ -159,6 +161,11 @@ void AVaelPawn::ServerInput_Implementation(uint8 Slot)
     if (Slot == FractureRules::Count) { bHeld = false; return; }
     if (HP <= 0 || Slot >= FractureRules::Count) return;
     if (Slot == FractureRules::Sweep) bHeld = true;
+    ActivateSlot(Slot);
+}
+
+void AVaelPawn::ActivateSlot(uint8 Slot)
+{
     if (FGameplayAbilitySpec* Spec = Abilities->FindAbilitySpecFromInputID(Slot))
         Abilities->TryActivateAbility(Spec->Handle,false);
 }
@@ -210,7 +217,7 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             break;
         default: return;
     }
-    const float Pitch = FMath::DegreesToRadians(float(GetControlRotation().GetNormalized().Pitch));
+    const float Pitch = bDrillBot ? 0.f : FMath::DegreesToRadians(float(GetControlRotation().GetNormalized().Pitch));
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
     {
         if (It->Team == Team || It->HP <= 0) continue;
@@ -255,8 +262,10 @@ void AVaelPawn::SpawnAtHome()
     const FRotator Facing(0,Team ? 180 : 0,0);
     SetActorEnableCollision(true);
     bool bPlaced = false;
-    for (int32 Offset : {0,-150,150,-300,300,-450,450})
-        if (TeleportTo(FVector(-1440*Sign,Offset,100),Facing))
+    Steering = FVector::ZeroVector;
+    NextDecision = 0;
+    for (int32 I = 0; I < FractureRules::TeamSize; ++I)
+        if (TeleportTo(FVector(-1440*Sign,Sign*FractureRules::LaneY((Lane+I)%FractureRules::TeamSize),100),Facing))
         {
             bPlaced = true;
             break;
@@ -296,7 +305,8 @@ void AVaelPawn::Tick(float DeltaSeconds)
             if (!FractureRules::Sheltered(Team,float(GetActorLocation().X),ShelterUntil,Now))
                 ShelterUntil = 0;
             Charge = FMath::Min(100.f,Charge+3*DeltaSeconds);
-            if (bHeld && Now >= NextSwing) ServerInput_Implementation(FractureRules::Sweep);
+            if (bDrillBot) RunDrill(Now);
+            else if (bHeld && Now >= NextSwing) ServerInput_Implementation(FractureRules::Sweep);
             if (FMath::Abs(GetActorLocation().X) < 850) bReturning = false;
             MovementSpeed = FractureRules::Speed(0,HasField(false,Now),bReturning);
         }
@@ -313,4 +323,72 @@ void AVaelPawn::Tick(float DeltaSeconds)
     const float Arc = FMath::Sin(Phase*PI);
     Arm->SetRelativeLocation(FVector(42+8*Arc,22-36*Arc,VeilUntil>Now ? -8 : -18));
     Arm->SetRelativeRotation(FRotator(0,-60*Arc,0));
+}
+
+void AVaelPawn::SetDrillBot(bool bEnabled)
+{
+    if (!HasAuthority()) return;
+    bDrillBot = bEnabled;
+    bHeld = false;
+    Steering = FVector::ZeroVector;
+    NextDecision = 0;
+    GetCharacterMovement()->bRunPhysicsWithNoController = bEnabled;
+    Abilities->RefreshAbilityActorInfo();
+    ForceNetUpdate();
+}
+
+void AVaelPawn::RunDrill(float Now)
+{
+    using namespace FractureRules;
+    if (!HasAuthority() || GetController()) return;
+    if (Now >= NextDecision)
+    {
+        NextDecision = Now + .10f;
+        const FVector Position = GetActorLocation();
+        const float Sign = Team ? -1.f : 1.f;
+        const float Offset = Sign*LaneY(Lane);
+        const bool OnPoint = Position.Size2D() < Radius;
+        // Recenter before leaving spawn. The five routes diverge after the last pillar.
+        FVector Goal(-70*Sign,Offset,Position.Z);
+        if (FMath::Abs(Position.X) > 1230 && FMath::Abs(Position.Y) > 230)
+            Goal = FVector(Position.X,Offset,Position.Z);
+        else if (FMath::Abs(Position.X) < 525)
+            Goal.Y *= 1.55;
+
+        AVaelPawn* Target = nullptr;
+        float Range = 650.f;
+        bool bDawnCommitted = false;
+        for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+        {
+            if (It->HP <= 0) continue;
+            if (It->Team == Team)
+            {
+                if (It->DawnUntil > Now && GetDistanceTo(*It) <= 500 && VisibleTo(*It))
+                    bDawnCommitted = true;
+                continue;
+            }
+            const FVector Other = It->GetActorLocation();
+            const float Distance = float(FVector::Dist2D(Other,Position));
+            if (Distance >= Range || Sheltered(It->Team,float(Other.X),It->ShelterUntil,Now)) continue;
+            if (!VisibleTo(*It)) continue;
+            Target = *It;
+            Range = Distance;
+        }
+        const FVector Face = (Target ? Target->GetActorLocation() : Goal)-Position;
+        if (Face.SizeSquared2D() > 1)
+            SetActorRotation(FRotator(0,Face.Rotation().Yaw,0));
+        if (Target && OnPoint && Target->GetActorLocation().Size2D() < Radius)
+        {
+            Goal = Target->GetActorLocation();
+            if (Range <= 195) Goal = Position;
+        }
+        const FVector Delta = Goal-Position;
+        Steering = Delta.Size2D() > 20 ? Delta.GetSafeNormal2D() : FVector::ZeroVector;
+        const auto Input = Decide(Range,HP,OnPoint,bReturning,HasField(false,Now),bDawnCommitted,Charge);
+        if (Input.CastDawn) ActivateSlot(Dawn);
+        if (Input.Defend && Now >= VeilUntil+5) ActivateSlot(Veil);
+        if (Input.RallyTeam && Now >= RallyUntil+7) ActivateSlot(Rally);
+        if (Input.Attack && Now >= NextSwing) ActivateSlot(Sweep);
+    }
+    AddMovementInput(Steering,1.f,true);
 }
