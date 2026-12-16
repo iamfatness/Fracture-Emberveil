@@ -630,6 +630,26 @@ void ACourtHUD::DrawHUD()
                     It->SetActorTickEnabled(false);
                     It->GetCharacterMovement()->DisableMovement();
                     It->SetActorEnableCollision(false);
+                    if (FParse::Param(FCommandLine::Get(),TEXT("CaptureLineup")))
+                    {
+                        const bool Show=!Ally && (It->Lane==0 || It->Lane==4);
+                        It->SetActorHiddenInGame(!Show);
+                        if (!Show) continue;
+                        const FVector Forward=Local->GetActorForwardVector(),Right=Local->GetActorRightVector();
+                        const float Depth=Frames<100 ? 470.f : Frames<200 ? 360.f : 530.f;
+                        It->SetActorLocationAndRotation(Local->GetActorLocation()+Forward*Depth+
+                            Right*(It->Lane==0 ? -90.f : 90.f),Local->GetActorRotation()+FRotator(0,Frames<100 ? 180 : Frames<200 ? 90 : 0,0));
+                        if (Frames==75 || Frames==150 || Frames==290)
+                        {
+                            const auto* Body=It->GetMesh();
+                            const double Base=Body->GetComponentLocation().Z;
+                            UE_LOG(LogTemp,Display,TEXT("Court lineup %d %d %.2f %.2f %.2f %.2f %.2f %.2f"),Frames,int32(It->bSera),
+                                Body->GetSocketLocation(TEXT("head")).Z-Base,Body->GetSocketLocation(TEXT("pelvis")).Z-Base,
+                                Body->GetSocketLocation(TEXT("foot_L")).Z-Base,Body->GetSocketLocation(TEXT("foot_R")).Z-Base,
+                                Body->GetSocketLocation(TEXT("knee_L")).Z-Base,Body->GetSocketLocation(TEXT("knee_R")).Z-Base);
+                        }
+                        continue;
+                    }
                     It->SetActorHiddenInGame(Placed || (Ally && Frames>=200));
                     if (Placed) continue;
                     Placed = true;

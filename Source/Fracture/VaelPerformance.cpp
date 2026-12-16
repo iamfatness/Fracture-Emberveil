@@ -1,4 +1,5 @@
 #include "VaelPerformance.h"
+#include "CourtMode.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "TwoBoneIK.h"
@@ -113,11 +114,14 @@ struct FVaelProxy final : FAnimInstanceProxy
     FContact Contacts[2];
     uint32 SampleFrame = 0;
     float SampleDt = 0;
+    bool Support = false;
 
     virtual void PreUpdate(UAnimInstance* Instance, float Dt) override
     {
         FAnimInstanceProxy::PreUpdate(Instance,Dt);
         const auto* Actor = CastChecked<UVaelPerformance>(Instance);
+        const auto* Hero=Cast<AVaelPawn>(Actor->GetOwningActor());
+        Support=Hero && Hero->bSera;
         Current = Actor->Sequence.Get();
         Prior = Actor->Previous.Get();
         Time = Actor->Time;
@@ -194,6 +198,34 @@ struct FVaelProxy final : FAnimInstanceProxy
             if (Trace && Legs!=Current)
                 UE_LOG(LogTemp,Display,TEXT("Court stride %d %.5f %.5f"),Applied,LegTime,MaxTurn);
         }
+        // Extend both leg segments before the contact solve. Moving the hip
+        // up by the extra reach leaves the standing sole at the same height.
+        static const FName Waist(TEXT("pelvis"));
+        static const FName Chain[] = {TEXT("hip_L"),TEXT("knee_L"),TEXT("foot_L"),
+                                      TEXT("hip_R"),TEXT("knee_R"),TEXT("foot_R")};
+        const auto Pelvis=Find(Waist);
+        const double Rise=Support ? 2. : 6.;
+        const bool FullLegs=Pelvis.GetInt()>=0 && Find(Chain[1]).GetInt()>=0 &&
+            Find(Chain[2]).GetInt()>=0 && Find(Chain[4]).GetInt()>=0 && Find(Chain[5]).GetInt()>=0;
+        if (FullLegs)
+        {
+            for (int Bone : {1,2,4,5})
+            {
+                const auto Index=Find(Chain[Bone]);
+                auto& Joint=Pose[Index];
+                // The imported skeleton carries unit conversion above the legs.
+                // Measure the segment in component space before adding cm.
+                FVector Segment=Joint.GetTranslation();
+                for (auto I=Pose.GetParentBoneIndex(Index); I.GetInt()>=0; I=Pose.GetParentBoneIndex(I))
+                    Segment=Pose[I].TransformVector(Segment);
+                if (Segment.Size()>1.)
+                    Joint.AddToTranslation(Joint.GetTranslation()*(Rise*.5/Segment.Size()));
+            }
+            FTransform RootSpace=FTransform::Identity;
+            for (auto I=Pose.GetParentBoneIndex(Pelvis); I.GetInt()>=0; I=Pose.GetParentBoneIndex(I))
+                RootSpace=RootSpace*Pose[I];
+            Pose[Pelvis].AddToTranslation(RootSpace.InverseTransformVector(FVector(0,0,Rise)));
+        }
         // The review mesh faces +Y in component space. Its right axis is -X.
         const bool Steer = Direction.Forward<.999f || FMath::Abs(Direction.Right)>.002f;
         const float GroundBlend = Stride.Blend;
@@ -202,20 +234,16 @@ struct FVaelProxy final : FAnimInstanceProxy
             // Lower the centre of mass to leave room for an extended leg.
             // Keep ankle targets in mesh space as the pelvis descends.
             double Drop = 0;
-            static const FName Waist(TEXT("pelvis"));
-            const auto Pelvis=Find(Waist);
             if (GroundBlend>0 && Pelvis.GetInt()>=0)
             {
                 FTransform Ancestor=FTransform::Identity;
                 for (auto I=Pose.GetParentBoneIndex(Pelvis); I.GetInt()>=0; I=Pose.GetParentBoneIndex(I))
                     Ancestor=Pose[I]*Ancestor;
                 const double Height=(Pose[Pelvis]*Ancestor).GetLocation().Z;
-                const double Low=83.+2.*Stride.Along*Stride.Along+1.5*FMath::Cos(4.*PI*Stride.Phase);
+                const double Low=83.+(FullLegs ? Rise : 0.)+2.*Stride.Along*Stride.Along+1.5*FMath::Cos(4.*PI*Stride.Phase);
                 Drop=GroundBlend*(Height-Low);
                 Pose[Pelvis].AddToTranslation(Ancestor.InverseTransformVector(FVector(0,0,-Drop)));
             }
-            static const FName Chain[] = {TEXT("hip_L"),TEXT("knee_L"),TEXT("foot_L"),
-                                          TEXT("hip_R"),TEXT("knee_R"),TEXT("foot_R")};
             for (int32 Side : {0,3})
             {
                 const auto H = Find(Chain[Side]);

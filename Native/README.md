@@ -684,3 +684,7 @@ Run python -B Native/capture.py GAME_DIRECTORY --review --fight --play-sera --so
 In a standalone 5v5 Development build with the Sera review assets, launch Fracture.exe and press 1 for Vael or 2 for Sera. Enter starts mouse look. Escape pauses and releases the pointer. Confirming a different hero resets the round and replaces the bots. Keeping the same hero preserves the match. The cards use keyboard selection only. Network games keep the existing controls menu.
 
 Run python -B Native/capture.py GAME_DIRECTORY --hero-menu --movie FILE.mp4 on a fresh extraction. This checks selection before confirmation, both changes of possession, health capacity, human and support counts, equipment initialization and pause state. It runs offscreen without pointer capture.
+
+### Compare hero proportions
+
+Run python -B Native/sightline.py GAME_DIRECTORY --lineup in a textured Windows review with Sera installed. The unattended fixture holds two opponents at matching depth, turning the same pose to show front, side and rear views. The check uses mesh-relative joint heights in world centimetres. Inspect all three frames for skin distortion and equipment overlap. The head socket is below the crown. Repeat with --steps --diagonal --require-plant in place of --lineup to check moving Vael. Neither test measures visible geometry against the collision capsule.

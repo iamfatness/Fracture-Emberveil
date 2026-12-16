@@ -51,6 +51,7 @@ if __name__=="__main__":
     parser.add_argument("--require-plant",action="store_true",help="Require paired foot travel traces on build 64+")
     parser.add_argument("--steps",action="store_true",help="Measure the directional step fixture")
     parser.add_argument("--movie",type=Path,help="Record the step fixture in a fresh extraction")
+    parser.add_argument("--lineup",action="store_true",help="Compare Vael and Sera at equal distance from three angles")
     parser.add_argument("--gear",action="store_true",help="Compare near, far and rival carried equipment")
     parser.add_argument("--signals",action="store_true",help="Check cast ring cues on the free hand")
     parser.add_argument("--diagonal",action="store_true",help="Use a diagonal out-and-back in the last shuttle")
@@ -61,11 +62,13 @@ if __name__=="__main__":
         parser.error("--require-plant requires --steps")
     if args.movie and not args.steps:
         parser.error("--movie requires --steps")
-    if sum((args.steps,args.signals,args.gear))>1:
+    if sum((args.steps,args.signals,args.gear,args.lineup))>1:
         parser.error("Choose one fixture")
     if args.steps:
         capture(args.game.resolve(),True,height=args.height,moon=args.moon,sightline="diagonal" if args.diagonal else "steps",movie=args.movie,
                 require_plant=args.require_plant)
+    elif args.lineup:
+        capture(args.game.resolve(),True,height=args.height,moon=args.moon,sightline="lineup")
     elif args.gear:
         gear_compare(args.game.resolve(),args.height,args.moon)
     elif args.signals:

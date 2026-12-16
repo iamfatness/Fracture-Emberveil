@@ -914,6 +914,7 @@ void AVaelPawn::SetDrillBot(bool bEnabled)
         if (Skin && Friendly && Rival && Skin->GetSkeleton()==ReviewClips[0]->GetSkeleton())
         {
             GetMesh()->SetSkeletalMesh(Skin);
+            GetMesh()->SetRelativeScale3D(FVector(.84,.89,1.035));
             AllySurface=Friendly;
             RivalSurface=Rival;
             ReviewRelation=-1;

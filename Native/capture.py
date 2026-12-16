@@ -72,6 +72,23 @@ def check_round(text, moon):
                 damage=first[9],finalBlows=int(first[10]),defeats=int(first[11]))
 
 
+def check_lineup(text):
+    """Compare joint anchors relative to each model origin in centimetres."""
+    rows = [tuple(map(float,row.split())) for row in re.findall(r"Court lineup ([^\r\n]+)",text)]
+    if sorted(row[:2] for row in rows)!=[(f,s) for f in (75,150,290) for s in (0,1)]:
+        raise ValueError(f"Missing front, side or rear lineup {rows}")
+    gaps = []
+    for tank, support in zip(sorted(rows)[::2], sorted(rows)[1::2]):
+        for _,_,head,hip,left,right,knee_l,knee_r in (tank,support):
+            if not (125<head<195 and 70<hip<120 and 0<min(left,right)<22 and max(left,right)<36
+                    and left+15<knee_l<hip-12 and right+15<knee_r<hip-12):
+                raise ValueError(f"Unexpected lineup anchors {rows}")
+        gaps.append(round(tank[2]-support[2],2))
+    if min(gaps)<5:
+        raise ValueError(f"Check hero height difference {rows}")
+    return {"headJointGapCm":gaps,"anchors":rows}
+
+
 def check_hero_menu(text):
     rows = [tuple(map(int,row.split())) for row in re.findall(r"Court pick ([^\r\n]+)",text)]
     opening = rows[0][6:8] if rows else ()
@@ -859,6 +876,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             args.append("-CaptureSteps")
             if sightline=="diagonal":
                 args.append("-DiagonalSteps")
+        if sightline=="lineup":
+            args.extend(["-CourtSupport","-CaptureLineup"])
         if sightline=="signals":
             args.append("-CaptureSignals")
         if sightline=="solid":
@@ -946,6 +965,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             print("Ankle motion",motion)
             if require_plant:
                 check_plant(motion)
+    if sightline=="lineup":
+        print("Lineup",check_lineup(text))
     if sightline=="signals" and observed_sweeps(text)!=[1,1]:
         raise ValueError("Expected a suppressed close cue and one cue per side")
     if sightline and text.count("Vael close ally mask loaded")!=(0 if sightline=="solid" else 10):
