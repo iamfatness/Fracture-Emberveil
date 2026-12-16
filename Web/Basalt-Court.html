@@ -372,6 +372,25 @@ function separate(ready,slice){
   }
  }
 }
+// Shared horizontal acceleration, collision and ground resolution. Callers set
+// the court geometry before stepping and supply a private pose for prediction.
+function moveOnCourt(w,p,m,dt,ground,u,v,slice){
+  const speed=p.h===3&&Math.hypot(p.x,p.y)>w.radius?1.12:p.h===4&&p.lift>ground+.05?1.2:p.h===5&&p.hp<87.5?1.15:1
+  const s=dt*heroes[p.h][5]*speed*(p.returning?1.33:1)*p.boost*(p.slow?(p.h===0?.815:.63):1)*(p.h===7&&p.active?1.3:1)/Math.max(1,Math.hypot(m.f,m.r))
+  const tx=s*(m.f*u-m.r*v)/dt,tz=s*(m.f*v+m.r*u)/dt
+  const dx=tx-p.vx,dz=tz-p.vz
+  const reversing=tx*p.vx+tz*p.vz<0
+  const acc=p.lift>ground+.03?15:!m.f&&!m.r?56:slice?(reversing?66:48):39
+  const k=Math.min(1,acc*dt/(Math.hypot(dx,dz)||1))
+  p.vx+=k*dx;p.vz+=k*dz
+  const ox=p.x,oz=p.y
+  slide(p,p.vx*dt,p.vz*dt)
+  if(p.x===ox)p.vx=0
+  if(p.y===oz)p.vz=0
+  const floor=floorAt(w.forge,p.x,p.y)
+  p.land=Math.max(0,p.land-dt*4)
+  if(p.lift<=floor){if(p.vy< -3)p.land=Math.min(1,-p.vy/6);p.lift=floor;p.vy=0}
+}
 function step(w,inputs,dt){
  blocks=courtBlocks(w.forge,w.n)
  if(w.win>=0)return
@@ -400,21 +419,7 @@ function step(w,inputs,dt){
   if(p.wind>0){p.wind=Math.max(0,p.wind-dt-1e-12);if(!p.wind){p.ult=kit[4];p.ults++}}
   if(m.ultimate&&p.charge>=100&&!p.ult&&!p.wind){p.wind=.5;p.charge=0}
   if(p.returning&&(Math.abs(p.x)<8.5||m.fire||cast||alt||p.wind))p.returning=false
-  const speed=p.h===3&&Math.hypot(p.x,p.y)>w.radius?1.12:p.h===4&&p.lift>ground+.05?1.2:p.h===5&&p.hp<87.5?1.15:1
-  const s=dt*heroes[p.h][5]*speed*(p.returning?1.33:1)*p.boost*(p.slow?(p.h===0?.815:.63):1)*(p.h===7&&p.active?1.3:1)/Math.max(1,Math.hypot(m.f,m.r))
-  const tx=s*(m.f*u-m.r*v)/dt,tz=s*(m.f*v+m.r*u)/dt
-  const dx=tx-p.vx,dz=tz-p.vz
-  const reversing=tx*p.vx+tz*p.vz<0
-  const acc=p.lift>ground+.03?15:!m.f&&!m.r?56:slice?(reversing?66:48):39
-  const k=Math.min(1,acc*dt/(Math.hypot(dx,dz)||1))
-  p.vx+=k*dx;p.vz+=k*dz
-  const ox=p.x,oz=p.y
-  slide(p,p.vx*dt,p.vz*dt)
-  if(p.x===ox)p.vx=0
-  if(p.y===oz)p.vz=0
-  const floor=floorAt(w.forge,p.x,p.y)
-  p.land=Math.max(0,p.land-dt*4)
-  if(p.lift<=floor){if(p.vy< -3)p.land=Math.min(1,-p.vy/6);p.lift=floor;p.vy=0}
+  moveOnCourt(w,p,m,dt,ground,u,v,slice)
   if(p.shelter){
    const inSpawn=(p.team?1:-1)*p.x>=12.6
    p.shelter=inSpawn&&!m.fire&&!cast&&!alt&&!p.wind?Math.max(0,p.shelter-dt):0
@@ -611,7 +616,7 @@ for(let [i,h] of heroes.entries()){
  btn.onfocus=btn.onmouseenter=explain;btn.onclick=()=>start(i);$('#choices').append(btn)
 }
 setup()
-// One tick of history keeps local remote actors smooth at arbitrary display rates.
+// One tick of history keeps other actors smooth at arbitrary display rates.
 let accumulator=0
 const previousPose=[]
 function rememberPose(players){
@@ -636,10 +641,13 @@ function soloSupport(world,player){
 // Local, sampled tactical replay. Never persist a room URL or access key.
 let tape=null,playing=0
 function capture(w,force=false){
- if(!tape)tape={version:'0.14-dev',localSlot:id,radius:w.radius,map:w.forge?'Foundry Steps':'Basalt Court',forge:w.forge,n:w.n,plans:w.plans,frames:[]}
+ if(!tape){
+  if(online)ackMs=0 // Ignore the previous connection until the first fresh echo.
+  tape={online,version:'0.14-dev',localSlot:id,radius:w.radius,map:w.forge?'Foundry Steps':'Basalt Court',forge:w.forge,n:w.n,plans:w.plans,frames:[]}
+ }
  const a=tape.frames,last=a[a.length-1]
  if(last&&(w.tick===last.tick||(!force&&w.tick-last.tick<12&&w.win<0)))return
- a.push({tick:w.tick,time:+w.time.toFixed(2),score:w.score.map(Math.floor),zone:w.zone,count:w.count,
+ a.push({ackMs:tape.online&&ackMs>0?ackMs:undefined,interactions:w.players[id].contact+w.players[id].hurt,tick:w.tick,time:+w.time.toFixed(2),score:w.score.map(Math.floor),zone:w.zone,count:w.count,
  players:w.players.map(p=>({h:p.h,t:p.team,high:floorAt(w.forge,p.x,p.y)>.4,wind:p.wind>0,recap:p.recap||undefined,x:+p.x.toFixed(2),y:+p.y.toFixed(2),hp:Math.ceil(p.hp),dead:!!p.dead,ko:p.kills,heal:Math.floor(p.heal),r:p.alts,xCasts:p.ults,ult:p.ult>0,human:!!p.human}))})
  $('#review').hidden=false
 }
@@ -676,35 +684,83 @@ function showMoment(){
 }
 function stopReplay(){clearTimeout(playing);playing=0;$('#playback').textContent='Play'}
 function analyze(tape){
- const deaths=[],rets=[],runs=[]
- let on=0,high=0,play=0,wait=0,fallen=null,spawn=null,prior=null
- for(const f of tape.frames){
+ const deaths=[],rets=[],runs=[],fights=[],waits=[],acks=[]
+ const avg=a=>a.length?+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2):null
+ const seconds=(end,start)=>+(end-start).toFixed(2)
+ let on=0,high=0,play=0,wait=0,current=null,prior=null
+ for(const [index,f] of tape.frames.entries()){
   const p=f.players[tape.localSlot]
-  const dt=prior?f.time-prior.time:0
+  if(f.ackMs>0)acks.push(f.ackMs)
   if(prior){
-   const q=prior.players[tape.localSlot]
+   const q=prior.players[tape.localSlot],dt=f.time-prior.time
    if(q.dead)wait+=dt
    else{
     play+=dt
     if(Math.hypot(q.x,q.y)<tape.radius)on+=dt
     if(q.high)high+=dt
    }
-   if(p.dead&&!q.dead){fallen=f.time;spawn=null;deaths.push({time:f.time,recap:p.recap})}
-   if(!p.dead&&q.dead)spawn=f.time
-  }
-  if(!p.dead&&spawn!==null&&Math.hypot(p.x,p.y)<tape.radius){
-   runs.push(f.time-spawn)
-   if(fallen!==null)rets.push(f.time-fallen)
-   fallen=spawn=null
+   if(current && !q.dead && f.interactions>prior.interactions && current.contact==null){
+    current.contact=seconds(f.time,current.time)
+    fights.push(current.contact)
+   }
+   if(p.dead&&!q.dead){
+    if(current?.status==='pending')current.status='eliminated'
+    current={index,time:f.time,recap:p.recap,status:'pending'}
+    deaths.push(current)
+   }
+   if(current && !p.dead&&q.dead){
+    current.respawn=f.time
+    waits.push(seconds(f.time,current.time))
+   }
+   if(current?.status==='pending' && !p.dead && Math.hypot(p.x,p.y)<tape.radius){
+    current.status='returned'
+    current.returnSeconds=seconds(f.time,current.time)
+    rets.push(current.returnSeconds)
+    runs.push(seconds(f.time,current.respawn))
+   }
   }
   prior=f
  }
- const avg=a=>a.length?+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2):null
- return {deaths,completedReturns:rets.length,meanDeathToRing:avg(rets),meanRun:avg(runs),secondsAlive:+play.toFixed(1),secondsDead:+wait.toFixed(1),secondsOnPoint:+on.toFixed(1),secondsHigh:+high.toFixed(1)}
+ acks.sort((a,b)=>a-b)
+ const completed=Math.max(...prior.score)>=100
+ if(current?.status==='pending')current.status=completed?'round ended':'recording ended'
+ const local=prior.players[tape.localSlot]
+ return {deaths,completed,team:local.t,hero:local.h,completedReturns:rets.length,
+  missedReturns:deaths.filter(d=>d.status==='eliminated').length,
+  censoredReturns:deaths.filter(d=>d.status.endsWith('ended')).length,
+  ackSamples:acks.length,ackP90Ms:acks[Math.ceil(.9*acks.length)-1]??null,
+  meanDeathToContact:avg(fights),meanRespawn:avg(waits),meanDeathToRing:avg(rets),meanRun:avg(runs),
+  secondsAlive:+play.toFixed(1),secondsDead:+wait.toFixed(1),secondsOnPoint:+on.toFixed(1),secondsHigh:+high.toFixed(1)}
 }
 $('#review').onclick=()=>{
- const s=tape.localSummary=analyze(tape)
- $('#roundStats').textContent='You   /   '+s.secondsOnPoint+'s on point   ·   '+s.secondsHigh+'s elevated   ·   '+s.secondsDead+'s dead   ·   '+(s.completedReturns?s.meanDeathToRing+'s mean return  ('+s.meanRun+'s travel)':'No completed return')
+ const s=tape.localSummary=analyze(tape),panel=$('#roundStats')
+ const matchup=tape.plans.map(i=>comps[i]).join(' vs ')
+ const metrics=[heroes[s.hero][0]+' · '+(s.team?'East':'West'),matchup,s.secondsOnPoint+'s on point',s.secondsHigh+'s elevated',s.secondsDead+'s dead']
+ if(s.ackSamples)metrics.push('ACK p90 '+s.ackP90Ms+' ms')
+ panel.textContent=metrics.join('   /   ')
+ if(s.deaths.length){
+  const jump=document.createElement('select')
+  jump.setAttribute('aria-label','Review an elimination')
+  jump.add(new Option('Review deaths ('+s.deaths.length+')',''))
+  for(const d of s.deaths){
+   const result=d.status==='returned'?d.returnSeconds+'s to point':d.status==='eliminated'?'died before return':d.status
+   const by=d.recap?' · '+heroes[d.recap.killer][0]:''
+   jump.add(new Option(d.time+'s'+by+' · '+result,d.index))
+  }
+  jump.onchange=()=>{
+   if(!jump.value)return
+   stopReplay()
+   let i=+jump.value
+   const target=tape.frames[i].time-2
+   while(i>0&&tape.frames[i].time>target)i--
+   $('#seek').value=i
+   showMoment()
+   jump.value=''
+  }
+  panel.append(document.createElement('br'),jump,'  '+s.completedReturns+' returned · '+s.missedReturns+' died en route · '+s.censoredReturns+' cut short')
+  if(s.completedReturns)panel.append(' · '+s.meanDeathToRing+'s mean return')
+  if(s.meanDeathToContact!=null)panel.append(' · '+s.meanDeathToContact+'s to contact')
+ }
  $('#seek').max=tape.frames.length-1;$('#seek').value=0
  $('#analysis').showModal();showMoment()
 }
@@ -736,17 +792,22 @@ function entryAngle(world,player){
 }
 function start(i){
  if(sock)return
- wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;previousPose.length=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
+ resetPrediction();sent=0;wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;previousPose.length=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
 
+ const initial=match(+size.value,arena.value==='forge',plans())
+ const slot=join(initial,i,+team.value)
+ if(!url.searchParams.has('coldStart'))court3?.prepare?.(initial,slot)
+ last=performance.now()
  if(online){
  url.searchParams.set('room',room);url.searchParams.set('n',size.value);url.searchParams.set('hero',i);url.searchParams.set('team',team.value)
  sock=new WebSocket('wss://'+location.host+'/play'+url.search)
  msg.textContent='Joining court…'
  const current=sock; sock.onmessage=e=>{if(current!==sock||current.readyState!==1)return;let data=JSON.parse(e.data);w=data.w
  if(data.echo>0)ackMs=Math.round(performance.now()-data.echo)
+ acceptPose(w.players[data.id],data.echo,performance.now())
  if(!menu.hidden){id=data.id;angle=entryAngle(w,w.players[id]);menu.hidden=true}capture(w);if(w.win>=0)end()}
  sock.onclose=e=>{if(current!==sock)return;sock=null;document.exitPointerLock();if(!w||w.win<0){menu.hidden=false;msg.textContent=e.reason||'Disconnected. Select a hero to retry.'}}
- }else{w=match(+size.value,arena.value==="forge",plans());id=join(w,i,+team.value);angle=entryAngle(w,w.players[id]);menu.hidden=true}
+ }else{w=initial;id=slot;angle=entryAngle(w,w.players[id]);menu.hidden=true}
  c.requestPointerLock()?.catch(()=>{})
 }
 function end(){menu.hidden=false;msg.textContent=(w.win===w.players[id].team?'Victory':'Defeat')+'  ·  '+Math.floor(w.score[w.players[id].team])+'–'+Math.floor(w.score[1-w.players[id].team])+'  ·  '+Math.round(w.time)+'s  ·  '+w.players[id].kills+' KO  ·  '+Math.round(w.players[id].heal)+' healed';document.exitPointerLock();sock?.close()}
@@ -790,7 +851,8 @@ onmousemove=e=>{
  if(court3)pitch=Math.max(-1.16,Math.min(1.16,pitch-e.movementY*.0023*sensitivity))
  }}
 // Interpolate only the display pose. Collision and scoring stay on the host.
-function displayFrame(state,dt){
+function displayFrame(state,dt,input,now){
+ const predicted=online&&input?predictPose(state,id,input,now):null
  if(!view||view.players.length!==state.players.length)view={players:state.players.map(q=>({...q}))}
  view.players.forEach((q,i)=>{
  const target=state.players[i]
@@ -812,7 +874,11 @@ function displayFrame(state,dt){
   }
   return
  }
- let alpha=i===id?1-Math.exp(-dt*51):1-Math.exp(-dt*28)
+ if(i===id&&predicted){
+  Object.assign(q,target,{x:predicted.x,y:predicted.y,lift:predicted.lift})
+  return
+ }
+ let alpha=i===id?1:1-Math.exp(-dt*28)
  if(dist(q,target)>1.4||q.dead||target.dead)alpha=1
  let x=q.x+(target.x-q.x)*alpha,y=q.y+(target.y-q.y)*alpha,lift=q.lift+(target.lift-q.lift)*alpha
  Object.assign(q,target,{x,y,lift})
@@ -961,6 +1027,59 @@ function indicators(p,now){
  g.restore()
 }
 const whiteInk='#faf6ee'
+
+// Rebuild a short display-only path from the last accepted server pose. The
+// server owns every combat event, movement ability, death and scoring decision.
+const intentHistory=[]
+let poseAt=0,echoAt=0,lastPose=null
+function resetPrediction(){
+ intentHistory.length=0
+ lastPose=null;poseAt=echoAt=0
+}
+function acceptPose(p,stamp,received){
+ if(!lastPose||lastPose.h!==p.h||p.dead||lastPose.dead||dist(lastPose,p)>1.4){
+  intentHistory.length=0
+ }
+ lastPose=p
+ poseAt=received
+ echoAt=stamp>0?Math.min(received,stamp):received
+ while(intentHistory.length>1&&intentHistory[1].at<=echoAt)intentHistory.shift()
+}
+function predictPose(world,slot,cmd,now){
+ const p=world.players[slot]
+ if(!lastPose||p.dead||world.win>=0||now-poseAt>150||now<poseAt)return null
+ const tail=intentHistory.at(-1)
+ if(!tail||tail.f!==cmd.f||tail.r!==cmd.r||tail.jump!==cmd.jump||Math.abs(tail.a-cmd.a)>.003){
+  intentHistory.push({at:now,a:cmd.a,f:cmd.f,r:cmd.r,jump:cmd.jump})
+  if(intentHistory.length>32)intentHistory.shift()
+ }
+ const pose={...p}
+ const slice=world.n===5&&!world.forge
+ blocks=courtBlocks(world.forge,world.n)
+ let cursor=Math.max(echoAt,now-100,intentHistory[0].at),i=0
+ while(cursor<now-.001){
+  while(i+1<intentHistory.length&&intentHistory[i+1].at<=cursor+.001)i++
+  const m=intentHistory[i],end=Math.min(now,cursor+1000/60,intentHistory[i+1]?.at??Infinity)
+  const dt=(end-cursor)/1000
+  const ground=floorAt(world.forge,pose.x,pose.y)
+  if(m.jump&&!pose.jumping&&pose.lift<=ground+.001)pose.vy=5.35
+  pose.jumping=m.jump;pose.vy-=15*dt;pose.lift+=pose.vy*dt
+  const x=pose.x,y=pose.y
+  moveOnCourt(world,pose,m,dt,ground,Math.cos(m.a),Math.sin(m.a),slice)
+  // Avoid advancing into another player's capsule. Do not push that player.
+  for(const other of world.players){
+   if(other===p||other.dead||Math.abs(pose.lift-other.lift)>1.65)continue
+   const gap=other.team===p.team?(slice?1.36:1.26):1.68
+   const d=dist(pose,other)
+   if(d<gap&&d<Math.hypot(x-other.x,y-other.y)){
+    pose.x=x;pose.y=y
+    break
+   }
+  }
+  cursor=end
+ }
+ return pose
+}
 
 // Dimensions in court units. Horizontal simulation maps to world X,Z.
 const renderStats={}
@@ -1260,20 +1379,23 @@ function performVael(rig,state){
   hip.rotation.x=thigh;knee.rotation.x=flex
   foot.rotation.x=-(thigh+flex)*.78
   base=Math.max(base,.425*Math.cos(thigh)+.408*Math.cos(thigh+flex))
-  shoulder.rotation.z=s*(.194+.06*movement+(j?0:.255*(1-guard)))
-  shoulder.rotation.y=j?.08+.24*load-.46*reach-.24*follow:-.05+.17*guard-.09*brace
+  shoulder.rotation.z=s*(.194+.06*movement+(j?0:.255-.72*guard))
+  shoulder.rotation.y=j?.08+.24*load-.46*reach-.24*follow:-.05+.87*guard-.09*brace
   if(j){
    shoulder.rotation.x=mix(-.34+.69*v[k+3]-.46*pitch+.31*load-.19*follow,Math.min(-.41,strike[8]-.21)-.56*pitch,reach)
    elbow.rotation.x=-mix(.58+.57*v[k+4]+.36*load,.69*strike[9],reach)
   }else{
-   shoulder.rotation.x=-.19+.14*v[k+3]-.47*guard+.17*brace+.08*load
-   elbow.rotation.x=-1.04+.24*guard-.115*v[k+3]
+   shoulder.rotation.x=-.19+.14*v[k+3]-1.01*guard+.17*brace+.08*load
+   elbow.rotation.x=-1.04+.07*guard-.115*v[k+3]
   }
-  hand.rotation.x=j?.21*reach-.18*follow:.06+.06*brace
+  hand.rotation.x=j?.21*reach-.18*follow:.06+.36*guard+.06*brace
  }
+ // Roll the shield across the chest while keeping the boss aimed down the lane.
+ arms[0].hand.rotation.y=-.42*guard
+ arms[0].hand.rotation.z=-.52*guard
  pelvis.position.y=mix(.112+base+Math.max(0,v[0])*.58,.916,air)-.014*settle
- cape.rotation.x=.19+movement*.53+.07*Math.sin(clock*Math.PI)+.17*follow+.17*settle
- tip.rotation.x=.14*Math.sin(clock*1.5*Math.PI)+.18*movement;tip.rotation.z=-.25*side+.053*Math.sin(2*Math.PI*clock)+.27*follow
+ cape.rotation.x=.16+movement*.19+.055*Math.sin(clock*Math.PI)+.1*follow+.1*settle
+ tip.rotation.x=.09*Math.sin(clock*1.5*Math.PI)+.07*movement;tip.rotation.z=-.25*side+.053*Math.sin(2*Math.PI*clock)+.27*follow
  locks.rotation.x=.32*movement+v[3]*.24;locks.rotation.z=.082*Math.sin(clock*1.5*Math.PI)*movement-.09*follow
 }
 
@@ -1547,7 +1669,7 @@ function dawnLeg(hip,knee,foot,s){
 function dawnArm(shoulder,elbow,s){
  const upper=loft(shoulder,[[-.343,.058,.068],[-.273,.072,.076],[-.209,.092,.101,.019],[-.162,.102,.114,.018],[-.104,.094,.1],[-.038,.133,.13],[.034,.096,.104]],coal)
  upper.userData.flex={joint:elbow,y:-.312}
- const fore=loft(elbow,[[-.273,.054,.052],[-.176,.069,.084,.013],[-.079,.091,.098,.006],[.022,.067,.071]],0x13213c)
+ const fore=loft(elbow,[[-.273,.054,.052],[-.176,.059,.064,.004],[-.079,.074,.076,.002],[.022,.067,.071]],0x13213c)
  fore.userData.flex={joint:shoulder,y:0}
  for(let i=0;i<2;i++){
   const y=-.16+i*.082,r=.161+i*.018
@@ -1556,8 +1678,8 @@ function dawnArm(shoulder,elbow,s){
   forgeShape(shoulder,[[y-.015,r-.013,.144],[y-.008,r+.006,.166],[y+.013,r+.004,.165]],metal,wing)
  }
  const cuff=(x,z)=>[0,.042*s*x,.012*Math.max(z,0)]
- forgeShape(elbow,[[-.247,.071,.073],[-.174,.086,.089],[-.094,.107,.11],[-.059,.106,.105]],ivory,cuff)
- for(const [y,r] of [[-.246,.076],[-.084,.112]])forgeShape(elbow,[[y,r,r],[y+.021,r+.003,r+.003]],metal,cuff,12)
+ forgeShape(elbow,[[-.247,.074,.078],[-.174,.09,.095],[-.094,.107,.11],[-.059,.106,.105]],ivory,cuff)
+ for(const [y,r] of [[-.246,.081],[-.084,.112]])forgeShape(elbow,[[y,r,r],[y+.021,r+.003,r+.003]],metal,cuff,12)
 }
 
   // Build bind-pose vertices once, then skin armor and cloth on the GPU.
@@ -1819,16 +1941,15 @@ function dawnArm(shoulder,elbow,s){
  if(h===0){let shield=oval(fx,0,1,0,1,1.13,1,sun,true);shield.material=new T.MeshBasicMaterial({color:sun,transparent:true,opacity:.18,depthWrite:false})}
  let wisps=[]
  for(let i=0;i<14;i++)wisps.push(glow(fx,0,0,0,.45,light))
- let bar=group(root,0,2.23,0)
- const pip=mesh(bar,new T.OctahedronGeometry(.064),sun,0,.12,0,true)
- box(bar,0,0,0,1.1,.068,.01,coal,true)
- let life=box(bar,0,0,.012,1,.05,.012,light,true)
- life.material=life.material.clone()
  let lastLift=0,landing=0,sampleTime=0,pace=0,heading=1,lateral=0,cycle=0,velocity=0,block=0,phase=0,move=0,attack=0,oldX,oldZ,prevShot=0,prevHP=0,impact=0,fall=0,trail=[],yaw
  if(h===1)for(let i=0;i<10;i++)trail.push(glow(scene,0,0,0,.7,fire))
  return (q,p,t,dt,simTime)=>{
  const hidden=q===p||q.x===undefined
- if(hidden){root.visible=false;trail.forEach(m=>m.visible=false);oldX=undefined;return}
+ if(hidden){
+  root.visible=false;trail.forEach(m=>m.visible=false);oldX=undefined
+  velocity=move=block=phase=attack=impact=landing=fall=prevShot=prevHP=lastLift=0
+  return
+ }
  const snap=oldX==null||Math.hypot(q.x-oldX,q.y-oldZ)>3.5
  let dx=snap?0:q.x-oldX,dz=snap?0:q.y-oldZ
  oldX=q.x;oldZ=q.y
@@ -1855,14 +1976,6 @@ function dawnArm(shoulder,elbow,s){
  if(snap||yaw===undefined)yaw=q.a
  yaw+=Math.atan2(sin(q.a-yaw),cos(q.a-yaw))*alpha
  root.position.set(q.x,0,q.y);root.rotation.y=pi/2-yaw
- bar.visible=!q.dead;bar.position.y=2.18+q.lift
- bar.scale.setScalar(Math.min(1.5,Math.max(.52,distance*.131)))
- const friend=q.team===p.team,urgent=friend&&role(p.h)===2&&q.hp<heroes[code][4]*.5
- pip.material=material(q.wind?0xffce48:urgent?0x5affb2:friend?0x50e9ff:0xff5449,true)
- pip.scale.set(friend?1.8:1,q.wind?2+sin(t*28):friend?.68:1.55,1)
- pip.position.y=q.wind?.23:.16
- bar.quaternion.copy(root.quaternion).invert().multiply(cam.quaternion)
- life.material.color.setHex(q.team===p.team?0x50e9ff:0xff5449);life.scale.x=Math.max(.01,q.hp/heroes[code][4]);life.position.x=(life.scale.x-1)/2
  let air=Math.min(1,Math.abs(q.vy)*.32)
  const speed=Math.min(heroes[code][5]*1.35,travel/Math.max(dt,.001))
  move+=(Math.min(1,speed/3)*(1-air)-move)*alpha
@@ -2081,9 +2194,62 @@ function fieldsView(w,p,t){
   sig.material=material(q.wind?0xffdb83:q.team!==p.team?0xff524d:tones[q.h],true)
  }
 }
+ // Attach a compact health mark to visible heads. Resolve collisions in screen pixels,
+ // with priority for windups and injured allies. Never reveal a marker through cover.
+ const markerPoint=new T.Vector3(),markersInView=[],placed=[]
+ function teamMarkers(w,p){
+  function rect(x,y,width,height,color){g.fillStyle=color;g.fillRect(x,y,width,height)}
+  markersInView.length=placed.length=0
+  if(p.dead||keys.Tab)return
+  blocks=courtBlocks(w.forge,w.n)
+  for(const q of w.players){
+   if(q===p||q.dead)continue
+   const friend=p.team===q.team,d=dist(p,q)
+   if(d<.85||!sight(p,q))continue
+   markerPoint.set(q.x,2.13+q.lift,q.y).project(cam)
+   if(markerPoint.z>1||markerPoint.z< -1||Math.abs(markerPoint.x)>.98)continue
+   const x=Math.round(640*(1+markerPoint.x)),y=Math.max(20,Math.round(360*(1-markerPoint.y)))
+   if(y>614||markerPoint.y>1.6)continue
+   const hp=q.hp/heroes[q.h][4],critical=friend&&hp<.45&&role(p.h)===2
+   const priority=(q.wind?80:0)+(critical?40:0)+(friend?0:5)-d
+   markersInView.push({x,y,q,hp,critical,friend,priority})
+  }
+  markersInView.sort((a,b)=>b.priority-a.priority)
+  g.save()
+  for(const m of markersInView){
+   const {x,q,friend,critical,hp}=m
+   let y=m.y
+   for(let j=0;j<3;j++){
+    const overlap=placed.find(other=>Math.abs(other.x-x)<66&&Math.abs(other.y-y)<18)
+    if(!overlap)break
+    y=overlap.y-19
+   }
+   if(y<16||m.y-y>48||Math.abs(x-640)<254&&y<155||showStats&&x<368&&y<105)continue
+   if(Math.abs(x-640)<50&&Math.abs(y-360)<18)continue
+   const tone=q.wind?'#ffd56f':critical?'#72ffd4':friend?'#57e1ff':'#ff6e5e'
+   if(y!==m.y)rect(x-1,y+4,2,m.y-y,'#102034b0')
+   placed.push({x,y,uid:q.uid})
+   rect(x-29,y-4,58,8,'#081423ed')
+   rect(x-27,y-2,Math.max(1,Math.round(hp*54)),4,tone)
+   if(q.wind)rect(x-27,y+5,54*q.wind*2,2,tone)
+   // Ally cross and enemy downward wedge also work without hue.
+   g.fillStyle=tone;g.strokeStyle='#081423';g.lineWidth=2
+   g.beginPath()
+   if(friend){
+    g.moveTo(x-4,y-12);g.lineTo(x+4,y-12);g.lineTo(x+4,y-8);g.lineTo(x-4,y-8);g.closePath()
+    g.stroke();g.fill()
+    rect(x-2,y-15,4,10,tone)
+   }else{
+    g.moveTo(x-6,y-13);g.lineTo(x+6,y-13);g.lineTo(x,y-6);g.closePath()
+    g.stroke();g.fill()
+   }
+  }
+  g.restore()
+  renderStats.markers=placed
+ }
  const actors=new Map(),projectiles=[]
  let units=[],pulse=0,lastTime=0,guardEase=0
- return (w,p,a)=>{
+ function render(w,p,a,preparing=false){
  if(preset!==presets[quality.value])configure()
  let forge=+!!w.forge,t=performance.now()*.001,dt=Math.min(.08,t-lastTime);lastTime=t
  const layout=forge?1:w.n===5?2:0
@@ -2149,14 +2315,37 @@ function fieldsView(w,p,t){
  flames.position.copy(focus.position)
  flames.children.forEach((m,i)=>{let u=(t*1.6+i*.381)%1;m.position.set(sin(i*9+u*5)*.044,u*.154-.039,cos(i*7+u*5)*.035);m.scale.setScalar((1-u)*.117)})
  bands.forEach((m,i)=>{m.rotation.set(p.h===1?t*(i+1):.14*cos(t+i),p.h===1?t+i:.42*sin(t+i),0);m.material.color.setHex(color);m.scale.setScalar(.68+pulse*.28)})
- const query=showStats?beginTiming():null
+ const query=showStats&&!preparing?beginTiming():null
   renderer.info.reset();renderer.autoClear=true;renderer.render(scene,cam);renderer.autoClear=false;renderer.clearDepth();renderer.render(hands,eye)
  if(query){gl.endQuery(timer.TIME_ELAPSED_EXT);pending.push(query)}
+ if(preparing)return
  Object.assign(renderStats,renderer.info.render)
  if(layered&&menu.hidden)g.clearRect(0,0,1280,720)
  else g.drawImage(renderer.domElement,0,0,1280,720)
  if(pulse||p.active||p.wind||p.secondary||p.ult)effects(p,color,t,pulse,cycle)
+ teamMarkers(w,p)
  }
+ // Exercise both sides of translucent materials and all three detail tiers before
+ // the round clock starts. Only the preview copies receive casts and movement.
+ render.prepare=(state,slot)=>{
+  const started=performance.now()
+  const group=state.players.map(q=>({...q,x:0,y:0,a:Math.PI,active:1,wind:.25,shot:-1,beam:1.5,flash:.09}))
+  const camera=group[slot]
+  camera.x=-9
+  const previewState={...state,players:group,bolts:[{x:0,y:0,z:1,h:4}]}
+  for(const distance of [12,5.7,2.5]){
+   for(const q of group)if(q!==camera){
+    q.x=camera.x+distance
+    q.y=(q.uid%5-2)*.72
+   }
+   render(previewState,camera,0,true)
+  }
+  for(const item of units)item.update({dead:1},camera,0,0)
+  for(const f of trails){f.at=-5;f.shot=0}
+  guardEase=lastTime=0
+  renderStats.prepareMs=performance.now()-started
+ }
+ return render
  function materialForLight(color){
  if(!mats.has('glow'+color)){let light=glow(scene,0,0,0,1,color);scene.remove(light)}
  return mats.get('glow'+color)}
@@ -2345,7 +2534,7 @@ function draw(state=w){
 }
 let last=0,sent=0
 function frame(now){
- let elapsed=now-last,dt=Math.min(.05,elapsed/1000);last=now
+ let elapsed=Math.max(0,now-last),dt=Math.min(.05,elapsed/1000);last=Math.max(last,now)
  if(menu.hidden&&w){
  const self=w.players[id]
  if(wasDead&&!self.dead){angle=Math.atan2(-self.y,-self.x);pitch=0;view=null}
@@ -2356,7 +2545,7 @@ function frame(now){
  if(!online){tickLocal(w,id,m,dt);capture(w)}
  else if(sock?.readyState===1&&now-sent>=1000/30){sock.send(JSON.stringify({...m,stamp:Math.floor(now)}));sent=now;altTap=ultTap=false;fireTap=jumpTap=abilityTap=false}
  const renderAt=performance.now()
- const display=displayFrame(w,dt)
+ const display=displayFrame(w,dt,m,now)
  trackCombat(display,id,now)
  draw(display)
  renderStats.cpuMs=performance.now()-renderAt

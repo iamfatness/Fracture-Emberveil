@@ -288,6 +288,25 @@ function separate(ready,slice){
   }
  }
 }
+// Shared horizontal acceleration, collision and ground resolution. Callers set
+// the court geometry before stepping and supply a private pose for prediction.
+function moveOnCourt(w,p,m,dt,ground,u,v,slice){
+  const speed=p.h===3&&Math.hypot(p.x,p.y)>w.radius?1.12:p.h===4&&p.lift>ground+.05?1.2:p.h===5&&p.hp<87.5?1.15:1
+  const s=dt*heroes[p.h][5]*speed*(p.returning?1.33:1)*p.boost*(p.slow?(p.h===0?.815:.63):1)*(p.h===7&&p.active?1.3:1)/Math.max(1,Math.hypot(m.f,m.r))
+  const tx=s*(m.f*u-m.r*v)/dt,tz=s*(m.f*v+m.r*u)/dt
+  const dx=tx-p.vx,dz=tz-p.vz
+  const reversing=tx*p.vx+tz*p.vz<0
+  const acc=p.lift>ground+.03?15:!m.f&&!m.r?56:slice?(reversing?66:48):39
+  const k=Math.min(1,acc*dt/(Math.hypot(dx,dz)||1))
+  p.vx+=k*dx;p.vz+=k*dz
+  const ox=p.x,oz=p.y
+  slide(p,p.vx*dt,p.vz*dt)
+  if(p.x===ox)p.vx=0
+  if(p.y===oz)p.vz=0
+  const floor=floorAt(w.forge,p.x,p.y)
+  p.land=Math.max(0,p.land-dt*4)
+  if(p.lift<=floor){if(p.vy< -3)p.land=Math.min(1,-p.vy/6);p.lift=floor;p.vy=0}
+}
 function step(w,inputs,dt){
  blocks=courtBlocks(w.forge,w.n)
  if(w.win>=0)return
@@ -316,21 +335,7 @@ function step(w,inputs,dt){
   if(p.wind>0){p.wind=Math.max(0,p.wind-dt-1e-12);if(!p.wind){p.ult=kit[4];p.ults++}}
   if(m.ultimate&&p.charge>=100&&!p.ult&&!p.wind){p.wind=.5;p.charge=0}
   if(p.returning&&(Math.abs(p.x)<8.5||m.fire||cast||alt||p.wind))p.returning=false
-  const speed=p.h===3&&Math.hypot(p.x,p.y)>w.radius?1.12:p.h===4&&p.lift>ground+.05?1.2:p.h===5&&p.hp<87.5?1.15:1
-  const s=dt*heroes[p.h][5]*speed*(p.returning?1.33:1)*p.boost*(p.slow?(p.h===0?.815:.63):1)*(p.h===7&&p.active?1.3:1)/Math.max(1,Math.hypot(m.f,m.r))
-  const tx=s*(m.f*u-m.r*v)/dt,tz=s*(m.f*v+m.r*u)/dt
-  const dx=tx-p.vx,dz=tz-p.vz
-  const reversing=tx*p.vx+tz*p.vz<0
-  const acc=p.lift>ground+.03?15:!m.f&&!m.r?56:slice?(reversing?66:48):39
-  const k=Math.min(1,acc*dt/(Math.hypot(dx,dz)||1))
-  p.vx+=k*dx;p.vz+=k*dz
-  const ox=p.x,oz=p.y
-  slide(p,p.vx*dt,p.vz*dt)
-  if(p.x===ox)p.vx=0
-  if(p.y===oz)p.vz=0
-  const floor=floorAt(w.forge,p.x,p.y)
-  p.land=Math.max(0,p.land-dt*4)
-  if(p.lift<=floor){if(p.vy< -3)p.land=Math.min(1,-p.vy/6);p.lift=floor;p.vy=0}
+  moveOnCourt(w,p,m,dt,ground,u,v,slice)
   if(p.shelter){
    const inSpawn=(p.team?1:-1)*p.x>=12.6
    p.shelter=inSpawn&&!m.fire&&!cast&&!alt&&!p.wind?Math.max(0,p.shelter-dt):0

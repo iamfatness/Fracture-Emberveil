@@ -154,7 +154,7 @@ for(let [i,h] of heroes.entries()){
  btn.onfocus=btn.onmouseenter=explain;btn.onclick=()=>start(i);$('#choices').append(btn)
 }
 setup()
-// One tick of history keeps local remote actors smooth at arbitrary display rates.
+// One tick of history keeps other actors smooth at arbitrary display rates.
 let accumulator=0
 const previousPose=[]
 function rememberPose(players){
@@ -184,17 +184,22 @@ function entryAngle(world,player){
 }
 function start(i){
  if(sock)return
- wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;previousPose.length=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
+ resetPrediction();sent=0;wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;previousPose.length=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
 
+ const initial=match(+size.value,arena.value==='forge',plans())
+ const slot=join(initial,i,+team.value)
+ if(!url.searchParams.has('coldStart'))court3?.prepare?.(initial,slot)
+ last=performance.now()
  if(online){
  url.searchParams.set('room',room);url.searchParams.set('n',size.value);url.searchParams.set('hero',i);url.searchParams.set('team',team.value)
  sock=new WebSocket('wss://'+location.host+'/play'+url.search)
  msg.textContent='Joining court…'
  const current=sock; sock.onmessage=e=>{if(current!==sock||current.readyState!==1)return;let data=JSON.parse(e.data);w=data.w
  if(data.echo>0)ackMs=Math.round(performance.now()-data.echo)
+ acceptPose(w.players[data.id],data.echo,performance.now())
  if(!menu.hidden){id=data.id;angle=entryAngle(w,w.players[id]);menu.hidden=true}capture(w);if(w.win>=0)end()}
  sock.onclose=e=>{if(current!==sock)return;sock=null;document.exitPointerLock();if(!w||w.win<0){menu.hidden=false;msg.textContent=e.reason||'Disconnected. Select a hero to retry.'}}
- }else{w=match(+size.value,arena.value==="forge",plans());id=join(w,i,+team.value);angle=entryAngle(w,w.players[id]);menu.hidden=true}
+ }else{w=initial;id=slot;angle=entryAngle(w,w.players[id]);menu.hidden=true}
  c.requestPointerLock()?.catch(()=>{})
 }
 function end(){menu.hidden=false;msg.textContent=(w.win===w.players[id].team?'Victory':'Defeat')+'  ·  '+Math.floor(w.score[w.players[id].team])+'–'+Math.floor(w.score[1-w.players[id].team])+'  ·  '+Math.round(w.time)+'s  ·  '+w.players[id].kills+' KO  ·  '+Math.round(w.players[id].heal)+' healed';document.exitPointerLock();sock?.close()}
@@ -238,7 +243,8 @@ onmousemove=e=>{
  if(court3)pitch=Math.max(-1.16,Math.min(1.16,pitch-e.movementY*.0023*sensitivity))
  }}
 // Interpolate only the display pose. Collision and scoring stay on the host.
-function displayFrame(state,dt){
+function displayFrame(state,dt,input,now){
+ const predicted=online&&input?predictPose(state,id,input,now):null
  if(!view||view.players.length!==state.players.length)view={players:state.players.map(q=>({...q}))}
  view.players.forEach((q,i)=>{
  const target=state.players[i]
@@ -260,7 +266,11 @@ function displayFrame(state,dt){
   }
   return
  }
- let alpha=i===id?1-Math.exp(-dt*51):1-Math.exp(-dt*28)
+ if(i===id&&predicted){
+  Object.assign(q,target,{x:predicted.x,y:predicted.y,lift:predicted.lift})
+  return
+ }
+ let alpha=i===id?1:1-Math.exp(-dt*28)
  if(dist(q,target)>1.4||q.dead||target.dead)alpha=1
  let x=q.x+(target.x-q.x)*alpha,y=q.y+(target.y-q.y)*alpha,lift=q.lift+(target.lift-q.lift)*alpha
  Object.assign(q,target,{x,y,lift})
@@ -268,6 +278,7 @@ function displayFrame(state,dt){
  return {...state,players:view.players}
 }
 /*FEEDBACK*/
+/*PREDICT*/
 /*SCENE*/
 const gold='#ffcc78',sky='#75edff',red='#ff6562'
 function box(x,y,b,h,col){g.fillStyle=col;g.fillRect(x,y,b,h)}
@@ -420,7 +431,7 @@ function draw(state=w){
 }
 let last=0,sent=0
 function frame(now){
- let elapsed=now-last,dt=Math.min(.05,elapsed/1000);last=now
+ let elapsed=Math.max(0,now-last),dt=Math.min(.05,elapsed/1000);last=Math.max(last,now)
  if(menu.hidden&&w){
  const self=w.players[id]
  if(wasDead&&!self.dead){angle=Math.atan2(-self.y,-self.x);pitch=0;view=null}
@@ -431,7 +442,7 @@ function frame(now){
  if(!online){tickLocal(w,id,m,dt);capture(w)}
  else if(sock?.readyState===1&&now-sent>=1000/30){sock.send(JSON.stringify({...m,stamp:Math.floor(now)}));sent=now;altTap=ultTap=false;fireTap=jumpTap=abilityTap=false}
  const renderAt=performance.now()
- const display=displayFrame(w,dt)
+ const display=displayFrame(w,dt,m,now)
  trackCombat(display,id,now)
  draw(display)
  renderStats.cpuMs=performance.now()-renderAt

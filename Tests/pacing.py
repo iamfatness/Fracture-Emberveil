@@ -27,7 +27,7 @@ def run(b,mode):
     p.keyboard.down('w')
     p.wait_for_timeout(2250)
     p.keyboard.up('w')
-    p.screenshot(path=args.output/(mode+'.jpg'),quality=92)
+    prep=p.evaluate('renderStats.prepareMs')
     p.evaluate("""()=>{
       window.samples=[];window.tasks=[]
       new PerformanceObserver(list=>{for(const e of list.getEntries())tasks.push([e.startTime,e.duration])}).observe({type:'longtask'})
@@ -47,9 +47,10 @@ def run(b,mode):
         if p.evaluate('w.win>=0'):break
     assert not errors,errors
     rows,tasks=p.evaluate('[samples,tasks]')
+    p.screenshot(path=args.output/(mode+'.jpg'),quality=92)
     p.close()
     assert len(rows)>100 and sum(r[0] for r in rows)>=args.seconds*950,'short run or early match end'
-    result={'mode':mode,'renderer':gpu,'size':args.size,'longTasks':tasks}
+    result={'prepareMs':prep,'mode':mode,'renderer':gpu,'size':args.size,'longTasks':tasks}
     for name,sub in [('all',rows),('alive',[r for r in rows if not r[5]])]:
         dt,cpu,gpu_ms,calls,tris,dead,heap,live,tick,end=zip(*sub)
         q=statistics.quantiles(dt,n=100)

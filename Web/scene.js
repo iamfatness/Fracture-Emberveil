@@ -280,16 +280,15 @@ function buildCourt(T){
  if(h===0){let shield=oval(fx,0,1,0,1,1.13,1,sun,true);shield.material=new T.MeshBasicMaterial({color:sun,transparent:true,opacity:.18,depthWrite:false})}
  let wisps=[]
  for(let i=0;i<14;i++)wisps.push(glow(fx,0,0,0,.45,light))
- let bar=group(root,0,2.23,0)
- const pip=mesh(bar,new T.OctahedronGeometry(.064),sun,0,.12,0,true)
- box(bar,0,0,0,1.1,.068,.01,coal,true)
- let life=box(bar,0,0,.012,1,.05,.012,light,true)
- life.material=life.material.clone()
  let lastLift=0,landing=0,sampleTime=0,pace=0,heading=1,lateral=0,cycle=0,velocity=0,block=0,phase=0,move=0,attack=0,oldX,oldZ,prevShot=0,prevHP=0,impact=0,fall=0,trail=[],yaw
  if(h===1)for(let i=0;i<10;i++)trail.push(glow(scene,0,0,0,.7,fire))
  return (q,p,t,dt,simTime)=>{
  const hidden=q===p||q.x===undefined
- if(hidden){root.visible=false;trail.forEach(m=>m.visible=false);oldX=undefined;return}
+ if(hidden){
+  root.visible=false;trail.forEach(m=>m.visible=false);oldX=undefined
+  velocity=move=block=phase=attack=impact=landing=fall=prevShot=prevHP=lastLift=0
+  return
+ }
  const snap=oldX==null||Math.hypot(q.x-oldX,q.y-oldZ)>3.5
  let dx=snap?0:q.x-oldX,dz=snap?0:q.y-oldZ
  oldX=q.x;oldZ=q.y
@@ -316,14 +315,6 @@ function buildCourt(T){
  if(snap||yaw===undefined)yaw=q.a
  yaw+=Math.atan2(sin(q.a-yaw),cos(q.a-yaw))*alpha
  root.position.set(q.x,0,q.y);root.rotation.y=pi/2-yaw
- bar.visible=!q.dead;bar.position.y=2.18+q.lift
- bar.scale.setScalar(Math.min(1.5,Math.max(.52,distance*.131)))
- const friend=q.team===p.team,urgent=friend&&role(p.h)===2&&q.hp<heroes[code][4]*.5
- pip.material=material(q.wind?0xffce48:urgent?0x5affb2:friend?0x50e9ff:0xff5449,true)
- pip.scale.set(friend?1.8:1,q.wind?2+sin(t*28):friend?.68:1.55,1)
- pip.position.y=q.wind?.23:.16
- bar.quaternion.copy(root.quaternion).invert().multiply(cam.quaternion)
- life.material.color.setHex(q.team===p.team?0x50e9ff:0xff5449);life.scale.x=Math.max(.01,q.hp/heroes[code][4]);life.position.x=(life.scale.x-1)/2
  let air=Math.min(1,Math.abs(q.vy)*.32)
  const speed=Math.min(heroes[code][5]*1.35,travel/Math.max(dt,.001))
  move+=(Math.min(1,speed/3)*(1-air)-move)*alpha
@@ -542,9 +533,62 @@ function fieldsView(w,p,t){
   sig.material=material(q.wind?0xffdb83:q.team!==p.team?0xff524d:tones[q.h],true)
  }
 }
+ // Attach a compact health mark to visible heads. Resolve collisions in screen pixels,
+ // with priority for windups and injured allies. Never reveal a marker through cover.
+ const markerPoint=new T.Vector3(),markersInView=[],placed=[]
+ function teamMarkers(w,p){
+  function rect(x,y,width,height,color){g.fillStyle=color;g.fillRect(x,y,width,height)}
+  markersInView.length=placed.length=0
+  if(p.dead||keys.Tab)return
+  blocks=courtBlocks(w.forge,w.n)
+  for(const q of w.players){
+   if(q===p||q.dead)continue
+   const friend=p.team===q.team,d=dist(p,q)
+   if(d<.85||!sight(p,q))continue
+   markerPoint.set(q.x,2.13+q.lift,q.y).project(cam)
+   if(markerPoint.z>1||markerPoint.z< -1||Math.abs(markerPoint.x)>.98)continue
+   const x=Math.round(640*(1+markerPoint.x)),y=Math.max(20,Math.round(360*(1-markerPoint.y)))
+   if(y>614||markerPoint.y>1.6)continue
+   const hp=q.hp/heroes[q.h][4],critical=friend&&hp<.45&&role(p.h)===2
+   const priority=(q.wind?80:0)+(critical?40:0)+(friend?0:5)-d
+   markersInView.push({x,y,q,hp,critical,friend,priority})
+  }
+  markersInView.sort((a,b)=>b.priority-a.priority)
+  g.save()
+  for(const m of markersInView){
+   const {x,q,friend,critical,hp}=m
+   let y=m.y
+   for(let j=0;j<3;j++){
+    const overlap=placed.find(other=>Math.abs(other.x-x)<66&&Math.abs(other.y-y)<18)
+    if(!overlap)break
+    y=overlap.y-19
+   }
+   if(y<16||m.y-y>48||Math.abs(x-640)<254&&y<155||showStats&&x<368&&y<105)continue
+   if(Math.abs(x-640)<50&&Math.abs(y-360)<18)continue
+   const tone=q.wind?'#ffd56f':critical?'#72ffd4':friend?'#57e1ff':'#ff6e5e'
+   if(y!==m.y)rect(x-1,y+4,2,m.y-y,'#102034b0')
+   placed.push({x,y,uid:q.uid})
+   rect(x-29,y-4,58,8,'#081423ed')
+   rect(x-27,y-2,Math.max(1,Math.round(hp*54)),4,tone)
+   if(q.wind)rect(x-27,y+5,54*q.wind*2,2,tone)
+   // Ally cross and enemy downward wedge also work without hue.
+   g.fillStyle=tone;g.strokeStyle='#081423';g.lineWidth=2
+   g.beginPath()
+   if(friend){
+    g.moveTo(x-4,y-12);g.lineTo(x+4,y-12);g.lineTo(x+4,y-8);g.lineTo(x-4,y-8);g.closePath()
+    g.stroke();g.fill()
+    rect(x-2,y-15,4,10,tone)
+   }else{
+    g.moveTo(x-6,y-13);g.lineTo(x+6,y-13);g.lineTo(x,y-6);g.closePath()
+    g.stroke();g.fill()
+   }
+  }
+  g.restore()
+  renderStats.markers=placed
+ }
  const actors=new Map(),projectiles=[]
  let units=[],pulse=0,lastTime=0,guardEase=0
- return (w,p,a)=>{
+ function render(w,p,a,preparing=false){
  if(preset!==presets[quality.value])configure()
  let forge=+!!w.forge,t=performance.now()*.001,dt=Math.min(.08,t-lastTime);lastTime=t
  const layout=forge?1:w.n===5?2:0
@@ -610,14 +654,37 @@ function fieldsView(w,p,t){
  flames.position.copy(focus.position)
  flames.children.forEach((m,i)=>{let u=(t*1.6+i*.381)%1;m.position.set(sin(i*9+u*5)*.044,u*.154-.039,cos(i*7+u*5)*.035);m.scale.setScalar((1-u)*.117)})
  bands.forEach((m,i)=>{m.rotation.set(p.h===1?t*(i+1):.14*cos(t+i),p.h===1?t+i:.42*sin(t+i),0);m.material.color.setHex(color);m.scale.setScalar(.68+pulse*.28)})
- const query=showStats?beginTiming():null
+ const query=showStats&&!preparing?beginTiming():null
   renderer.info.reset();renderer.autoClear=true;renderer.render(scene,cam);renderer.autoClear=false;renderer.clearDepth();renderer.render(hands,eye)
  if(query){gl.endQuery(timer.TIME_ELAPSED_EXT);pending.push(query)}
+ if(preparing)return
  Object.assign(renderStats,renderer.info.render)
  if(layered&&menu.hidden)g.clearRect(0,0,1280,720)
  else g.drawImage(renderer.domElement,0,0,1280,720)
  if(pulse||p.active||p.wind||p.secondary||p.ult)effects(p,color,t,pulse,cycle)
+ teamMarkers(w,p)
  }
+ // Exercise both sides of translucent materials and all three detail tiers before
+ // the round clock starts. Only the preview copies receive casts and movement.
+ render.prepare=(state,slot)=>{
+  const started=performance.now()
+  const group=state.players.map(q=>({...q,x:0,y:0,a:Math.PI,active:1,wind:.25,shot:-1,beam:1.5,flash:.09}))
+  const camera=group[slot]
+  camera.x=-9
+  const previewState={...state,players:group,bolts:[{x:0,y:0,z:1,h:4}]}
+  for(const distance of [12,5.7,2.5]){
+   for(const q of group)if(q!==camera){
+    q.x=camera.x+distance
+    q.y=(q.uid%5-2)*.72
+   }
+   render(previewState,camera,0,true)
+  }
+  for(const item of units)item.update({dead:1},camera,0,0)
+  for(const f of trails){f.at=-5;f.shot=0}
+  guardEase=lastTime=0
+  renderStats.prepareMs=performance.now()-started
+ }
+ return render
  function materialForLight(color){
  if(!mats.has('glow'+color)){let light=glow(scene,0,0,0,1,color);scene.remove(light)}
  return mats.get('glow'+color)}

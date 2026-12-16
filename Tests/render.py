@@ -27,5 +27,31 @@ with sync_playwright() as pw:
  print(json.dumps(results),flush=True)
  assert results['competitive'][0]<400 and results['competitive'][1]<200000
  assert results['far'][1]<results['competitive'][1] and results['away'][1]<results['far'][1]
+ page.evaluate("""()=>{
+   quality.value='competitive'
+   w=match(5,false,[1,2]);id=0;angle=0;pitch=0
+   w.players.forEach(q=>q.dead=90)
+   const put=(i,x,y)=>Object.assign(w.players[i],{x,y,dead:0})
+   put(0,-14,0)
+   put(1,-6,0)
+   put(3,-4,0)
+   put(5,-5,0)
+   put(7,-9,8)
+   const original=JSON.stringify(w)
+   court3.prepare(w,0)
+   if(JSON.stringify(w)!==original)throw Error('Warmup changed simulation')
+   draw()
+   const visible=renderStats.markers
+   if(visible.some(m=>m.uid===7))throw Error('Nameplate leaked through pier')
+   if(visible.length!==3)throw Error('Unexpected marker count '+visible.length)
+   for(const a of visible)for(const b of visible)
+    if(a!==b&&Math.abs(a.x-b.x)<66&&Math.abs(a.y-b.y)<18)throw Error('Overlapping health')
+   rememberPose(w.players)
+   w.players[1].x+=.1;w.players[0].x+=.1;accumulator=1/120
+   const before=JSON.stringify(w),frame=displayFrame(w,1/120)
+   if(Math.abs(frame.players[1].x+5.95)>1e-6||Math.abs(frame.players[0].x+13.85)>1e-6||JSON.stringify(w)!==before)throw Error('Subtick presentation')
+   w.players[1].x=8
+   if(displayFrame(w,1/120).players[1].x!==8)throw Error('Teleported player interpolated')
+ }""")
  assert not errors,errors
  browser.close()
