@@ -614,3 +614,9 @@ In a court with the hand material installed run Forge/pipeline/ue_sightline.py i
 Use two fresh extractions for `python -B Native/capture.py <game> --escort front --movie <front.mp4>` and `--escort rear` with a different movie path. The standalone probe forces poses and activation windows on the point. It exercises the actual authority sweep at frames 35, 85, 135, 185, 235 and 285. Check the front player's ALLY COVERED and rear player's COVER labels at frame 90. The last contact sets the guard to five health immediately before the swing.
 
 Run `python -B Native/sightline.py <game> --gear` and repeat with --moon --height 1080. It aligns the carried dial to the camera and compares solid, masked and hidden versions with the body treatment held fixed. The measurements are changed pixel fractions in a central square one sixth of image height. They test a worst-case overlap, not how often it occurs in ordinary combat.
+
+### Silver Veil counter | Win64 Development 125
+
+Block a frontal hit for yourself or a nearby ally behind you in Basalt 5v5. Within 2.4 s hold E and land a centered left click. Release E before attacking to preserve the charge. One opponent can be pushed per Veil. A facing Veil spends the attacker's charge and resists displacement. A hit accepted only on historic position cannot move the defender.
+
+Run `python -B Native/capture.py $Extracted --counter --movie $UnusedMoviePath` in a fresh extraction. The offscreen three-part test checks a released hold, an opposing Veil and an unguarded edge. The server uses additive constant motion for 240 ms, unlike the browser's easing. Steering, collision and existing velocity can change final distance.

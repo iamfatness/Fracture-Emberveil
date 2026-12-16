@@ -222,6 +222,16 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
         Life.Center(82,-15,Guard,Gold,1.08f);
     }
 
+    if (Hero.CounterUntil>Now || Now-Hero.PushAt<.54f || Now-Hero.PushedAt<.54f)
+    {
+        const Panel Prompt{*this,Canvas->ClipX-378*Scale,Life.Y-42*Scale,Scale};
+        const float Left=Hero.CounterUntil-Now;
+        Prompt.Box(0,0,354,35,Night);
+        if (Left>0) Prompt.Box(0,32,354*FMath::Clamp(Left/2.4f,0.f,1.f),3,Gold);
+        const FString Message=Left>0 ? FString::Printf(TEXT("PUSH    /    E + CENTER HIT    %.1f s"),Left) :
+            Hero.PushedAt>Hero.PushAt ? TEXT("PUSHED") : TEXT("PUSH");
+        Prompt.Center(177,16,Message,Gold,1.18f);
+    }
     auto Skill=[&](int Index,const TCHAR* Key,const TCHAR* Label,float Until,float Delay,float Duration)
     {
         const Panel Card{*this,Canvas->ClipX-(378-120*Index)*Scale,Life.Y,Scale};

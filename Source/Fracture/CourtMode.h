@@ -90,6 +90,9 @@ public:
     bool FacesSource(const FVector& Source) const;
     UPROPERTY(Replicated) uint8 HurtOutcome = 0;
     UPROPERTY(Replicated) bool bCoveredHit = false;
+    UPROPERTY(Replicated) float CounterUntil = 0.f;
+    UPROPERTY(Replicated) float PushAt = -10.f;
+    UPROPERTY(Replicated) float PushedAt = -10.f;
     UPROPERTY(Replicated) float CoverAt = -10.f;
     UPROPERTY(Replicated) float OtherHitAt = -10.f;
     UPROPERTY(Replicated) uint8 OtherHit = 0;
@@ -181,6 +184,11 @@ private:
     float PressLookback = 0.f;
     bool bReturning = false;
     bool bHeld = false;
+    bool bVeilHeld = false;
+    bool bCounterEarned = false;
+    void EarnCounter(float Now);
+    void ClearCounter();
+    void ReleaseVeil();
     bool bWasDead = false;
     float FieldEnd(bool bWall, float Time) const;
     bool HasField(bool bWall,float Time) const { return FieldEnd(bWall,Time)>Time; }

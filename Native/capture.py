@@ -525,6 +525,23 @@ def arrow_tilt(image, height):
     return tilt
 
 
+def counter_results(text):
+    rows = [tuple(map(float, r.split())) for r in re.findall(r"Counter proof ([^\r\n]+)",text)]
+    if [(phase,at) for phase,at,*_ in rows] != [(i,j) for i in range(3) for j in (48,56,88)]:
+        raise ValueError(f"Incomplete counter capture {rows}")
+    for phase,at,x,hp,rival,ready,point,score in rows:
+        if hp!=310.25 or rival!=(320 if at==48 else 310.25 if phase==1 else 281):
+            raise ValueError(f"Unexpected damage {rows}")
+        if ready!=(at==48 or phase==0) or (at==48 and point!=1):
+            raise ValueError(f"Unexpected guard or control {rows}")
+        if phase!=2 or at==48:
+            if abs(x-565)>.5 or point!=1:
+                raise ValueError(f"Unwanted displacement {rows}")
+    if abs(rows[-1][2]-725)>1 or rows[-1][6]!=2 or rows[-1][-1]<=rows[-3][-1]:
+        raise ValueError(f"Push did not take the point {rows}")
+    return rows[-1][2]-rows[-3][2], rows[-1][-1]-rows[-3][-1]
+
+
 def escort_results(text):
     rows = [tuple(map(float,r.split())) for r in re.findall(r"Escort contact ([^\r\n]+)", text)]
     expected = [(35,39,39,0,0,2),(85,9.75,9.75,1,1,2),(135,9.75,39,0,0,2),
@@ -680,7 +697,7 @@ def check_seal(screens, pair=False, sun=False, wide=False, trace=None):
             raise ValueError("Mismatched Dominion transition")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False, crossfire=False, straight_guard=False, sliding_clock=False, escort=None):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False, crossfire=False, straight_guard=False, sliding_clock=False, escort=None, counter=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -690,6 +707,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             "-nosound", "-nop4", "-NoLiveCoding", "-NoCrashDialog", "-NoSteam",
             f"-ResX={width}", f"-ResY={height}", "-d3d11", "-ExecCmds=t.MaxFPS 45",
             "-NoScreenMessages", "-abslog=" + str(log)]
+    if counter:
+        args.extend(["-CaptureCorner","-CaptureCounter"])
     if escort:
         args.extend(["-CaptureCorner","-CaptureEscort"])
         if escort=="rear":
@@ -782,7 +801,7 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
                    text.count("Vael review mesh and six clips loaded") < 10 or
                    "missing usage flag SkeletalMesh" in text or "Failed to compile Material" in text):
         raise RuntimeError(f"Check imported review assets in {log}")
-    if sightline in ("gear","gear-solid","gear-hidden") or escort:
+    if sightline in ("gear","gear-solid","gear-hidden") or escort or counter:
         if text.count("Vael friendly arc mask loaded")!=(0 if sightline=="gear-solid" else 5):
             raise ValueError("Incorrect friendly arc material count")
         check_dawn_arc(text)
@@ -877,6 +896,7 @@ if __name__ == "__main__":
     parser.add_argument("--drive-return",action="store_true",help="Capture a straight run from the first wave spawn")
     corner_mode = parser.add_mutually_exclusive_group()
     parser.add_argument("--require-veil",action="store_true",help="Require guard visibility checks in build 115+")
+    corner_mode.add_argument("--counter",action="store_true",help="Test release, resistance and point displacement")
     corner_mode.add_argument("--escort",choices=("front","rear"),help="Test directional ally protection from each role")
     corner_mode.add_argument("--crossfire",action="store_true",help="Check flank then frontal Veil in build 113+")
     corner_mode.add_argument("--defense",action="store_true",help="Check late presses from the defender's view in build 112+")
@@ -950,12 +970,14 @@ if __name__ == "__main__":
         parser.error("--straight-guard requires --fight --measure")
     if args.require_veil and not args.corner:
         parser.error("--require-veil needs --corner")
-    if args.corner or args.defense or args.crossfire or args.escort:
+    if args.corner or args.defense or args.crossfire or args.escort or args.counter:
         if not args.movie or args.height!=720 or args.moon or args.fight or args.measure or args.sound:
             parser.error("The pillar test needs its own 720p silent Sun movie")
         trace = capture(args.game.resolve(),True,args.movie,corner=args.corner,defense=args.defense or args.crossfire,
-                        crossfire=args.crossfire,require_equipment=True,escort=args.escort)
-        if args.escort:
+                        crossfire=args.crossfire,require_equipment=True,escort=args.escort,counter=args.counter)
+        if args.counter:
+            print("Push travel in cm and score gain",counter_results(trace))
+        elif args.escort:
             print("Escorted ally losses",escort_results(trace))
         elif args.crossfire:
             print("Crossfire check passed with primary losses",crossfire_results(trace))

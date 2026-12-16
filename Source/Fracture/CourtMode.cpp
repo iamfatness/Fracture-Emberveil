@@ -261,12 +261,14 @@ void ACourtHUD::ProbeCorner(int32 Frame)
     AVaelPawn* Rival = nullptr;
     AVaelPawn* Second = nullptr;
     const bool Crossfire=FParse::Param(FCommandLine::Get(),TEXT("CaptureCrossfire"));
+    const bool Counter=FParse::Param(FCommandLine::Get(),TEXT("CaptureCounter"));
     const bool Escort=FParse::Param(FCommandLine::Get(),TEXT("CaptureEscort"));
     AVaelPawn* Friend=nullptr;
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
     {
         if (*It==Hero) continue;
-        It->GetCharacterMovement()->DisableMovement();
+        if (!Counter || It->Team==Hero->Team || It->Lane!=0)
+            It->GetCharacterMovement()->DisableMovement();
         if (It->Team!=Hero->Team && It->Lane==0)
         {
             Rival=*It;
@@ -290,6 +292,38 @@ void ACourtHUD::ProbeCorner(int32 Frame)
         }
     }
     if (!Rival) return;
+    if (Counter)
+    {
+        // Exercise real input dispatch, damage, locomotion and point scoring.
+        const int32 Phase=(Frame-10)/100, At=(Frame-10)%100;
+        if (Phase>2) return;
+        const auto* State=GetWorld()->GetGameState<ACourtState>();
+        const float Now=State->GetServerWorldTimeSeconds();
+        if (At<10)
+        {
+            Hero->ResetForRound();
+            Rival->ResetForRound();
+            Rival->HoldCornerPose();
+            Hero->SetActorLocationAndRotation(FVector(330,0,98.15),FRotator::ZeroRotator);
+            PlayerOwner->SetControlRotation(FRotator::ZeroRotator);
+            Rival->SetActorLocationAndRotation(FVector(565,0,98.15),FRotator(0,180,0));
+        }
+        if (At==15) Hero->SendAction(FractureRules::Veil);
+        if (At==25) Rival->ExecuteAction(FractureRules::Sweep);
+        if (At==35 && Phase==1) Rival->ExecuteAction(FractureRules::Veil);
+        if (At==40 && Phase==0) Hero->ReleaseVeil();
+        if (At==55)
+        {
+            Hero->SendAction(FractureRules::Sweep);
+            Hero->Release();
+            Hero->ReleaseVeil();
+        }
+        if (At==48 || At==56 || At==88)
+            UE_LOG(LogTemp,Display,TEXT("Counter proof %d %d %.2f %.2f %.2f %d %d %.3f"),
+                Phase,At,Rival->GetActorLocation().X,Hero->HP,Rival->HP,
+                int32(Hero->CounterUntil>Now),int32(State->PointStatus),State->SunScore);
+        return;
+    }
     if (Escort && Friend)
     {
         const bool Follow=FParse::Param(FCommandLine::Get(),TEXT("EscortFollow"));

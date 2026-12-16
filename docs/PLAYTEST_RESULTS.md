@@ -893,3 +893,7 @@ Run node Balance/slice/counter.cjs and repeat with --holdout. Each group compare
 Exits count living recipients crossing out during displacement, including voluntary movement. The blocks field counts observed charges. Only Poke showed consistent scoring gains. A prior automatic trigger reduced the Dive matchup score to 13.44 on initial seeds. Keep manual timing for human testing. These are short scenarios and give no full-match balance estimate.
 
 Headless Chrome staged duel, two live actors. Confirmed the gold countdown, full axe and shield in first person, opposing Vael visible and the contested point becoming friendly. Loopback Worker measured 29.9 snapshots/s, median two ticks per snapshot, p95 delivery 35.02 ms. Internet play and human reactions remain unverified.
+
+### Native Basalt 125 | 16 December 2026
+
+Windows Development archive SHA-256 1695e773fef085037a1d8cd4259f5fddc46002d05ed62da3fe79028eb0b09691. Verified 44 files and captured 320 frames offscreen at fixed 30 Hz. The normal strike kept the charge and did 39 damage. An opposing guard consumed it and took 9.75. An unguarded stationary opponent moved from x 565 to 725.07 cm and Sun gained 3.1 after leaving contested state. The prompt and score change were visible. The open casting hand looked disconnected from the axe while braced. This capture exercises standalone action dispatch, with no remote clients or physical inputs.

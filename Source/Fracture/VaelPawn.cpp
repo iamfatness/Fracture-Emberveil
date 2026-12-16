@@ -1,4 +1,5 @@
 #include "CourtMode.h"
+#include "GameFramework/RootMotionSource.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "CourtMovement.h"
 #include "CourtViewport.h"
@@ -166,6 +167,9 @@ void AVaelPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
     DOREPLIFETIME_CONDITION(AVaelPawn,HurtSector,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,HurtOutcome,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,bCoveredHit,COND_OwnerOnly);
+    DOREPLIFETIME(AVaelPawn,CounterUntil);
+    DOREPLIFETIME_CONDITION(AVaelPawn,PushAt,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,PushedAt,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,CoverAt,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,OtherHitAt,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,OtherHit,COND_OwnerOnly);
@@ -209,7 +213,10 @@ void AVaelPawn::SetupPlayerInputComponent(UInputComponent* Input)
     UInputAction* Attack = Key(EKeys::LeftMouseButton);
     Bindings->BindAction(Attack,Pressed,this,&AVaelPawn::SendAction,uint8(0));
     Bindings->BindAction(Attack,ETriggerEvent::Completed,this,&AVaelPawn::Release);
-    Bindings->BindAction(Key(EKeys::E),Pressed,this,&AVaelPawn::SendAction,uint8(1));
+    UInputAction* GuardKey = Key(EKeys::E);
+    Bindings->BindAction(GuardKey,Pressed,this,&AVaelPawn::SendAction,uint8(1));
+    Bindings->BindAction(GuardKey,ETriggerEvent::Completed,this,&AVaelPawn::ReleaseVeil);
+    Bindings->BindAction(GuardKey,ETriggerEvent::Canceled,this,&AVaelPawn::ReleaseVeil);
     Bindings->BindAction(Key(EKeys::R),Pressed,this,&AVaelPawn::SendAction,uint8(2));
     Bindings->BindAction(Key(EKeys::X),Pressed,this,&AVaelPawn::SendAction,uint8(3));
     LocalInput->AddMappingContext(Mapping,0);
@@ -313,6 +320,7 @@ void AVaelPawn::SendAction(uint8 Slot)
 #endif
     ServerInput(Slot);
 }
+void AVaelPawn::ReleaseVeil() { ServerInput(FractureRules::Count+1); }
 void AVaelPawn::Release() { ServerInput(FractureRules::Count); }
 
 void AVaelPawn::ServerInput_Implementation(uint8 Slot)
@@ -320,6 +328,7 @@ void AVaelPawn::ServerInput_Implementation(uint8 Slot)
 #if !UE_BUILD_SHIPPING
     CastChecked<UCourtMovement>(GetCharacterMovement())->DrainBurst();
 #endif
+    if (Slot == FractureRules::Count+1) { bVeilHeld=false; return; }
     if (Slot == FractureRules::Count) { bHeld = false; return; }
 #if !UE_BUILD_SHIPPING
     const bool Probe=Slot==FractureRules::Sweep && SweepTrial() && GetPlayerState() && !IsLocallyControlled();
@@ -335,6 +344,7 @@ void AVaelPawn::ServerInput_Implementation(uint8 Slot)
     }
 #endif
     if (HP <= 0 || Slot >= FractureRules::Count) return;
+    if (Slot == FractureRules::Veil) bVeilHeld=true;
     if (Slot == FractureRules::Sweep)
     {
         if (!bHeld && !bDrillBot)
@@ -391,6 +401,22 @@ float AVaelPawn::FieldEnd(bool bWall, float Time) const
     return End;
 }
 
+void AVaelPawn::EarnCounter(float Now)
+{
+    if (bCounterEarned || HP<=0 || CourtTeamSize()!=FractureRules::TeamSize) return;
+    CounterUntil=Now+2.4f;
+    bCounterEarned=true;
+    ForceNetUpdate();
+}
+
+void AVaelPawn::ClearCounter()
+{
+    bVeilHeld=bCounterEarned=false;
+    CounterUntil=0;
+    PushAt=PushedAt=-10.f;
+    GetCharacterMovement()->RemoveRootMotionSource(TEXT("VeilPush"));
+}
+
 void AVaelPawn::ExecuteAction(int32 Slot)
 {
     using namespace FractureRules;
@@ -400,7 +426,7 @@ void AVaelPawn::ExecuteAction(int32 Slot)
     switch (Slot)
     {
         case Veil:
-            if (Now >= VeilUntil+5) { VeilUntil = Now+2; bReturning = false; ShelterUntil = 0; }
+            if (Now >= VeilUntil+5) { CounterUntil=0; bCounterEarned=false; VeilUntil = Now+2; bReturning = false; ShelterUntil = 0; }
             return;
         case Rally:
             if (Now >= RallyUntil+7) { RallyUntil = Now+2; bReturning = false; ShelterUntil = 0; }
@@ -419,6 +445,9 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             break;
         default: return;
     }
+    AVaelPawn* Center=nullptr;
+    bool Resisted=false;
+    double BestFocus=0,BestRange=0;
     // Snapshot every eligible guard before this sweep can defeat one of them.
     TArray<AVaelPawn*,TInlineAllocator<5>> Guards;
     if (CourtTeamSize()==FractureRules::TeamSize)
@@ -478,12 +507,28 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             }
             if (Cover)
             {
+                Cover->EarnCounter(Now);
                 Cover->CoverAt=Now;
                 Cover->ForceNetUpdate();
                 It->bCoveredHit=true;
             }
         }
         const bool Veiled=Personal || It->bCoveredHit;
+        if (Personal) It->EarnCounter(Now);
+        // Only current contact can displace. A historical press can still deal damage.
+        if (bVeilHeld && CounterUntil>Now && InsideSweep(D.X,D.Y,D.Z,Pitch))
+        {
+            const double Range=D.Size2D();
+            const double Focus=Range>0 ? D.X/Range : 0;
+            if (Focus>=.94 && (!Center || Focus>BestFocus || (Focus==BestFocus &&
+                (Range<BestRange || (Range==BestRange && It->Lane<Center->Lane)))))
+            {
+                Center=*It;
+                BestFocus=Focus;
+                BestRange=Range;
+                Resisted=Veiled;
+            }
+        }
         const uint8 Direction=FractureRules::Sector(float((GetActorLocation()-It->GetActorLocation()).Rotation().Yaw));
         RememberImpact(Now,Direction,It->HurtAt,It->HurtSector,It->HurtOutcome,It->OtherHitAt,It->OtherHit);
         It->HurtOutcome = ContactType(It->VeilUntil>Now,Veiled,Protected);
@@ -534,6 +579,7 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             It->RecapHits = It->DamageHistory.Hits;
             It->RecapSources = It->DamageHistory.Sources;
             It->RecapDuration = FMath::Max(0.f,Now-It->DamageHistory.First);
+            It->ClearCounter();
             It->bHeld = false;
             It->PendingSweep = {};
             It->ReviveAt = Now+WaveWait(Now);
@@ -544,6 +590,25 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             It->SetActorEnableCollision(false);
         }
         It->ForceNetUpdate();
+    }
+    if (Center)
+    {
+        CounterUntil=0;
+        if (!Resisted && Center->HP>0 && Now-Center->PushedAt>=.24f)
+        {
+            // Add horizontal motion to normal input. Include only the fraction
+            // still due in the final tick at every client simulation rate.
+            auto Push=MakeShared<FRootMotionSource_ConstantForce>();
+            Push->InstanceName=TEXT("VeilPush");
+            Push->Duration=.24f;
+            Push->AccumulateMode=ERootMotionAccumulateMode::Additive;
+            Push->Settings.UnSetFlag(ERootMotionSourceSettingsFlags::DisablePartialEndTick);
+            Push->Force=(Center->GetActorLocation()-GetActorLocation()).GetSafeNormal2D()*(160./Push->Duration);
+            Center->GetCharacterMovement()->ApplyRootMotionSource(Push);
+            Center->PushedAt=PushAt=Now;
+            Center->ForceNetUpdate();
+        }
+        ForceNetUpdate();
     }
 #if !UE_BUILD_SHIPPING
     if (ProbeTap && LastCount && GetPlayerState())
@@ -568,6 +633,7 @@ void AVaelPawn::ResetForRound()
 void AVaelPawn::SpawnAtHome()
 {
     if (!HasAuthority()) return;
+    ClearCounter();
     SweepTrail = {};
     const bool bWave = ReviveAt > 0;
     SetActorEnableCollision(true);
@@ -749,6 +815,7 @@ void AVaelPawn::SetDrillBot(bool bEnabled)
 {
     if (!HasAuthority()) return;
     if (bDrillBot!=bEnabled) Record = Result = {};
+    bVeilHeld = false;
     bDrillBot = bEnabled;
     PendingSweep = {};
     bHeld = false;
@@ -856,7 +923,13 @@ void AVaelPawn::RunDrill(float Now)
         if (Input.CastDawn) ActivateSlot(Dawn);
         if (Input.Defend && Now >= VeilUntil+5) ActivateSlot(Veil);
         if (Input.RallyTeam && Now >= RallyUntil+7) ActivateSlot(Rally);
-        if (Input.Attack && Now >= NextSwing) ActivateSlot(Sweep);
+        if (Input.Attack && Now >= NextSwing)
+        {
+            const bool Edge=Target && CounterUntil>Now && Target->GetActorLocation().Size2D()<Radius &&
+                (Target->GetActorLocation()+Face.GetSafeNormal2D()*160.).Size2D()>=Radius;
+            TGuardValue<bool> Intent(bVeilHeld,Edge);
+            ActivateSlot(Sweep);
+        }
     }
     AddMovementInput(Steering,1.f,true);
 }
