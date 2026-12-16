@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from court_load import life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
 from smoke import pacing_failures, remote_updates, wave_returns, correction_stats, motion_metrics, movement_warnings, tick_report, Sample, Session, progressed, replicated
@@ -17,6 +17,21 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_offline_replay(self):
+        result = "0 1 72 100 1 1 1 5 324 1 2 0 1 1 90"
+        ready = "0 -1 0 0 0 0 0 0 0 0 0 10 1 1 0"
+        live = "0 -1 0 0 0 0 0 0 0 0 0 0 1 1 3"
+        text = "\n".join(f"Court result {age} {row}" for age,row in
+                         [(1,result),(360,result),(365,ready),(395,live)])
+        self.assertEqual(check_round(text,False)["damage"],324)
+        for bad in [text.replace("100","99"),text.replace("324","300",1),
+                    text.replace("10 1 1","9 1 1"),text.replace("365 ",""),
+                    text.replace("1 1 3","0 1 3"),text[:-1]+"0"]:
+            with self.assertRaises(ValueError):
+                check_round(bad,False)
+        with self.assertRaises(ValueError):
+            check_round(text,True)
+
     @patch("capture.subprocess.check_output")
     def test_seal_transition(self, read):
         def pixels(area, active):

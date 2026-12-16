@@ -182,6 +182,58 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
     Skill(2,TEXT("X"),TEXT("DAWN"),Hero.DawnUntil,0,FractureRules::DawnProtection);
 }
 
+void ACourtHUD::DrawResult(const ACourtState& State,const AVaelPawn& Hero,float Scale)
+{
+    const bool Won = State.Winner==Hero.Team;
+    const FLinearColor Accent = Won ? Gold : Ember;
+    const Panel P{*this,Canvas->ClipX*.5f,Canvas->ClipY*.5f,Scale};
+    DrawRect(FLinearColor(.001f,.003f,.009f,.58f),0,0,Canvas->ClipX,Canvas->ClipY);
+    P.Box(-312,-222,624,444,Night);
+    P.Box(-312,-222,624,3,Accent);
+    P.Center(0,-190,TEXT("BASALT COURT     /     DOMINION"),Quiet,1.18f);
+    P.Center(0,-147,Won ? TEXT("VICTORY") : TEXT("DEFEAT"),Accent,3.f);
+    P.Diamond(0,-81,13,Gold,2);
+    P.Diamond(0,-81,6,Gold);
+    for (int Side=0; Side<2; ++Side)
+    {
+        const int X = Side ? 148 : -148;
+        const FLinearColor Tint = Side==Hero.Team ? Ice : Ember;
+        const float Score = Side ? State.MoonScore : State.SunScore;
+        const FString Team = Side ? TEXT("MOON") : TEXT("SUN");
+        P.Center(X,-101,Side==Hero.Team ? Team+TEXT("   /   YOU") : Team,Tint,1.1f);
+        P.Center(X,-69,FString::Printf(TEXT("%d%%"),FMath::FloorToInt(Score)),White,2.2f);
+        P.Box(X-116,-43,232,4,Track);
+        P.Box(X-116,-43,232*Score*.01f,4,Tint);
+    }
+    P.Center(0,-8,TEXT("VAEL     /     YOUR ROUND"),Gold,1.06f);
+    const auto& R = Hero.Result;
+    if (R.Ready)
+    {
+        auto Stat = [&](int X,const TCHAR* Label,const FString& Value)
+        {
+            P.Center(X,33,Value,White,1.9f);
+            P.Center(X,63,Label,Quiet,1.08f);
+        };
+        Stat(-207,TEXT("On point"),FString::Printf(TEXT("%.1f s"),R.OnPoint));
+        Stat(-69,TEXT("Damage"),FString::FromInt(FMath::RoundToInt(R.Damage)));
+        Stat(69,TEXT("Final blows"),FString::FromInt(R.FinalBlows));
+        Stat(207,TEXT("Defeats"),FString::FromInt(R.Defeats));
+    }
+    else P.Center(0,46,TEXT("Waiting for round stats"),Quiet,1.22f);
+    P.Box(-270,96,540,1,Track);
+    if (GetNetMode()==NM_Standalone)
+    {
+        P.Box(-230,117,460,45,Ice);
+        P.Center(0,139,TEXT("ENTER     Play again with mouse look"),Night,1.36f);
+        P.Center(0,190,TEXT("Mouse free      /      Q     Quit game"),White,1.15f);
+    }
+    else
+    {
+        const int Wait = FMath::Max(0,FMath::CeilToInt(State.RestartAt-State.GetServerWorldTimeSeconds()));
+        P.Center(0,150,FString::Printf(TEXT("Next round in %d s"),Wait),Ice,1.6f);
+    }
+}
+
 void ACourtHUD::DrawControls(const UCourtViewport& Controls,float Scale)
 {
     DrawRect(FLinearColor(.001f,.005f,.012f,.52f),0,0,Canvas->ClipX,Canvas->ClipY);

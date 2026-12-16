@@ -23,8 +23,14 @@ For a desktop playtest, check that you can move the cursor outside the client at
 1. Start Drill, press Enter and check that Sun has four bots plus the local player and Moon has five bots. In a separate Host session join twice. Verify the second client takes a Moon bot with its existing position, health, charge and defeat timer. Confirm each HUD shows four bots on each side and matching scores. Disconnect one client, verify the bot count returns to nine, then disconnect everyone. The next client should start a fresh round.
 2. Move with WASD, look with mouse, jump with Space. Test the overlook steps on each flank. Check pawn blocking at each approach pillar. Verify the 1.25 s revival shield ends on a successful cast or leaving the protected area. Confirm that only the attacker sees the hit count and the defeated player sees the final damage and range.
 3. Hold LMB for Close Sweep. Confirm 39 damage to each visible rival inside the cone, zero through cover. E activates Silver Veil, R activates Rally and X spends full charge on Dawn Wall. Check the half-second warning, four-second field and mitigation precedence. Try acting during defeat and rejoining the point on the next wave.
-4. Confirm tied occupancy stalls, a contested majority earns 1.25 per second and uncontested control earns 3. At 100 verify scoring and combat stop. After ten seconds verify a fresh round starts with the same connected teams, reset charge and empty scores.
+4. Confirm tied occupancy stalls, a contested majority earns 1.25 per second and uncontested control earns 3. At 100 verify scoring and combat stop. Check the final scores, time on the point while alive, damage after mitigation, final blows and defeats. On a server the next match starts after ten seconds with the same teams. Offline the pointer should be free and the result should remain until Enter starts a new round or Q quits. Confirm that entering another round resets charge, point scores, stats and player positions.
 5. Capture server and client traces separately, including corrections during Rally, death and respawn. Inspect frame times and replication cost before tuning.
+
+### Offline round and replay
+
+Run `python -B Native/capture.py output/verified44 --review --round` against the extracted Development game. Add `--moon` for the other side. The unattended player uses the same scripted opening as the short fight, then stays idle while the other nine pawns play to 100. No score is injected. The probe records the result, checks it again after 360 paused HUD frames, sends Enter directly to the viewport and verifies that all ten pawns reset together and charge begins building again. It saves three views showing the fight, result and new round.
+
+Only the server accumulates individual statistics. Each player's final snapshot is replicated to its owner. On-point time includes contested and stalled occupancy. Final blows count the last damage event and do not include assists. A player taking a bot's slot starts a fresh personal record. A scripted Enter tests the control path and cannot establish voluntary replay interest.
 
 ## Optional local Basalt court review
 

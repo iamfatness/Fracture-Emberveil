@@ -13,6 +13,8 @@ public:
     virtual bool InputKey(const FInputKeyEventArgs& Args) override;
     virtual bool InputAxis(const FInputKeyEventArgs& Args) override;
     virtual void LostFocus(FViewport* InViewport) override;
+    void FinishOffline();
+    bool IsResult() const { return bResult; }
     bool IsMenu() const { return bMenu; }
     bool PausedHere() const { return bPausedHere; }
     int32 Selection() const { return Row; }
@@ -25,6 +27,7 @@ private:
     CourtAim::Settings Settings;
     int32 Row = 0;
     bool bMenu = false;
+    bool bResult = false;
     bool bPausedHere = false;
     bool bInteractive = false;
     void Open();

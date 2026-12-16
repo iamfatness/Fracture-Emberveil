@@ -6,6 +6,7 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
 #include "UnrealClient.h"
+#include "Kismet/KismetSystemLibrary.h"
 
 namespace
 {
@@ -16,7 +17,7 @@ void UCourtViewport::StartControls(APlayerController* Owner)
 {
     if (!Owner || !Owner->IsLocalController()) return;
     Player = Owner;
-    bMenu = bPausedHere = false;
+    bResult = bMenu = bPausedHere = false;
     bInteractive = !FApp::IsUnattended() && !IsRunningCommandlet() &&
         !FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
         !FParse::Param(FCommandLine::Get(),TEXT("nullrhi"));
@@ -31,6 +32,13 @@ void UCourtViewport::StartControls(APlayerController* Owner)
 #if UE_BUILD_DEVELOPMENT
     else if (FParse::Param(FCommandLine::Get(),TEXT("CaptureControls"))) Open();
 #endif
+}
+
+void UCourtViewport::FinishOffline()
+{
+    if (bResult || !Player.IsValid() || Player->GetNetMode()!=NM_Standalone) return;
+    bResult = true;
+    Open();
 }
 
 void UCourtViewport::Open()
@@ -67,6 +75,13 @@ void UCourtViewport::Resume()
     auto* PC = Player.Get();
     if (!PC || !bMenu) return;
     if (bInteractive && (!Viewport || !Viewport->HasFocus())) return;
+    if (bResult)
+    {
+        auto* Mode = GetWorld()->GetAuthGameMode<ACourtMode>();
+        if (!Mode || PC->GetNetMode()!=NM_Standalone) return;
+        Mode->RestartFinishedRound();
+        bResult = false;
+    }
     PC->FlushPressedKeys();
     Apply();
     if (bPausedHere) PC->SetPause(false);
@@ -89,6 +104,16 @@ void UCourtViewport::LostFocus(FViewport* InViewport)
 bool UCourtViewport::InputKey(const FInputKeyEventArgs& Args)
 {
     if (!Player.IsValid()) return Super::InputKey(Args);
+    if (bResult)
+    {
+        if (Args.Event==IE_Pressed)
+        {
+            if (Args.Key==EKeys::Enter) Resume();
+            else if (Args.Key==EKeys::Q && bInteractive && Viewport && Viewport->HasFocus())
+                UKismetSystemLibrary::QuitGame(GetWorld(),Player.Get(),EQuitPreference::Quit,false);
+        }
+        return true;
+    }
     if (Args.Key==EKeys::Escape && Args.Event==IE_Pressed)
     {
         Open();

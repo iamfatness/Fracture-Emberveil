@@ -2,6 +2,7 @@
 #include "CourtViewport.h"
 #include "CourtSynth.h"
 #include "UnrealClient.h"
+#include "InputKeyEventArgs.h"
 #if WITH_EDITOR
 #include "ShaderCompiler.h"
 #endif
@@ -142,20 +143,38 @@ void ACourtMode::Tick(float DeltaSeconds)
 #endif
     if (State->Winner >= 0)
     {
-        if (State->GetServerWorldTimeSeconds() < State->RestartAt) return;
-        // Vacate all old slots before placing the first returning pawn.
-        for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
-            It->SetActorEnableCollision(false);
-        for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
-            It->ResetForRound();
-        State->ResetRound();
+        if (GetNetMode()!=NM_Standalone && State->GetServerWorldTimeSeconds()>=State->RestartAt)
+            RestartFinishedRound();
         return;
     }
     int32 Counts[2]{};
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
         if (It->HP > 0 && It->GetActorLocation().Size2D() < FractureRules::Radius)
+        {
             ++Counts[It->Team];
+            It->Record.OnPoint += DeltaSeconds;
+        }
     State->AdvancePoint(DeltaSeconds, Counts[0], Counts[1]);
+    if (State->Winner>=0)
+        for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+            if (It->IsPlayerControlled())
+            {
+                It->Result = It->Record;
+                It->Result.Ready = true;
+                It->ForceNetUpdate();
+            }
+}
+
+void ACourtMode::RestartFinishedRound()
+{
+    ACourtState* State = GetWorld()->GetGameState<ACourtState>();
+    if (!State || State->Winner<0) return;
+    // Vacate all old slots before placing the first returning pawn.
+    for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+        It->SetActorEnableCollision(false);
+    for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+        It->ResetForRound();
+    State->ResetRound();
 }
 
 void ACourtHUD::DrawTiming(const ACourtState& State)
@@ -184,6 +203,51 @@ void ACourtHUD::DrawTiming(const ACourtState& State)
             P->Hz<60 || P->PeakMs>25 ? Gold : FLinearColor::White);
     else Line(48,TEXT("Server   --"),Gold);
 }
+
+#if UE_BUILD_DEVELOPMENT
+void ACourtHUD::ProbeRound(int32 Frame)
+{
+    // Only the unattended standalone capture calls this. Let Dominion finish normally.
+    if (Frame>=12000) { FPlatformMisc::RequestExit(false); return; }
+    auto* State = GetWorld()->GetGameState<ACourtState>();
+    auto* Hero = Cast<AVaelPawn>(GetOwningPawn());
+    auto* View = Cast<UCourtViewport>(GetWorld()->GetGameViewport());
+    if (!Hero || !View || !State) return;
+    if (!FinishedFrame && State->Winner<0)
+    {
+        if (Frame<=300) Hero->CaptureFight(Frame);
+        if (Frame==110) FScreenshotRequest::RequestScreenshot(true,true);
+        return;
+    }
+    if (!FinishedFrame) FinishedFrame = Frame;
+    const int32 Age = Frame-FinishedFrame;
+    if (Age==30) FScreenshotRequest::RequestScreenshot(true,true);
+    if (Age==365)
+    {
+        FInputKeyEventArgs Args;
+        Args.Key = EKeys::Enter;
+        Args.Event = IE_Pressed;
+        View->InputKey(Args);
+    }
+    if (Age==1 || Age==360 || Age==365 || Age==395)
+    {
+        int32 Reset = 0;
+        for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+            if (It->HP==FractureRules::Health && It->Charge==0 && !It->Result.Ready &&
+                It->Record.Damage==0 && It->Record.Defeats==0 && It->Record.FinalBlows==0 &&
+                It->Record.OnPoint==0 && It->GetActorEnableCollision() &&
+                It->GetActorLocation().Size2D()>1200) ++Reset;
+        const auto& R = Hero->Result;
+        UE_LOG(LogTemp,Display,TEXT("Court result %d %d %d %.3f %.3f %d %d %d %.3f %.3f %d %d %d %d %d %.3f"),
+            Age,Hero->Team,State->Winner,State->SunScore,State->MoonScore,int32(View->IsResult()),
+            int32(GetWorld()->IsPaused()),int32(R.Ready),R.OnPoint,R.Damage,R.FinalBlows,R.Defeats,Reset,
+            int32(View->GetMouseCaptureMode()==EMouseCaptureMode::NoCapture),
+            int32(View->GetMouseLockMode()==EMouseLockMode::DoNotLock),Hero->Charge);
+    }
+    if (Age==395) FScreenshotRequest::RequestScreenshot(true,true);
+    if (Age==410) FPlatformMisc::RequestExit(false);
+}
+#endif
 
 void ACourtHUD::DrawHUD()
 {
@@ -239,9 +303,11 @@ void ACourtHUD::DrawHUD()
         else if (FParse::Param(FCommandLine::Get(),TEXT("CaptureAdvance")) && Frames < 205)
             if (APawn* Subject = GetOwningPawn())
                 Subject->AddMovementInput(Subject->GetActorForwardVector(),1.f);
-        if (Frames==45 || Frames==150 || Frames==300)
+        if (FParse::Param(FCommandLine::Get(),TEXT("CaptureRound")))
+            ProbeRound(Frames);
+        else if (Frames==45 || Frames==150 || Frames==300)
             FScreenshotRequest::RequestScreenshot(true, true);
-        if (Frames==320) FPlatformMisc::RequestExit(false);
+        else if (Frames==320) FPlatformMisc::RequestExit(false);
     }
 #endif
     ACourtState* State = GetWorld()->GetGameState<ACourtState>();
@@ -251,22 +317,22 @@ void ACourtHUD::DrawHUD()
     if (!Hero) return;
     const float Now = State->GetServerWorldTimeSeconds();
     const float X = Canvas->ClipX*.5f, Y = Canvas->ClipY*.5f;
-    auto Side = [](int32 Team){ return Team ? TEXT("Moon") : TEXT("Sun"); };
     const FLinearColor Plate(.004f,.009f,.023f,.93f), Sun(.1f,.78f,1.f);
     const float Scale = FMath::Clamp(FMath::Min(X/640.f,Y/360.f),.72f,1.7f);
     State->UpdateSeal(Hero->Team);
-    if (const auto* View = Cast<UCourtViewport>(GetWorld()->GetGameViewport()); View && View->IsMenu())
+    auto* View = Cast<UCourtViewport>(GetWorld()->GetGameViewport());
+    if (State->Winner>=0 && GetNetMode()==NM_Standalone && View) View->FinishOffline();
+    if (View && View->IsMenu() && !View->IsResult())
     {
         DrawControls(*View,FMath::Min(Scale,FMath::Min(X/305.f,Y/222.f)));
         return;
     }
-    DrawObjective(*State,*Hero,Scale);
     if (State->Winner >= 0)
     {
-        DrawRect(Plate,X-185,Y-12,370,55);
-        DrawText(FString::Printf(TEXT("%s wins    Next round %.0f"),Side(State->Winner),FMath::Max(0.f,State->RestartAt-Now)),FLinearColor::Yellow,X-125,Y,nullptr,2);
+        DrawResult(*State,*Hero,FMath::Min(Scale,FMath::Min(X/350.f,Y/248.f)));
         return;
     }
+    DrawObjective(*State,*Hero,Scale);
     if (Hero->HP <= 0)
     {
         const float Wait = FMath::Max(0.f,Hero->ReviveAt-Now);

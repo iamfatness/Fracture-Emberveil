@@ -111,6 +111,7 @@ void AVaelPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AVaelPawn,Team);
     DOREPLIFETIME(AVaelPawn,bDrillBot);
+    DOREPLIFETIME_CONDITION(AVaelPawn,Result,COND_OwnerOnly);
     DOREPLIFETIME(AVaelPawn,HP);
     DOREPLIFETIME(AVaelPawn,Charge);
     DOREPLIFETIME(AVaelPawn,VeilUntil);
@@ -274,12 +275,15 @@ void AVaelPawn::ExecuteAction(int32 Slot)
         It->LastRange = float(D.Size2D())*.01f;
         It->HurtAt = Now;
         It->HurtSector = FractureRules::Sector(float((GetActorLocation()-It->GetActorLocation()).Rotation().Yaw));
+        Record.Damage += It->LastLoss;
         It->HP -= It->LastLoss;
         It->DamageHistory.Record(Lane,Now,CourtTeamSize());
         LastContact = Now;
         ++LastCount;
         if (It->HP <= 0)
         {
+            ++Record.FinalBlows;
+            ++It->Record.Defeats;
             It->RecapHits = It->DamageHistory.Hits;
             It->RecapSources = It->DamageHistory.Sources;
             It->RecapDuration = FMath::Max(0.f,Now-It->DamageHistory.First);
@@ -298,6 +302,7 @@ void AVaelPawn::ExecuteAction(int32 Slot)
 void AVaelPawn::ResetForRound()
 {
     if (!HasAuthority()) return;
+    Record = Result = {};
     VeilUntil = RallyUntil = LastSwing = LastContact = -10.f;
     ReviveAt = Charge = DawnUntil = NextSwing = ShelterUntil = 0.f;
     LastCount = 0;
@@ -424,6 +429,7 @@ void AVaelPawn::Tick(float DeltaSeconds)
 void AVaelPawn::SetDrillBot(bool bEnabled)
 {
     if (!HasAuthority()) return;
+    if (bDrillBot!=bEnabled) Record = Result = {};
     bDrillBot = bEnabled;
     bHeld = false;
     Steering = FVector::ZeroVector;

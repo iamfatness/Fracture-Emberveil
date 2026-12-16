@@ -28,6 +28,17 @@ public:
         const FGameplayEventData* TriggerEventData) override;
 };
 
+USTRUCT()
+struct FCourtResult
+{
+    GENERATED_BODY()
+    UPROPERTY() float OnPoint = 0;
+    UPROPERTY() float Damage = 0;
+    UPROPERTY() int32 FinalBlows = 0;
+    UPROPERTY() int32 Defeats = 0;
+    UPROPERTY() bool Ready = false;
+};
+
 UCLASS()
 class FRACTURE_API AVaelPawn : public ACharacter, public IAbilitySystemInterface
 {
@@ -69,6 +80,9 @@ public:
     UPROPERTY(Replicated) float MovementSpeed = 340.f;
     UPROPERTY(Replicated) float LastSwing = -1.f;
     UPROPERTY(Replicated) bool bDrillBot = false;
+    // Accumulate on the server. Only the final snapshot goes to the owner.
+    FCourtResult Record;
+    UPROPERTY(Replicated) FCourtResult Result;
     int32 Lane = 0;
     void SetDrillBot(bool bEnabled);
     void ExecuteAction(int32 Slot);
@@ -126,6 +140,7 @@ class FRACTURE_API ACourtMode : public AGameModeBase
     GENERATED_BODY()
 public:
     ACourtMode();
+    void RestartFinishedRound();
     virtual void RestartPlayer(AController* Player) override;
     virtual void Tick(float DeltaSeconds) override;
 };
@@ -143,6 +158,11 @@ private:
     bool bShowTiming = false;
     void DrawObjective(const class ACourtState& State,const AVaelPawn& Hero,float Scale);
     void DrawCombat(const AVaelPawn& Hero,float Now,float Scale);
+    void DrawResult(const ACourtState& State,const AVaelPawn& Hero,float Scale);
+#if UE_BUILD_DEVELOPMENT
+    void ProbeRound(int32 Frame);
+    int32 FinishedFrame = 0;
+#endif
     void DrawControls(const class UCourtViewport& Controls,float Scale);
     void DrawTiming(const class ACourtState& State);
     UPROPERTY(Transient) TObjectPtr<class UCourtSynth> Soundscape;
