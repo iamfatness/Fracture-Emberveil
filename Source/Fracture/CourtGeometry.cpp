@@ -7,6 +7,73 @@
 #include "Engine/World.h"
 #include "UObject/ConstructorHelpers.h"
 
+#if UE_BUILD_DEVELOPMENT
+#include "Materials/Material.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+
+namespace CourtReview
+{
+    static bool FitsCourt(const FBoxSphereBounds& Bounds, int32 Yaw)
+    {
+        // A diagonal rotation would move the visible pillars off their blockers.
+        if (Yaw % 90 != 0) return false;
+        FVector Size = Bounds.BoxExtent * 2.0;
+        if (Yaw % 180 != 0) Swap(Size.X,Size.Y);
+        return FMath::Abs(Size.X - 3916.) <= 196. && FMath::Abs(Size.Y - 2916.) <= 146. &&
+               FMath::Abs(Size.Z - 903.) <= 45. && Bounds.Origin.Size2D() <= 50. &&
+               FMath::Abs(Bounds.Origin.Z - Bounds.BoxExtent.Z) <= 50.;
+    }
+
+    static bool Install(AActor* Arena)
+    {
+        const TCHAR* Args = FCommandLine::Get();
+        if (!FParse::Param(Args,TEXT("CourtReview"))) return false;
+
+        int32 Yaw = 0;
+        FParse::Value(Args,TEXT("CourtReviewYaw="),Yaw);
+        const FRotator Rotation(0,Yaw % 360,0);
+        UStaticMesh* Model = LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Review/Basalt/BasaltCourt.BasaltCourt"));
+        if (!Model || Model->GetNumLODs() == 0 || Model->GetNumVertices(0) == 0 || !FitsCourt(Model->GetBounds(),Yaw))
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Basalt court missing or misaligned. Check units, pivot and CourtReviewYaw. Keeping proxies."));
+            return false;
+        }
+
+        const auto& Materials = Model->GetStaticMaterials();
+        if (Materials.IsEmpty() || Materials.ContainsByPredicate([](const FStaticMaterial& Slot)
+            { return !Slot.MaterialInterface || Slot.MaterialInterface == UMaterial::GetDefaultMaterial(MD_Surface); }))
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Basalt court needs assigned materials. Keeping proxies."));
+            return false;
+        }
+
+        UStaticMeshComponent* Art = NewObject<UStaticMeshComponent>(Arena);
+        Art->SetMobility(EComponentMobility::Static);
+        Art->SetWorldLocationAndRotation(FVector::ZeroVector,Rotation);
+        Art->SetCanEverAffectNavigation(false);
+        Art->SetGenerateOverlapEvents(false);
+        if (!Art->SetStaticMesh(Model))
+        {
+            Art->DestroyComponent();
+            UE_LOG(LogTemp,Warning,TEXT("Basalt court mesh assignment failed. Keeping proxies."));
+            return false;
+        }
+        Art->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Arena->AddInstanceComponent(Art);
+        Art->RegisterComponent();
+        if (!Art->IsRegistered())
+        {
+            Art->DestroyComponent();
+            UE_LOG(LogTemp,Warning,TEXT("Basalt court registration failed. Keeping proxies."));
+            return false;
+        }
+        UE_LOG(LogTemp,Display,TEXT("Basalt court visuals loaded at yaw %d. Proxy collision active."),Yaw);
+        return true;
+    }
+}
+#endif
+
 ACourtState::ACourtState()
 {
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -21,6 +88,10 @@ void ACourtState::BeginPlay()
     StartSmokeProbe();
 #endif
     AActor* Arena = GetWorld()->SpawnActor<AActor>();
+    bool bReviewVisible = false;
+#if UE_BUILD_DEVELOPMENT
+    if (GetNetMode() != NM_DedicatedServer) bReviewVisible = CourtReview::Install(Arena);
+#endif
     auto Box = [&](FVector Location, FVector Dimensions, bool bSolid = true)
     {
         UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(Arena);
@@ -29,6 +100,8 @@ void ACourtState::BeginPlay()
         Mesh->SetWorldLocation(Location);
         Mesh->SetWorldScale3D(Dimensions / 100.);
         Mesh->SetCollisionProfileName(bSolid ? TEXT("BlockAll") : TEXT("NoCollision"));
+        // Keep all trace and movement blockers. The non-solid scoring ring stays visible.
+        if (bReviewVisible && bSolid) Mesh->SetVisibility(false);
         Mesh->RegisterComponent();
         return Mesh;
     };
