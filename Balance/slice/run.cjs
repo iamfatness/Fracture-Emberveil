@@ -31,7 +31,7 @@ function game({seed,map,a,b,variant,split,tanks,tankPolicy}, side, formationOffs
   const stats = w.players.map(p=>{
     p.human=true
     return {hero:heroes[p.h][0],team:p.team,slot:p.slot,deaths:0,wait:[],back:[],ring:[],
-      alive:0,on:0,high:0,casts:0,overlap:0,opening:null,contactAt:null}
+      alive:0,on:0,high:0,guardedTicks:0,openTicks:0,casts:0,overlap:0,opening:null,contactAt:null}
   })
   const state = w.players.map(()=>({dead:false,contacts:0,hurt:0,ults:0}))
   const recovery=[[],[]], wipes=[0,0], broken=[null,null]
@@ -57,6 +57,13 @@ function game({seed,map,a,b,variant,split,tanks,tankPolicy}, side, formationOffs
     const dead=[0,0], losses=[0,0]
     for(let i=0;i<10;i++) {
       const p=w.players[i], s=stats[i], prev=state[i]
+      // Measure only living active frames. On simultaneous contacts the
+      // authority reports the largest post-mitigation contribution.
+      if(p.h===0 && p.active>0 && !p.dead && p.hurt>prev.hurt) {
+        if(typeof p.veilHit!=='boolean')throw Error('Missing guard verdict')
+        if(p.veilHit)s.guardedTicks++
+        else s.openTicks++
+      }
       if(p.dead) dead[p.team]++
       if(prev.dead && !p.dead) {
         s.wait.push(round(w.time-prev.fell))

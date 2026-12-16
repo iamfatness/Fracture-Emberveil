@@ -35,6 +35,11 @@ for split,count,seed0 in [('train',60,args.offset+10101),('reserve',12,args.offs
    observed[tuple(r[k] for k in ('seed','a','b','map','variant','side'))]+=1
    assert r['winner'] in (0,1) and r['score'][r['winner']]==100
    assert len(r['stats'])==10
+   for p in r['stats']:
+    if 'guardedTicks' not in p:continue  # Archived pre-directional pilots
+    assert 0<=p['guardedTicks']<=p['alive'] and 0<=p['openTicks']<=p['alive']-p['guardedTicks']
+    if p['hero']!='Vael':assert p['openTicks']==p['guardedTicks']==0
+    if r['map']=='Foundry':assert p['openTicks']==0
  assert observed==required and report["games"]==len(required)
  print(split,report['games'],len(observed),'unique matched conditions')
  for level,variants in report['maps'].items():

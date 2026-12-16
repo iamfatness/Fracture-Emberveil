@@ -1,0 +1,38 @@
+{
+  "train": {
+    "Dive": {
+      "games": 120,
+      "wins": 44,
+      "guarded": 9982,
+      "bypassed": 3064,
+      "deaths": 615,
+      "alive": 531788
+    },
+    "Poke": {
+      "games": 120,
+      "wins": 41,
+      "guarded": 11697,
+      "bypassed": 4985,
+      "deaths": 1338,
+      "alive": 862600
+    }
+  },
+  "reserve": {
+    "Dive": {
+      "games": 24,
+      "wins": 4,
+      "guarded": 2155,
+      "bypassed": 569,
+      "deaths": 132,
+      "alive": 109133
+    },
+    "Poke": {
+      "games": 24,
+      "wins": 12,
+      "guarded": 2434,
+      "bypassed": 1012,
+      "deaths": 255,
+      "alive": 172964
+    }
+  }
+}

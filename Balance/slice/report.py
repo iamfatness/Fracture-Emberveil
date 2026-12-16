@@ -74,6 +74,9 @@ def analyze(file):
                 pointFraction=round(total('on')/max(1,total('alive')),3),
                 elevatedFraction=round(total('high')/max(1,total('alive')),3),
                 casts=total('casts'),alts=total('alts'),ults=total('ults'),overlaps=total('overlap'))
+            if name=='Vael' and all('guardedTicks' in s for s in people):
+                out['heroes'][name]['veilDamageTicks'] = dict(guarded=total('guardedTicks'),
+                    bypassed=total('openTicks'))
     return report
 
 

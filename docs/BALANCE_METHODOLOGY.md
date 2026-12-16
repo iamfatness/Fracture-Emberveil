@@ -129,3 +129,18 @@ Vael’s conditional policy delays guard until at most 200 HP. It gained 31 wins
 Run node Balance/slice/crash.cjs for the pilot. Follow with 32 22100001 default,approach,entry and 48 26000001 default,candidate. These three batches cover 720, 1,152 and 1,152 games. Each compares Korr on one side against the same nine bot policies with the original timing. The control restores unrestricted decisions. A hit here means a surviving visible enemy within 3 m after that step. Behind means none of those nearby targets is in front. Support means an allied healer in visible primary range. Early deaths are within 120 ticks. Censored counts charges still inside that window when the round ends.
 
 On the final new seeds the treated team won 298/576 compared with 249/576, gaining 87 and losing 38. Dive went from 89 to 95, Brawl remained 95, and Poke rose from 65 to 108. Casts fell from 5,375 to 3,778. Landings with all nearby targets behind fell from 471 to 168. Deaths fell from 3,969 to 3,505. The new Poke rule requires an unobstructed approach from outside onto the ring. Both Dive and Poke require a target projected in front after landing. Brawl, other maps, player inputs and combat values are unchanged. This isolates one bot on Basalt. It cannot establish the balance of a mixed human lobby.
+
+## Preview 10 | directional Silver Veil
+
+Run ./Balance/slice/major.ps1 -Workers 6 -SeedOffset 31000000 with the Web/world.js from f540d6c, then pass the output directory and 31000000 to audit.py. Run exposure.py with train.jsonl and reserve.jsonl as its two arguments for opponent splits. Balance/slice/veil contains aggregate reports only. All 8,640 training and 1,728 reserve games completed at 100 with unique conditions and zero timeouts. Twelve variants include the reference. Sides are paired. Reserve has 12 independent seeds, so its 72 reference games per map share underlying conditions.
+
+| Reference | Dive | Brawl | Poke | West wins | First elimination converted |
+| --- | --- | --- | --- | --- | --- |
+| Basalt training | 163/240 | 85/240 | 112/240 | 168/360 | 187/358 |
+| Basalt reserve | 36/48 | 16/48 | 20/48 | 38/72 | 28/72 |
+| Foundry training | 121/240 | 155/240 | 84/240 | 175/360 | 163/360 |
+| Foundry reserve | 22/48 | 33/48 | 17/48 | 32/72 | 34/72 |
+
+Basalt reserve averaged 1.68 s to first contact, 3.10 s to first-life point entry and 4.63 s to first elimination. Completed waits, death-to-contact, death-to-point and regroup averaged 4.44, 5.91, 7.35 and 8.43 s. Open observations at match end are excluded. One damage dealer's aim perturbation reduced treated win rate by 22.8 percentage points in training and 22.2 in reserve. Slower decisions cost 17.5 points in training and zero in reserve. Delayed abilities cost 10.6 and 5.6 points.
+
+Count a surviving Vael once per active damage tick using the strongest post-mitigation contributor. Mixed contacts can hide weaker contributions. Against Dive, bypass accounted for 23.5% of those ticks in training and 20.9% in reserve. Against Poke, it was 29.9% and 29.4%. Foundry had zero bypass. Despite fewer bypasses, Dive beat Brawl 20/24 in reserve while Poke split 12/24. Check backline access and the ability to regroup before increasing shield coverage. These observations cannot isolate map geometry from rule differences or establish human balance. Retire these seeds from future unseen tests.

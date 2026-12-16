@@ -1,0 +1,360 @@
+{
+  "reserve": {
+    "matchups": {
+      "Brawl vs Dive": {
+        "Brawl": 4,
+        "Dive": 20
+      },
+      "Brawl vs Poke": {
+        "Brawl": 12,
+        "Poke": 12
+      },
+      "Dive vs Poke": {
+        "Dive": 16,
+        "Poke": 8
+      }
+    },
+    "treatments": {
+      "Brawl delaySkills": {
+        "gained": 4,
+        "lost": 4,
+        "pairs": 24
+      },
+      "Brawl dps1": {
+        "gained": 9,
+        "lost": 6,
+        "pairs": 24
+      },
+      "Brawl dps2": {
+        "gained": 1,
+        "lost": 8,
+        "pairs": 24
+      },
+      "Brawl heal1": {
+        "gained": 2,
+        "lost": 8,
+        "pairs": 24
+      },
+      "Brawl heal2": {
+        "gained": 9,
+        "lost": 3,
+        "pairs": 24
+      },
+      "Brawl noisyDps": {
+        "gained": 6,
+        "lost": 5,
+        "pairs": 24
+      },
+      "Brawl sharedTactics": {
+        "gained": 14,
+        "lost": 3,
+        "pairs": 24
+      },
+      "Brawl slowDps": {
+        "gained": 7,
+        "lost": 3,
+        "pairs": 24
+      },
+      "Brawl staggerUlt": {
+        "gained": 4,
+        "lost": 6,
+        "pairs": 24
+      },
+      "Brawl tank": {
+        "gained": 8,
+        "lost": 5,
+        "pairs": 24
+      },
+      "Brawl teamNovice": {
+        "lost": 8,
+        "pairs": 24
+      },
+      "Dive delaySkills": {
+        "gained": 4,
+        "lost": 6,
+        "pairs": 24
+      },
+      "Dive dps1": {
+        "gained": 1,
+        "lost": 14,
+        "pairs": 24
+      },
+      "Dive dps2": {
+        "gained": 3,
+        "lost": 8,
+        "pairs": 24
+      },
+      "Dive heal1": {
+        "gained": 6,
+        "lost": 2,
+        "pairs": 24
+      },
+      "Dive heal2": {
+        "gained": 5,
+        "lost": 8,
+        "pairs": 24
+      },
+      "Dive noisyDps": {
+        "gained": 4,
+        "lost": 12,
+        "pairs": 24
+      },
+      "Dive sharedTactics": {
+        "gained": 2,
+        "lost": 11,
+        "pairs": 24
+      },
+      "Dive slowDps": {
+        "gained": 6,
+        "lost": 7,
+        "pairs": 24
+      },
+      "Dive staggerUlt": {
+        "gained": 3,
+        "lost": 2,
+        "pairs": 24
+      },
+      "Dive tank": {
+        "gained": 3,
+        "lost": 4,
+        "pairs": 24
+      },
+      "Dive teamNovice": {
+        "lost": 17,
+        "pairs": 24
+      },
+      "Poke delaySkills": {
+        "gained": 5,
+        "lost": 7,
+        "pairs": 24
+      },
+      "Poke dps1": {
+        "gained": 9,
+        "lost": 7,
+        "pairs": 24
+      },
+      "Poke dps2": {
+        "gained": 13,
+        "lost": 1,
+        "pairs": 24
+      },
+      "Poke heal1": {
+        "gained": 1,
+        "lost": 9,
+        "pairs": 24
+      },
+      "Poke heal2": {
+        "lost": 9,
+        "pairs": 24
+      },
+      "Poke noisyDps": {
+        "lost": 9,
+        "pairs": 24
+      },
+      "Poke sharedTactics": {
+        "gained": 5,
+        "lost": 4,
+        "pairs": 24
+      },
+      "Poke slowDps": {
+        "gained": 4,
+        "lost": 7,
+        "pairs": 24
+      },
+      "Poke staggerUlt": {
+        "gained": 7,
+        "lost": 5,
+        "pairs": 24
+      },
+      "Poke tank": {
+        "gained": 7,
+        "lost": 3,
+        "pairs": 24
+      },
+      "Poke teamNovice": {
+        "lost": 9,
+        "pairs": 24
+      }
+    }
+  },
+  "train": {
+    "matchups": {
+      "Brawl vs Dive": {
+        "Brawl": 44,
+        "Dive": 76
+      },
+      "Brawl vs Poke": {
+        "Brawl": 41,
+        "Poke": 79
+      },
+      "Dive vs Poke": {
+        "Dive": 87,
+        "Poke": 33
+      }
+    },
+    "treatments": {
+      "Brawl delaySkills": {
+        "gained": 23,
+        "lost": 34,
+        "pairs": 120
+      },
+      "Brawl dps1": {
+        "gained": 36,
+        "lost": 25,
+        "pairs": 120
+      },
+      "Brawl dps2": {
+        "gained": 6,
+        "lost": 37,
+        "pairs": 120
+      },
+      "Brawl heal1": {
+        "gained": 12,
+        "lost": 36,
+        "pairs": 120
+      },
+      "Brawl heal2": {
+        "gained": 52,
+        "lost": 13,
+        "pairs": 120
+      },
+      "Brawl noisyDps": {
+        "gained": 35,
+        "lost": 17,
+        "pairs": 120
+      },
+      "Brawl sharedTactics": {
+        "gained": 50,
+        "lost": 19,
+        "pairs": 120
+      },
+      "Brawl slowDps": {
+        "gained": 27,
+        "lost": 28,
+        "pairs": 120
+      },
+      "Brawl staggerUlt": {
+        "gained": 24,
+        "lost": 14,
+        "pairs": 120
+      },
+      "Brawl tank": {
+        "gained": 35,
+        "lost": 30,
+        "pairs": 120
+      },
+      "Brawl teamNovice": {
+        "lost": 40,
+        "pairs": 120
+      },
+      "Dive delaySkills": {
+        "gained": 28,
+        "lost": 35,
+        "pairs": 120
+      },
+      "Dive dps1": {
+        "gained": 14,
+        "lost": 61,
+        "pairs": 120
+      },
+      "Dive dps2": {
+        "gained": 15,
+        "lost": 45,
+        "pairs": 120
+      },
+      "Dive heal1": {
+        "gained": 28,
+        "lost": 20,
+        "pairs": 120
+      },
+      "Dive heal2": {
+        "gained": 12,
+        "lost": 33,
+        "pairs": 120
+      },
+      "Dive noisyDps": {
+        "gained": 12,
+        "lost": 51,
+        "pairs": 120
+      },
+      "Dive sharedTactics": {
+        "gained": 18,
+        "lost": 58,
+        "pairs": 120
+      },
+      "Dive slowDps": {
+        "gained": 20,
+        "lost": 40,
+        "pairs": 120
+      },
+      "Dive staggerUlt": {
+        "gained": 12,
+        "lost": 15,
+        "pairs": 120
+      },
+      "Dive tank": {
+        "gained": 21,
+        "lost": 23,
+        "pairs": 120
+      },
+      "Dive teamNovice": {
+        "lost": 82,
+        "pairs": 120
+      },
+      "Poke delaySkills": {
+        "gained": 18,
+        "lost": 38,
+        "pairs": 120
+      },
+      "Poke dps1": {
+        "gained": 20,
+        "lost": 29,
+        "pairs": 120
+      },
+      "Poke dps2": {
+        "gained": 31,
+        "lost": 21,
+        "pairs": 120
+      },
+      "Poke heal1": {
+        "gained": 1,
+        "lost": 54,
+        "pairs": 120
+      },
+      "Poke heal2": {
+        "gained": 3,
+        "lost": 56,
+        "pairs": 120
+      },
+      "Poke noisyDps": {
+        "gained": 1,
+        "lost": 62,
+        "pairs": 120
+      },
+      "Poke sharedTactics": {
+        "gained": 39,
+        "lost": 37,
+        "pairs": 120
+      },
+      "Poke slowDps": {
+        "gained": 8,
+        "lost": 50,
+        "pairs": 120
+      },
+      "Poke staggerUlt": {
+        "gained": 13,
+        "lost": 23,
+        "pairs": 120
+      },
+      "Poke tank": {
+        "gained": 33,
+        "lost": 30,
+        "pairs": 120
+      },
+      "Poke teamNovice": {
+        "lost": 62,
+        "pairs": 120
+      }
+    }
+  }
+}
