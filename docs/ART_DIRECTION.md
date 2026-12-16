@@ -11,3 +11,7 @@ For local generation, use the same reference crop, neutral light and camera for 
 ## Review
 
 Compare Idle, Guard, Sweep and Run at 3, 10 and 20 m in both arenas with labels hidden. Check the torso, shield and cape remain distinct when reduced to grayscale. Collect identification and defensive-window calls from five players. Apply the weights in Forge/PLAN.md and record failures as well as accepted revisions. No candidate has passed that review here.
+
+## Palette revision
+
+Use Forge/assets/reference.jpg for the ivory cape, silver plate and gilt trim. Navy belongs in underlayers. The new expression study follows that supplied turnaround. The earlier navy-plate brief is an alternate, pending art review.

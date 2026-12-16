@@ -27,7 +27,7 @@ def validate(record, source):
         raise ValueError("Candidate exceeds contract or differs from provenance")
 
 
-def prepare(record, source, destination, blender=None):
+def prepare(record, source, destination, blender=None, bpy_python=None):
     validate(record, source)
     destination = destination.resolve() / record["revision"]
     destination.mkdir(parents=True, exist_ok=False)
@@ -44,13 +44,14 @@ def prepare(record, source, destination, blender=None):
     manifest = {"status": "review-only", "revision": record["revision"],
                 "source": sha(model), "provenance": sha(destination / "provenance.json"),
                 "contract": CONTRACT["version"], "files": {}, "unreal": "untested"}
-    if blender:
+    if blender or bpy_python:
         # Reuse the existing exporter in an isolated workspace. It resolves paths from __file__.
         exporter = destination / "tools/blender.py"
         exporter.parent.mkdir()
         shutil.copyfile(FORGE / "tools/blender.py", exporter)
-        subprocess.run([blender, "-b", "--factory-startup", "--disable-autoexec",
-                        "--python-exit-code", "1", "--python", str(exporter)], cwd=destination, check=True)
+        command = [bpy_python, str(exporter)] if bpy_python else [blender, "-b", "--factory-startup", "--disable-autoexec",
+                        "--python-exit-code", "1", "--python", str(exporter)]
+        subprocess.run(command, cwd=destination, check=True)
         for filename in ["Vael.blend", "Vael.fbx", *[c + ".fbx" for c in CONTRACT["clips"]]]:
             path = out / filename
             if not path.stat().st_size:
@@ -66,6 +67,7 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--blender", help="Blender executable to run the interchange test")
+    parser.add_argument("--bpy-python", help="Python with the Blender bpy module")
     args = parser.parse_args()
-    print(prepare(json.loads(args.record.read_text(encoding="utf8-sig")), args.source,
-                  args.destination, args.blender))
+    print(prepare(json.loads(args.record.read_text(encoding="utf-8-sig")), args.source,
+                  args.destination, args.blender, args.bpy_python))

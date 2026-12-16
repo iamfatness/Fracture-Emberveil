@@ -1,0 +1,23 @@
+{
+  "name":"emberveil-fracture-local",
+  "main":"../Web/worker.mjs",
+  "compatibility_date":"2026-12-08",
+  "workers_dev":false,
+  "preview_urls":false,
+  "durable_objects":{"bindings":[{"name":"COURT","class_name":"Court"}]},
+  "migrations":[{"tag":"local-v1","new_sqlite_classes":["Court"]}],
+  "env":{
+    "staging":{
+      "name":"emberveil-fracture-staging",
+      "workers_dev":false,
+      "preview_urls":false,
+      "durable_objects":{"bindings":[{"name":"COURT","class_name":"Court"}]}
+    },
+    "production":{
+      "name":"emberveil-fracture",
+      "keep_vars":true,
+      "migrations":[],
+      "durable_objects":{"bindings":[{"name":"COURT","class_name":"Court"}]}
+    }
+  }
+}

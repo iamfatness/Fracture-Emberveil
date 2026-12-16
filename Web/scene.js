@@ -100,6 +100,16 @@ function buildCourt(T){
   box(b,x,h/2,z,w,h,d,slate)
   box(b,x,h+.01,z-Math.sign(z)*d*.46,w,.025,.065,accent,true)
  }
+ // Inlaid brass leads around the staging piers. Opposite lanes have different heraldry.
+ const slice=!forge&&n===5
+ if(slice)for(const side of [-1,1])for(const flank of [-1,1]){
+  const enamel=flank<0?0x32728c:0x884635
+  for(const [x,z,len,turn] of [[13.36,5.85,4.3,0],[9.5,8,7.72,1],[5.65,7.37,1.26,0]]){
+   box(b,side*x,.022,flank*z,turn?len:.06,.016,turn?.06:len,metal)
+  }
+  for(let i=0;i<3;i++)for(const sign of [-1,1])
+   box(b,side*13.36+sign*.16,.027,flank*(4.55+i*.53),.09,.02,.45,enamel,true).rotation.y=-flank*sign*.89
+ }
  const stone=forge?0x322836:slate
  for(let [a,z,c,f] of courtBlocks(forge,n)){
  let x=(a+c)/2,y=(z+f)/2,w=c-a,d=f-z,edge=w>5||d>5,h=edge?1.35:forge?2.8:3.25
@@ -120,6 +130,17 @@ function buildCourt(T){
  let inset=axis?.56:.57
  let offset=j*inset
  box(b,X+(axis?offset:sign*.03),h*.5,Z+(axis?sign*.03:offset),axis?.04:.05,h*.83,axis?.05:.04,metal)
+ }
+ if(slice){
+ // Moon arch on the cool side, three rising rays on the warm side.
+ const badge=group(b,X+(axis?0:sign*.07),h*.58,Z+(axis?sign*.07:0))
+ badge.rotation.y=axis?(sign<0?pi:0):sign*pi/2
+ if(y<0){
+  ring(badge,0,.1,0,.274,0x80c5da,.032)
+  box(badge,0,-.22,0,.055,.62,.045,0x80c5da,true)
+ }else for(let j=-1;j<=1;j++)
+  box(badge,j*.19,.04,0,.067,j?.59:.96,.05,0xeab679,true).rotation.z=-j*.27
+ continue
  }
  for(let i=-2;i<=2;i++){
  let height=(forge?1.42:.95)-Math.abs(i)*.19
@@ -468,6 +489,18 @@ function animateCast(p,t,pulse,cycle){
  const phase=p.h===7||p.h===3?Math.sin(cycle*pi)*Math.sin((cycle-.18)*pi):pulse
  const lift=p.wind?(.5-p.wind)*.33:0
  const landing=(p.land||0)*.051
+ // Bias the hand toward the direction of a cast without steering the camera.
+ const brace=Math.sin(Math.PI*Math.min(1,(p.wind||0)*2))
+ if(!p.h){
+  guard.position.y+=brace*.095
+  guard.rotation.z+=brace*.26
+  wrist.rotation.z-=.37*brace
+ }else if(p.h===1){
+  wrist.rotation.x+=.11*Math.sin(cycle*pi*2)
+ }else if(p.h===2){
+  rod.rotation.z+=brace*.38
+  fingers.forEach((f,i)=>f.rotation.x+=(p.active?.3:0)+.09*sin(i+t*6))
+ }
  const r=p.secondary?Math.sin(Math.min(1,(kits[p.h][2]-p.secondary)*2.6)*pi):0
  const twist=p.h%2?1:-1
  const dx=x*phase-.082*r,dy=y*phase+lift-landing+.06*r,dz=z*phase

@@ -1,0 +1,51 @@
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare'
+import assert from 'node:assert/strict'
+import {setTimeout as sleep} from 'node:timers/promises'
+import {readFileSync} from 'node:fs'
+const origin='https://test.invalid',room=crypto.randomUUID(),secret=crypto.randomUUID()
+const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:"slice",modules:true,script:readFileSync('../Web/worker.mjs','utf8'),
+ compatibilityDate:'2026-12-08',durableObjects:{COURT:{className:'Court',useSQLite:true}},bindings:{INVITE:secret}}]}))
+const peers=[],lags=[],intervals=[]
+try{
+ assert.equal((await mf.dispatchFetch(origin)).status,403)
+ const heroes=[3,4,5,1,2,0]
+ for(let i=0;i<12;i++){
+  const q=new URLSearchParams({room,key:secret,n:6,team:i%2,hero:heroes[i>>1],west:0,east:0})
+  const res=await mf.dispatchFetch(origin+'/play?'+q,{headers:{Origin:origin,Upgrade:'websocket'}})
+  assert.equal(res.status,101)
+  const s=res.webSocket,peer={s,count:0}
+  s.accept()
+  s.addEventListener('message',e=>{
+   const {w,id,echo}=JSON.parse(e.data)
+   peer.id=id;peer.w=w;peer.count++
+   if(echo)lags.push(Date.now()-echo)
+  })
+  peers.push(peer)
+ }
+ await sleep(200)
+ const initialTick=peers[0].w.tick
+ const start=performance.now()
+ const interval=setInterval(()=>{
+  for(const [i,{s}] of peers.entries())s.send(JSON.stringify({stamp:Date.now(),a:i%2?Math.PI:0,f:Math.abs(peers[i].w.players[peers[i].id].x)>2?1:0,r:0,fire:true,skill:true}))
+ },34)
+ intervals.push(interval)
+ await sleep(Number(process.env.DURATION_MS||10000))
+ const seconds=(performance.now()-start)/1000
+ assert.equal(new Set(peers.map(p=>p.id)).size,12)
+ assert.ok(peers.every(p=>p.count>=150&&p.w.players.filter(x=>x.human).length===12))
+ assert.ok(lags.length>1500)
+ lags.sort((a,b)=>a-b)
+ const w=peers[0].w
+ assert.ok(w.players.some(p=>p.hurt))
+ const hz=(w.tick-initialTick)/seconds
+ assert.ok(Math.abs(hz-60)<1.5,'simulation drift '+hz)
+ console.log({seconds,hz,minSnapshots:Math.min(...peers.map(p=>p.count)),simTime:w.time,acks:lags.length,
+ medianAckMs:lags[Math.floor(lags.length*.5)],p95AckMs:lags[Math.floor(lags.length*.95)]})
+}finally{
+ for(const id of intervals)clearInterval(id)
+ for(const {s} of peers)s.close()
+ await mf.dispose()
+}
+
+
+

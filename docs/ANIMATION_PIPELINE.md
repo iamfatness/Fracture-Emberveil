@@ -26,3 +26,7 @@ Use a disposable project with the Python Editor Script Plugin enabled and the le
 4. In an Animation Blueprint blend direction and speed, then layer guard, impact and sweep. Keyframe dedicated first-person arms. Check center reticle clearance on startup, contact and recovery. Animation events must follow simulation timing and never decide damage.
 5. Start with three tiers. Reduce cape folds, secondary hair and hidden armor faces before reducing the shield contour. Inspect all transitions while advancing and retreating. Capture a crowded twelve-player scene and record frame times before setting production budgets.
 
+
+## Blender verification on Windows
+
+The 2026-12-15 run used Python 3.11 with bpy 4.5.18 and numpy 1.26.4. Use --bpy-python with the absolute path to that interpreter instead of --blender for module mode. The local v0.13 candidate exported a packed blend, a rigged FBX and six individual animation FBXs. Blender imported each FBX into a fresh scene and checked bones plus either skin binding or a nonempty action. Check pose fidelity and root orientation manually. Unreal import remains open. The normal Forge build now writes generated/vael.glb so it preserves the pinned reference.

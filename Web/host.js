@@ -34,14 +34,25 @@ export class Court {
  }catch{}
  })
  s.stale=()=>Date.now()-seen>20000
- if(!this.timer)this.timer=setInterval(()=>{
+ if(!this.timer){
+ let previous=Date.now(),credit=0
+ this.timer=setInterval(()=>{
+ const now=Date.now()
+ // Integer tick credit avoids drift when timer callbacks arrive late.
+ // Discard stalls beyond 150 ms to bound catch-up work per broadcast.
+ credit+=Math.min(150,Math.max(0,now-previous))*60
+ previous=now
+ if(credit<1000)return
  for(const m of Object.values(this.inputs))if(Date.now()-m.seenAt>450){
   m.f=m.r=0;m.alt=m.ultimate=false;m.fire=m.jump=m.skill=false;m.held=[false,false,false]
  }
- for(let j=0;j<3;j++)step(this.w,this.inputs,1/60)
+ while(credit>=1000&&this.w.win<0){
+ credit-=1000
+ step(this.w,this.inputs,1/60)
  for(const m of Object.values(this.inputs)){
   ;[m.jump,m.fire,m.skill]=m.held
   m.alt=m.ultimate=false;m.tapFire=m.tapSkill=m.tapJump=false
+ }
  }
  const state=JSON.stringify(this.w,(k,v)=>typeof v==='number'?Math.round(v*1000)/1000:v)
  for(let [peer,i] of this.peers){
@@ -50,6 +61,7 @@ export class Court {
  }catch{try{peer.close()}catch{}}
  }
  },50)
+ }
  }
  return new Response(null,{status:101,webSocket:client})
  }}

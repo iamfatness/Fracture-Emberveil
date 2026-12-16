@@ -1,4 +1,4 @@
-const calls=['Hold the line','Sunrise','Rise together','Break the ground','Lights out','Breathe again','Winter falls','Into the fire','Stars align']
+const calls=['Stand in my dawn','Burn past the veil','Rise with the day','Split the court','Follow my shadow','One more breath','Silence in snow','Feed the forge','I bind the stars']
 let speechAt=-Infinity
 function callout(q,enemy,now){
  if(muted||!window.speechSynthesis||!window.SpeechSynthesisUtterance||now-speechAt<1700)return
@@ -42,6 +42,12 @@ function note(a,b,d,v,type='sine',pan=0,offset=0){
  o.connect(gain).connect(pos).connect(ctx.destination);o.start(t);o.stop(t+d+.015)
 }
 function castSound(h,v=1,pan=0){
+ if(h===0){
+  note(148,39,.26,.17*v,'triangle',pan)
+  note(528,330,.32,.047*v,'sine',pan,.046)
+  note(791,686,.24,.026*v,'sine',pan,.059)
+  return
+ }
  if(h%3===0){note(225,41,.35,.21*v,'triangle',pan);note(59,34,.25,.19*v,'sine',pan,.045);note(817,211,.16,.034*v,'sawtooth',pan)}
  if(h%3===1){note(660,90,.11,.075*v,'triangle',pan);note(244,57,.14,.15*v,'sine',pan)}
  if(h%3===2){note(440,880,.23,.065*v,'sine',pan);note(660,1320,.32,.043*v,'sine',pan,.037)}
@@ -77,7 +83,12 @@ function trackCombat(w,id,now){
    note(1620,890,.23,.047,'sine',0,.012)
   }
   const multi=melee(p.h)&&p.sweepCount>1
-  s.events.push({at:now,label:multi?Math.round(p.sweepDamage)+'  /  '+p.sweepCount+' HIT':(healed?'+':'')+Math.round(Math.abs(p.amount)),good:healed})
+  // Combine rapid same-type hits into a short, readable burst.
+  const prior=s.events.at(-1)
+  if(!multi&&prior&&prior.good===healed&&now-prior.start<280&&!prior.multi){
+   prior.amount+=Math.abs(p.amount);prior.at=now
+   prior.label=(healed?'+':'')+Math.round(prior.amount)
+  }else s.events.push({start:now,multi,amount:Math.abs(p.amount),at:now,label:multi?Math.round(p.sweepDamage)+'  /  '+p.sweepCount+' HIT':(healed?'+':'')+Math.round(Math.abs(p.amount)),good:healed})
  }
  if(p.kills>prev.kills){s.ko=now;note(330,440,.17,.09);note(660,990,.31,.09,'triangle',0,.09)}
  if(p.dead&&!prev.dead)note(280,38,.91,.12,'triangle')
