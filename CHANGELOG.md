@@ -2,6 +2,12 @@
 
 ## 0.14-dev
 
+- The browser recap now shows final direction, point position, personal guard and healer sight on Basalt 5v5. Round review marks the fall and plays the opening exchange. The map now draws the correct stair positions.
+- Kael can wait behind Vael during the opening crossing when an opposing Iven is visible. The ability and movement rules for human players are unchanged.
+- Unreal build 99 records the final direction relative to the player's facing at impact. It retains the personal crest and directional guard from build 98.
+- An offline animation lab retargets eight clips from an installed Epic Game Animation Sample to the Vael review rig. These remain separate from the playable packages.
+
+
 - Native offline results wait for Enter to play again or Q to quit. Players can review damage, time on the point, final blows and defeats. Online matches retain the ten-second countdown.
 - Wave spawns now face an open route. A compass below the score indicates the next turn back to the point.
 
@@ -9,7 +15,7 @@
 - Added short-window timing and matched remote smoothing experiments. The new filter remains off in regular play.
 - Added an offscreen twelve-player Unreal stress test and corrected the drop in movement send frequency above ten players. Normal Basalt games remain 5v5. See the [build 43 measurements](docs/PLAYTEST_RESULTS.md) for the repeat and the earlier frame stall.
 
-- Basalt 5v5 now has a 10.3 m point, paired staging piers, flank markings, revised separation, reversal acceleration and brief revival protection.
+- Basalt 5v5 now has a 12.5 m diameter point, paired staging piers, flank markings, revised separation, reversal acceleration and brief revival protection.
 - Added entry facing, aim preferences, threat direction, grouped rapid contacts, distinct callouts, defense motion and GPU timing.
 - Added fixed-step host catch-up, acknowledgments, a 12-client test, deterministic paired balance trials, Windows CI and offline captures.
 - Added UE5 Vael and graybox source, Blender review round trips and an expression study. Updated esbuild and legacy Go image dependencies.

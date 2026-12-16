@@ -661,3 +661,17 @@ During overlapping workstation activity, 43 of 18,000 client intervals exceeded 
 The offscreen Sun probe fell on frame 451 to a 27.5 HP hit. The reviewed panel showed front right, on point, 13 hits from three opponents over 11.8 s. The 320-frame stereo probe separately passed both sweep colors, 10+1 attachments, face and leg motion, marker motion and 113 Sun HUD and floor frames. Six C++ suites and 82 Python checks passed. No human playtest or fresh native network benchmark in this pass.
 
 Fracture-Win64-Basalt-014-99.zip, SHA256 d4bef749b23751d30361cbf1b8dbbc5198777490ffea08b2f73ba0bbf7d3faad. Verified 44 staged files, 315962538 archive bytes.
+
+### Build 99 | local listen trials
+
+One offscreen 1080p rendered peer per test, other seats using null rendering. Fixed delay mixed-rate 5v5 reached 63.98 Hz on the server with p99 16.39 ms. All 81 movement streams passed, the longest remote gap was 43.15 ms. The rendered client averaged 143.83 Hz with frame p99 7.63 ms. Twelve-player stress reached 63.91 Hz with p99 16.70 ms and passed 121 streams. The rendered seat averaged 143.57 Hz with p99 7.75 ms.
+
+Under 12 ms jitter with 1% loss in each direction, simulation held 63.98 Hz at p99 16.44 ms. Three host streams passed, zero of 72 remote streams passed. Median remote cadence fell to 48.67 Hz, worst remote gap 95.92 ms. A separate Unreal lab commandlet started during this stress run. Repeat under isolation before attributing the failures. These throughput and cadence checks do not establish human responsiveness.
+
+The isolated repeat after shutting down the animation commandlets measured 64.00 Hz simulation, p99 16.42 ms. Only 1/81 streams passed. Remote median 48.45 Hz with a worst gap of 100.01 ms. This confirms an unresolved delivery problem under the requested jitter and loss.
+
+### Browser preview 11 and local movement study
+
+Private Worker updated to f2beb23 after 25 Node tests, two balance checks, local Forge build and private CI run 49817152948 passed. Original invitation and temporary digest bindings preserved. Missing and invalid codes returned 403, and the temporary invite returned 200 with the matching HTML. The private browser capture showed a 90 degree left hit bypassing Veil, a blocked healer sightline and the fall marker off point. First exchange samples the next five seconds after the first observed elimination, or to recording end for a partial encounter. An open healer lane only checks cover and range. It cannot establish that the healer had time or aim to intervene.
+
+The isolated Fab study retargeted eight clips to Vael, reloaded them and measured 488 poses. The corrected lower ankle envelope was 8.26 to 12.77 cm with zero net root travel. No marketplace asset or retargeted clip was included in the playable builds. This test did not assess visual quality.
