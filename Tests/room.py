@@ -17,8 +17,27 @@ try:
     transport='--transport' in sys.argv
     if transport:
         link+='&classic'
+    def wait(page, predicate, **options):
+        print('Waiting for', predicate, flush=True)
+        try:
+            page.wait_for_function(predicate, **options)
+        except Exception:
+            # Never include a URL, token, room ID or player-supplied message.
+            print('State', page.evaluate('''()=>({
+               lobby:!menu.hidden,connected:sock?.readyState===1,tick:w?.tick,
+               humans:w?.players.filter(q=>q.human).length,ackMs,
+               age:Math.round(performance.now()-poseAt),waiting:renderStats.waiting
+            })'''), 'page errors', len(errors), flush=True)
+            raise
+
     with sync_playwright() as pw:
-        b=pw.chromium.launch(args=['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']) if transport else pw.chromium.launch(channel='chrome',args=['--use-angle=d3d11','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
+        flags=['--disable-background-timer-throttling','--disable-renderer-backgrounding',
+               '--disable-backgrounding-occluded-windows']
+        # Avoid sending thousands of classic canvas strips through software GL.
+        if transport:
+            b=pw.chromium.launch(args=[*flags,'--disable-accelerated-2d-canvas'])
+        else:
+            b=pw.chromium.launch(channel='chrome',args=[*flags,'--use-angle=d3d11'])
         errors=[]
         def client(delayed=False):
             p=b.new_page(ignore_https_errors=True,viewport=dict(width=1280,height=720))
@@ -28,38 +47,39 @@ try:
             if delayed:
                 p.add_init_script(path=root/'Tests/transport.js')
             p.goto(link)
-            p.wait_for_function("online && locked" if transport else "typeof court3==='function' && online && locked")
+            wait(p, "online && locked" if transport else "typeof court3==='function' && online && locked")
             return p
         delayed='--delay' in sys.argv
+        print('Starting opposing client sessions',flush=True)
         a=client(delayed)
         z=client()
         a.locator('.hero').nth(0).click()
-        a.wait_for_function('menu.hidden&&w.players[id].h===0&&ackMs>0')
+        wait(a, 'menu.hidden&&w.players[id].h===0&&ackMs>0')
         z.locator('#team').select_option('1')
         z.locator('.hero').nth(1).click()
         for p in [a,z]:
-            p.wait_for_function('menu.hidden && w.players.filter(q=>q.human).length===2 && ackMs>0')
+            wait(p, 'menu.hidden && w.players.filter(q=>q.human).length===2 && ackMs>0')
         assert a.evaluate('id')!=z.evaluate('id')
-        a.wait_for_function("deliveryStats(performance.now()).startsWith('SIM ')")
+        wait(a, "deliveryStats(performance.now()).startsWith('SIM ')")
         print(a.evaluate('deliveryStats(performance.now())'),flush=True)
         a.keyboard.down('w')
         z.keyboard.down('f')
         if delayed:
-            a.wait_for_function('view.players[id].x-w.players[id].x>.08 && ackMs>=80',timeout=4000)
+            wait(a, 'view.players[id].x-w.players[id].x>.08 && ackMs>=80',timeout=4000)
             a.evaluate('net.pause=true')
-            a.wait_for_function('renderStats.waiting && performance.now()-poseAt>200 && view.players[id].x===w.players[id].x',timeout=3000)
+            wait(a, 'renderStats.waiting && performance.now()-poseAt>200 && view.players[id].x===w.players[id].x',timeout=3000)
             before=a.evaluate('w.tick')
             a.wait_for_timeout(110)
             assert a.evaluate('w.tick')==before
             a.evaluate('net.resume()')
-            a.wait_for_function('w.tick>'+str(before)+' && !renderStats.waiting && performance.now()-poseAt<100')
+            wait(a, 'w.tick>'+str(before)+' && !renderStats.waiting && performance.now()-poseAt<100')
             print('PASS predicted advance, stale pose freeze and recovery after delayed delivery')
-        a.wait_for_function('Math.abs(w.players[id].x)<12')
-        z.wait_for_function('w.players.some(q=>q.human&&q.team===0&&Math.abs(q.x)<12)')
+        wait(a, 'Math.abs(w.players[id].x)<12')
+        wait(z, 'w.players.some(q=>q.human&&q.team===0&&Math.abs(q.x)<12)')
         a.keyboard.up('w')
         z.keyboard.up('f')
         a.keyboard.press('e')
-        z.wait_for_function('w.players.some(q=>q.human&&q.team===0&&q.active>0)')
+        wait(z, 'w.players.some(q=>q.human&&q.team===0&&q.active>0)')
         def export(page):
             page.locator('#review').click()
             with page.expect_download() as d:page.locator('#saveTrace').click()
@@ -67,12 +87,12 @@ try:
             assert token not in raw and 'key=' not in raw and room not in raw
             page.get_by_text('Back to lobby').click()
             return json.loads(raw)
-        z.wait_for_function('tape.frames.length>=4')
+        wait(z, 'tape.frames.length>=4')
         z.keyboard.press('q')
         east=export(z)
-        a.wait_for_function('w.players.filter(q=>q.human).length===1')
+        wait(a, 'w.players.filter(q=>q.human).length===1')
         z.locator('.hero').nth(1).click()
-        a.wait_for_function('w.players.filter(q=>q.human).length===2')
+        wait(a, 'w.players.filter(q=>q.human).length===2')
         a.keyboard.press('q')
         data=export(a)
         report=analyze([data,east])
