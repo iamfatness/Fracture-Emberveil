@@ -1,0 +1,89 @@
+{
+  "seed0": 18000001,
+  "revision": "fd69731b2fa52a1cf5cdb23ceb8c46057d2001b7c944e324bf6259e2d55c1bba",
+  "games": 864,
+  "results": {
+    "Vael": {
+      "default": {
+        "games": 144,
+        "wins": 99,
+        "casts": 986,
+        "deaths": 595,
+        "gained": 0,
+        "lost": 0,
+        "byPlan": {
+          "Dive": 32,
+          "Brawl": 32,
+          "Poke": 35
+        }
+      },
+      "hold": {
+        "games": 144,
+        "wins": 40,
+        "casts": 0,
+        "deaths": 826,
+        "gained": 11,
+        "lost": 70,
+        "byPlan": {
+          "Dive": 13,
+          "Brawl": 9,
+          "Poke": 18
+        }
+      },
+      "wait": {
+        "games": 144,
+        "wins": 101,
+        "casts": 980,
+        "deaths": 584,
+        "gained": 31,
+        "lost": 29,
+        "byPlan": {
+          "Dive": 35,
+          "Brawl": 33,
+          "Poke": 33
+        }
+      }
+    },
+    "Korr": {
+      "default": {
+        "games": 144,
+        "wins": 54,
+        "casts": 1276,
+        "deaths": 1003,
+        "gained": 0,
+        "lost": 0,
+        "byPlan": {
+          "Dive": 16,
+          "Brawl": 24,
+          "Poke": 14
+        }
+      },
+      "hold": {
+        "games": 144,
+        "wins": 69,
+        "casts": 0,
+        "deaths": 810,
+        "gained": 42,
+        "lost": 27,
+        "byPlan": {
+          "Dive": 26,
+          "Brawl": 18,
+          "Poke": 25
+        }
+      },
+      "wait": {
+        "games": 144,
+        "wins": 49,
+        "casts": 682,
+        "deaths": 953,
+        "gained": 22,
+        "lost": 27,
+        "byPlan": {
+          "Dive": 14,
+          "Brawl": 24,
+          "Poke": 11
+        }
+      }
+    }
+  }
+}

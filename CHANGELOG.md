@@ -7,12 +7,16 @@
 - Added fixed-step host catch-up, acknowledgments, a 12-client test, deterministic paired balance trials, Windows CI and offline captures.
 - Added UE5 Vael and graybox source, Blender review round trips and an expression study. Updated esbuild and legacy Go image dependencies.
 
+- The second preview moves the default Basalt 5v5 Poke backline closer to the objective. Hero parameters are unchanged.
 - Preview 3 separates the scene and HUD, smooths actor movement, warms the renderer at entry and shows team and critical health markers with cover checks.
 - Added bounded online movement prediction, a two-browser room test and replay review of elimination timing and failed returns.
 - Added native 5v5 Vael drill source and Blender deformation checks. Corrected facial bind drift and adjusted guard and run poses.
 
+- Preview 4 caches damage and guard overlays to reduce first-use stalls.
+- Preview 5 moves Basalt revivals behind cover, differentiates all nine first-person casts and sounds, and adds round IDs for combining voluntary replay exports.
+- Added native smoke-test tooling, mirrored revival locations in native source and checked cape clearance across the three review meshes.
+- The follow-up build closes the gap above the eclipse and reduces hair extension. The offline archive passed a match, replay and rematch on Windows.
+
 ## 0.13
 
 Preserved 17 original commits through c941ace. See Balance/tempo/README.md.
-
-The second preview moves the default Basalt 5v5 Poke backline closer to the objective. Hero parameters are unchanged.

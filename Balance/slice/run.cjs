@@ -10,7 +10,7 @@ const variants = ['reference','sharedTactics','noisyDps','slowDps','delaySkills'
 const round = x => +x.toFixed(3)
 
 // Treat one roster, preserving the intervention when it changes spawns.
-function game({seed,map,a,b,variant,split,tanks}, side, formationOffset) {
+function game({seed,map,a,b,variant,split,tanks,tankPolicy}, side, formationOffset) {
   const plans = side ? [b,a] : [a,b]
   const w = match(5, Boolean(map), plans)
   if (formationOffset !== undefined) w.pokeOffset=formationOffset
@@ -43,6 +43,7 @@ function game({seed,map,a,b,variant,split,tanks}, side, formationOffset) {
       for(let i=side;i<10;i+=2) {
         const p=w.players[i], cmd=next[i]
         if (!cmd) continue
+        if(p.slot===0 && tankPolicy) tankPolicy(cmd,p,w)
         if(variant==='teamNovice') cmd.a+=.12*Math.sin(seed+t*1.71+p.slot)
         if(variant==='noisyDps' && p.slot===1) cmd.a+=.12*Math.sin(seed+t*1.71)
         if((variant==='slowDps' && p.slot===1 || variant==='teamNovice') && t%2) next[i]=orders[i]

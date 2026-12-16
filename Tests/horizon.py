@@ -5,10 +5,13 @@ import argparse,base64
 root=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser()
 parser.add_argument('out',type=Path)
-out=parser.parse_args().out
+parser.add_argument('--software',action='store_true')
+args=parser.parse_args()
+out=args.out
 out.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(channel='chrome',args=['--enable-gpu','--use-angle=d3d11'])
+    browser=(pw.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+             if args.software else pw.chromium.launch(channel='chrome',args=['--enable-gpu','--use-angle=d3d11']))
     page=browser.new_page(offline=True,viewport=dict(width=960,height=540))
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))

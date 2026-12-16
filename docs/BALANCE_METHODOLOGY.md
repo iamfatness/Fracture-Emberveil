@@ -112,3 +112,14 @@ Run node Balance/slice/tanks.cjs 32 17000001 with an empty destination for the r
 | Poke | 250 | 113 | 144 |
 
 Vael led each row, narrowly on Dive. Across the plans he won 739/1,152 appearances (64.1%). Korr died 7,629 times against Vael’s 4,412 and Iven’s 3,244. Iven’s survival did not translate to the most wins. Tank identity changes the bot’s range, movement and ability use as well as the kit. Check whether Korr commits too early before tuning survivability. Replay the same situations with human tanks.
+
+### Timing pilot
+
+Run node Balance/slice/timing.cjs for the 864-game Basalt follow-up in sheltered/timing.json. For each tank use the same 12 new seeds across three allied plans, each of the two other default opponent plans, and both sides. Only the treated tank’s E input can change directly. Each row contains three sets of 144 paired games.
+
+| Tank | Default wins / deaths | Never press E | Conditional E |
+| --- | --- | --- | --- |
+| Vael | 99 / 595 | 40 / 826 | 101 / 584 |
+| Korr | 54 / 1,003 | 69 / 810 | 49 / 953 |
+
+Vael’s conditional policy delays guard until at most 200 HP. It gained 31 wins and lost 29 relative to default. Removing guard instead lost 70 and gained 11. Korr’s conditional policy requires a live allied healer within 4 m before charging, without checking sight or the landing position. It reduced casts from 1,276 to 682 and cost five wins overall. Removing charge gained 10 wins on Dive and 11 on Poke but lost six on Brawl. Inspect where Korr lands relative to cover and support range before changing the bot. Withholding E is a diagnostic control. No combat or live bot changes were made in these experiments.

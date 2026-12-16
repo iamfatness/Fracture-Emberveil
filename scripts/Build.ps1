@@ -22,6 +22,7 @@ Invoke-FractureTool node @('Balance/slice/check.cjs')
 foreach ($file in 'Balance/tempo/verify.py','Balance/slice/test_replay.py','Balance/slice/test_session.py','Native/test_smoke.py','Forge/pipeline/test_intake.py','Tests/sound.py','Tests/roster.py','Tests/render.py','Tests/replay.py','Forge/tests/competitive.py','Tests/entry.py') {
     Invoke-FractureTool $py @($file)
 }
+Invoke-FractureTool $py @('Tests/horizon.py','output/horizon','--software')
 if ($Capture) {
     Invoke-FractureTool $py @('Tests/capture.py','v014')
     Invoke-FractureTool $py @('Tests/capture.py','v014','--video')
