@@ -10,7 +10,7 @@ const variants = ['reference','sharedTactics','noisyDps','slowDps','delaySkills'
 const round = x => +x.toFixed(3)
 
 // Treat one roster, preserving the intervention when it changes spawns.
-function game({seed,map,a,b,variant,split,tanks,tankPolicy}, side, formationOffset) {
+function game({seed,map,a,b,variant,split,tanks,tankPolicy,observe,orderPolicy,crossing}, side, formationOffset) {
   const plans = side ? [b,a] : [a,b]
   const w = match(5, Boolean(map), plans)
   if (formationOffset !== undefined) w.pokeOffset=formationOffset
@@ -39,7 +39,7 @@ function game({seed,map,a,b,variant,split,tanks,tankPolicy}, side, formationOffs
   while(w.tick < 60*720 && w.win < 0) {
     if(w.tick%6===0) {
       const t=w.tick/6
-      const next=decide(w,strategies,seed,t,ray,heroes)
+      const next=decide(w,strategies,seed,t,ray,heroes,1,undefined,crossing)
       for(let i=side;i<10;i+=2) {
         const p=w.players[i], cmd=next[i]
         if (!cmd) continue
@@ -51,9 +51,11 @@ function game({seed,map,a,b,variant,split,tanks,tankPolicy}, side, formationOffs
         if(variant==='staggerUlt' && w.players.some(q=>q.team===side && (q.ult || q.wind ||
           (q.slot<p.slot && q.charge>=100 && next[q.uid]?.ultimate)))) cmd.ultimate=false
       }
+      if(orderPolicy)orderPolicy(w,next)
       orders=next
     }
     step(w,orders,1/60)
+    if(observe)observe(w)
     const dead=[0,0], losses=[0,0]
     for(let i=0;i<10;i++) {
       const p=w.players[i], s=stats[i], prev=state[i]

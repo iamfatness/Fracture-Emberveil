@@ -1,0 +1,22 @@
+{
+  "Poke": {
+    "normal": {
+      "games": 48,
+      "kaelFirst": 48,
+      "lead": 0,
+      "wins": 22,
+      "gained": 0,
+      "lost": 0,
+      "progress": -2.14
+    },
+    "visible": {
+      "games": 48,
+      "kaelFirst": 2,
+      "lead": 27,
+      "wins": 21,
+      "gained": 9,
+      "lost": 10,
+      "progress": 1.41
+    }
+  }
+}

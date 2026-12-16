@@ -1,0 +1,60 @@
+{
+  "Dive": {
+    "normal": {
+      "games": 120,
+      "kaelFirst": 21,
+      "lead": 72,
+      "wins": 44,
+      "gained": 0,
+      "lost": 0,
+      "progress": 1.06
+    },
+    "save": {
+      "games": 120,
+      "kaelFirst": 6,
+      "lead": 61,
+      "wins": 38,
+      "gained": 14,
+      "lost": 20,
+      "progress": 0.64
+    },
+    "stage": {
+      "games": 120,
+      "kaelFirst": 0,
+      "lead": 42,
+      "wins": 39,
+      "gained": 22,
+      "lost": 27,
+      "progress": -1.74
+    }
+  },
+  "Poke": {
+    "normal": {
+      "games": 120,
+      "kaelFirst": 117,
+      "lead": 3,
+      "wins": 41,
+      "gained": 0,
+      "lost": 0,
+      "progress": -1.71
+    },
+    "save": {
+      "games": 120,
+      "kaelFirst": 92,
+      "lead": 19,
+      "wins": 56,
+      "gained": 38,
+      "lost": 23,
+      "progress": -1.23
+    },
+    "stage": {
+      "games": 120,
+      "kaelFirst": 12,
+      "lead": 57,
+      "wins": 60,
+      "gained": 41,
+      "lost": 22,
+      "progress": 1.38
+    }
+  }
+}
