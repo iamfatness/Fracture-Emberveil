@@ -141,6 +141,22 @@ int main()
         const auto Escape = Engage(Edge,{355*Sign,0},nullptr,0);
         assert((Edge+Escape*65).Length() < Radius);
     }
+    for (int Side=0; Side<2; ++Side)
+        for (int Lane=0; Lane<StressSize; ++Lane)
+        {
+            const auto P = Entry(Side,Lane,true);
+            const Point Origin{P.X,P.Y}, Aim = Point{P.Forward,P.Right}.Unit();
+            assert(!Clear(Origin,{},0)); // Keep cover from the point centre.
+            assert(Clear(Origin,Origin+Aim*510,54));
+            for (int Other=0; Other<StressSize; ++Other)
+            {
+                if (Lane==Other) continue;
+                const auto Q = Entry(Side,Other,true);
+                Point ToPeer{Q.X-P.X,Q.Y-P.Y};
+                const float Along = std::clamp(ToPeer.Dot(Aim),0.f,510.f);
+                assert((ToPeer-Aim*Along).Length()>84);
+            }
+        }
     int Missed = 0;
     for (const auto& Box : RouteBoxes())
         for (float S : {-1.f,1.f})

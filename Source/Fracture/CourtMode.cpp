@@ -216,6 +216,31 @@ void ACourtHUD::ProbeRound(int32 Frame)
     if (!FinishedFrame && State->Winner<0)
     {
         if (Frame<=300) Hero->CaptureFight(Frame);
+        if (Hero->HP<=0) bProbeDown = true;
+        if (bProbeDown && Hero->HP>0 && !ReturnFrame) ReturnFrame = Frame;
+        if (ReturnFrame && FParse::Param(FCommandLine::Get(),TEXT("CaptureReturn")))
+        {
+            const int32 Since = Frame-ReturnFrame;
+            if (Since==1 || Since==38) FScreenshotRequest::RequestScreenshot(true,true);
+            if (Since==0 || Since==38)
+            {
+                const auto Position = Hero->GetActorLocation();
+                UE_LOG(LogTemp,Display,TEXT("Court return %d %.2f %.2f %.3f"),Since,
+                    Position.X,Position.Y,Hero->GetActorRotation().Yaw);
+            }
+            if (Since<38)
+                Hero->AddMovementInput(Hero->GetActorForwardVector(),1.f);
+            else if (Hero->HP>0)
+            {
+                const auto Position = Hero->GetActorLocation();
+                auto Facing = (-Position).Rotation();
+                Facing.Pitch = 0;
+                PlayerOwner->SetControlRotation(Facing);
+                if (Position.Size2D()>175.)
+                    Hero->AddMovementInput(Facing.Vector(),1.f);
+                Hero->CaptureFight(96+Since%190);
+            }
+        }
         if (Frame==110) FScreenshotRequest::RequestScreenshot(true,true);
         return;
     }

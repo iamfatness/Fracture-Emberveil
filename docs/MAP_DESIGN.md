@@ -71,3 +71,11 @@ The C++ spacing fixture starts five bots at 108 cm lateral spacing, 110 cm in fr
 Before widening the opening approach, the separate route fixture retained all 64 cover recovery cases. With 100 ms decisions and no Rally, all five arrived in 3.00 s from the opening formation or 3.25 s from revival. A stationary obstruction increased those times to 3.50 s and 3.82 s. These times are for the native route fixture only.
 
 The next approach keeps the narrow lanes through the gate and widens the goals after the final pillars. Outer goals land at 205 cm from the halfway line and 432 cm from the central lane. Both sides still recovered all 64 cover cases in the route fixture. With the same 100 ms decisions and no Rally the full opening wave took 3.18 s and the return took 3.45 s. With the stationary obstruction the times were 3.50 s and 3.83 s. This trades about 0.2 s on an open route for a wider front at contact.
+
+## Native wave exit, build 45
+
+The build 44 first-person view from the center seat's wave spawn faced directly into a pillar. Leave the opening positions alone. For returns, the native Sun positions in centimetres are (-1580,385), (-1740,-405), (-1740,405), (-1420,-365) and (-1420,365). The stress-only sixth slot mirrors the first across the lane centerline. Reverse both axes for Moon. Each view aims inward through the opening.
+
+RoutesTest checks a 510 cm forward segment from every slot with 54 cm of map clearance, separation from each stationary teammate's starting capsule, and blocked center-to-spawn sight. These cover the center ray and stationary neighbors. They cannot rule out exposure from other angles or contact between moving teammates. The browser still uses its previous layout.
+
+With 100 ms bot decisions and no Rally the new complete five-person wave reached the objective in 3.47 s vs 3.45 s previously. With a stationary blocker the time was 3.50 s vs 3.83 s. West and east matched. The opening stayed at 3.18 s clear and 3.50 s blocked. A first candidate took 4.12 s for either return and was discarded. The fixture measures a simulated wave, separate from the packaged first-person exit checks.

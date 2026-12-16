@@ -10,6 +10,21 @@ import subprocess
 import uuid
 
 
+def check_return(text, moon):
+    rows = [tuple(map(float,line.split())) for line in re.findall(r"Court return ([^\r\n]+)",text)]
+    if len(rows)!=2 or any(len(r)!=4 or not all(map(math.isfinite,r)) for r in rows):
+        raise ValueError("Missing wave return probes")
+    (start,x,y,heading),(end,a,b,last) = rows
+    dx,dy = a-x,b-y
+    angle = math.radians(heading)
+    along = dx*math.cos(angle)+dy*math.sin(angle)
+    across = dx*math.sin(angle)-dy*math.cos(angle)
+    if (start!=0 or end!=38 or x*(1 if moon else -1)<1260 or abs(last-heading)>1 or
+            along<510 or abs(across)>15):
+        raise ValueError(f"Blocked or deflected wave return {rows}")
+    return dict(forwardCm=along,lateralCm=across)
+
+
 def check_round(text, moon):
     rows = [tuple(map(float,line.split())) for line in re.findall(r"Court result ([^\r\n]+)",text)]
     if (len(rows)!=4 or [r[0] for r in rows]!=[1,360,365,395] or
@@ -187,7 +202,7 @@ def check_seal(screens):
         raise ValueError("Missing or mismatched Dominion transitions")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -199,6 +214,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             "-NoScreenMessages", "-abslog=" + str(log)]
     if full_round:
         args.append("-CaptureRound")
+        if drive_return:
+            args.append("-CaptureReturn")
     if (measure or full_round) and not movie:
         args.extend(["-BENCHMARK",f"-FPS={hz}"])
     if controls:
@@ -228,6 +245,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
                    creationflags=subprocess.CREATE_NO_WINDOW)
     text = log.read_text(encoding="utf8", errors="replace")
     if full_round:
+        if drive_return:
+            print("Wave travel",check_return(text,moon))
         print("Round and replay", check_round(text,moon))
     if controls:
         print("Controls checkpoints",check_controls(text))
@@ -271,14 +290,16 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
                         "-i", screens / "MovieFrame%05d.png", *inputs, "-pix_fmt", "yuv420p",
                         "-c:v", "libx264", "-crf", "16", "-movflags", "+faststart", movie], check=True)
         return
-    if len(fresh) != 3:
-        raise RuntimeError(f"Expected three new captures, check {log}")
+    expected = 5 if drive_return else 3
+    if len(fresh) != expected:
+        raise RuntimeError(f"Expected {expected} new captures, check {log}")
     print(*fresh, sep="\n")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", type=Path)
+    parser.add_argument("--drive-return",action="store_true",help="Capture a straight run from the first wave spawn")
     parser.add_argument("--round",action="store_true",help="Play through the score limit and verify offline replay")
     parser.add_argument("--controls",action="store_true",help="Test the controls overlay without desktop input")
     parser.add_argument("--require-face",action="store_true",help="Verify evaluated expressions in a build 37+ fight")
@@ -296,6 +317,8 @@ if __name__ == "__main__":
     parser.add_argument("--measure",action="store_true",help="Run with fixed steps and summarize spacing")
     parser.add_argument("--hz",type=int,choices=(30,45,60),default=30)
     args = parser.parse_args()
+    if args.drive_return and not args.round:
+        parser.error("--drive-return requires --round")
     if args.round and (args.movie or args.measure or args.fight or args.advance or args.controls or args.stats):
         parser.error("Use --round alone with optional --review, --height and --moon")
     if args.controls and (args.measure or args.fight or args.advance or args.sound or args.stats):
@@ -314,6 +337,6 @@ if __name__ == "__main__":
         parser.error("--require-face needs --review and --fight")
     if args.check_seal and (not args.movie or not args.fight or args.moon or args.height!=720):
         parser.error("--check-seal requires a 720p Sun fight movie")
-    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round)
+    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return)
     if args.check_seal:
         check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows")

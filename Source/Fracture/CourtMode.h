@@ -162,6 +162,8 @@ private:
 #if UE_BUILD_DEVELOPMENT
     void ProbeRound(int32 Frame);
     int32 FinishedFrame = 0;
+    int32 ReturnFrame = 0;
+    bool bProbeDown = false;
 #endif
     void DrawControls(const class UCourtViewport& Controls,float Scale);
     void DrawTiming(const class ACourtState& State);

@@ -72,17 +72,15 @@ namespace FractureRules
     inline EntryPose Entry(int Side, int Lane, bool Returning)
     {
         const float Sign = Side ? -1.f : 1.f;
-        // Sixth stress player starts one row back and returns opposite lane zero.
-        if (Lane==StressSize-1)
-            return Returning ? EntryPose{-1310.f*Sign,-510.f*Sign,Sign,.5f*Sign}
-                             : EntryPose{-1580.f*Sign,0.f,Sign,0.f};
-        if (!Returning || Lane < 0 || Lane >= TeamSize)
+        if (!Returning && Lane==StressSize-1)
+            return {-1580.f*Sign,0.f,Sign,0.f};
+        if (!Returning || Lane < 0 || Lane >= StressSize)
             return {-1440.f*Sign,Sign*LaneY(Lane),Sign,-Sign*LaneY(Lane)/1440.f};
-        // Same five slots as Basalt stageReturn, expressed in centimetres.
-        constexpr float Lateral[] = {510.f,-365.f,365.f,-365.f,365.f};
-        const float Y = Sign*Lateral[Lane];
-        const float Slope = Lane < 3 ? .5f : .4f;
-        return {Sign*(Lane < 3 ? -1310.f : -1455.f),Y,Sign,Y > 0 ? -Slope : Slope};
+        // Aim through the near opening so a forward input clears the spawn pier.
+        constexpr float X[] = {1580,1740,1740,1420,1420,1580};
+        constexpr float Y[] = {385,-405,405,-365,365,-385};
+        constexpr float Slope[] = {.85f,.85f,.85f,1.14f,1.14f,.85f};
+        return {-X[Lane]*Sign,Y[Lane]*Sign,Sign,(Y[Lane]>0 ? -1.f : 1.f)*Slope[Lane]*Sign};
     }
 
     struct DrillInput

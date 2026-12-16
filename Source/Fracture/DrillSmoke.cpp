@@ -225,6 +225,14 @@ void ACourtState::SampleDrill()
                     Link ? Link->InBytesPerSecond : -1, Link ? Link->OutBytesPerSecond : -1);
             }
             ++Players;
+            if (Winner>=0 && It->Result.Ready)
+            {
+                const auto& R = It->Result;
+                const auto* Identity = It->GetPlayerState();
+                UE_LOG(LogTemp,Display,TEXT("Court final %d %d %d %d %.3f %.3f %d %d"),
+                    Identity ? Identity->GetPlayerId() : -1,It->Team,Winner,int32(It->IsLocallyControlled()),
+                    R.OnPoint,R.Damage,R.FinalBlows,R.Defeats);
+            }
             if (It->IsLocallyControlled())
             {
                 Owned = It->Team;

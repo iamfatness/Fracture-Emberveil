@@ -30,6 +30,10 @@ For a desktop playtest, check that you can move the cursor outside the client at
 
 Run `python -B Native/capture.py output/verified44 --review --round` against the extracted Development game. Add `--moon` for the other side. The unattended player uses the same scripted opening as the short fight, then stays idle while the other nine pawns play to 100. No score is injected. The probe records the result, checks it again after 360 paused HUD frames, sends Enter directly to the viewport and verifies that all ten pawns reset together and charge begins building again. It saves three views showing the fight, result and new round.
 
+Build 45 adds `--drive-return` alongside `--round`. This variant moves forward for 38 fixed frames after the first respawn, then steers toward center and uses Sweep. It verifies at least 510 cm of forward travel with no more than 15 cm of sideways displacement and saves two extra views. Both variants support `--moon`.
+
+Run `python -B Native/online_round.py output/verified45` to test a complete networked match with a packaged listen host and one remote client on loopback. Both run unattended using null RHI. Only the Moon client receives simulated input, leaving distinct personal records. The judge compares the final Moon record on both processes, checks that no Sun snapshot was logged on Moon and waits for both scoreboards to clear after the intermission. Evidence is saved to round.json in the smoke directory. This is a functional replication test. For timing use the full court load test.
+
 Only the server accumulates individual statistics. Each player's final snapshot is replicated to its owner. On-point time includes contested and stalled occupancy. Final blows count the last damage event and do not include assists. A player taking a bot's slot starts a fresh personal record. A scripted Enter tests the control path and cannot establish voluntary replay interest.
 
 ## Optional local Basalt court review

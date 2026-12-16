@@ -6,8 +6,9 @@ import unittest
 from unittest.mock import Mock, patch
 
 from court_load import life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
+from online_round import check_results
 import zipfile
 from smoke import pacing_failures, remote_updates, wave_returns, correction_stats, motion_metrics, movement_warnings, tick_report, Sample, Session, progressed, replicated
 
@@ -17,6 +18,25 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_network_round(self):
+        sun = "Court final 7 0 1 1 0 0 0 0\n"
+        moon = "Court final 8 1 1 0 8.5 390 1 2\n"
+        own = "Court final 8 1 1 1 8.5 390 1 2\n"
+        server = (sun+moon)*38
+        self.assertEqual(check_results(server,own*38,1)["damage"],390)
+        for peer in [own*29,own*38+sun,own*38+own.replace("390","380"),
+                     own.replace("390","3900")*38,moon*38,own.replace("8.5","nan")*38]:
+            with self.assertRaises(ValueError):
+                check_results(server,peer,1)
+
+    def test_straight_return(self):
+        probe = "Court return 0 -1440 320 0\nCourt return 38 -900 320 0"
+        self.assertEqual(check_return(probe,False)["forwardCm"],540)
+        for bad in (probe.replace("-900","-1350"),probe.replace("-900 320","-900 390"),
+                    probe.replace("38","39"),probe.replace("320","nan")):
+            with self.assertRaises(ValueError):
+                check_return(bad,False)
+
     def test_offline_replay(self):
         result = "0 1 72 100 1 1 1 5 324 1 2 0 1 1 90"
         ready = "0 -1 0 0 0 0 0 0 0 0 0 10 1 1 0"
