@@ -11,6 +11,7 @@ class FRACTURE_API UCourtMovement : public UCharacterMovementComponent
 public:
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction) override;
 protected:
+    virtual void SmoothClientPosition(float DeltaSeconds) override;
     virtual void OnClientCorrectionReceived(FNetworkPredictionData_Client_Character& Data, float TimeStamp,
         FVector NewLocation, FVector NewVelocity, FMovementBaseInterfaceData* Base, FName Bone,
         bool HasBase, bool Relative, uint8 Mode, FVector Gravity) override;
@@ -19,4 +20,5 @@ private:
     TOptional<FVector> BeforeReplay;
     FVector Shift = FVector::ZeroVector;
     CourtView::Correction Offset;
+    CourtView::ProxySpring Spring;
 };

@@ -84,7 +84,8 @@ def displacement(lines):
     # Compare horizontal displacement against continuing the previous velocity.
     # Changes in direction and starts/stops are excluded from this diagnostic.
     previous = None
-    capsule, model, offset = [], [], []
+    capsule, model, offset, changes = [], [], [], []
+    prior_step = None
     large_seconds = longest = run = 0.
     for line in lines:
         row = tuple(map(float,line.split(",")))
@@ -108,6 +109,13 @@ def displacement(lines):
                 capsule.append(math.hypot(x-px-u*dt,y-py-v*dt))
                 model.append(math.hypot(mx-pmx-u*dt,my-pmy-v*dt))
                 offset.append(math.hypot(mx-x,my-y))
+                # Compare actual mesh displacement to continuation of its
+                # own previous step, accounting for different frame lengths.
+                if prior_step is not None:
+                    changes.append(math.hypot(mx-pmx-prior_step[0]*dt,my-pmy-prior_step[1]*dt))
+                prior_step = ((mx-pmx)/dt,(my-pmy)/dt)
+            else:
+                prior_step = None
         previous = row
     if len(model)<100:
         raise ValueError("Too few steady proxy frames")
@@ -116,6 +124,7 @@ def displacement(lines):
         return dict(p99Cm=values[math.ceil(.99*len(values))-1],maxCm=values[-1],
                     above5Cm=sum(x>5 for x in values))
     return dict(frames=len(model),capsule=summary(capsule),mesh=summary(model),offset=summary(offset),
+                triples=len(changes),stepChange=summary(changes) if changes else None,
                 movingAbove20cmMs=large_seconds*1000,longestAbove20cmMs=longest*1000)
 
 
@@ -365,6 +374,22 @@ def delivery_by_origin(clients):
             for key, rows in groups.items()}
 
 
+def model_motion(clients):
+    # Compare only remote-origin streams with the same upstream leg.
+    ids = {str(c["id"]) for c in clients.values()}
+    rows = [v["steady"] for c in clients.values() for k,v in c["streams"].items()
+            if str(k) in ids]
+    if not rows or any(r["triples"]<50 for r in rows):
+        raise ValueError("Insufficient consecutive steady movement")
+    return dict(streams=len(rows), frames=sum(r["frames"] for r in rows),
+                triples=sum(r["triples"] for r in rows),
+                medianP99Cm={k:median(r[k]["p99Cm"] for r in rows)
+                             for k in ("capsule","mesh","stepChange","offset")},
+                meshAbove5Cm=sum(r["mesh"]["above5Cm"] for r in rows),
+                maxOffsetCm=max(r["offset"]["maxCm"] for r in rows),
+                longestAbove20cmMs=max(r["longestAbove20cmMs"] for r in rows))
+
+
 def report_court(session):
     report, root = session.report, session.directory
     server_dir = session.server_dir
@@ -419,6 +444,8 @@ def report_court(session):
         for key, value in expected.items():
             if f']{key} = "{value}"' not in log:
                 raise ValueError(f"Missing console setting for {name} {key}")
+        if ("Court proxy spring active" in log)!=session.spring:
+            raise ValueError(f"Unexpected spring state for {name}")
         stats["reviewMeshLoads"] = log.count("Vael review mesh and six clips loaded.")
         for param,value in session.emulation().items():
             if not re.search(rf"LogNet: {param} set to {value}\b",log):
@@ -462,6 +489,8 @@ def report_court(session):
               stats["medianPingMs"], stats["corrections"]["maxCm"],flush=True)
     if session.listen and [sides[k] for k in set(sides)-observed] != [0]:
         raise ValueError("Missing listen host")
+    report["modelMotion"] = model_motion(clients)
+    print("Remote model motion", report["modelMotion"],flush=True)
     report["delivery"] = delivery_by_origin(clients)
     print("Movement by origin",report["delivery"],flush=True)
     source = evidence("server","moves")
@@ -609,6 +638,7 @@ if __name__ == "__main__":
     parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
     parser.add_argument("--render",action="store_true",help="Render the last client offscreen at 1080p D3D11")
     parser.add_argument("--client-fps",type=int,choices=(60,120,144,240),default=144)
+    parser.add_argument("--spring",action="store_true",help="Use experimental remote mesh spring on build 34")
     parser.add_argument("--fast-replication",action="store_true",help="Request 160 Hz pawn scheduling on build 33+")
     parser.add_argument("--host-hz",type=int,choices=(64,96,128),default=64,help="Listen host timing experiment")
     parser.add_argument("--lag",type=int,default=40)
@@ -630,6 +660,7 @@ if __name__ == "__main__":
         parser.error("Check executable paths and one-way delay (0-100 ms)")
     session = Court(args.game.resolve(),args.editor.resolve() if args.editor else None,args.lag,args.client_fps)
     session.jitter, session.loss = args.jitter, args.loss
+    session.spring = session.report["spring"] = args.spring
     session.fast_replication = session.report["fastReplication"] = args.fast_replication
     session.host_hz = session.report["hostHz"] = args.host_hz
     session.extended = session.report["extended"] = args.dawn

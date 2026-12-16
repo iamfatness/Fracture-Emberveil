@@ -318,3 +318,20 @@ The faster setting brought replication checks up to the host rate. The remaining
 Of 874, 792 and 811 remote gaps above 50 ms, respectively 0, 3 and 0 overlapped a single receiving client game frame by at least 25 ms. The second trial also failed client pacing. Its rendered client had one 144.30 ms game frame. All eight observers of that player's movement saw a gap between 138.95 and 166.78 ms beginning 40-54 ms after that frame started. This comparison uses the same Windows machine's performance counter across processes. It suggests an upstream effect from the stalled client. It cannot establish causation or explain most gaps. All gaps still count toward the timing check.
 
 Two 64 Hz trials with default pawn settings, fixed 40 ms each way and no requested loss passed all 81 stream checks. The first failed client pacing with an 87.30 ms frame. Eight of 16 remote gaps above 50 ms overlapped a receiving frame by at least 25 ms. The repeat passed all checks. Server timing averaged 64.00 Hz with 16.22 ms P99 and 16.42 ms maximum. The rendered client averaged 143.97 game frames/s with 7.50 ms P99 and 9.51 ms maximum. The longest movement gap was 34.91 ms. Machine load varied during testing. These observations do not establish stable performance on separate machines or over residential internet.
+
+### Build 34 remote character motion
+
+The SHA-256 of Fracture-Win64-Basalt-014-34.zip was 13427907c61569a06a7403076e802cba9642f6dc9f50c98c300014b3afaf6f76. All 44 staged files matched extraction. An optional spring changes only horizontal mesh smoothing on moving simulated proxies in offscreen tests. A single packaged listen host and nine packaged clients shared one PC. The server target was 64 Hz and clients were capped at 144 FPS. One client rendered at 1080p. All runs lasted about 31 seconds with the default pawn update frequency. Fixed delay was 40 ms each way. Variable delay ranged from 28 to 52 ms with 1% requested loss each way.
+
+Results below cover the 72 views of remote players. The three distance columns are medians of per-stream 99th percentiles in centimeters. Step error compares model motion to capsule velocity. Step change compares it to the preceding model step adjusted for frame length. Offset measures horizontal separation of model and collision capsule. Samples require steady motion at 2 m/s or faster. Counts above 5 cm refer to step error.
+
+| Network / filter | Steady pairs | Step error | Step change | Offset | Above 5 cm | Streams passing delivery |
+|---|---:|---:|---:|---:|---:|---:|
+| Variable / engine | 199438 | 1.13 | 1.25 | 7.65 | 2 | 0/72 |
+| Variable / spring | 202801 | 0.83 | 0.54 | 8.79 | 6 | 0/72 |
+| Fixed / engine | 201744 | 0.62 | 0.69 | 4.03 | 4 | 72/72 |
+| Fixed / spring | 199334 | 0.54 | 0.50 | 4.76 | 9 | 72/72 |
+
+In the variable trials median remote delivery was 48.82 Hz with the engine filter and 49.03 Hz with the spring. All six large spring errors occurred during frames lasting approximately 6.68 to 7.83 ms and ended with an offset below 11 cm. The largest error was 6.12 cm. The rendered client's trace placed that error one sample before a rapid velocity change. These observations do not establish why it occurred. Gameplay interactions and random delay vary between runs.
+
+Keep the spring experimental. Both the increase in offset and the large errors warrant further evaluation before changing the default. A 57% reduction in the median P99 step change under variable delay measures the continuity of the simulated model on the game thread. It does not establish that aiming feels better or that hits register more accurately.

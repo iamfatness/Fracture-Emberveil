@@ -255,6 +255,7 @@ class Session:
     full_court = False
     rendered_peer = None
     uncombined = False
+    spring = False
     fast_replication = False
     host_hz = 64
     jitter = loss = 0
@@ -320,6 +321,8 @@ class Session:
             if name != "server":
                 index = command.index(f"-ExecCmds=t.MaxFPS {self.client_fps}")
                 command[index] += ",p.NetShowCorrections 1"
+                if self.spring:
+                    command.append("-CourtSpring")
                 if self.uncombined:
                     command[index] += ",p.NetEnableMoveCombining 0"
                 command.extend(f"-{k}={v}" for k,v in self.emulation().items())

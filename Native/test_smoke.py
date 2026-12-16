@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
@@ -147,10 +147,12 @@ class SmokeJudge(unittest.TestCase):
         args = launch.call_args.args[0]
         self.assertIn("-ExecCmds=t.MaxFPS 64",args)
         self.assertFalse(any(a.startswith("-ini:") for a in args))
+        session.spring = True
         session.fast_replication = True
         session.host_hz = 96
         session.start("server")
         args = launch.call_args.args[0]
+        self.assertNotIn("-CourtSpring",args)
         self.assertIn("-CourtFastReplication",args)
         self.assertIn("-ExecCmds=t.MaxFPS 96",args)
         self.assertIn("-ini:Engine:[/Script/Engine.Engine]:NetClientTicksPerSecond=1152",args)
@@ -158,6 +160,7 @@ class SmokeJudge(unittest.TestCase):
         session.start("seat9")
         args = launch.call_args.args[0]
         self.assertFalse(any(a.startswith("-ini:") for a in args))
+        self.assertIn("-CourtSpring",args)
         self.assertNotIn("-CourtFastReplication",args)
 
     def test_origin(self):
@@ -333,6 +336,25 @@ class SmokeJudge(unittest.TestCase):
         rows = [f"{i/100},{2*i+6*(i%2)},0,{2*i},0,200,0" for i in range(201)]
         stats = displacement(rows+["2.01,500,0,500,0,0,0"])
         self.assertEqual(stats["frames"],200)
+        self.assertEqual(stats["triples"],199)
+        c = dict(a=dict(id=1, streams={2:dict(steady=stats),3:{}}),
+                 b=dict(id=2, streams={"1":dict(steady=stats)}))
+        summary = model_motion(c)
+        self.assertEqual(summary["streams"],2)
+        self.assertEqual(summary["triples"],398)
+        self.assertEqual(summary["frames"],400)
+        self.assertAlmostEqual(summary["maxOffsetCm"],6)
+        self.assertAlmostEqual(summary["medianP99Cm"]["stepChange"],0)
+        with self.assertRaises(ValueError):
+            model_motion(dict(a=c["a"]))
+        self.assertAlmostEqual(stats["stepChange"]["maxCm"],0)
+        skipped = rows.copy()
+        skipped[100] = "1,0,0,0,0,0,0"
+        split = displacement(skipped)
+        self.assertEqual(split["triples"],196)
+        self.assertAlmostEqual(split["stepChange"]["maxCm"],0)
+        uneven = [f"{i/100},0,0,{2*i},0,200,0" for i in range(201) if i%3]
+        self.assertAlmostEqual(displacement(uneven)["stepChange"]["maxCm"],0)
         self.assertEqual(stats["capsule"]["above5Cm"],200)
         self.assertAlmostEqual(stats["mesh"]["maxCm"],0)
         self.assertAlmostEqual(stats["offset"]["p99Cm"],6)

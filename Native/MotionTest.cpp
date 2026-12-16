@@ -29,6 +29,26 @@ int main()
     {
         VaelHand::Motion Hand;
         const float Dt = 1.f/Hz;
+        CourtView::ProxySpring Spring;
+        double X = 6., Y = -8.;
+        for (int I=0; I<Hz; ++I)
+        {
+            const double Old = std::hypot(X,Y);
+            Spring.Advance(Dt,X,Y);
+            assert(std::hypot(X,Y)<=Old);
+            if (I==0)
+                assert(std::abs(X-6.*(1.+Dt/.033)*std::exp(-Dt/.033))<1e-6);
+        }
+        assert(X==0 && Y==0 && Spring.VX==0 && Spring.VY==0);
+        X = 24; Y = 32;
+        Spring.Advance(Dt,X,Y);
+        assert(std::hypot(X,Y)<=18.00001);
+        X = 41;
+        Spring.Advance(Dt,X,Y);
+        assert(X==0 && Y==0 && Spring.VX==0 && Spring.VY==0);
+        X = 5;
+        Spring.Advance(.1,X,Y);
+        assert(X==0 && Y==0);
         CourtView::Correction View;
         View.Advance(Dt,0,0,0);
         assert(View.X==0 && View.Y==0 && View.Z==0);

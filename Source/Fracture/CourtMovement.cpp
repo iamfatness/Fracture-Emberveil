@@ -3,6 +3,42 @@
 #include "CourtState.h"
 #include "Camera/CameraComponent.h"
 
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+
+void UCourtMovement::SmoothClientPosition(float DeltaSeconds)
+{
+#if !UE_BUILD_SHIPPING
+    static const bool TestSpring = FParse::Param(FCommandLine::Get(),TEXT("CourtSpring")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("FullCourt")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen"));
+    if (TestSpring && HasValidData() && GetNetMode()==NM_Client &&
+        CharacterOwner->GetLocalRole()==ROLE_SimulatedProxy &&
+        NetworkSmoothingMode==ENetworkSmoothingMode::Exponential &&
+        Velocity.SizeSquared2D()>=10000. && CastChecked<AVaelPawn>(CharacterOwner)->HP>0)
+    {
+        auto* Data = GetPredictionData_Client_Character();
+        FVector Next = Data->MeshTranslationOffset;
+        Spring.Advance(DeltaSeconds,Next.X,Next.Y);
+        // Keep engine rotation, vertical displacement and completion handling.
+        SmoothClientPosition_Interpolate(DeltaSeconds);
+        Data->MeshTranslationOffset.X = Next.X;
+        Data->MeshTranslationOffset.Y = Next.Y;
+        if (Next.X || Next.Y) bNetworkSmoothingComplete = false;
+        SmoothClientPosition_UpdateVisuals();
+        static bool Reported = false;
+        if (!Reported)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Court proxy spring active"));
+            Reported = true;
+        }
+        return;
+    }
+#endif
+    Spring = {};
+    Super::SmoothClientPosition(DeltaSeconds);
+}
+
 void UCourtMovement::OnClientCorrectionReceived(FNetworkPredictionData_Client_Character& Data, float TimeStamp,
     FVector NewLocation, FVector NewVelocity, FMovementBaseInterfaceData* Base, FName Bone,
     bool HasBase, bool Relative, uint8 Mode, FVector Gravity)
