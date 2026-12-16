@@ -3,6 +3,7 @@ from base64 import b64encode
 import json
 root=Path(__file__).parent
 world=(root/'world.js').read_text(encoding='utf8').split('if(typeof module')[0]
+world+='\n'+(root/'wire.js').read_text(encoding='utf8')
 html=(root/'index.html').read_text(encoding='utf8').replace('/*WORLD*/',world).replace('/*SCENE*/',(root/'scene.js').read_text(encoding='utf8'))
 html=html.replace("h[0].toLowerCase()+'.webp",json.dumps(['data:image/webp;base64,'+b64encode((root/(n+'.webp')).read_bytes()).decode() for n in ['vael','tala','sera','korr','kael','nyra','iven','cass','iskar']])+"[i]+'")
 html=html.replace('/*COURT*/',(root/'court.js').read_text(encoding='utf8'))

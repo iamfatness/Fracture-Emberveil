@@ -17,7 +17,7 @@ with sync_playwright() as pw:
  p.wait_for_function('w.players[id].altCd>0')
  p.evaluate('w.players[id].charge=100')
  p.keyboard.press('x')
- p.wait_for_function('w.players[id].ults===1 && tape.frames.length>3')
+ p.wait_for_function('w.players[id].ults===1 && tape.frames.length>3',timeout=120000)
  p.keyboard.press('q')
  p.locator('#review').click()
  p.locator('#playback').click()

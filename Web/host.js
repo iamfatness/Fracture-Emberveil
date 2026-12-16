@@ -15,6 +15,33 @@ export default {async fetch(req,env){
  if(url.pathname!='/play'||req.headers.get('Upgrade')!=='websocket'||req.headers.get('Origin')!==url.origin||!/^[-a-f0-9]{36}$/.test(q.get('room'))||!/^([356])$/.test(q.get('n'))||!/^([0-8])$/.test(q.get('hero'))||!['west','east','team'].every(k=>q.get(k)===null||(k==='team'?/^[01]$/:/^[012]$/).test(q.get(k))))return new Response('Invalid room',{status:400})
  return env.COURT.get(env.COURT.idFromName('v14-'+q.get('room')+q.get('n')+'-'+(q.get('west')||0)+(q.get('east')||2)+(q.get('map')==='forge'?'-forge':''))).fetch(req)
 }}
+// Use the remaining fraction of a tick to schedule the next wake-up.
+// Never repay a long suspension with more than nine steps or a burst of sends.
+function startCourtClock(advance,publish){
+ let previous=Date.now(),credit=0,pending=0,stopped=false,handle
+ function pulse(){
+  if(stopped)return
+  const now=Date.now()
+  credit+=Math.min(150,Math.max(0,now-previous))*60
+  previous=Math.max(previous,now)
+  let ended=false
+  while(credit>=1000&&!ended){
+   credit-=1000
+   ended=advance(now)
+   pending++
+  }
+  if(pending>=2||ended){
+   pending%=2
+   publish(now)
+  }
+  if(!stopped&&!ended){
+   const work=Math.max(0,Date.now()-previous)
+   handle=setTimeout(pulse,Math.max(1,Math.ceil((1000-credit)/60)-work))
+  }
+ }
+ handle=setTimeout(pulse,17)
+ return ()=>{stopped=true;clearTimeout(handle)}
+}
 export class Court {
  constructor(){this.peers=new Map();this.inputs={}}
  async fetch(req){
@@ -29,17 +56,21 @@ export class Court {
  s.accept()
  if(id<0)s.close(1000,'Hero or role occupied. Choose another hero or team.')
  else{
+ s.compact=q.get('wire')==='1'
  this.peers.set(s,id)
- let last=0,seen=Date.now()
+ let seen=Date.now(),refill=seen,allowance=80
  const leave=()=>{
  if(!this.peers.delete(s))return
  this.w.players[id].human=false;delete this.inputs[id]
- if(!this.peers.size){clearInterval(this.timer);this.timer=null}
+ if(!this.peers.size){this.timer?.();this.timer=null}
  }
  s.addEventListener('close',leave);s.addEventListener('error',leave)
  s.addEventListener('message',e=>{
- let now=Date.now();if(now-last<20||typeof e.data!=='string'||e.data.length>260)return
- last=now
+ // Accept up to four bunched intents after jitter, still averaging at most 50/s.
+ const now=Date.now()
+ allowance=Math.min(80,allowance+Math.max(0,now-refill));refill=now
+ if(allowance<20||typeof e.data!=='string'||e.data.length>260)return
+ allowance-=20
  try{let {a,f,r,fire,skill,alt,ultimate,pitch=0,jump,stamp}=JSON.parse(e.data)
  if([a,f,r,pitch].every(Number.isFinite)&&Math.abs(pitch)<=1.21&&Math.abs(f)<=1&&Math.abs(r)<=1){let prev=this.inputs[id]
  this.inputs[id]={a,f,r,pitch,alt:!!alt||!!prev?.alt,ultimate:!!ultimate||!!prev?.ultimate,jump:!!jump||!!prev?.tapJump,fire:!!fire||!!prev?.tapFire,skill:!!skill||!!prev?.tapSkill,
@@ -49,32 +80,25 @@ export class Court {
  })
  s.stale=()=>Date.now()-seen>20000
  if(!this.timer){
- let previous=Date.now(),credit=0
- this.timer=setInterval(()=>{
- const now=Date.now()
- // Integer tick credit avoids drift when timer callbacks arrive late.
- // Discard stalls beyond 150 ms to bound catch-up work per broadcast.
- credit+=Math.min(150,Math.max(0,now-previous))*60
- previous=now
- if(credit<1000)return
- for(const m of Object.values(this.inputs))if(Date.now()-m.seenAt>450){
+ this.timer=startCourtClock(now=>{
+ for(const m of Object.values(this.inputs))if(now-m.seenAt>450){
   m.f=m.r=0;m.alt=m.ultimate=false;m.fire=m.jump=m.skill=false;m.held=[false,false,false]
  }
- while(credit>=1000&&this.w.win<0){
- credit-=1000
  step(this.w,this.inputs,1/60)
  for(const m of Object.values(this.inputs)){
   ;[m.jump,m.fire,m.skill]=m.held
   m.alt=m.ultimate=false;m.tapFire=m.tapSkill=m.tapJump=false
  }
- }
- const state=JSON.stringify(this.w,(k,v)=>typeof v==='number'?Math.round(v*1000)/1000:v)
+ return this.w.win>=0||this.w.time>720
+ },now=>{
+ const states=[]
  for(let [peer,i] of this.peers){
- try{peer.send('{"id":'+i+',"echo":'+(this.inputs[i]?.stamp||0)+',"w":'+state+'}')
+ const state=states[+peer.compact]??=encodeWorld(this.w,peer.compact)
+ try{peer.send('{"serverMs":'+now+',"id":'+i+',"echo":'+(this.inputs[i]?.stamp||0)+',"w":'+state+'}')
  if(this.w.win>=0||peer.stale()||this.w.time>720)peer.close(1000,'Round ended')
  }catch{try{peer.close()}catch{}}
  }
- },50)
+ })
  }
  }
  return new Response(null,{status:101,webSocket:client})

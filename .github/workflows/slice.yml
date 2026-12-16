@@ -57,3 +57,28 @@ jobs:
             output/round-review.jpg
           if-no-files-found: error
           retention-days: 7
+  transport:
+    if: github.event.repository.private
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare private loopback tests
+        run: |
+          npm --prefix Ops ci
+          python -m pip install playwright==1.66.0
+          python -m playwright install --only-shell chromium
+          node Tests/pointer.cjs
+      - name: Twelve players with both snapshot formats
+        working-directory: Ops
+        env:
+          MIXED_WIRE: "1"
+        run: node smoke.mjs
+      - name: Opposing browsers with jitter and a delivery pause
+        run: python Tests/room.py --transport --delay

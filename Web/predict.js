@@ -3,6 +3,8 @@
 const intentHistory=[]
 let poseAt=0,echoAt=0,lastPose=null
 function resetPrediction(){
+ delivery.length=0
+ remoteFrames.length=0
  intentHistory.length=0
  lastPose=null;poseAt=echoAt=0
 }
@@ -49,4 +51,66 @@ function predictPose(world,slot,cmd,now){
   cursor=end
  }
  return pose
+}
+
+// Play remote movement against the server tick timeline. Three ticks of history
+// absorb a normal two-tick update plus one tick of delivery variation.
+const remoteFrames=[]
+let remoteEpoch=0,remoteCursor=0,remoteAt=0
+function acceptRemote(world,received){
+ const tick=world.tick,last=remoteFrames.at(-1),epoch=received-tick*1000/60
+ if(!last||tick<=last.tick||tick-last.tick>9||received-last.received>150){
+  remoteFrames.length=0;remoteEpoch=epoch;remoteCursor=tick;remoteAt=received
+ }else{
+  // A single late message must not change the direction or speed of every hero.
+  remoteEpoch+=Math.max(-1,Math.min(1,(epoch-remoteEpoch)*.08))
+ }
+ remoteFrames.push({tick,received,players:world.players})
+ if(remoteFrames.length>8)remoteFrames.shift()
+}
+function remotePair(now){
+ const latest=remoteFrames.at(-1)
+ if(!latest||now-latest.received>150)return null
+ // Spread phase correction across frames so a 1 ms packet adjustment
+ // cannot add 24% to the apparent speed on a 240 Hz display.
+ const target=(now-remoteEpoch)*.06-3
+ const elapsed=Math.max(0,now-remoteAt)*.06
+ remoteAt=Math.max(remoteAt,now)
+ const delta=target-remoteCursor
+ const advance=remoteCursor===remoteFrames[0].tick?Math.max(0,delta):
+  Math.max(elapsed*.97,Math.min(elapsed*1.03,delta))
+ remoteCursor=Math.min(latest.tick,remoteCursor+advance)
+ while(remoteFrames.length>2&&remoteFrames[1].tick<=remoteCursor)remoteFrames.shift()
+ const [a,b]=remoteFrames
+ if(!b)return null
+ return {a:a.players,b:b.players,t:(remoteCursor-a.tick)/(b.tick-a.tick)}
+}
+function sampleRemote(q,i,pair){
+ if(!pair||q.dead)return
+ const a=pair.a[i],b=pair.b[i],t=pair.t
+ if(!a||!b||a.dead||b.dead||a.h!==q.h||b.h!==q.h||
+    dist(a,b)>1.4||dist(b,q)>1.4||Math.abs(a.lift-b.lift)>1.4)return
+ q.x=a.x+(b.x-a.x)*t;q.y=a.y+(b.y-a.y)*t;q.lift=a.lift+(b.lift-a.lift)*t
+ const turn=b.a-a.a
+ q.a=a.a+Math.atan2(Math.sin(turn),Math.cos(turn))*t
+}
+
+// Separate the host clock, transport gaps and local rendering. No wall-clock
+// synchronization is needed because each rate uses a single clock domain.
+const delivery=[]
+function recordDelivery(tick,serverMs,received){
+ if(!Number.isFinite(serverMs))return
+ const prev=delivery.at(-1)
+ if(prev&&(tick<=prev.tick||serverMs<=prev.serverMs))delivery.length=0
+ delivery.push({tick,serverMs,received})
+ if(delivery.length>91)delivery.shift()
+}
+function deliveryStats(now){
+ if(delivery.length<3)return 'Measuring network…'
+ const first=delivery[0],last=delivery.at(-1)
+ if(now-last.received>200)return 'Waiting for server'
+ const elapsed=last.serverMs-first.serverMs
+ const hz=(last.tick-first.tick)*1000/elapsed
+ const gaps=delivery.slice(1).map((s,i)=>s.received-delivery[i].received).sort((a,b)=>a-b)
+ return 'SIM '+hz.toFixed(1)+' Hz  NET '+(1000*gaps.length/elapsed).toFixed(1)+' Hz  P95 '+Math.round(gaps[Math.ceil(gaps.length*.95)-1])+' ms'
 }

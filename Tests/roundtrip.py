@@ -19,6 +19,19 @@ with sync_playwright() as pw:
     p.goto(args.game.resolve().as_uri())
     if args.software:
         p.select_option('#quality','low')
+        # Sample the production 3D renderer once per simulation second on CPU-only
+        # runners. Input, simulation, replay capture and match end run every frame.
+        p.evaluate('''()=>{
+            const render=draw
+            let next=0
+            window.drawnTicks=[]
+            draw=(state,...args)=>{
+                if(state.tick<next&&state.tick>=drawnTicks.at(-1)&&state.win<0)return
+                render(state,...args)
+                drawnTicks.push(state.tick)
+                next=state.tick+60
+            }
+        }''')
     p.select_option('#west','1')
     p.select_option('#east','2')
     p.locator('.hero').nth(0).click(timeout=90000)
@@ -33,7 +46,10 @@ with sync_playwright() as pw:
     p.keyboard.up('f')
     print(p.evaluate("({time:w.time,score:w.score,winner:w.win,frames:tape.frames.length,summary:msg.textContent})"),flush=True)
     assert p.evaluate("Math.max(...w.score)>=100 && tape.frames.length>50 && !!court3")
-    p.screenshot(path='output/round-end.jpg')
+    if args.software:
+        assert p.evaluate('drawnTicks.length>20 && drawnTicks.at(-1)===w.tick && renderStats.triangles>0')
+        print('Software 3D samples',p.evaluate('drawnTicks.length'),flush=True)
+    p.screenshot(path='output/round-end.jpg',timeout=90000)
     p.locator('#review').click()
     p.locator('#seek').press('End')
     p.screenshot(path='output/round-review.jpg')

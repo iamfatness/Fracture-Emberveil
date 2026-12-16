@@ -578,13 +578,42 @@ function step(w,inputs,dt,stage=stageReturn){
  }
 }
 
+// Wire version 1 keeps every snapshot independent. Never reorder these fields.
+// Rare fields and additions travel as a keyed object after the fixed columns.
+const columnsV1='home uid team slot h charge alts ults kills heal shot contact hurt recap vx vz wind land x y a hp lift vy pitch jumping slow pressure secondary altCd ult boost guard exposed weak clean dead cd active delay flash hit'.split(' ')
+const knownV1=new Set(columnsV1)
+function encodeWorld(world,compact){
+ let data=world
+ if(compact){
+  const players=world.players.map(p=>{
+   const row=columnsV1.map(k=>p[k])
+   let extra
+   for(const k in p)if(!knownV1.has(k))(extra??={})[k]=p[k]
+   if(extra)row.push(extra)
+   return row
+  })
+  data={...world,players,wire:1}
+ }
+ return JSON.stringify(data,(k,v)=>typeof v==='number'?Math.round(v*1000)/1000:v)
+}
+function decodeWorld(world){
+ if(world.wire!==1)return world
+ delete world.wire
+ world.players=world.players.map(row=>{
+  const p={}
+  for(let i=0;i<columnsV1.length;i++)p[columnsV1[i]]=row[i]
+  return Object.assign(p,row[columnsV1.length])
+ })
+ return world
+}
+
 const quality=document.querySelector('#quality')
 try{
  const saved=localStorage.getItem('fracture.quality')
  if([...quality.options].some(o=>o.value===saved))quality.value=saved
 }catch{}
 quality.onchange=()=>{try{localStorage.setItem('fracture.quality',quality.value)}catch{}}
-let showStats=false,frameTimes=[],stats='',nextStats=0,ackMs=0
+let showStats=false,frameTimes=[],stats='',netLine='',nextStats=0,ackMs=0
 function performanceHUD(now,elapsed){
  if(!showStats||!court3)return
  if(elapsed>0&&elapsed<2000)frameTimes.push(elapsed)
@@ -592,13 +621,15 @@ function performanceHUD(now,elapsed){
  if(now>=nextStats&&frameTimes.length){
   const samples=frameTimes.slice().sort((a,b)=>a-b)
   stats=Math.round(1000*samples.length/samples.reduce((a,b)=>a+b))+' FPS   P95 '+samples[Math.ceil(.95*samples.length)-1].toFixed(1)+' ms'
+  netLine=online?deliveryStats(now):''
   nextStats=now+400
  }
- g.save();g.fillStyle='#06101ee6';g.fillRect(16,16,320,76)
+ g.save();g.fillStyle='#06101ee6';g.fillRect(16,16,online?380:320,online?96:76)
  g.font='bold 15px monospace';g.fillStyle='#7fffe6';g.textAlign='left'
  g.fillText(stats,27,38);g.fillStyle='#fff'
  g.fillText(quality.value+' · '+renderStats.calls+' calls',27,58)
  g.fillText('GPU '+(renderStats.gpuMs?.toFixed(2)??'—')+' ms   '+(online?'ACK '+ackMs+' ms':'LOCAL'),27,79)
+ if(online)g.fillText(netLine,27,99)
  g.restore()
 }
 const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),menu=$('main'),size=$('#size'),msg=$('#status')
@@ -832,7 +863,7 @@ function entryAngle(world,player){
 }
 function start(i){
  if(sock)return
- resetPrediction();ackMs=sent=0;wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;previousPose.length=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
+ resetPrediction();netLine='';ackMs=nextSend=0;wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;previousPose.length=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
 
  const initial=match(+size.value,arena.value==='forge',plans())
  const slot=join(initial,i,+team.value)
@@ -840,11 +871,14 @@ function start(i){
  last=performance.now()
  if(online){
  url.searchParams.set('room',room);url.searchParams.set('n',size.value);url.searchParams.set('hero',i);url.searchParams.set('team',team.value)
- sock=new WebSocket('wss://'+location.host+'/play'+url.search)
+ sock=new WebSocket('wss://'+location.host+'/play'+url.search+'&wire=1')
  msg.textContent='Joining court…'
- const current=sock; sock.onmessage=e=>{if(current!==sock||current.readyState!==1)return;let data=JSON.parse(e.data);w=data.w
+ const current=sock; sock.onmessage=e=>{if(current!==sock||current.readyState!==1)return;let data=JSON.parse(e.data);w=decodeWorld(data.w)
  if(data.echo>0)ackMs=Math.round(performance.now()-data.echo)
- acceptPose(w.players[data.id],data.echo,performance.now())
+ const received=performance.now()
+ recordDelivery(w.tick,data.serverMs,received)
+ acceptRemote(w,received)
+ acceptPose(w.players[data.id],data.echo,received)
  if(!menu.hidden){id=data.id;angle=entryAngle(w,w.players[id]);menu.hidden=true}capture(w);if(w.win>=0)end()}
  sock.onclose=e=>{if(current!==sock)return;sock=null;document.exitPointerLock();if(!w||w.win<0){menu.hidden=false;msg.textContent=e.reason||'Disconnected. Select a hero to retry.'}}
  }else{w=initial;id=slot;angle=entryAngle(w,w.players[id]);menu.hidden=true}
@@ -909,6 +943,7 @@ onmousemove=e=>{
  }}
 // Interpolate only the display pose. Collision and scoring stay on the host.
 function displayFrame(state,dt,input,now){
+ const pair=online?remotePair(now):null
  const predicted=online&&input?predictPose(state,id,input,now):null
  if(!view||view.players.length!==state.players.length)view={players:state.players.map(q=>({...q}))}
  view.players.forEach((q,i)=>{
@@ -935,10 +970,8 @@ function displayFrame(state,dt,input,now){
   Object.assign(q,target,{x:predicted.x,y:predicted.y,lift:predicted.lift})
   return
  }
- let alpha=i===id?1:1-Math.exp(-dt*28)
- if(dist(q,target)>1.4||q.dead||target.dead)alpha=1
- let x=q.x+(target.x-q.x)*alpha,y=q.y+(target.y-q.y)*alpha,lift=q.lift+(target.lift-q.lift)*alpha
- Object.assign(q,target,{x,y,lift})
+ Object.assign(q,target)
+ if(i!==id)sampleRemote(q,i,pair)
  })
  return {...state,players:view.players}
 }
@@ -1163,6 +1196,8 @@ const whiteInk='#faf6ee'
 const intentHistory=[]
 let poseAt=0,echoAt=0,lastPose=null
 function resetPrediction(){
+ delivery.length=0
+ remoteFrames.length=0
  intentHistory.length=0
  lastPose=null;poseAt=echoAt=0
 }
@@ -1209,6 +1244,68 @@ function predictPose(world,slot,cmd,now){
   cursor=end
  }
  return pose
+}
+
+// Play remote movement against the server tick timeline. Three ticks of history
+// absorb a normal two-tick update plus one tick of delivery variation.
+const remoteFrames=[]
+let remoteEpoch=0,remoteCursor=0,remoteAt=0
+function acceptRemote(world,received){
+ const tick=world.tick,last=remoteFrames.at(-1),epoch=received-tick*1000/60
+ if(!last||tick<=last.tick||tick-last.tick>9||received-last.received>150){
+  remoteFrames.length=0;remoteEpoch=epoch;remoteCursor=tick;remoteAt=received
+ }else{
+  // A single late message must not change the direction or speed of every hero.
+  remoteEpoch+=Math.max(-1,Math.min(1,(epoch-remoteEpoch)*.08))
+ }
+ remoteFrames.push({tick,received,players:world.players})
+ if(remoteFrames.length>8)remoteFrames.shift()
+}
+function remotePair(now){
+ const latest=remoteFrames.at(-1)
+ if(!latest||now-latest.received>150)return null
+ // Spread phase correction across frames so a 1 ms packet adjustment
+ // cannot add 24% to the apparent speed on a 240 Hz display.
+ const target=(now-remoteEpoch)*.06-3
+ const elapsed=Math.max(0,now-remoteAt)*.06
+ remoteAt=Math.max(remoteAt,now)
+ const delta=target-remoteCursor
+ const advance=remoteCursor===remoteFrames[0].tick?Math.max(0,delta):
+  Math.max(elapsed*.97,Math.min(elapsed*1.03,delta))
+ remoteCursor=Math.min(latest.tick,remoteCursor+advance)
+ while(remoteFrames.length>2&&remoteFrames[1].tick<=remoteCursor)remoteFrames.shift()
+ const [a,b]=remoteFrames
+ if(!b)return null
+ return {a:a.players,b:b.players,t:(remoteCursor-a.tick)/(b.tick-a.tick)}
+}
+function sampleRemote(q,i,pair){
+ if(!pair||q.dead)return
+ const a=pair.a[i],b=pair.b[i],t=pair.t
+ if(!a||!b||a.dead||b.dead||a.h!==q.h||b.h!==q.h||
+    dist(a,b)>1.4||dist(b,q)>1.4||Math.abs(a.lift-b.lift)>1.4)return
+ q.x=a.x+(b.x-a.x)*t;q.y=a.y+(b.y-a.y)*t;q.lift=a.lift+(b.lift-a.lift)*t
+ const turn=b.a-a.a
+ q.a=a.a+Math.atan2(Math.sin(turn),Math.cos(turn))*t
+}
+
+// Separate the host clock, transport gaps and local rendering. No wall-clock
+// synchronization is needed because each rate uses a single clock domain.
+const delivery=[]
+function recordDelivery(tick,serverMs,received){
+ if(!Number.isFinite(serverMs))return
+ const prev=delivery.at(-1)
+ if(prev&&(tick<=prev.tick||serverMs<=prev.serverMs))delivery.length=0
+ delivery.push({tick,serverMs,received})
+ if(delivery.length>91)delivery.shift()
+}
+function deliveryStats(now){
+ if(delivery.length<3)return 'Measuring network…'
+ const first=delivery[0],last=delivery.at(-1)
+ if(now-last.received>200)return 'Waiting for server'
+ const elapsed=last.serverMs-first.serverMs
+ const hz=(last.tick-first.tick)*1000/elapsed
+ const gaps=delivery.slice(1).map((s,i)=>s.received-delivery[i].received).sort((a,b)=>a-b)
+ return 'SIM '+hz.toFixed(1)+' Hz  NET '+(1000*gaps.length/elapsed).toFixed(1)+' Hz  P95 '+Math.round(gaps[Math.ceil(gaps.length*.95)-1])+' ms'
 }
 
 // Dimensions in court units. Horizontal simulation maps to world X,Z.
@@ -3263,7 +3360,7 @@ function draw(state=w,confirmed=state.players[id],waiting=false){
   }else text('Unobstructed estimate  ~'+((p.home-w.radius-(p.home-8.5)*.25)/H[5]+.06).toFixed(1)+'s    /    Leave together for cover',640,514,15)
  }
 }
-let last=0,sent=0
+let last=0,nextSend=0
 function frame(now){
  let elapsed=Math.max(0,now-last),dt=Math.min(.05,elapsed/1000);last=Math.max(last,now)
  if(menu.hidden&&w){
@@ -3274,7 +3371,10 @@ function frame(now){
  let m={a:angle,pitch:court3?pitch:0,jump:jumpTap||!!keys.Space,f:(keys.KeyW||0)-(keys.KeyS||0),r:(keys.KeyD||0)-(keys.KeyA||0),fire:fireTap||!!keys.Mouse||!!keys.KeyF,alt:altTap,ultimate:ultTap,skill:abilityTap||!!keys.KeyE}
  anticipate(w.players[id],m,now)
  if(!online){tickLocal(w,id,m,dt);capture(w)}
- else if(sock?.readyState===1&&now-sent>=1000/30){sock.send(JSON.stringify({...m,stamp:Math.floor(now)}));sent=now;altTap=ultTap=false;fireTap=jumpTap=abilityTap=false}
+ else if(sock?.readyState===1&&now+.01>=nextSend){sock.send(JSON.stringify({...m,stamp:Math.floor(now)}));
+  // Carry fractional send deadlines across frames. Never flood after a pause.
+  nextSend=nextSend&&now-nextSend<1000/60?nextSend+1000/30:now+1000/30
+  altTap=ultTap=false;fireTap=jumpTap=abilityTap=false}
  const renderAt=performance.now()
  const display=displayFrame(w,dt,m,now)
  trackCombat(display,id,now)

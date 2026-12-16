@@ -14,8 +14,11 @@ try:
     origin=host.stdout.readline().strip()
     assert origin.startswith('https://127.0.0.1:'),'Local Worker failed to start'
     link=f'{origin}/?room={room}&key={token}&west=1&east=2&n=5'
+    transport='--transport' in sys.argv
+    if transport:
+        link+='&classic'
     with sync_playwright() as pw:
-        b=pw.chromium.launch(channel='chrome',args=['--use-angle=d3d11','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
+        b=pw.chromium.launch(args=['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']) if transport else pw.chromium.launch(channel='chrome',args=['--use-angle=d3d11','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
         errors=[]
         def client(delayed=False):
             p=b.new_page(ignore_https_errors=True,viewport=dict(width=1280,height=720))
@@ -25,7 +28,7 @@ try:
             if delayed:
                 p.add_init_script(path=root/'Tests/transport.js')
             p.goto(link)
-            p.wait_for_function("typeof court3==='function' && online && locked")
+            p.wait_for_function("online && locked" if transport else "typeof court3==='function' && online && locked")
             return p
         delayed='--delay' in sys.argv
         a=client(delayed)
@@ -37,6 +40,8 @@ try:
         for p in [a,z]:
             p.wait_for_function('menu.hidden && w.players.filter(q=>q.human).length===2 && ackMs>0')
         assert a.evaluate('id')!=z.evaluate('id')
+        a.wait_for_function("deliveryStats(performance.now()).startsWith('SIM ')")
+        print(a.evaluate('deliveryStats(performance.now())'),flush=True)
         a.keyboard.down('w')
         z.keyboard.down('f')
         if delayed:
