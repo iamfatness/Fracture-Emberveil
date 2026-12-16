@@ -14,7 +14,9 @@ with sync_playwright() as pw:
   p.evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))')
   assert p.evaluate("document.querySelector('#preview').getContext('2d').getImageData(640,360,1,1).data[3]")>0
  p.locator('#distance').click()
- p.locator('#leave').click()
+ # Allow for slow frames during the distance change on software renderers.
+ p.locator('#leave').click(timeout=90000)
+ assert p.locator('#leave').is_hidden() and p.locator('#inspect').is_visible()
  p.select_option('#size','6');p.select_option('#arena','forge')
  # The Windows software renderer compiles the full court on first entry.
  p.locator('.hero').nth(1).click(timeout=90000)

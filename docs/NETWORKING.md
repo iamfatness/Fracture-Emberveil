@@ -27,3 +27,9 @@ Two short local runs produced replay ACK P90 values of 41 ms normally and 394 ms
 The private domain served the v0.13 script before the update. On 2026-12-16 UTC the 63506ac bundle was uploaded as a version of emberveil-fracture, preserving the 2026-01-01 compatibility date, migration tag v1, existing Court namespace and INVITE. The deployment API set this version to 100% after binding comparison. A subsequent content check found the v14 room prefix and revised pier code. Anonymous requests to / and /play and an invalid key returned 403. A valid production session was not opened. For rollback use the preceding version 77bb5d55-2bce-4b08-a655-c1ee0a797802 after checking the active deployment. Leave triggers and secrets untouched.
 
 Local tests with the production compatibility date served the exact generated HTML under a temporary credential and rejected missing and invalid credentials. Twelve local clients received at least 197 snapshots each in ten seconds. The simulation averaged 59.90 Hz with 21 ms median and 37 ms P95 echo. These results exclude WAN latency. The CLI warns about the missing live exports declaration. No migration or change to the existing remote class was attempted.
+
+## Preview 6 input patch
+
+On 2026-12-16 UTC the 6727f30 Web bundle replaced 63506ac on the private playtest. The script and bindings were checked again after deployment. The previous version 6a3a54a4-da4a-4e3c-aea0-ee8203f6a8d3 can capture the pointer on hero selection. Prefer the patched version 2eacd01c-7ec1-4eb9-a900-744dba00b715 for rollback. Reload the invite, select a hero and click the focused game to aim. Esc releases the pointer.
+
+A 60-second local run with 12 clients measured 59.98 Hz, at least 1,165 snapshots per client, 13,932 echoes, median 20 ms and P95 36 ms. The first Windows regression run passed. A repeat timed out leaving the software-rendered pose inspector. No local browser test was repeated after the pointer confinement report.
