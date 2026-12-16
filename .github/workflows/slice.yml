@@ -59,7 +59,7 @@ jobs:
           retention-days: 7
   transport:
     if: github.event.repository.private
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -73,7 +73,7 @@ jobs:
         run: |
           npm --prefix Ops ci
           python -m pip install playwright==1.66.0
-          python -m playwright install --only-shell chromium
+          python -m playwright install --with-deps --only-shell chromium
           node Tests/pointer.cjs
       - name: Twelve players with both snapshot formats
         working-directory: Ops
