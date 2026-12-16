@@ -1,32 +1,46 @@
 {
   "train": {
     "Dive": {
+      "behind": 46,
+      "behindWins": 12,
       "games": 120,
       "wins": 44,
       "guarded": 9982,
       "bypassed": 3064,
       "deaths": 615,
-      "alive": 531788
+      "alive": 531788,
+      "first": 72,
+      "firstWins": 31
     },
     "Poke": {
+      "behind": 117,
+      "behindWins": 40,
       "games": 120,
       "wins": 41,
       "guarded": 11697,
       "bypassed": 4985,
       "deaths": 1338,
-      "alive": 862600
+      "alive": 862600,
+      "first": 3,
+      "firstWins": 1
     }
   },
   "reserve": {
     "Dive": {
+      "first": 15,
+      "firstWins": 2,
       "games": 24,
       "wins": 4,
       "guarded": 2155,
       "bypassed": 569,
       "deaths": 132,
-      "alive": 109133
+      "alive": 109133,
+      "behind": 9,
+      "behindWins": 2
     },
     "Poke": {
+      "behind": 24,
+      "behindWins": 12,
       "games": 24,
       "wins": 12,
       "guarded": 2434,

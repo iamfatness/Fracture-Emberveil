@@ -15,7 +15,12 @@ def exposure(file):
                 continue
             group = groups[(pair-{"Brawl"}).pop()]
             vael, = (p for p in row["stats"] if p["hero"] == "Vael")
-            group.update(games=1, wins=int(vael["team"] == row["winner"]),
+            won = vael["team"] == row["winner"]
+            if row["first"] in (0, 1):
+                opening = "first" if vael["team"] == row["first"] else "behind"
+                group[opening] += 1
+                group[opening+"Wins"] += int(won)
+            group.update(games=1, wins=int(won),
                          guarded=vael["guardedTicks"], bypassed=vael["openTicks"],
                          deaths=vael["deaths"], alive=vael["alive"])
     return groups
