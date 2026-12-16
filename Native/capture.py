@@ -313,6 +313,39 @@ def defense_results(text):
     return [r[7] for r in rows]
 
 
+def check_veil_pixels(screens):
+    # Fixed 720p east pillar view. Require a wide crimson band so
+    # isolated armor highlights and gold contact effects cannot pass.
+    widths = []
+    for n in (35,79,107,131):
+        raw = subprocess.check_output(["ffmpeg","-loglevel","error","-i",screens/f"MovieFrame{n:05}.png",
+                                       "-vf","crop=180:60:470:390","-pix_fmt","rgb24","-f","rawvideo","-"])
+        if len(raw)!=180*60*3:
+            raise ValueError(f"Invalid Veil image region at frame {n}")
+        widths.append(len({i%180 for i,(r,g,b) in enumerate(zip(raw[::3],raw[1::3],raw[2::3]))
+                           if r>=205 and b>=60 and b>g+12 and r>b+35}))
+    if max(widths[0],widths[3])>40 or min(widths[1:3])<120:
+        raise ValueError(f"Unexpected guard light through cover, front or flank: {widths}")
+    return widths
+
+
+def veil_boundary(text):
+    rows = [tuple(map(int,row.split())) for row in re.findall(r"Veil boundary ([^\r\n]+)",text)]
+    if len(rows)!=311:
+        raise ValueError(f"Expected 311 Veil boundary samples, got {len(rows)}")
+    visible = []
+    for n,(frame,active,front,clear,shown) in enumerate(rows,10):
+        if (n!=frame or any(v not in (0,1) for v in (active,front,clear,shown))
+                or active!=int(20<=n<160) or shown!=active*front*clear):
+            raise ValueError(f"Veil boundary mismatch at {n}")
+        if shown:
+            visible.append(n)
+    if not visible or visible!=list(range(visible[0],visible[-1]+1)) or not (
+            50<visible[0]<=70 and 100<visible[-1]<120):
+        raise ValueError(f"Unexpected guard visibility window {visible[:2]} to {visible[-2:]}")
+    return visible[0],visible[-1]
+
+
 def corner_results(text):
     rows = [tuple(map(float,s.split())) for s in re.findall(r"Corner contact ([^\r\n]+)",text)]
     focus = list(map(int,re.findall(r"Corner focus ([01])\b",text)))
@@ -709,6 +742,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             check_mix(raw, text, fight)
         if sweep_pair:
             check_sweep(screens,sweep_events(text),"Vael first person equipment ready" in text)
+        if corner and "Veil boundary " in text:
+            print("Guard light columns",check_veil_pixels(screens))
         if defense:
             check_defense_panel(screens)
             if crossfire:
@@ -745,6 +780,7 @@ if __name__ == "__main__":
     parser.add_argument("--check-guide",action="store_true",help="Verify the first two route arrows in build 48+")
     parser.add_argument("--drive-return",action="store_true",help="Capture a straight run from the first wave spawn")
     corner_mode = parser.add_mutually_exclusive_group()
+    parser.add_argument("--require-veil",action="store_true",help="Require guard visibility checks in build 115+")
     corner_mode.add_argument("--crossfire",action="store_true",help="Check flank then frontal Veil in build 113+")
     corner_mode.add_argument("--defense",action="store_true",help="Check late presses from the defender's view in build 112+")
     corner_mode.add_argument("--corner",action="store_true",help="Check cover, Veil facing and Dawn in the isolated eastern peek")
@@ -808,6 +844,8 @@ if __name__ == "__main__":
         parser.error("--check-sun-seal requires --check-sweep with spacing and no Moon check")
     if args.check_seal and (not args.movie or not args.fight or args.moon or args.height!=720):
         parser.error("--check-seal requires a 720p Sun fight movie")
+    if args.require_veil and not args.corner:
+        parser.error("--require-veil needs --corner")
     if args.corner or args.defense or args.crossfire:
         if not args.movie or args.height!=720 or args.moon or args.fight or args.measure or args.sound:
             parser.error("The pillar test needs its own 720p silent Sun movie")
@@ -819,6 +857,8 @@ if __name__ == "__main__":
             print("Late press losses",defense_results(trace))
         else:
             print("Corner sweep losses",corner_results(trace))
+            if "Veil boundary " in trace or args.require_veil:
+                print("Veil visible frames",veil_boundary(trace))
         raise SystemExit(0)
     if args.close_pass and not args.check_sun_seal:
         parser.error("--close-pass requires --check-sun-seal")

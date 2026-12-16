@@ -42,6 +42,6 @@ Identical silhouettes, synchronized attacks, occasional cape intersections and o
 
 ### Dominion and hit feedback
 
-The open court uses gold against the pale paving with dark outlines around the 5.15 m scoring boundary. The paired rails and twelve compass diamonds distinguish the boundary from floor seams. A tie shifts the ring toward ivory. Friendly control appears cyan and rival control appears red. The text above the reticle names the team and distinguishes an advantage from unopposed scoring. Keep Sun on the left from either spawn. Confirm these signals in motion with players who have difficulty distinguishing the team hues.
+The open court uses gold against the pale paving with dark outlines around the 6.25 m scoring radius in 5v5. The paired rails and twelve compass diamonds distinguish the boundary from floor seams. A tie shifts the ring toward ivory. Friendly control appears cyan and rival control appears red. The text above the reticle names the team and distinguishes an advantage from unopposed scoring. Keep Sun on the left from either spawn. Confirm these signals in motion with players who have difficulty distinguishing the team hues.
 
 The eight health segments represent 40 HP each. A red trail shows the latest loss. The reticle briefly grows four gold diagonal strokes on contact. Preserve the central gap and avoid covering it with overhead bars. Check the 720p and 1080p layouts with F6 visible as well as without the timing panel.

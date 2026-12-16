@@ -1,6 +1,7 @@
 #include "CourtMode.h"
 #include "CourtMarkers.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "CourtViewport.h"
 #include "CourtSynth.h"
 #include "UnrealClient.h"
@@ -343,7 +344,11 @@ void ACourtHUD::ProbeCorner(int32 Frame)
     const FVector There(740,300-70*Peek,98.15);
     Rival->SetActorLocationAndRotation(There,FRotator(0,137+120*Turn,0));
     const float Now = GetWorld()->GetGameState<ACourtState>()->GetServerWorldTimeSeconds();
-    Rival->VeilUntil = Frame>=60 && Frame<160 ? Now+1 : 0;
+    Rival->VeilUntil = Frame>=20 && Frame<160 ? Now+1 : 0;
+    Rival->UpdateVeil(Now);
+    UE_LOG(LogTemp,Display,TEXT("Veil boundary %d %d %d %d %d"),Frame,
+        int32(Rival->VeilUntil>Now),int32(Rival->FacesSource(Here)),int32(Hero->VisibleTo(Rival)),
+        int32(Rival->VeilArc && Rival->VeilArc->IsVisible()));
     Rival->DawnUntil = Frame>=165 && Frame<210 ? Now+1 : 0;
     if (Frame%50==35)
     {

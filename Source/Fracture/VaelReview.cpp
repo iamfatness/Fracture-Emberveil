@@ -122,6 +122,27 @@ void AVaelPawn::LoadReview()
             DawnSurface = Corona->CreateDynamicMaterialInstance(0,Base);
     }
 
+    if (CourtTeamSize()==FractureRules::TeamSize && Corona && Corona->GetStaticMesh() &&
+        FApp::CanEverRender() && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) &&
+        FPackageName::DoesPackageExist(TEXT("/Game/Review/Veil/M_Veil")))
+    {
+        if (auto* Base=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Veil/M_Veil.M_Veil")))
+        {
+            VeilArc=NewObject<UStaticMeshComponent>(this);
+            VeilArc->SetupAttachment(GetMesh());
+            VeilArc->SetStaticMesh(Corona->GetStaticMesh());
+            VeilArc->SetRelativeLocation(FVector(0,0,96));
+            VeilArc->SetRelativeScale3D(FVector(1.68,1.68,2.12));
+            VeilArc->SetOwnerNoSee(true);
+            VeilArc->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            VeilArc->SetGenerateOverlapEvents(false);
+            VeilArc->SetCanEverAffectNavigation(false);
+            VeilArc->SetCastShadow(false);
+            VeilArc->SetVisibility(false);
+            VeilSurface=VeilArc->CreateDynamicMaterialInstance(0,Base);
+            VeilArc->RegisterComponent();
+        }
+    }
     float Yaw = -90.f;
     float OverrideYaw = 0.f;
     if (FParse::Value(FCommandLine::Get(),TEXT("VaelReviewYaw="),OverrideYaw) && FMath::IsFinite(OverrideYaw))
@@ -248,6 +269,29 @@ void AVaelPawn::UpdateReview(float Now)
     }
     GetMesh()->SetPlayRate(Pose.Rate);
     if (Pose.Phase >= 0) GetMesh()->SetPosition(Pose.Phase * Sequence->GetPlayLength(),false);
+#else
+    (void)Now;
+#endif
+}
+
+void AVaelPawn::UpdateVeil(float Now)
+{
+#if UE_BUILD_DEVELOPMENT
+    if (!VeilArc || !VeilSurface) return;
+    const auto* Viewer=GetWorld()->GetFirstPlayerController();
+    const auto* Local=Viewer ? Cast<AVaelPawn>(Viewer->GetPawn()) : nullptr;
+    const float Remaining=VeilUntil-Now;
+    const bool Active=Local && Local!=this && Local->HP>0 && HP>0 && Team!=Local->Team &&
+        Remaining>0 && Local->GetDistanceTo(this)<1200.f && FacesSource(Local->GetActorLocation()) &&
+        Local->VisibleTo(this);
+    if (Active)
+    {
+        const FVector Axis=GetActorForwardVector();
+        VeilSurface->SetVectorParameterValue(TEXT("Heading"),FLinearColor(Axis.X,Axis.Y,0,1));
+        VeilSurface->SetVectorParameterValue(TEXT("VeilTint"),FLinearColor(1.f,.012f,.13f));
+        VeilSurface->SetScalarParameterValue(TEXT("Elapsed"),2.f-Remaining);
+    }
+    if (VeilArc->IsVisible()!=Active) VeilArc->SetVisibility(Active);
 #else
     (void)Now;
 #endif

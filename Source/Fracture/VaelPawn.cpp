@@ -593,6 +593,7 @@ void AVaelPawn::Tick(float DeltaSeconds)
     if (State->Winner >= 0)
     {
         if (Corona) Corona->SetVisibility(false);
+        if (VeilArc) VeilArc->SetVisibility(false);
         UpdateSweep(0,false);
         if (HasAuthority()) GetCharacterMovement()->DisableMovement();
         return;
@@ -691,6 +692,7 @@ void AVaelPawn::Tick(float DeltaSeconds)
     }
     if (!bWasDead && !ReviewClips.IsEmpty()) UpdateReview(Now);
     if (Corona) UpdateDawn(Now);
+    if (VeilArc) UpdateVeil(Now);
     GetCharacterMovement()->MaxWalkSpeed = MovementSpeed;
     if (!bWasDead && IsLocallyControlled() && IsPlayerControlled() && GetNetMode()!=NM_DedicatedServer)
     {

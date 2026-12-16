@@ -30,6 +30,27 @@ class Mesh(Properties):
 
 
 class ReviewSettings(unittest.TestCase):
+    def test_guard_and_dawn_materials(self):
+        import ue_dawn
+        unreal = Mock()
+        unreal.EditorAssetLibrary.does_directory_exist.return_value = False
+        nodes = []
+        def expression(*args):
+            nodes.append(Properties())
+            return nodes[-1]
+        unreal.MaterialEditingLibrary.create_material_expression.side_effect = expression
+        with patch.dict("sys.modules",unreal=unreal):
+            ue_dawn.run()
+            unreal.EditorAssetLibrary.does_directory_exist.return_value = True
+            with self.assertRaises(ValueError):
+                ue_dawn.veil()
+        tools = unreal.AssetToolsHelpers.get_asset_tools()
+        self.assertEqual([call.args[:2] for call in tools.create_asset.call_args_list],
+                         [("M_Dawn","/Game/Review/Dawn"),("M_Veil","/Game/Review/Veil")])
+        self.assertEqual([n.parameter_name for n in nodes if hasattr(n,"parameter_name")],
+                         ["DawnTint","Elapsed","VeilTint","Elapsed","Heading"])
+        self.assertEqual(unreal.EditorAssetLibrary.save_loaded_asset.call_count,2)
+
     def test_vael_portrait_landmarks(self):
         from finish_review import atlas
         from ue_livery import has_portrait

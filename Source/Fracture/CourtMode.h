@@ -163,6 +163,9 @@ private:
     UPROPERTY(Transient) TObjectPtr<class UStaticMeshComponent> Corona;
     UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> DawnSurface;
     void UpdateDawn(float Now);
+    UPROPERTY(Transient) TObjectPtr<class UStaticMeshComponent> VeilArc;
+    UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> VeilSurface;
+    void UpdateVeil(float Now);
     void LoadReview();
     void UpdateReview(float Now);
     void RunDrill(float Now);
