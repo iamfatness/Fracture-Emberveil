@@ -9,7 +9,7 @@ import pose_alignment
 from proxy_trial import alternate
 import reversals
 from markers import focused_strip
-from court_load import push_windows, counter_outcomes, incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import authority_floor, push_windows, counter_outcomes, incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import check_weave, interrupted_miss, check_sera, counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from shuttle import check_directions, check_support, support_motion
 from footwork import measure as footwork, contact as ground_contact
@@ -27,6 +27,20 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_authority_floor(self):
+        self.assertEqual(authority_floor([i/60 for i in range(121)])["overOneSecond"],0)
+        stable = [i/64 for i in range(257)]
+        self.assertEqual(authority_floor(stable)["slowestHz"],64)
+        # One hitch hides inside a passing whole-run average.
+        delayed = [t+.1*(i>=90) for i,t in enumerate(stable)]
+        self.assertGreater(256/delayed[-1],60)
+        floor = authority_floor(delayed)
+        self.assertEqual((floor["windows"],floor["overOneSecond"]),(197,60))
+        self.assertAlmostEqual(floor["worstMs"],1037.5)
+        for bad in (stable[:60],stable+[4],stable+[float("nan")]):
+            with self.assertRaises(ValueError):
+                authority_floor(bad)
+
     def test_owner_push_windows(self):
         observed = "Court push received 7 12.500000\nCourt push frame 7 12.500000 12\n"
         predicted = observed+"Court push motion 7 12.500000 11 0.020000\n"
@@ -762,6 +776,13 @@ class SmokeJudge(unittest.TestCase):
         self.assertEqual(result["capsule"]["maxCm"],10)
         self.assertEqual(result["eye"]["maxCm"],4)
         self.assertEqual(result["eye"]["squaredCm"],34)
+        self.assertEqual(result["minimumGivenPrevious"]["maxCm"],0)
+        # Residual -7 cm plus a 20 cm correction needs 27 cm of compensation.
+        capped = eye_motion(samples[:102]+["102,33,0,100,21,0,146,20,0,0"])
+        self.assertEqual(capped["minimumGivenPrevious"]["maxCm"],15)
+        self.assertEqual(capped["eye"]["above10Cm"],1)
+        opposite = eye_motion(samples[:102]+["102,-7,0,100,5,0,146,-20,0,0"])
+        self.assertEqual(opposite["minimumGivenPrevious"]["maxCm"],1)
         prior = [f"{i},0,0,0" for i in range(len(samples))]
         self.assertEqual(eye_motion(samples,prior)["eye"]["squaredCm"],100)
         for bad in (prior[1:],prior[::-1],prior[:-1]+["104,nan,0,0"],prior[:-1]+["104,1,0,0"]):

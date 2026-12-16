@@ -442,3 +442,18 @@ The movement component now sweeps the displacement after ordinary movement, insi
 Grounded motion uses the same player spacing and floor slide as ordinary input. Airborne motion uses capsule collision with a surface slide. The forced displacement does not add horizontal speed to the following movement tick. The receiving client cannot request a push through this path.
 
 Build 133 changes the unattended counter drill's center approach. Clients brake on reaching their side of the ring center and correct lateral drift using movement input. The push report also records planarTravelCm, the net change of horizontal capsule position over the sample window. It includes voluntary movement. Missing endpoints produce a null value.
+
+## Build 150 local comparison
+
+Four single 31-second drives on one PC. UE 5.9 editor dedicated mode on loopback, matching Development clients, one 1080p offscreen client capped at 144 FPS and remaining clients on null RHI. Native/court_load.py used --render --require-eye --require-hud --require-windup --host-hz 64. The 5v5 pair used --taps and the 6v6 pair used --twelve with held inputs. Clean used --lag 0. Impaired used --lag 40 --jitter 12 --loss 1. Compare within each pair. The run order was clean 5v5, impaired 6v6, clean 6v6 and impaired 5v5.
+
+| Case | Server Hz | Worst 60 intervals ms | Windows over 1 s | Moving views passing | Median fresh Hz | Worst delivery p99 ms | Camera steps over 10 cm | Rendered game loop FPS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Clean 5v5 | 63.63 | 989.50 | 0/1913 | 90/90 | 63.15 | 28.44 | 0 | 142.86 |
+| Impaired 5v5 | 63.50 | 1109.39 | 14/1925 | 0/90 | 44.09 | 55.65 | 47 | 143.66 |
+| Clean 6v6 | 63.50 | 976.24 | 0/1925 | 132/132 | 63.49 | 21.21 | 0 | 143.49 |
+| Impaired 6v6 | 63.66 | 953.04 | 0/1930 | 0/132 | 44.35 | 55.69 | 54 | 143.94 |
+
+Both clean runs passed. Both impaired runs failed every moving view, even with steady 6v6 server pacing. The 5v5 impaired run also failed server pacing with a single 198.68 ms interval starting 205 ms into the drive. The server log gives no cause. The clean 5v5 slowest 16 intervals still dipped to 57.65 Hz. Rolling counts and camera bounds were recomputed from stored traces where absent in the original report.
+
+All 101 camera steps above 10 cm in the impaired runs also exceeded 10 cm in minimumGivenPrevious. The vertical component of the required offset was under 5 cm in each case. Investigate horizontal prediction divergence and movement arrivals before adjusting camera interpolation. This does not establish a cause for an individual correction. The camera metric excludes replay discontinuities over 40 cm. No Wi-Fi, human players, native dedicated binary, screen presentation timing or hardware-tier certification was involved.

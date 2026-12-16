@@ -65,6 +65,20 @@ def film_counts(stamps):
     return [b-a for a,b in zip(indices,indices[1:])]+[1]
 
 
+def authority_floor(stamps):
+    """Check the elapsed time of every run of 60 consecutive simulation intervals."""
+    if len(stamps)<61 or not all(map(math.isfinite,stamps)) or any(
+            a>=b for a,b in zip(stamps,stamps[1:])):
+        raise ValueError("Need 60 ordered server intervals")
+    spans = [b-a for a,b in zip(stamps,stamps[60:])]
+    longest = max(spans)
+    # Timestamps are recorded in seconds. Ignore floating-point subtraction noise.
+    misses = sum(t>1.+1e-9 for t in spans)
+    return dict(windows=len(spans), overOneSecond=misses,
+                worstMs=1000*longest, slowestHz=60/longest,
+                startSec=stamps[spans.index(longest)]-stamps[0])
+
+
 def slowest_window(stamps, rate):
     # Slide by one interval so a hitch crossing a reporting boundary still counts.
     span = round(rate/4)
@@ -820,7 +834,7 @@ def eye_motion(lines, reference=None):
     """Isolate replay-induced displacement by subtracting the same frame's ordinary movement."""
     last = previous = None
     large = 0
-    raw, shown, offsets = [], [], []
+    raw, shown, offsets, minimum = [], [], [], []
     if reference is not None and len(lines)!=len(reference):
         raise ValueError("Incomplete reference camera trace")
     for index,line in enumerate(lines):
@@ -847,6 +861,10 @@ def eye_motion(lines, reference=None):
         elif last is not None and frame==last+1:
             raw.append(size)
             shown.append(math.hypot(*(d+b-a for d,a,b in zip(shift,previous,offset))))
+            # Given the actual preceding eye, even an instantaneous choice
+            # of any new offset in the 12 cm sphere cannot cancel more.
+            required = math.hypot(*(d-a for d,a in zip(shift,previous)))
+            minimum.append(max(0.,required-12.))
         last, previous = frame, offset
     if len(raw)<100:
         raise ValueError("Missing owner eye samples")
@@ -855,7 +873,8 @@ def eye_motion(lines, reference=None):
                     maxCm=max(values), squaredCm=sum(v*v for v in values))
     return dict(intervals=len(raw),largeDiscontinuities=large,maxOffsetCm=max(offsets),
                 samples=len(offsets),offsetCm=sum(offsets),offsetAbove5=sum(x>5 for x in offsets),
-                changed=sum(v>.01 for v in raw),capsule=summary(raw),eye=summary(shown))
+                changed=sum(v>.01 for v in raw),capsule=summary(raw),eye=summary(shown),
+                minimumGivenPrevious=summary(minimum))
 
 
 def crowding(authority):
@@ -1041,6 +1060,7 @@ def report_court(session):
     times = [float(t) for t in evidence("server","ticks").read_text().splitlines()]
     ticks = tick_report(times, 30)
     ticks["slowestWindow"] = slowest_window(times, session.host_hz)
+    ticks["rolling60"] = authority_floor(times)
     report["serverPacing"] = ticks
     print("Server pacing", ticks, flush=True)
     failed = []
