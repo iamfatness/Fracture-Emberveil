@@ -56,6 +56,7 @@ def displacement(lines):
     # Changes in direction and starts/stops are excluded from this diagnostic.
     previous = None
     capsule, model, offset = [], [], []
+    large_seconds = longest = run = 0.
     for line in lines:
         row = tuple(map(float,line.split(",")))
         t,x,y,mx,my,vx,vy = row
@@ -66,6 +67,14 @@ def displacement(lines):
             dt = t-last
             if dt <= 0:
                 raise ValueError("Invalid frame order")
+            # Track sustained separation through turns too, but never bridge death or idle.
+            if (math.hypot(u,v)>=100 and math.hypot(vx,vy)>=100 and
+                    math.hypot(mx-x,my-y)>20 and math.hypot(pmx-px,pmy-py)>20):
+                run += dt
+                large_seconds += dt
+                longest = max(run,longest)
+            else:
+                run = 0.
             if math.hypot(u,v)>=200 and math.hypot(vx-u,vy-v)<=10:
                 capsule.append(math.hypot(x-px-u*dt,y-py-v*dt))
                 model.append(math.hypot(mx-pmx-u*dt,my-pmy-v*dt))
@@ -77,7 +86,8 @@ def displacement(lines):
         values.sort()
         return dict(p99Cm=values[math.ceil(.99*len(values))-1],maxCm=values[-1],
                     above5Cm=sum(x>5 for x in values))
-    return dict(frames=len(model),capsule=summary(capsule),mesh=summary(model),offset=summary(offset))
+    return dict(frames=len(model),capsule=summary(capsule),mesh=summary(model),offset=summary(offset),
+                movingAbove20cmMs=large_seconds*1000,longestAbove20cmMs=longest*1000)
 
 
 def report_court(session):

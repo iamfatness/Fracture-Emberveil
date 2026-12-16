@@ -112,6 +112,12 @@ class SmokeJudge(unittest.TestCase):
         self.assertEqual(stats["capsule"]["above5Cm"],200)
         self.assertAlmostEqual(stats["mesh"]["maxCm"],0)
         self.assertAlmostEqual(stats["offset"]["p99Cm"],6)
+        self.assertEqual(stats["movingAbove20cmMs"],0)
+        separated = [f"{i/100},0,0,21,0,200,0" for i in range(201)]
+        separated[100] = "1,0,0,21,0,0,0"
+        far = displacement(separated)
+        self.assertAlmostEqual(far["movingAbove20cmMs"],1980)
+        self.assertAlmostEqual(far["longestAbove20cmMs"],990)
         for invalid in (rows[:100],rows+rows,rows+["3,0,nan,0,0,200,0"]):
             with self.assertRaises(ValueError):
                 displacement(invalid)

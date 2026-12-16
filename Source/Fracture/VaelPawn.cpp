@@ -50,6 +50,8 @@ AVaelPawn::AVaelPawn()
     GetCharacterMovement()->MaxWalkSpeed = 340;
     GetCharacterMovement()->JumpZVelocity = 420;
     GetCharacterMovement()->AirControl = .45f;
+    // Shorten the visual trail during close contact without changing capsule movement.
+    GetCharacterMovement()->NetworkSimulatedSmoothLocationTime = .060f;
     Abilities = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("Abilities"));
     Abilities->SetIsReplicated(true);
     UCameraComponent* Eye = CreateDefaultSubobject<UCameraComponent>(TEXT("Eye"));
