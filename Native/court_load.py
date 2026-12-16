@@ -45,6 +45,18 @@ def seated(rows, sides, listen):
     return ("server" in sides) == listen
 
 
+def slowest_window(stamps, rate):
+    # Slide by one interval so a hitch crossing a reporting boundary still counts.
+    span = round(rate/4)
+    if (span < 1 or len(stamps)<=span or not all(map(math.isfinite, stamps))
+            or any(a>=b for a,b in zip(stamps,stamps[1:]))):
+        raise ValueError("Invalid short window trace")
+    index = max(range(len(stamps)-span), key=lambda i: stamps[i+span]-stamps[i])
+    seconds = stamps[index+span]-stamps[index]
+    return dict(intervals=span, startSec=stamps[index]-stamps[0],
+                durationMs=seconds*1000, hz=span/seconds)
+
+
 def frame_overlap(stamps, frames):
     # The two clocks come from the same client process. Never subtract
     # overlaps from delay or discard samples from the delivery judge.
@@ -398,6 +410,7 @@ def report_court(session):
         return base / f"{report[name]}.{suffix}"
     times = [float(t) for t in evidence("server","ticks").read_text().splitlines()]
     ticks = tick_report(times, 30)
+    ticks["slowestWindow"] = slowest_window(times, session.host_hz)
     report["serverPacing"] = ticks
     print("Server pacing", ticks, flush=True)
     failed = []
@@ -475,6 +488,7 @@ def report_court(session):
         if name == session.rendered_peer:
             timing = stats["clientFrames"] = rendered_timing(
                 log, evidence(name,"frames").read_text().splitlines(),visuals)
+            timing["slowestWindow"] = slowest_window(frames, session.client_fps)
             print(name, "offscreen game frames", timing, flush=True)
             if (timing["hz"] < session.client_fps*.95 or
                     timing["p99Ms"] > 1500/session.client_fps or timing["over50Ms"]):

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
@@ -324,6 +324,20 @@ class SmokeJudge(unittest.TestCase):
                     ["0,0,nan,0,0,200"]+rows[1:]):
             with self.assertRaises(ValueError):
                 move_cadence(bad,times)
+
+    def test_short_window(self):
+        steady = [20+i/64 for i in range(129)]
+        self.assertEqual(slowest_window(steady,64)["hz"],64)
+        # Eight missed updates across a quarter-second boundary.
+        gap = slowest_window(steady[:28]+steady[36:],64)
+        self.assertEqual(gap["intervals"],16)
+        self.assertEqual(gap["durationMs"],375)
+        self.assertEqual(gap["startSec"],12/64)
+        self.assertAlmostEqual(gap["hz"],16/.375)
+        self.assertEqual(slowest_window([i/144 for i in range(37)],144)["intervals"],36)
+        for bad in (steady[:16],steady+[1],steady+[float("nan")]):
+            with self.assertRaises(ValueError):
+                slowest_window(bad,64)
 
     def test_frame_overlap(self):
         frames = [1.,1.01,1.08,1.09,1.1,1.12,1.14,1.16]

@@ -95,3 +95,9 @@ The private Windows development ZIP has SHA-256 7adacba07e5ab4da352956c4bed7fa86
 After 500 warmup frames, 8,500 samples covered 25.547 seconds. Zero frame intervals exceeded the 60 or 144 FPS budgets. 767 exceeded the 240 FPS budget. Peak physical use was 580.03 MB and the local GPU memory counter reported 561.93 MB. The authority recorded 1,673 intervals in 26.14 seconds at 63.999 Hz with a 16.16 ms maximum. The test excludes real presentation, headset output, physical controls and internet routing.
 
 The separate timing panel inspection showed 45 FPS offline at a 45 FPS cap. The connected client saved 91 images at 720p. A frame near the end showed 10 FPS and 293 ms ping while the host reported 64 Hz. Saving each frame interferes with client timing. Do not use that capture as a performance run.
+
+## Short slowdowns during 5v5
+
+The packaged load report includes slowestWindow under serverPacing and the rendered client's clientFrames. At 64 Hz, the server measurement times every consecutive set of 16 intervals. At 144 FPS, the client measurement uses 36. The interval count is one quarter of the configured rate rounded to the nearest integer. The duration can exceed 250 ms. Each record includes the start relative to that process's first sample and the effective rate across the slowest set. The existing P99 and single hitch checks still apply.
+
+Replaying the saved build 33 traces shows why this matters. The 128 Hz fast replication test with combined moves took up to 250.96 ms for 32 server intervals (127.51 Hz) while 36 client intervals took up to 387.72 ms (92.85 FPS). These worst windows occurred at different times. With fixed delay at 64 Hz the first run's slowest 36 client intervals took 336.55 ms and the repeat took 253.96 ms. Frame presentation and physical input latency remain unmeasured.
