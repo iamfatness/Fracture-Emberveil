@@ -33,7 +33,13 @@ void UVaelPerformance::Drive(UAnimSequence* Clip, VaelMotion::Pose Pose, UAnimSe
         HitAge = 0;
         Strength = FMath::Clamp((LastHealth-Health)/39.f,.2f,1.f);
     }
-    if (Reset) Direction = {};
+    if (Reset)
+    {
+        Direction = {};
+        Balance = {};
+    }
+    Balance.Advance(float(LocalVelocity.X),float(LocalVelocity.Y),Dt,Travel.Action!=VaelMotion::Jump,
+                    Pose.Action==VaelMotion::Guard || Pose.Action==VaelMotion::Sweep);
     const bool GroundStride = Travel.Action==VaelMotion::Walk || Travel.Action==VaelMotion::Run;
     GroundedStride = GroundStride && !Reset;
     Direction.Advance(GroundStride ? float(LocalVelocity.X) : 0.f,
@@ -91,6 +97,7 @@ struct FVaelProxy final : FAnimInstanceProxy
     float Alpha = 1;
     VaelMotion::Expression Face{};
     VaelMotion::Heading Direction;
+    VaelMotion::Balance Balance;
     bool Trace = false, Steps = false, Plant = false;
     struct FContact
     {
@@ -121,6 +128,7 @@ struct FVaelProxy final : FAnimInstanceProxy
         Face = Actor->Expression;
         static const bool Capture = FParse::Param(FCommandLine::Get(),TEXT("CaptureFight"));
         Direction = Actor->Direction;
+        Balance = Actor->Balance;
         static const bool CaptureSteps = FParse::Param(FCommandLine::Get(),TEXT("CaptureSteps"));
         Steps = CaptureSteps && Actor->GetOwningActor() &&
             Actor->GetOwningActor()->ActorHasTag(TEXT("CourtStepSubject"));
@@ -292,6 +300,25 @@ struct FVaelProxy final : FAnimInstanceProxy
                         Final.GetRotation().AngularDistance(Result.GetRotation()));
                 }
             }
+        }
+        // Apply in component axes after leg IK. The torso faces +Y, right
+        // is -X. Counter-rotate the head to keep the gaze on the play.
+        if (FMath::Abs(Balance.Bank)+FMath::Abs(Balance.Pitch)>.0001f)
+        {
+            const FQuat Lean=FQuat(FVector::ForwardVector,-Balance.Pitch)*
+                             FQuat(FVector::RightVector,-Balance.Bank);
+            auto Turn = [&](FName Name, const FQuat& Rotation)
+            {
+                const auto Joint=Find(Name);
+                if (Joint.GetInt()<0) return;
+                FQuat Parent=FQuat::Identity;
+                for (auto I=Pose.GetParentBoneIndex(Joint); I.GetInt()>=0; I=Pose.GetParentBoneIndex(I))
+                    Parent=Pose[I].GetRotation()*Parent;
+                Pose[Joint].SetRotation((Parent.Inverse()*Rotation*Parent*Pose[Joint].GetRotation()).GetNormalized());
+            };
+            static const FName Torso(TEXT("torso")), Gaze(TEXT("head"));
+            Turn(Torso,Lean);
+            Turn(Gaze,FQuat::Slerp(FQuat::Identity,Lean.Inverse(),.72));
         }
         static const FName Names[] = {TEXT("lid_L"),TEXT("lower_L"),TEXT("brow_L"),TEXT("smile_L"),
             TEXT("lid_R"),TEXT("lower_R"),TEXT("brow_R"),TEXT("smile_R"),TEXT("jaw"),TEXT("head")};

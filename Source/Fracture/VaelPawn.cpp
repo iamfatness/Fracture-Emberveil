@@ -75,7 +75,7 @@ AVaelPawn::AVaelPawn(const FObjectInitializer& Initializer)
         // Faster ground turns without raising run speed or airborne acceleration.
         Move->MaxAcceleration=3400.f;
         Move->GroundFriction=12.f;
-        Move->BrakingDecelerationWalking=2550.f;
+        Move->BrakingDecelerationWalking=4200.f;
         Move->BrakingFrictionFactor=1.4f;
 #if UE_BUILD_DEVELOPMENT
         // Reproduce the close pass and defeat in the build 105 standalone fixture.
@@ -84,6 +84,7 @@ AVaelPawn::AVaelPawn(const FObjectInitializer& Initializer)
             FParse::Param(Cmd,TEXT("FractureCapture")) && FParse::Param(Cmd,TEXT("RenderOffScreen")) &&
             FParse::Param(Cmd,TEXT("unattended")))
         {
+            Move->BrakingDecelerationWalking=2550.f;
             Move->GroundFriction=18.f;
             Move->BrakingFrictionFactor=16.8f/Move->GroundFriction;
         }
@@ -995,11 +996,26 @@ void AVaelPawn::CaptureFootwork(int32 Frame)
     const float Dt=GetWorld()->GetDeltaSeconds();
     const float T=(Frame-1)*Dt;
     static const bool Contact=FParse::Param(FCommandLine::Get(),TEXT("CaptureContact"));
+    static const bool Chase=FParse::Param(FCommandLine::Get(),TEXT("FootworkChase")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("unattended"));
+    if (Chase)
+    {
+        Eye->bUsePawnControlRotation=false;
+        Eye->SetRelativeLocationAndRotation(FVector(-350,46,106),FRotator(-13,0,0));
+        Eye->SetFieldOfView(82);
+        GetMesh()->SetOwnerNoSee(false);
+        if (CarriedEdge) CarriedEdge->SetOwnerNoSee(false);
+        Arm->SetHiddenInGame(true,true);
+        if (Glove) Glove->SetHiddenInGame(true);
+        if (SunCrest) SunCrest->SetHiddenInGame(true);
+    }
     const bool Right=Contact ? T>=1.3f && T<2.f : T>=.2f && T<.6f;
     const bool Left=!Contact && T>=.6f && T<1.f;
     const bool Run=Contact ? T>=.35f && T<1.55f : T>=1.3f && T<2.65f;
     const bool Leap=!Contact && T>=1.6f && T<1.68f;
-    const bool Retreat=Contact && T>=2.f && T<2.65f;
+    const bool Retreat=Contact ? T>=2.f && T<2.65f : Chase && T>=3.f && T<3.7f;
+    const bool Return=Chase && T>=3.7f && T<4.45f;
     const FVector P=GetActorLocation(), V=GetVelocity();
     UE_LOG(LogTemp,Display,TEXT("Court footwork %d %.7f %d %d %d %.4f %.4f %.4f %.4f %.4f %.4f %d"),
         Frame,Dt,int32(Right)-int32(Left),int32(Run),int32(Leap),P.X,P.Y,P.Z,V.X,V.Y,V.Z,
@@ -1007,11 +1023,11 @@ void AVaelPawn::CaptureFootwork(int32 Frame)
     for (const auto& Binding : Mapping->GetMappings())
     {
         const auto& K=Binding.Key;
-        if ((Right && K==EKeys::D) || (Left && K==EKeys::A) || (Run && K==EKeys::W) ||
+        if ((Right && K==EKeys::D) || (Left && K==EKeys::A) || ((Run || Return) && K==EKeys::W) ||
             (Retreat && K==EKeys::S) || (Leap && K==EKeys::SpaceBar))
             LocalInput->InjectInputForAction(Binding.Action,FInputActionValue(1.f),{},{});
     }
-    if (T>=3.f) FPlatformMisc::RequestExit(false);
+    if (T>=(Chase ? 5.f : 3.f)) FPlatformMisc::RequestExit(false);
 }
 
 void AVaelPawn::CaptureFight(int32 Frame)

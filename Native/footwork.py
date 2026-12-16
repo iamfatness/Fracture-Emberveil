@@ -7,7 +7,7 @@ import subprocess
 import uuid
 
 
-def measure(text, hz):
+def measure(text, hz, chase=False):
     frames = []
     for line in re.findall(r"Court footwork ([^\r\n]+)",text):
         row = tuple(map(float,line.split()))
@@ -18,7 +18,8 @@ def measure(text, hz):
                 or side not in (-1,0,1) or {run,jump,air}-{0,1}):
             raise ValueError("Unexpected input or frame timing")
         frames.append(row)
-    if not 3*hz+1<=len(frames)<=3*hz+2:
+    seconds=5 if chase else 3
+    if not seconds*hz+1<=len(frames)<=seconds*hz+2:
         raise ValueError("Incomplete footwork trace")
     def first(start, condition):
         for i in range(start,len(frames)):
@@ -41,6 +42,10 @@ def measure(text, hz):
             not 339<=speed<=341 or abs(frames[land][7]-frames[jump][7])>3 or
             not 75<max(r[7] for r in frames)-frames[jump][7]<100):
         raise ValueError("Unexpected control, speed or jump")
+    if chase:
+        start,back,end=(frames[round(t*hz)][5] for t in (3,3.7,5))
+        if start-back<180 or end-back<180 or any(r[11] for r in frames[3*hz:]):
+            raise ValueError("Missing grounded retreat or return")
     return dict(start90Ms=1000*(start90-right)/hz,reverseMs=1000*(reverse-left)/hz,
                 reverse90Ms=1000*(reverse90-left)/hz,stopMs=1000*(still-stop)/hz,
                 overrunCm=max(r[6] for r in frames[left:reverse+1])-frames[left][6],
@@ -79,12 +84,22 @@ def contact(text,hz,ally,spacing):
     return dict(closestCm=distance,atSeconds=arrived/hz,slideCm=side,retreatCm=retreat)
 
 
-def run(game, hz, baseline, blocker=None, spacing=False):
+def run(game, hz, baseline, blocker=None, spacing=False, movie=None, chase=False):
     exe=game/"Fracture/Binaries/Win64/Fracture.exe"
     log=game/"Fracture/Saved"/(uuid.uuid4().hex+".log")
     args=[exe,"-RenderOffScreen","-FractureCapture","-CaptureFootwork","-unattended",
           "-nosound","-nop4","-NoLiveCoding","-NoCrashDialog","-NoSteam","-nosplash",
           "-ResX=640","-ResY=360","-d3d11","-BENCHMARK",f"-FPS={hz}","-abslog="+str(log)]
+    seconds=5 if chase else 3
+    if chase:
+        args.extend(["-FootworkChase","-SolidAllies"])
+    if movie:
+        screens=game/"Fracture/Saved/Screenshots/Windows"
+        if movie.exists() or any(screens.glob("MovieFrame*.png")):
+            raise FileExistsError("Use a fresh extraction and unused movie path")
+        args.remove("-ResX=640")
+        args.remove("-ResY=360")
+        args.extend(["-DUMPMOVIE","-ResX=1280","-ResY=720","-NoScreenMessages"])
     if blocker:
         args.append("-CaptureContact")
         if blocker=="ally":
@@ -99,7 +114,13 @@ def run(game, hz, baseline, blocker=None, spacing=False):
         print(hz,blocker,"default" if spacing else "capsule control",result,log,flush=True)
         return result
     print(hz,"baseline" if baseline else "current",log,flush=True)
-    result=measure(log.read_text(encoding="utf8",errors="replace"),hz)
+    result=measure(log.read_text(encoding="utf8",errors="replace"),hz,chase)
+    if movie:
+        if len(list(screens.glob("MovieFrame*.png")))<seconds*hz:
+            raise ValueError("Missing footwork frames")
+        subprocess.run(["ffmpeg","-loglevel","error","-xerror","-n","-framerate",str(hz),
+                        "-i",screens/"MovieFrame%05d.png","-pix_fmt","yuv420p","-crf","16",
+                        "-frames:v",str(seconds*hz),movie],check=True,timeout=120)
     print(result,flush=True)
     return result
 
@@ -109,11 +130,20 @@ if __name__=="__main__":
     parser.add_argument("game",type=Path)
     parser.add_argument("--hz",nargs="+",type=int,choices=(30,60,120,144,240),default=[60,144,240])
     parser.add_argument("--contact", choices=("rival","ally"))
+    parser.add_argument("--movie",type=Path,help="Film current movement at a single fixed rate")
+    parser.add_argument("--chase",action="store_true",help="Film third-person retreat and return")
     args=parser.parse_args()
+    if args.chase and (not args.movie or args.hz[0]>144):
+        parser.error("Use --chase with --movie and a fixed rate up to 144 Hz")
+    if args.movie and (args.contact or len(args.hz)!=1):
+        parser.error("Use --movie with a single --hz and no --contact")
     for rate in args.hz:
         if args.contact:
             for spaced in (False,True):
                 run(args.game.resolve(),rate,False,args.contact,spaced)
+            continue
+        if args.movie:
+            run(args.game.resolve(),rate,False,movie=args.movie,chase=args.chase)
             continue
         old,new=(run(args.game.resolve(),rate,b) for b in (True,False))
         if (any(new[k]>=old[k] for k in ("start90Ms","reverse90Ms","overrunCm")) or

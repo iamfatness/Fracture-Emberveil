@@ -16,6 +16,29 @@ namespace VaelMotion
         return float((Seed*2654435761u)>>16)/65536.f;
     }
 
+    // Compare short and long velocity averages to track a change of weight
+    // without amplifying single-frame velocity spikes from simulated proxies.
+    struct Balance
+    {
+        float FastF=0, FastR=0, SlowF=0, SlowR=0, Pitch=0, Bank=0;
+        void Advance(float F,float R,float Dt,bool Ground,bool Acting)
+        {
+            const float Scale = Ground ? 1.f/std::fmax(340.f,std::hypot(F,R)) : 0.f;
+            const float Fast=1.f-std::exp(-25.f*Dt), Slow=1.f-std::exp(-7.f*Dt);
+            FastF+=Fast*(F*Scale-FastF);
+            FastR+=Fast*(R*Scale-FastR);
+            SlowF+=Slow*(F*Scale-SlowF);
+            SlowR+=Slow*(R*Scale-SlowR);
+            const float Follow=(1.f-std::exp(-22.f*Dt));
+            const float Amount=Ground ? (Acting ? .25f : 1.f) : 0.f;
+            auto Lean=[Amount](float A,float B) {
+                return Amount*std::fmax(-.18f,std::fmin(.18f,.065f*A+.22f*(A-B)));
+            };
+            Pitch+=Follow*(Lean(FastF,SlowF)-Pitch);
+            Bank+=Follow*(Lean(FastR,SlowR)-Bank);
+        }
+    };
+
     struct Heading
     {
         float Forward = 1, Right = 0;

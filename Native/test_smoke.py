@@ -146,6 +146,14 @@ class SmokeJudge(unittest.TestCase):
                          f"0 0 {98+90*air} 0 {vy} 0 {air}")
         text = "\n".join(trace)
         self.assertEqual(footwork(text,60)["airtimeMs"],850)
+        chase = trace.copy()
+        for n in range(181,301):
+            x = -5*(n-180) if n<=222 else 5*(min(n-222,42)-42)
+            chase.append(f"Court footwork {n+1} {1/60} 0 0 0 {x} 0 98 0 0 0 0")
+        film = "\n".join(chase)
+        self.assertEqual(footwork(film,60,True)["airtimeMs"],850)
+        with self.assertRaisesRegex(ValueError,"retreat"):
+            footwork(film.replace(" -210 "," 0 "),60,True)
         for bad in (text[:-100],text.replace(" 340 "," 425 "),text.replace(" 188 "," 98 "),
                     text.replace("footwork 12 ","footwork 13 ")):
             with self.assertRaises(ValueError):

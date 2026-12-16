@@ -939,3 +939,17 @@ Net travel includes the player's own strafe. The jitter run failed with median m
 Win64 build 133 verified all 44 staged files. SHA-256 5a50f242bfdfe1b8195902ede3445e17c178a20963bde291b45b5e437cc4c02a.
 
 Build 133 repeated the 320-frame standalone capture. The unguarded opponent moved 160.00 cm and Sun gained 2.8 points. Inspected the Sun control label, hand and opponent in frame 285. No human playtest was performed.
+
+## Native 134 | Release and landing
+
+In two 60 Hz fixed-step packaged films using the same Enhanced Input schedule, raising walking brake deceleration from 2550 to 4200 cm/s squared reduced release-to-rest from 66.67 to 50 ms and travel from 5.62 to 3.84 cm. Both reached 90% speed at 100 ms, reversed to 90% in 133 ms, peaked at 340 cm/s and jumped 89.99 cm over 850 ms. The hand now lags starts and follows through on release. The landing load rises over multiple frames. Changes are subtle in simultaneous playback. The camera is unaffected by this layer.
+
+One dedicated local 5v5 run with mixed frame caps, taps and 40 ms each way passed 90/90 remote streams. Server 64.01 Hz, p99 17.12 ms, worst stream p99 gap 34.80 ms. One push window, 3.48 cm peak view correction. Across play the camera still recorded 29 shifts over 10 cm with a peak of 25.02 cm. No attribution of those shifts to braking. No human feel test.
+
+## Native 135 | Shoulder movement and third-person review
+
+The torso now leans into travel and checks against braking using two smoothed local velocity samples. The head partially counters the lean. Guard and sweep reduce that response. The test-only chase camera shows the same local movement and animation rig in a five-second drill. At fixed 60 Hz the first three seconds reproduced the 134 values. Retreat and return both exceeded 180 cm with the body facing forward. The cape obscures most of one leg and much of the carried axe from behind. This is still a forward cycle with directional leg adjustments. The native review remains distinct from browser play.
+
+The dedicated mixed-rate local 5v5 with 40 ms lag, 12 ms jitter and 1 percent loss failed all 90 remote delivery checks. Median stream 48.78 Hz, worst p99 66.66 ms, longest gap 91.58 ms. The server held 63.89 Hz with p99 17.23 ms. The view recorded 47 shifts over 10 cm with a peak of 26.79 cm. Neither of two push windows exceeded 1.12 cm. Different conditions and builds preclude a direct performance comparison with 134. No claim of human acceptance.
+
+The front-view shuttle passed its existing bounds over 568 directional samples and 620 ankle samples. Across 288 near-floor intervals at 30 Hz, mean ankle travel fell from 5.65 cm before the existing foot constraint to 4.85 cm after it, with a 9.51 cm p95 after correction. This compares stages of one pose evaluation, not builds. Near-floor samples include moving feet. Sliding remains visible. The next animation comparison should isolate planted frames and evaluate dedicated lateral starts and stops.

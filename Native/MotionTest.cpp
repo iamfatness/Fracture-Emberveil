@@ -365,9 +365,40 @@ int main()
             assert(HandPose.Open>=0 && HandPose.Open<=1 && HandPose.Z<0);
         }
         assert(std::abs(Hand.Step-std::fmod(340.f*.032f,6.2831853f))<.001f);
-        Hand.Update(Dt,15,0,0,true,-420,5,6,3,12.5f);
-        const auto Land = Hand.Update(Dt,15+Dt,0,0,false,0,5,6,3,12.5f);
-        assert(Land.Z<Rest.Z-1);
+        VaelMotion::Balance Body;
+        for (int I=0; I<Hz; ++I) Body.Advance(0,340,Dt,true,false);
+        assert(Body.Bank>.06f && Body.Bank<.07f && Body.Pitch==0);
+        for (int I=0; I<Hz/5; ++I)
+        {
+            Body.Advance(0,-340,Dt,true,false);
+            assert(std::abs(Body.Bank)<=.181f);
+        }
+        assert(Body.Bank<-.09f);
+        for (int I=0; I<Hz; ++I) Body.Advance(340,0,Dt,true,true);
+        assert(Body.Pitch>.015f && Body.Pitch<.018f);
+        for (int I=0; I<Hz; ++I) Body.Advance(340,0,Dt,false,false);
+        assert(std::abs(Body.Pitch)<.001f);
+        VaelHand::Motion Drop, Drive, Control;
+        VaelHand::Pose PreviousDrop{};
+        for (int I=0; I<Hz; ++I)
+        {
+            const float T = I*Dt;
+            PreviousDrop = Drop.Update(Dt,T,0,0,true,-420,-1,0,0,0);
+            const float Speed = I<Hz/2 ? 340.f : 0.f;
+            const auto A = Drive.Update(Dt,T,Speed,0,false,0,-1,0,0,0,false,Speed);
+            const auto B = Control.Update(Dt,T,Speed,0,false,0,-1,0,0,0);
+            if (I==Hz/15) assert(A.X<B.X-1.f);
+            if (I==Hz/2+Hz/15) assert(A.X>B.X+1.f);
+        }
+        float Lowest = PreviousDrop.Z;
+        for (int I=0; I<Hz; ++I)
+        {
+            const auto Land = Drop.Update(Dt,1+I*Dt,0,0,false,0,-1,0,0,0);
+            assert(std::abs(Land.Z-PreviousDrop.Z)<215.f*Dt);
+            Lowest = std::min(Lowest,Land.Z);
+            PreviousDrop = Land;
+        }
+        assert(Lowest<Rest.Z-1.8f && Drop.Landing<.001f);
         for (int I=0; I<Hz; ++I) Hand.Update(Dt,16+I*Dt,0,0,false,0,5,6,3,12.5f);
         assert(Hand.Landing<.001f && Hand.Blend<.001f);
     }

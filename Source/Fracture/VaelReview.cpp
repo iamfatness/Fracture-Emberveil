@@ -433,7 +433,8 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
 #endif
     const FVector V = GetVelocity();
     const auto Pose = HandMotion.Update(Dt,Now,float(V.Size2D()),float(V.Dot(GetActorRightVector())),
-        GetCharacterMovement()->IsFalling(),float(V.Z),LastSwing,VeilUntil,RallyUntil,DawnUntil,LastCount>0 && LastContact==LastSwing);
+        GetCharacterMovement()->IsFalling(),float(V.Z),LastSwing,VeilUntil,RallyUntil,DawnUntil,LastCount>0 && LastContact==LastSwing,
+        float(V.Dot(GetActorForwardVector())));
     float Lower=0;
 #if UE_BUILD_DEVELOPMENT
     const float Across=VaelHand::Ease((22.f-Pose.Y)/23.f);

@@ -26,5 +26,6 @@ private:
     float Clock = 0, HitAge = 1, LastHealth = -1, Strength = 0, BlendAge = 1;
     bool GroundedStride = false;
     VaelMotion::Heading Direction;
+    VaelMotion::Balance Balance;
     VaelMotion::Expression Expression{};
 };
