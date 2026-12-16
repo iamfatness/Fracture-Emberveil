@@ -14,3 +14,9 @@ Targets are 60, 144 and 240 FPS by tier, with at least 60 simulation steps per s
 CPU measures display preparation through HUD drawing. GPU uses delayed WebGL timer queries around scene and hands, excluding canvas copy and display. Heap is a browser estimate. Calls and triangles count submissions. The v0.13 Vael 6v6 sample was 260.9 FPS and 5.8 ms P95 with different instrumentation. Repeat full rounds on each hardware tier, sample process memory and profile hitches before declaring a target met. See NETWORKING.md for Worker timings.
 
 The table records preview 1, commit 652707c. The subsequent formation change affects visible encounters. Repeat the sample before comparing preview 2.
+
+## Preview 3 on the same workstation
+
+Run .venv/Scripts/python Tests/pacing.py --size 6 --seconds 60. The sampler stops on a completed round and records its actual duration and score. In one 60.323 s sample on cc25c58 it counted 57,465 uncapped headless animation callbacks (952.6/s), P95 1.4 ms, P99 4.1 ms and worst 35.5 ms. 563 intervals exceeded 4.17 ms and one exceeded 16.67 ms. At tick 143 the preceding CPU render took 48.9 ms, so callback intervals alone understate this stall. Initial renderer preparation took 410.3 ms before sampling. Median CPU render was 0.8 ms and WebGL scene and hands 0.128 ms. Peak submissions were 296 calls, 93,290 triangles and estimated JS heap 33.1 MB.
+
+These measurements exclude display delivery and OS process memory. The camera can face away from the fight during stationary scripted play. Repeat with active aim, cold launches and presentation timing before drawing a hardware conclusion. Use --compare and --reverse to vary ordering of the legacy canvas copy and layered presentation.

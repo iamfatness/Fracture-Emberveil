@@ -46,11 +46,11 @@ def run(b,mode):
         p.keyboard.up('w')
         if p.evaluate('w.win>=0'):break
     assert not errors,errors
-    rows,tasks=p.evaluate('[samples,tasks]')
+    rows,tasks,winner,score=p.evaluate('[samples,tasks,w.win,w.score]')
     p.screenshot(path=args.output/(mode+'.jpg'),quality=92)
     p.close()
-    assert len(rows)>100 and sum(r[0] for r in rows)>=args.seconds*950,'short run or early match end'
-    result={'prepareMs':prep,'mode':mode,'renderer':gpu,'size':args.size,'longTasks':tasks}
+    assert len(rows)>100 and (winner>=0 or sum(r[0] for r in rows)>=args.seconds*950),'short run without a winner'
+    result={'requestedSeconds':args.seconds,'winner':winner,'score':score,'prepareMs':prep,'mode':mode,'renderer':gpu,'size':args.size,'longTasks':tasks}
     for name,sub in [('all',rows),('alive',[r for r in rows if not r[5]])]:
         dt,cpu,gpu_ms,calls,tris,dead,heap,live,tick,end=zip(*sub)
         q=statistics.quantiles(dt,n=100)

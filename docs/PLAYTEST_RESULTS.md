@@ -19,3 +19,22 @@ After the formation adjustment, 144 Basalt confirmation games averaged 1.64 s to
 ## Offline package smoke test
 
 The extracted preview 2 archive ran with Chrome networking disabled. Scripted Vael advanced for 3.1 seconds, held primary and tapped E and R. It did not actively steer or reposition after revival. The match ended in 50.35 seconds with a 1–100 HUD defeat. Replay review opened with 253 sampled frames, then Sera started a new match with zeroed scores. Run Tests/roundtrip.py with the extracted HTML path to repeat. This is a flow check and a poor proxy for a human teammate.
+
+## Third preview
+
+The extracted cc25c58 offline build finished 2–100 in 53.37 s using the same minimal Vael inputs. Review opened with 268 frames. A fresh Sera rematch reset the score and trace. The local TLS Worker accepted two Chrome clients on opposing teams, replicated movement and guard, and handled departure and rejoin. Export omitted the ephemeral key. One brief run measured 39 ms P90 acknowledgment delay over loopback.
+
+Straight-ahead capture still shows Tala and Sera on the recap by five seconds. Run node Balance/slice/opening.cjs to compare stopping distances in Brawl versus Poke with twelve paired seeds and both sides. One player holds forward for at most 3.75 s, fires from 1.3 s and never changes aim or casts. The remaining nine use seeded decisions. Counts below are per 24 openings. Contact records a primary connection, including eligible friendly targets.
+
+| Hero | Release forward at | Entered by 5 s | Contact by 5 s | Alive at 5 s | Alive at 8 s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Tala | Full advance | 24 | 24 | 0 | 0 |
+| Tala | 6 m | 12 | 24 | 24 | 24 |
+| Tala | 8 m | 0 | 24 | 24 | 24 |
+| Sera | Full advance | 24 | 24 | 0 | 0 |
+| Sera | 6 m | 0 | 24 | 24 | 21 |
+| Sera | 8 m | 0 | 24 | 24 | 24 |
+
+The stop is measured from point center before braking or displacement. Staying back preserves these openings at the cost of personal capture presence. Test whether players can identify the second line without coaching, then compare a tank-led approach. This probe says nothing about match wins.
+
+Tests/stage.py repeated the 8 m approach in offline Chrome. At 8.02 s Tala had 133 HP and Sera had 90 HP in separate runs. The five-second views show a teammate across Tala’s line of sight and clearer spacing in Sera’s view. After capturing both versions, the stage views and both Blender studies, run python scripts/review.py output/perf3/layered.json output/Basalt-preview3.html --revision cc25c58 to assemble the private comparison.
