@@ -53,7 +53,10 @@ if __name__=="__main__":
     parser.add_argument("--movie",type=Path,help="Record the step fixture in a fresh extraction")
     parser.add_argument("--gear",action="store_true",help="Compare near, far and rival carried equipment")
     parser.add_argument("--signals",action="store_true",help="Check cast ring cues on the free hand")
+    parser.add_argument("--diagonal",action="store_true",help="Use a diagonal out-and-back in the last shuttle")
     args = parser.parse_args()
+    if args.diagonal and not args.steps:
+        parser.error("--diagonal requires --steps")
     if args.require_plant and not args.steps:
         parser.error("--require-plant requires --steps")
     if args.movie and not args.steps:
@@ -61,7 +64,7 @@ if __name__=="__main__":
     if sum((args.steps,args.signals,args.gear))>1:
         parser.error("Choose one fixture")
     if args.steps:
-        capture(args.game.resolve(),True,height=args.height,moon=args.moon,sightline="steps",movie=args.movie,
+        capture(args.game.resolve(),True,height=args.height,moon=args.moon,sightline="diagonal" if args.diagonal else "steps",movie=args.movie,
                 require_plant=args.require_plant)
     elif args.gear:
         gear_compare(args.game.resolve(),args.height,args.moon)

@@ -11,7 +11,7 @@ import reversals
 from markers import focused_strip
 from court_load import push_windows, counter_outcomes, incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
-from shuttle import check_support, support_motion
+from shuttle import check_directions, check_support, support_motion
 from footwork import measure as footwork, contact as ground_contact
 from archive import verify_extraction
 from online_round import check_results
@@ -351,6 +351,21 @@ class SmokeJudge(unittest.TestCase):
                     text.replace("support 1 1 0","support 1 1 1"),text+"\n"+rows[-1]):
             with self.assertRaises(ValueError):
                 support_motion(bad)
+
+    def test_support_directions(self):
+        rows=[]
+        for frame in range(120):
+            for foot in (0,1):
+                ground=int(frame%20//10==foot)
+                z=10 if ground else 22
+                rows.append(f"Court plant {frame} {foot} {z} 0 0 2 2 0 14 0")
+                rows.append(f"Court support {frame} {foot} {ground} 2 2 {z} {frame//40}")
+        text="\n".join(rows)
+        check_directions(support_motion(text),True)
+        for bad in (text.replace(" 10 2\n"," 10 3\n"),text.replace(" 22 1\n"," 22 7\n"),
+                    text.replace(" 10 0\n"," 10 1\n")):
+            with self.assertRaises(ValueError):
+                check_directions(support_motion(bad),True)
 
     def test_steps(self):
         good = "".join(f"Court step {f} {r} {x} {x*f} {x*r} 12 0.1 0.001\n"

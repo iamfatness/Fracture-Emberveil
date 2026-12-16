@@ -735,8 +735,10 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
                 args.append("-SolidAllyGear")
             if sightline=="gear-hidden":
                 args.append("-HideArcProbe")
-        if sightline=="steps":
+        if sightline in ("steps","diagonal"):
             args.append("-CaptureSteps")
+            if sightline=="diagonal":
+                args.append("-DiagonalSteps")
         if sightline=="signals":
             args.append("-CaptureSignals")
         if sightline=="solid":
@@ -805,7 +807,7 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         if text.count("Vael friendly arc mask loaded")!=(0 if sightline=="gear-solid" else 5):
             raise ValueError("Incorrect friendly arc material count")
         check_dawn_arc(text)
-    if sightline=="steps":
+    if sightline in ("steps","diagonal"):
         print("Step trace",log,check_steps(text))
         if require_plant or "Court plant " in text:
             motion = plant_motion(text)

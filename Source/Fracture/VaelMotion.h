@@ -39,43 +39,62 @@ namespace VaelMotion
         }
     };
 
-    // A signed distance clock retraces the same step on a reversal. Each
-    // ankle travels against the body for 36 cm, then lifts and comes back.
-    struct SideStep
+    // Treat travel as an axis and a signed distance. A reversal retraces
+    // the current stride. A corner rotates the axis without restarting it.
+    struct GroundStep
     {
-        static constexpr float CycleCm = 120.f;
-        static constexpr float Support = 36.f/CycleCm;
-        float Phase=0, Blend=0;
-        struct Target { float Width, Height; bool Down; };
+        float Phase=0, Blend=0, Along=0, Across=1;
+        struct Target { float Width, Depth, Height; bool Down; };
+        float Cycle() const { return 120.f+40.f*Along*Along; }
+        float Stance() const { return 36.f+24.f*Along*Along; }
         void Advance(float Forward,float Right,float Dt,bool Moving)
         {
             const float Speed=std::hypot(Forward,Right);
-            const float Side=std::fabs(Right)/std::fmax(1.f,Speed);
-            const float Goal=Moving ? Ease((Side-.72f)/.24f)*Ease((Speed-45.f)/115.f) : 0.f;
+            const float Goal=Moving ? Ease((Speed-45.f)/115.f) : 0.f;
+            const bool Starting=Blend==0;
             Blend+=std::fmin(8.f*Dt,std::fmax(-8.f*Dt,Goal-Blend));
-            if (Moving)
+            if (!Moving || Speed<1.f) return;
+            const float Dot=Forward*Along+Right*Across;
+            const float Cross=Along*Right-Across*Forward;
+            const float Sign=Dot<0.f ? -1.f : 1.f;
+            const float Limit=7.5f*Dt;
+            if (Starting || std::fabs(Cross)<=Limit*std::fabs(Dot))
             {
-                Phase+=Right*Dt/CycleCm;
-                Phase-=std::floor(Phase);
+                Along=Sign*Forward/Speed;
+                Across=Sign*Right/Speed;
             }
+            else
+            {
+                const float C=std::cos(Limit), S=std::copysign(std::sin(Limit),Sign*Cross);
+                const float Old=Along;
+                Along=Old*C-Across*S;
+                Across=Across*C+Old*S;
+            }
+            Phase+=(Forward*Along+Right*Across)*Dt/Cycle();
+            Phase-=std::floor(Phase);
         }
         Target Foot(bool Right) const
         {
             float T=Phase+(Right ? 0.f : .5f);
             T-=std::floor(T);
+            const float CycleCm=Cycle(), SupportCm=Stance();
+            const float Support=SupportCm/CycleCm;
             const float U=(T-Support)/(1.f-Support);
-            // Ramp world velocity up and down during the first and last
-            // 21 cm of swing travel. The area under this trapezoid is a
-            // complete cycle, with zero world velocity at either landing.
-            constexpr float AirCm = CycleCm*(1.f-Support);
-            constexpr float Ramp = AirCm*.25f;
-            const float D = AirCm*std::fmin(U,1.f-U);
-            const float Distance = CycleCm/(AirCm-Ramp)*
+            // Swing speed ramps over the first and last quarter. At constant
+            // heading the foot arrives at zero world speed at either endpoint.
+            const float AirCm=CycleCm-SupportCm;
+            const float Ramp=AirCm*.25f;
+            const float D=AirCm*std::fmin(U,1.f-U);
+            const float Distance=CycleCm/(AirCm-Ramp)*
                 (D<Ramp ? D*D/(2.f*Ramp) : D-Ramp*.5f);
-            const float Progress = (Distance-D)/(CycleCm*Support);
-            const float Travel = T<=Support ? T/Support : U<.5f ? 1.f-Progress : Progress;
+            const float Progress=(Distance-D)/SupportCm;
+            const float Travel=T<=Support ? T/Support : U<.5f ? 1.f-Progress : Progress;
             const float Lift=T<=Support ? 0.f : std::sin(3.14159265f*U);
-            return {18.f+36.f*(Right ? 1.f-Travel : Travel),10.f+15.f*Lift*Lift,T<=Support};
+            const float Reach=SupportCm*(.5f-Travel);
+            // Widen the tracks as lateral reach grows so ankles cannot cross.
+            const float Track=14.f+std::fabs(Across)*(.5f*SupportCm+4.f);
+            return {Track+(Right ? 1.f : -1.f)*Reach*Across,Reach*Along,
+                    10.f+(15.f+3.f*Along*Along)*Lift*Lift,T<=Support};
         }
     };
 

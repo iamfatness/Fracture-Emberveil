@@ -592,14 +592,21 @@ void ACourtHUD::DrawHUD()
                         It->Tags.AddUnique(TEXT("CourtStepSubject"));
                         // A repeatable sideways shuttle, then back away and return.
                         const int32 T = (Frames-10)%120;
+                        static const bool Diagonal=FParse::Param(FCommandLine::Get(),TEXT("DiagonalSteps"));
+                        const bool Cut=Diagonal && Frames>=250;
                         const int32 Phase = T/30;
                         const float U = float(T%30)/30;
                         const float Lateral = Phase==0 ? -240*U : Phase==1 ? -240+240*U : 0;
                         const float Depth = Phase<2 ? 300 : Phase==2 ? 300+240*U : 540-240*U;
                         const FVector Forward = Local->GetActorForwardVector(), Right = Local->GetActorRightVector();
-                        It->SetActorLocationAndRotation(Local->GetActorLocation()+Forward*Depth+Right*Lateral,
+                        const FVector Slant=(Forward-Right)*0.7071067811865475;
+                        const float OutAndBack=Phase==1 ? 1.f-U : U;
+                        const FVector Position=Cut ? Forward*300.f+Slant*(240.f*OutAndBack) :
+                            Forward*Depth+Right*Lateral;
+                        It->SetActorLocationAndRotation(Local->GetActorLocation()+Position,
                             Local->GetActorRotation()+FRotator(0,180,0));
-                        It->GetCharacterMovement()->Velocity = Phase==0 ? -240*Right : Phase==1 ? 240*Right :
+                        It->GetCharacterMovement()->Velocity = Cut ? (Phase==1 ? -240.f : 240.f)*Slant :
+                            Phase==0 ? -240*Right : Phase==1 ? 240*Right :
                             Phase==2 ? 240*Forward : -240*Forward;
                         It->CaptureCast(GetWorld()->GetGameState<ACourtState>()->GetServerWorldTimeSeconds(),
                             T==12 || T==47 || T==72);

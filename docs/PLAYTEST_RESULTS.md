@@ -971,3 +971,23 @@ The lateral arc now ramps world speed over the first and last quarter of each sw
 Each 138 run logged 342 lateral samples, 39 consecutive loaded intervals on one leg and 36 on the other, with no horizontal motion at recorded precision in those intervals. In Sun the mean near-floor movement to the right fell from 5.58 to 2.53 cm and to the left from 5.77 to 1.71 cm. Backpedal rose from 4.00 to 4.62. Forward remained 3.45. The low population changes with the animation. In sampled half-speed footage the stance is wider with less high stepping. Entry into the sidestep, especially after forward travel, still needs attention. No change to the capsule, steering, server tick or browser. No network or human result for this revision.
 
 The separate 60 Hz packaged chase repeated 135 timings including 50 ms stopping, 3.84 cm braking travel, 133.33 ms reversal to 90 percent and 850 ms airborne. The rear view continues to obscure the left leg under the cape.
+
+## Native 139 and 140 | Straight strides and pivots
+
+Ground travel now uses one axis rotated at up to 7.5 radians per second. Projecting movement onto the axis preserves signed progress when backing up. At full speed the stride covers 160 cm longitudinally or 120 cm laterally. The initial attempt slipped up to 15.08 cm in a single loaded turn despite passing the isolated straight and diagonal math tests. A one-frame disagreement between body and foot direction also left a 7 cm skip on a reversal.
+
+Build 140 pivots on the loaded leg when it can reach the previous contact and lifts the foot for a 120 ms recovery when the new track falls beyond it. Both normal shuttles and a separate angled route passed the 1 cm stance check. The maximum low-ankle interval was 15.98 cm in Sun and 21.77 cm in Moon. During recovery both ankles exceeded 14 cm for up to three consecutive frames. Review these transitions separately from consecutive loaded steps.
+
+## Native 141 | Ground movement and turns
+
+Limited the world travel of the recovering ankle near the floor. Six native suites and 102 Python tests passed. Windows Development archive SHA256 0411ea733cde21a4e709135ee699f24753812d6f57e01e90d25ec5376112ca16, 44 staged files verified.
+
+| 30 Hz shuttle | Low intervals | Mean cm | p95 cm | Peak cm | Loaded intervals |
+| --- | --- | --- | --- | --- | --- |
+| Sun | 294 | 1.73 | 8.17 | 11.70 | 156 |
+| Moon | 293 | 1.71 | 8.14 | 10.26 | 162 |
+| Sun angled finish | 293 | 1.75 | 8.17 | 11.70 | 155 |
+
+All three runs matched 620 support records with final ankle transforms. Maximum recorded movement during consecutive loaded frames was 0.0001 cm, near the log precision. Both ankles exceeded the 14 cm cutoff for up to three consecutive frames per run. In the Sun shuttle the mean low backpedal travel was 2.22 cm versus 4.62 in 138. Forward was 1.21 versus 3.45. The right strafe improved to 1.50 from 2.53 and left worsened to 1.92 from 1.71. Low samples change with the pose. The flat fixed-speed fixture and half-speed comparison cannot establish human preference or performance over a network.
+
+A separate 320-frame 5v5 Sun opening with nine scripted bots recorded 346 overlapping leg pose samples, 1917 face samples, ten carried equipment sets, one local pair and stereo peak 0.236. The capture passed the stride, face, equipment and audio checks. Sampled frames show close-range occlusion and repeated Vael silhouettes. It is a single hero drill without roster or human acceptance.

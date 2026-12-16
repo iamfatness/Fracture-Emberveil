@@ -249,7 +249,7 @@ int main()
         assert(Visual.X==0 && Visual.Y==0);
         for (int Sign : {-1,1})
         {
-            SideStep Steps;
+            GroundStep Steps;
             int Planted=0;
             for (int I=0; I<2*Hz; ++I)
             {
@@ -277,7 +277,28 @@ int main()
             Steps.Advance(0,Sign*240.f,Dt,true);
             Steps.Advance(0,-Sign*240.f,Dt,true);
             assert(std::abs(Before.Foot(true).Width-Steps.Foot(true).Width)<.001f);
-            for (int I=0; I<Hz/3; ++I) Steps.Advance(340,0,Dt,true);
+            for (float Angle : {0.f,.78539816f,-.78539816f})
+            {
+                const float F=Sign*340.f*std::cos(Angle), R=Sign*340.f*std::sin(Angle);
+                for (int I=0; I<Hz; ++I) Steps.Advance(F,R,Dt,true);
+                int Contacts=0;
+                for (int I=0; I<Hz*2; ++I)
+                {
+                    const auto From=Steps;
+                    Steps.Advance(F,R,Dt,true);
+                    for (bool Right : {false,true})
+                    {
+                        const auto A=From.Foot(Right), B=Steps.Foot(Right);
+                        assert(B.Width>=10 && B.Height>=10 && B.Height<=28);
+                        if (!A.Down || !B.Down) continue;
+                        assert(std::abs(F*Dt+B.Depth-A.Depth)<.001f);
+                        assert(std::abs(R*Dt+(Right ? 1 : -1)*(B.Width-A.Width))<.001f);
+                        ++Contacts;
+                    }
+                }
+                assert(Contacts>Hz/2);
+            }
+            for (int I=0; I<Hz/3; ++I) Steps.Advance(0,0,Dt,false);
             assert(Steps.Blend==0);
         }
         VaelMotion::Heading Direction;
