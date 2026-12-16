@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from smoke import tick_report, Sample, Session, progressed, replicated
+from smoke import movement_warnings, tick_report, Sample, Session, progressed, replicated
 
 
 HOST = Sample.parse("1,1,1,-1,5,5,4,5,7,3,0,4.2,13")
@@ -17,6 +17,7 @@ class SmokeJudge(unittest.TestCase):
     def test_no_desktop_windows(self, launch):
         session = Session.__new__(Session)
         session.editor, session.directory = Path("editor"), Path("logs")
+        session.packaged = False
         session.token, session.port, session.peers, session.report = "test", 7777, {}, {}
         for name in ("server", "first", "second"):
             session.start(name)
@@ -25,6 +26,33 @@ class SmokeJudge(unittest.TestCase):
                          "-MULTIHOME=127.0.0.1"):
                 self.assertIn(flag, args)
             self.assertEqual(launch.call_args.kwargs["creationflags"], 0x08000000)
+
+    def test_package_layout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder) / "Fracture"
+            binary = game / "Binaries/Win64/Fracture.exe"
+            with self.assertRaises(ValueError):
+                Session(binary, 1, True)
+            (game / "Content/Paks").mkdir(parents=True)
+            session = Session(binary, 1, True)
+            self.assertEqual(session.directory.parent, game / "Saved/Smoke")
+
+    def test_listen_host(self):
+        local = HOST._replace(owned=0)
+        self.assertTrue(replicated({"server": local}, 1, True))
+        self.assertFalse(replicated({"server": HOST}, 1, True))
+        second = FIRST._replace(owned=1, moon_bots=4)
+        dual = {"server": local._replace(players=2, moon_bots=4), "second": second}
+        self.assertTrue(replicated(dual, 2, True))
+        self.assertFalse(replicated(dual, 2))
+
+    def test_unresolved_floor(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "first.log").write_text("LogNetPlayerMovement: ignoring server correction!")
+            (root / "server.log").write_text("FNetGUIDCache::SupportsObject: StaticMeshComponent")
+            (root / "second.log").write_text("LogInit: loaded")
+            self.assertEqual(movement_warnings(root), {"server": 1, "first": 1, "second": 0})
 
     def test_server_intervals(self):
         stamps = [i/60 for i in range(1801)]

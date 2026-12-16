@@ -31,7 +31,7 @@ void ACourtState::StartSmokeProbe()
 // interval distribution, particularly on machines with real-time indexing.
 void ACourtState::MeasureServerFrame(int32 Humans)
 {
-    if (SmokePath.IsEmpty() || GetNetMode() != NM_DedicatedServer) return;
+    if (SmokePath.IsEmpty() || !HasAuthority()) return;
     if (Humans == 2 && DuelTimes.Num() < 65536)
         DuelTimes.Add(FPlatformTime::Seconds());
 }
@@ -39,11 +39,11 @@ void ACourtState::MeasureServerFrame(int32 Humans)
 void ACourtState::SampleDrill()
 {
     const ENetMode Mode = GetNetMode();
-    if (Mode != NM_Client && Mode != NM_DedicatedServer) return;
+    if (Mode == NM_Standalone) return;
     if (IFileManager::Get().FileExists(*(SmokePath+TEXT(".quit"))))
     {
         GetWorldTimerManager().ClearTimer(SmokeTimer);
-        if (Mode == NM_DedicatedServer && !DuelTimes.IsEmpty())
+        if (HasAuthority() && !DuelTimes.IsEmpty())
         {
             FString Times;
             for (double Stamp : DuelTimes)
@@ -73,7 +73,7 @@ void ACourtState::SampleDrill()
     }
     const FString Row = FString::Printf(
         TEXT("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.3f\n"),
-        Mode == NM_DedicatedServer ? 1 : 0, HasAuthority() ? 1 : 0, Players, Owned,
+        Mode != NM_Client ? 1 : 0, HasAuthority() ? 1 : 0, Players, Owned,
         Team[0],Team[1],Bots[0],Bots[1],Active,Hits,SunScore,MoonScore,GetServerWorldTimeSeconds());
     FFileHelper::SaveStringToFile(Row,*(SmokePath+TEXT(".csv")),
         FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append);

@@ -78,6 +78,7 @@ ACourtState::ACourtState()
 {
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     Block = Cube.Object;
+    SetActorHiddenInGame(false);
 }
 
 // Reconstruct the same static geometry once on every peer, including late joins.
@@ -87,14 +88,20 @@ void ACourtState::BeginPlay()
 #if !UE_BUILD_SHIPPING
     StartSmokeProbe();
 #endif
-    AActor* Arena = GetWorld()->SpawnActor<AActor>();
+    // Every peer has the same replicated GameState. Stable subobject names
+    // let character movement resolve its base, including on a late join.
+    AActor* Arena = this;
+    int32 BoxIndex = 0;
     bool bReviewVisible = false;
 #if UE_BUILD_DEVELOPMENT
     if (GetNetMode() != NM_DedicatedServer) bReviewVisible = CourtReview::Install(Arena);
 #endif
     auto Box = [&](FVector Location, FVector Dimensions, bool bSolid = true)
     {
-        UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(Arena);
+        const FName BoxName(*FString::Printf(TEXT("CourtBox_%d"),BoxIndex++));
+        UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(Arena,BoxName);
+        Mesh->SetNetAddressable();
+        if (bSolid) Mesh->SetMobility(EComponentMobility::Static);
         Arena->AddInstanceComponent(Mesh);
         Mesh->SetStaticMesh(Block);
         Mesh->SetWorldLocation(Location);

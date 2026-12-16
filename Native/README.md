@@ -1,6 +1,6 @@
 # Native Dominion development target
 
-Status on 2026-12-15 — gameplay source implemented for an initial UE5 spike. MSVC compiled and ran the standalone rule tests on Windows. Editor preflight could not find a configured UE5 installation. Unreal Header Tool, engine compilation, packaging, multiplayer, graphics, inputs, audio and performance remain unverified.
+UE 5.9.0 CL 61469031 on Windows compiled FractureEditor and Fracture with MSVC 14.44 and Windows SDK 10.0.26100. The loopback test runs the editor in dedicated mode and two offscreen clients. The standalone FractureServer target needs a source engine. Native human play, input feel, audio and graphics quality remain open.
 
 ## Build and smoke test
 
@@ -14,7 +14,7 @@ From the repository root in PowerShell run the independent C++ tests. With a lic
 ./Native/Build.ps1 Join
 ~~~
 
-Use Drill after Editor for an offline standalone session. For multiplayer use separate terminals for Host and each Join. Host runs an editor server on UDP 7777. Keep testing on loopback or an isolated test network. This prototype has no invitation checks. Join defaults to loopback. Use Game for a Development client compile, Server for a source-engine dedicated target, and Package to cook Entry and archive the Windows Development client under Saved/WindowsDev. Only run packaging after a successful editor build. Host and Join request trace channels for Insights. A configured server tick cap of 60 is not a measurement of sustained simulation speed.
+Use Drill after Editor for an offline standalone session. For multiplayer use separate terminals for Host and each Join. Host runs an editor server on UDP 7777. Keep testing on loopback or an isolated test network. This prototype has no invitation checks. Join defaults to loopback. Use Game for a Development client compile, Server for a source-engine dedicated target, and Package to cook Entry and archive the Windows Development client under Saved/WindowsDev. Only run packaging after a successful editor build. Host and Join request trace channels for Insights. The server cap is 64 Hz. Check measured cadence separately.
 
 1. Start Drill and check that Sun has four bots plus the local player and Moon has five bots. In a separate Host session join twice. Verify the second client takes a Moon bot with its existing position, health, charge and defeat timer. Confirm each HUD shows four bots on each side and matching scores. Disconnect one client, verify the bot count returns to nine, then disconnect everyone. The next client should start a fresh round.
 2. Move with WASD, look with mouse, jump with Space. Test the overlook steps on each flank. Check pawn blocking at each approach pillar. Verify the 1.25 s revival shield ends on a successful cast or leaving the protected area. Confirm that only the attacker sees the hit count and the defeated player sees the final damage and range.
@@ -83,4 +83,17 @@ These are deterministic regression fixtures. They exclude death wait, attacks, e
 
 The non-shipping smoke probe records monotonic timestamps at each game mode tick with two human-controlled slots. The test keeps both clients connected for at least 30 seconds after the replicated duel is detected, with eight bots completing the drill. Timestamps stay in memory until a requested shutdown and are saved under the server process ID with a .ticks suffix. The 65,536-sample cap bounds memory. Other quarter-second CSV writes still contribute overhead.
 
-The JSON serverPacing object includes elapsed seconds, interval count, effective Hz, P95, P99, maximum gap, counts above 25 and 50 ms, and a separate meets60Hz result. A smoke pass checks functionality and evidence completeness. Inspect meets60Hz independently. This measures game mode cadence on a local editor server with rendering disabled. It cannot establish client presentation, packet cadence or dedicated shipping hardware performance. Only the Python report tests have run.
+The JSON serverPacing object includes elapsed seconds, interval count, effective Hz, P95, P99, maximum gap, counts above 25 and 50 ms, and a separate meets60Hz result. A smoke pass checks functionality and evidence completeness. Inspect meets60Hz independently. This measures game mode cadence on a local editor server with rendering disabled. It cannot establish client presentation, packet cadence or dedicated shipping hardware performance. The test checks the logs of all three peers for unsupported static mesh bases and ignored movement corrections.
+
+### Packaged Windows host
+
+After `./Native/Build.ps1 Package`, run the following with Python 3.11 or newer. Use a fresh output filename for each archive.
+
+~~~powershell
+python -B Native/smoke.py Saved/WindowsDev/Fracture/Binaries/Win64/Fracture.exe --packaged
+python -B Native/archive.py output/Fracture-Win64-local.zip
+~~~
+
+The Development game uses a listen host on loopback and a separate client. The host owns Sun, so the empty dedicated-server phases are excluded. The smoke harness caps this offscreen listen host at 64 FPS for the test. The regular game has no such override. The archive checks file hashes against the Windows stage and excludes symbols, staging manifests and runtime saves. Keep the archive private. The native build has no invitation gate.
+
+On December 16 UTC, a 30.79 s listen session averaged 63.92 Hz, with 15.91 ms P95, 16.14 ms P99 and 17.13 ms maximum. No interval exceeded 25 ms. The client joined Moon, both sides saw score gain, bots fought and the vacated slot refilled. No unsupported static mesh base or ignored correction warnings were found. Rendering and audio were disabled. This is a graybox without the isolated asset review content. Manual gameplay may capture the pointer. Alt+F4 exits.

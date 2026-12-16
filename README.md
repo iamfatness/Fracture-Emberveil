@@ -1,6 +1,6 @@
 # Emberveil Fracture
 
-Private v0.14 development candidate for Basalt Court 5v5. Human acceptance is outstanding. The v0.13 baseline ends at c941ace. The browser is playable offline. Native Unreal gameplay is pending an engine build.
+Private v0.14 development candidate for Basalt Court 5v5. Human acceptance is outstanding. The v0.13 baseline ends at c941ace. The browser is playable offline. The UE 5.9 Win64 development target runs a separate Vael-only 5v5 graybox. See the native instructions for build and loopback checks.
 
 ## Play
 

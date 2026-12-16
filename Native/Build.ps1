@@ -48,9 +48,9 @@ try {
     }
     $batch = "$EngineRoot/Engine/Build/BatchFiles"
     if ($Action -eq "Smoke") {
-        & python "$PSScriptRoot/smoke.py" "$EngineRoot/Engine/Binaries/Win64/UnrealEditor.exe"
+        & python "$PSScriptRoot/smoke.py" "$EngineRoot/Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
     } elseif ($Action -eq "Package") {
-        & "$batch/RunUAT.bat" BuildCookRun "-project=$project" -nop4 -platform=Win64 -clientconfig=Development -build -cook -map=/Engine/Maps/Entry -stage -pak -archive "-archivedirectory=$root/Saved/WindowsDev"
+        & "$batch/RunUAT.bat" BuildCookRun "-project=$project" -nop4 -unattended -utf8output -platform=Win64 -clientconfig=Development -build -cook -map=/Engine/Maps/Entry -stage -pak -archive "-archivedirectory=$root/Saved/WindowsDev"
     } elseif ($Action -in "Drill","Host","Join") {
         $editor = "$EngineRoot/Engine/Binaries/Win64/UnrealEditor.exe"
         $reviewArgs = @()
