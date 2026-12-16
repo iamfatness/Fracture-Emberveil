@@ -193,6 +193,49 @@ void ACourtMode::Tick(float DeltaSeconds)
             }
 }
 
+bool ACourtMode::ChooseHero(APlayerController* Player,bool Sera)
+{
+#if UE_BUILD_DEVELOPMENT
+    if (!Player || !Player->IsLocalController() || GetNetMode()!=NM_Standalone ||
+        CourtTeamSize()!=5 || !GetWorld()->IsPaused()) return false;
+    auto* State=GetWorld()->GetGameState<ACourtState>();
+    auto* Old=Cast<AVaelPawn>(Player->GetPawn());
+    if (!State || !Old || State->Winner>=0) return false;
+    if (Old->bSera==Sera) return true;
+    TArray<AVaelPawn*> Previous;
+    for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+    {
+        if (*It!=Old && It->GetController()) return false;
+        Previous.Add(*It);
+    }
+    // Build the new seat before releasing the old one. All previous bot
+    // targets and effects retire with their pawns when the new round starts.
+    const int32 Lane=Sera ? 4 : 0;
+    FActorSpawnParameters Params;
+    Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    auto* Next=GetWorld()->SpawnActor<AVaelPawn>(AVaelPawn::StaticClass(),Home(Old->Team,Lane),Params);
+    if (!Next) return false;
+    Next->Team=Old->Team;
+    Next->Lane=Lane;
+    Next->SetDrillBot(false);
+    if (Next->bSera!=Sera) { Next->Destroy(); return false; }
+    Player->Possess(Next);
+    if (Player->GetPawn()!=Next)
+    {
+        Next->Destroy();
+        Player->Possess(Old);
+        return false;
+    }
+    for (auto* Pawn : Previous) Pawn->Destroy();
+    State->ResetRound();
+    Next->ResetForRound();
+    FillDrill(GetWorld(),ReadRoster(GetWorld()));
+    return true;
+#else
+    return false;
+#endif
+}
+
 void ACourtMode::RestartFinishedRound()
 {
     ACourtState* State = GetWorld()->GetGameState<ACourtState>();

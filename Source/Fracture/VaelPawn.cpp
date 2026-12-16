@@ -903,8 +903,9 @@ void AVaelPawn::SetDrillBot(bool bEnabled)
     if (bDrillBot!=bEnabled) CastChecked<UCourtMovement>(GetCharacterMovement())->ClearPush();
     bDrillBot = bEnabled;
 #if UE_BUILD_DEVELOPMENT
+    const auto* ViewportClient=Cast<UCourtViewport>(GetWorld()->GetGameViewport());
     if (!bSera && Lane==4 && GetNetMode()==NM_Standalone && CourtTeamSize()==5 &&
-        (FParse::Param(FCommandLine::Get(),TEXT("PlaySera")) ||
+        ((ViewportClient && ViewportClient->CanChoose()) || FParse::Param(FCommandLine::Get(),TEXT("PlaySera")) ||
          (bEnabled && FParse::Param(FCommandLine::Get(),TEXT("CourtSupport")))) && !ReviewClips.IsEmpty())
     {
         auto* Skin=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Review/Sera/Sera.Sera"));

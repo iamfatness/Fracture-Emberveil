@@ -3,6 +3,7 @@
 #include "CourtState.h"
 #include "DrillRoutes.h"
 #include "Engine/Canvas.h"
+#include "Engine/Texture2D.h"
 #include "GameFramework/PlayerController.h"
 
 namespace
@@ -330,13 +331,42 @@ void ACourtHUD::DrawResult(const ACourtState& State,const AVaelPawn& Hero,float 
 void ACourtHUD::DrawControls(const UCourtViewport& Controls,float Scale)
 {
     DrawRect(FLinearColor(.001f,.005f,.012f,.52f),0,0,Canvas->ClipX,Canvas->ClipY);
-    const Panel P{*this,Canvas->ClipX*.5f,Canvas->ClipY*.5f,Scale};
+    const bool Choose=Controls.CanChoose();
+    if (Choose) Scale=FMath::Min(Scale,Canvas->ClipY/571.f);
+    const Panel P{*this,Canvas->ClipX*.5f,Canvas->ClipY*.5f+(Choose ? 65*Scale : 0),Scale};
     const auto& Aim = Controls.Aim();
     P.Box(-277,-199,554,398,Night);
     P.Box(-277,-199,554,2,Gold);
     const auto* Subject=Cast<AVaelPawn>(GetOwningPawn());
-    P.Center(0,-166,Subject && Subject->bSera ? TEXT("BASALT COURT    /    SERA") : TEXT("BASALT COURT    /    VAEL"),Gold,1.16f);
-    P.Center(0,-131,TEXT("Mouse & camera"),White,2.25f);
+    const bool Switch=Choose && Subject && Subject->bSera!=Controls.WantsSera();
+    if (Choose)
+    {
+        if (!Portraits) Portraits=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Review/Sera/Portraits.Portraits"));
+        P.Box(-277,-329,554,136,Night);
+        P.Box(-277,-329,554,2,Gold);
+        P.Center(0,-303,TEXT("BASALT COURT      /      OFFLINE 5v5"),Gold,1.18f);
+        P.Center(0,-268,TEXT("Choose your hero"),White,2.2f);
+        for (int I=0; I<2; ++I)
+        {
+            const bool Picked=Controls.WantsSera()==(I==1);
+            const FLinearColor Accent=I ? Ice : Gold;
+            const float Left=I ? 6.f : -253.f;
+            P.Box(Left,-237,247,92,Picked ? FLinearColor(.028f,.11f,.16f) : Track);
+            if (Portraits)
+                DrawTexture(Portraits,P.X+Left*Scale,P.Y-237*Scale,84*Scale,89*Scale,
+                    I ? .685f : .012f,.008f,.292f,.303f,Picked ? White : Quiet);
+            P.Box(Left,-148,247,3,Picked ? Accent : Track);
+            P.Center(Left+165,-212,I ? TEXT("2    SERA") : TEXT("1    VAEL"),Picked ? White : Quiet,1.6f);
+            P.Center(Left+165,-179,I ? TEXT("Healer    180 HP") : TEXT("Tank    320 HP"),Accent,1.15f);
+        }
+        P.Center(0,-122,Controls.WantsSera() ? TEXT("LMB   Mend or pulse       E   Sanctuary") :
+            TEXT("LMB   Sweep      E   Veil      R   Rally      X   Dawn"),White,1.18f);
+    }
+    else
+    {
+        P.Center(0,-166,Subject && Subject->bSera ? TEXT("BASALT COURT    /    SERA") : TEXT("BASALT COURT    /    VAEL"),Gold,1.16f);
+        P.Center(0,-131,TEXT("Mouse & camera"),White,2.25f);
+    }
     P.Center(0,-99,Controls.PausedHere() ? TEXT("Mouse free     /     Offline match paused") :
         TEXT("Mouse free     /     Match continues"),Ice,1.13f);
     const TCHAR* Labels[] = {TEXT("Sensitivity"),TEXT("Field of view"),TEXT("Invert vertical look")};
@@ -355,6 +385,6 @@ void ACourtHUD::DrawControls(const UCourtViewport& Controls,float Scale)
     }
     P.Center(0,80,TEXT("Up / Down   Select      Left / Right   Adjust      Home   Reset"),Quiet,1.08f);
     P.Box(-246,108,492,44,Ice);
-    P.Center(0,130,TEXT("ENTER     Save & play with mouse look"),Night,1.34f);
+    P.Center(0,130,Switch ? TEXT("ENTER     Switch hero & restart offline round") : TEXT("ENTER     Save & play with mouse look"),Night,1.34f);
     P.Center(0,174,TEXT("Press Esc during play to release the mouse"),White,1.1f);
 }

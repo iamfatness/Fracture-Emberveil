@@ -678,3 +678,9 @@ eyeSpacing135 partitions consecutive live camera samples by whether the previous
 In the private Windows Development review use Fracture.exe -PlaySera. Enter enables mouse look, Escape frees the pointer. Aim and hold left click for a pulse on the first living player capsule under the reticle within 22 m. A teammate receives Mend, an opponent takes damage subject to protection. A full-health teammate intercepts the pulse without healing. E activates Sanctuary for three seconds within four meters, including the caster. The cooldown from cast to cast is eight seconds. This option is standalone only. -CourtSupport still puts you in Vael's seat. Both use four Vaels and one Sera on each side.
 
 Run python -B Native/capture.py GAME_DIRECTORY --review --fight --play-sera --sound --require-equipment --require-face --require-stride --movie FILE.mp4 on a fresh extraction. Repeat with --moon. The offscreen camera aims via scripted input at nearby opponents and wounded allies and attempts a second Sanctuary during cooldown. This targets skill validation only. Live players aim manually. The capture checks direct hits, actual healing, area recovery, owner equipment, all three local cues and a single Sanctuary activation.
+
+### Choose a hero in the Windows review
+
+In a standalone 5v5 Development build with the Sera review assets, launch Fracture.exe and press 1 for Vael or 2 for Sera. Enter starts mouse look. Escape pauses and releases the pointer. Confirming a different hero resets the round and replaces the bots. Keeping the same hero preserves the match. The cards use keyboard selection only. Network games keep the existing controls menu.
+
+Run python -B Native/capture.py GAME_DIRECTORY --hero-menu --movie FILE.mp4 on a fresh extraction. This checks selection before confirmation, both changes of possession, health capacity, human and support counts, equipment initialization and pause state. It runs offscreen without pointer capture.

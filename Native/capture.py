@@ -72,6 +72,23 @@ def check_round(text, moon):
                 damage=first[9],finalBlows=int(first[10]),defeats=int(first[11]))
 
 
+def check_hero_menu(text):
+    rows = [tuple(map(int,row.split())) for row in re.findall(r"Court pick ([^\r\n]+)",text)]
+    opening = rows[0][6:8] if rows else ()
+    expected = [(45,1,0,0,0,320,*opening,1,1),(75,1,1,0,0,320,*opening,1,1),
+                (150,1,1,1,4,180,10,2,1,0),(240,1,0,1,4,180,10,2,1,1),
+                (285,1,0,0,0,320,10,2,1,0),(300,1,0,0,0,320,10,2,1,1)]
+    if opening not in ((1,0),(10,2)) or rows!=expected:
+        raise ValueError(f"Unexpected hero selection or roster {rows}")
+    for start,end in ((75,150),(240,285)):
+        phase = text.split(f"Court pick {start} ",1)[1].split(f"Court pick {end} ",1)[0]
+        if sorted(re.findall(r"Court Sera seat (\d+) (\d+)",phase))!=[("0","4"),("1","4")]:
+            raise ValueError("Expected one Sera on each side after switching")
+    if "Ensure condition failed" in text or "Sera first person prism ready" not in text or "Vael first person equipment ready" not in text:
+        raise ValueError("Check hero swap errors and first person equipment")
+    return len(rows)
+
+
 def check_controls(text):
     rows = [tuple(map(int,row.split())) for row in re.findall(r"Court controls ([^\r\n]+)",text)]
     expected = [(45,1,1,0,12,96,0,1,1),(75,1,1,2,13,98,1,1,1),
@@ -800,7 +817,7 @@ def check_seal(screens, pair=False, sun=False, wide=False, trace=None):
             raise ValueError("Mismatched Dominion transition")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False, crossfire=False, straight_guard=False, sliding_clock=False, escort=None, counter=False, support=False, weave=False, play_sera=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False, crossfire=False, straight_guard=False, sliding_clock=False, escort=None, counter=False, support=False, weave=False, play_sera=False, hero_menu=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -854,6 +871,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             args.append("-CaptureReturn")
     if (measure or full_round) and not movie:
         args.extend(["-BENCHMARK",f"-FPS={hz}"])
+    if hero_menu:
+        args.append("-CaptureHeroMenu")
     if controls:
         args.append("-CaptureControls")
     if stats:
@@ -908,6 +927,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         print("Round and replay", check_round(text,moon))
     if controls:
         print("Controls checkpoints",check_controls(text))
+    if hero_menu:
+        print("Hero menu",check_hero_menu(text))
     if review and ("Basalt court visuals loaded" not in text or
                    f"Dominion seal ready at {POINT_RADIUS_CM:.1f} cm" not in text or
                    "Vael articulated hand ready. Bones 16" not in text or
@@ -1048,7 +1069,12 @@ if __name__ == "__main__":
     parser.add_argument("--sound", action="store_true", help="Record generated stereo offline for the clip")
     parser.add_argument("--measure",action="store_true",help="Run with fixed steps and summarize spacing")
     parser.add_argument("--hz",type=int,choices=(30,45,60,64,144),default=30)
+    parser.add_argument("--hero-menu",action="store_true",help="Exercise both offline hero choices in a textured package")
     args = parser.parse_args()
+    if args.hero_menu:
+        if args.review or args.play_sera:
+            parser.error("Hero switching replaces the roster. Run separately from --review and --play-sera")
+        args.controls=True
     if args.fall and (args.round or args.fight or args.movie or args.measure or args.controls or
                       args.advance or args.sound or args.hz!=30 or not args.review):
         parser.error("--fall needs --review and the default 30 Hz probe without other capture modes")
@@ -1118,6 +1144,6 @@ if __name__ == "__main__":
         raise SystemExit(0)
     if args.close_pass and not args.check_sun_seal:
         parser.error("--close-pass requires --check-sun-seal")
-    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment,fall=args.fall,close_pass=args.close_pass,straight_guard=args.straight_guard,sliding_clock=args.sliding_clock,support=args.support,weave=args.weave,play_sera=args.play_sera)
+    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment,fall=args.fall,close_pass=args.close_pass,straight_guard=args.straight_guard,sliding_clock=args.sliding_clock,support=args.support,weave=args.weave,play_sera=args.play_sera,hero_menu=args.hero_menu)
     if args.check_seal or args.check_sun_seal:
         check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows",args.check_sweep,args.check_sun_seal,wide=True,trace=trace)

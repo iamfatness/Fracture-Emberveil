@@ -253,6 +253,7 @@ class FRACTURE_API ACourtMode : public AGameModeBase
 public:
     ACourtMode();
     void RestartFinishedRound();
+    bool ChooseHero(APlayerController* Player,bool Sera);
     virtual void RestartPlayer(AController* Player) override;
     virtual void Tick(float DeltaSeconds) override;
 };
@@ -281,6 +282,7 @@ private:
     int32 FallFrame = 0;
     bool bProbeDown = false;
 #endif
+    UPROPERTY(Transient) TObjectPtr<class UTexture2D> Portraits;
     void DrawControls(const class UCourtViewport& Controls,float Scale);
     void DrawTiming(const class ACourtState& State);
     UPROPERTY(Transient) TObjectPtr<class UCourtSynth> Soundscape;

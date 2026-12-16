@@ -10,7 +10,7 @@ from proxy_trial import alternate
 import reversals
 from markers import focused_strip
 from court_load import authority_floor, push_windows, counter_outcomes, incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import check_weave, interrupted_miss, check_sera, counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import check_hero_menu, check_weave, interrupted_miss, check_sera, counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from shuttle import check_directions, check_support, support_motion
 from footwork import measure as footwork, contact as ground_contact
 from archive import verify_extraction
@@ -701,6 +701,18 @@ class SmokeJudge(unittest.TestCase):
                 read.side_effect = bad
                 with self.assertRaises(ValueError):
                     check_seal(Path("test"),pair)
+
+    def test_hero_menu(self):
+        rows = ["45 1 0 0 0 320 1 0 1 1","75 1 1 0 0 320 1 0 1 1",
+                "150 1 1 1 4 180 10 2 1 0","240 1 0 1 4 180 10 2 1 1",
+                "285 1 0 0 0 320 10 2 1 0","300 1 0 0 0 320 10 2 1 1"]
+        log = "\n".join("Court pick "+r for r in rows)+"\nSera first person prism ready\nVael first person equipment ready"
+        for frame in (150,285):
+            log = log.replace(f"Court pick {frame}",f"Court Sera seat 0 4\nCourt Sera seat 1 4\nCourt pick {frame}")
+        self.assertEqual(check_hero_menu(log),6)
+        for old,new in [("seat 1","seat 0"),("10 2","11 2"),("75 1 1","75 1 0"),("180","320"),("prism","missing"),("285","286")]:
+            with self.assertRaises(ValueError):
+                check_hero_menu(log.replace(old,new))
 
     def test_controls(self):
         rows = ["45 1 1 0 12 96 0 1 1","75 1 1 2 13 98 1 1 1","150 0 0 2 13 98 1 1 1",
