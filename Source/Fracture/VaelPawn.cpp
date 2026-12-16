@@ -456,6 +456,10 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             UE_LOG(LogTemp,Display,TEXT("Veil contact front %d field %d loss %.3f"),int32(Veiled),int32(Protected),It->LastLoss);
 #endif
 #if UE_BUILD_DEVELOPMENT
+        if (GetNetMode()==NM_Standalone && bDrillBot && It->VeilUntil>Now &&
+            FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")))
+            UE_LOG(LogTemp,Display,TEXT("Guard contest %.4f %d %d %d %d %.2f"),
+                Now,Team,Lane,It->Lane,int32(It->HurtOutcome),It->LastLoss);
         if (GetNetMode()==NM_Standalone && It->IsPlayerControlled() &&
             FParse::Param(FCommandLine::Get(),TEXT("CaptureDawn")))
             UE_LOG(LogTemp,Display,TEXT("Dawn damage %.4f %d %d %.2f"),It->DawnUntil-Now,
@@ -758,8 +762,34 @@ void AVaelPawn::RunDrill(float Now)
         {
             const FVector Other = Target->GetActorLocation();
             const FVector Incoming = Target->GetVelocity();
-            const auto Step = Engage({float(Position.X),float(Position.Y)}, {float(Other.X),float(Other.Y)},
-                                     Neighbors,NeighborCount,{float(Incoming.X),float(Incoming.Y)});
+            const Point Here{float(Position.X),float(Position.Y)}, There{float(Other.X),float(Other.Y)};
+            Point Tangent{};
+            if (CourtTeamSize()==TeamSize && (Lane==3 || Lane==4) && Range<=330.f &&
+                Target->VeilUntil>Now && Target->FacesSource(Position))
+            {
+                for (TActorIterator<AVaelPawn> Ally(GetWorld()); Ally; ++Ally)
+                {
+                    if (*Ally==this || Ally->Team!=Team || Ally->HP<=0) continue;
+                    const FVector At=Ally->GetActorLocation();
+                    if (At.Size2D()>=Radius || FVector::DistSquared2D(At,Other)>310.*310. ||
+                        !Target->FacesSource(At) || !VisibleTo(*Ally) || !Ally->VisibleTo(Target)) continue;
+                    const FVector Axis=Target->GetActorForwardVector();
+                    Tangent=GuardStep(Here,There,{float(Axis.X),float(Axis.Y)},Lane,true);
+                    break;
+                }
+            }
+#if UE_BUILD_DEVELOPMENT
+            if (Tangent.Length()>.5f && GetNetMode()==NM_Standalone &&
+                FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")))
+            {
+                const bool Baseline=FParse::Param(FCommandLine::Get(),TEXT("StraightGuard"));
+                UE_LOG(LogTemp,Display,TEXT("Guard step %.4f %d %d %d %.2f %d"),
+                    Now,Team,Lane,Target->Lane,Range,int32(!Baseline));
+                if (Baseline) Tangent={};
+            }
+#endif
+            const auto Step = Engage(Here,There,Neighbors,NeighborCount,
+                                     {float(Incoming.X),float(Incoming.Y)},Tangent);
             Steering = FVector(Step.X,Step.Y,0);
         }
         const auto Input = Decide(Range,HP,OnPoint,bReturning,HasField(false,Now),bDawnCommitted,Charge);

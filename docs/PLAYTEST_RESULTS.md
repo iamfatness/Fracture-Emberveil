@@ -797,3 +797,22 @@ Corner115.mp4 verified the six existing pillar contacts and 311 visibility sampl
 UE 5.9 Win64 Development archive SHA-256 db608fb33b7eec964c5e3d4ec7361062a6642b5b61870f3e9887b28ad802efb8 matched 44 staged files. 91 judge tests and 25 pipeline tests passed. Imported Veil into the existing review copy, retaining the previously authored Dawn asset. Verified the Dawn shader source was unchanged. A clean end-to-end rebuild of all art was not performed.
 
 One editor dedicated 5v5 loopback run at 40 ms each way without added jitter or loss. Server 63.99 Hz, p99 17.23 ms. One offscreen D3D11 1080p client averaged 143.93 Hz with a 144 cap, p99 7.60 ms, worst 13.71 ms. Nine peers used null RHI. 90/90 movement views passed. Worst stream p99 21.09 ms. 30/30 attacker reports matched, 8/90 distinct defender impacts missing, all adjacent same-tick events. No real connection, isolated GPU delta, networked flank or human acceptance claimed.
+
+## Native 117 supported flanks
+
+Win64 UE 5.9 Development archive 1ae00e2e08d2d4aa83c559662a6ba5641ca44bbaa176022c2f129239b3ef9542 matched all 44 staged files. Six native suites and 93 Python tests passed. Isolated steering from 228 cm at 100 ms intervals reached an unguarded angle on 7 of 16 decisions against a fixed facing, zero against a tracking defender, for both outer lanes and both ends.
+
+Each row below compares one offscreen scripted 5v5 opening per setting, same build, input schedule and spawn. A disables the side preference and B enables it. Both teams contribute bot hits against active Veil. Associated counts use the same attacker and opposing lane within 1.5 seconds of a qualifying decision. Guard rotation can change the outcome independently. Each trace contained exactly 320, 480 or 640 samples for 10.67 seconds.
+
+| Spawn | Hz | Frontal hits A/B | Bypasses A/B | Associated bypasses A/B | Player alive seconds A/B |
+| --- | --- | --- | --- | --- | --- |
+| Sun | 30 | 31/26 | 4/4 | 0/2 | 10.67/6.87 |
+| Moon | 30 | 33/27 | 4/4 | 0/2 | 7.37/9.47 |
+| Sun | 45 | 41/32 | 2/4 | 1/3 | 6.04/6.04 |
+| Moon | 45 | 41/33 | 2/3 | 1/1 | 6.04/6.04 |
+| Sun | 60 | 29/21 | 0/4 | 0/2 | 6.82/6.82 |
+| Moon | 60 | 29/23 | 0/6 | 0/6 | 6.82/6.82 |
+
+First point entry and first damage matched within each pair. First damage ranged from 3.18 to 3.33 seconds. At 30 Hz Sun, close frontal occupancy below 1.5 m dropped from 32 frames to six. All other pairs were unchanged on this measure. Survival and bypass counts vary by simulation rate. These fixed steps are local simulation rates, not network benchmarks. No conclusion about human win rates. Inspected six frames of Basalt117.mp4 including the defeat recap. Equipment, leg and face evaluation, stereo and Sweep checks passed.
+
+Separate automated Dominion rounds with guided returns. The 720p Sun player lost 94.732 to 100, with 11 point entries following 11 respawns. The 1080p Moon player lost 68.492 to 100 with nine returns in ten respawns. The final respawn occurred 15 frames before the result, compared with 82-100 frames for its previous returns. Both result holds, pointer release checks, return arrows and ten-pawn replay resets passed. The scripted input is predictable and does not react to the new pressure.

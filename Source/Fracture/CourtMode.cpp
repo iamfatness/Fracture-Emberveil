@@ -455,6 +455,17 @@ void ACourtHUD::DrawHUD()
 #endif
         static int32 Frames = 0;
         ++Frames;
+        // Preserve the elapsed duration of the 30 Hz authored input sequence.
+        // Held inputs are injected each engine frame, including repeated phases.
+        static const int32 FightRate=[]()
+        {
+            int32 Rate=30;
+            if (FParse::Param(FCommandLine::Get(),TEXT("CaptureFight")) &&
+                FParse::Value(FCommandLine::Get(),TEXT("FightRate="),Rate) && (Rate==45 || Rate==60))
+                return Rate;
+            return 30;
+        }();
+        const int32 FightPhase=(Frames*30+FightRate-1)/FightRate;
         if (FParse::Param(FCommandLine::Get(),TEXT("CaptureCorner")) &&
             FParse::Param(FCommandLine::Get(),TEXT("unattended"))) ProbeCorner(Frames);
         if (FParse::Param(FCommandLine::Get(),TEXT("CaptureFootwork")) &&
@@ -580,7 +591,7 @@ void ACourtHUD::DrawHUD()
         }
         if (FParse::Param(FCommandLine::Get(),TEXT("CaptureFight")))
         {
-            if (auto* Subject = Cast<AVaelPawn>(GetOwningPawn())) Subject->CaptureFight(Frames);
+            if (auto* Subject = Cast<AVaelPawn>(GetOwningPawn())) Subject->CaptureFight(FightPhase);
         }
         else if (FParse::Param(FCommandLine::Get(),TEXT("CaptureAdvance")) && Frames < 205)
             if (APawn* Subject = GetOwningPawn())
@@ -589,7 +600,7 @@ void ACourtHUD::DrawHUD()
             ProbeRound(Frames);
         else if (Frames==45 || Frames==150 || Frames==300)
             FScreenshotRequest::RequestScreenshot(true, true);
-        else if (Frames==320) FPlatformMisc::RequestExit(false);
+        else if (Frames==320*FightRate/30) FPlatformMisc::RequestExit(false);
     }
 #endif
     ACourtState* State = GetWorld()->GetGameState<ACourtState>();

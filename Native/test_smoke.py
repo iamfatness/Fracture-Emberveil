@@ -9,7 +9,7 @@ import pose_alignment
 import reversals
 from markers import focused_strip
 from court_load import incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from footwork import measure as footwork, contact as ground_contact
 from archive import verify_extraction
 from online_round import check_results
@@ -416,6 +416,17 @@ class SmokeJudge(unittest.TestCase):
                     trace.replace("0 0 0 1","0 0 0 0"),trace.replace("21.45","39")):
             with self.assertRaises(ValueError):
                 defense_results(bad)
+
+    def test_guard_contests(self):
+        log = ("Guard step 2.0 1 3 2 260 1\nGuard contest 2.3 1 3 2 2 9.75\n"
+               "Guard contest 3.1 1 3 2 8 39\nGuard contest 3.1 1 4 2 8 39\n"
+               "Guard contest 4.1 1 3 2 8 10\nGuard contest 4.5 0 1 4 4 21.45\n")
+        self.assertEqual(guard_contests(log),dict(opportunities=1,front=1,dawn=1,flank=3,flankAfterOpportunity=1))
+        with self.assertRaises(ValueError):
+            guard_contests(log,True)
+        for bad in (log.replace("260","335"),log.replace("9.75","39"),log.replace("1 3","1 2")):
+            with self.assertRaises(ValueError):
+                guard_contests(bad)
 
     def test_veil_boundary(self):
         trace = "".join(f"Veil boundary {n} {int(20<=n<160)} {int(n<=111)} {int(64<=n<260)} {int(64<=n<=111)}\n"
@@ -881,6 +892,14 @@ class SmokeJudge(unittest.TestCase):
                 approach_stats("\n".join(bad),True)
         with self.assertRaises(ValueError):
             approach_stats("\n".join(lines),False)
+
+    def test_fixed_fight_rate(self):
+        for hz in (45,60):
+            count = hz*320//30
+            rows = [f"Court approach {n} 0 -900 0 320 105 500 500 0" for n in range(1,count+1)]
+            self.assertEqual(approach_stats("\n".join(rows),False,count)["alive"],count)
+            with self.assertRaises(ValueError):
+                approach_stats("\n".join(rows[:320]),False,count)
 
     def test_recorded_audio(self):
         self.assertEqual(audio_stats([.25,-.25]*100, 100), (.25,.25,.5))

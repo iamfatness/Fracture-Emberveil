@@ -136,9 +136,21 @@ namespace FractureRules
         }
     };
 
+    // Outer lanes split around an active guard when a teammate is already
+    // contesting the front. Favor the nearer edge, break central ties by lane.
+    inline Point GuardStep(Point Here,Point Target,Point Facing,int Lane,bool Supported)
+    {
+        const Point Offset=Here-Target;
+        const float Side=Facing.X*Offset.Y-Facing.Y*Offset.X;
+        if (!Supported || (Lane!=3 && Lane!=4) || Offset.Length()>330.f ||
+            !VeilFaces(Facing.Dot(Offset),Side)) return {};
+        const float Sign=std::abs(Side)>15.f ? std::copysign(1.f,Side) : (Lane==3 ? -1.f : 1.f);
+        return Point{-Offset.Y,Offset.X}.Unit()*Sign;
+    }
+
     // On the point, keep space for the sweep animation. Preserve facing
     // independently of footwork so a sidestep never changes the aim cone.
-    inline Point Engage(Point Here, Point Target, const Point* Neighbors, int N, Point TargetSpeed = {})
+    inline Point Engage(Point Here, Point Target, const Point* Neighbors, int N, Point TargetSpeed = {}, Point Tangent = {})
     {
         const Point Delta = Target-Here;
         const float Range = Delta.Length();
@@ -152,7 +164,9 @@ namespace FractureRules
         {
             const float D = (P-Target).Length();
             const float Error = D-std::clamp(D,210.f,250.f);
-            float Penalty = Error*Error;
+            // One stride of tangential progress can outweigh a small range
+            // adjustment, but never a blocked path or leaving the point.
+            float Penalty = Error*Error + 90.f*(Tangent.Dot(Tangent)*34.f-(P-Here).Dot(Tangent));
             if (Closing)
             {
                 const Point Relative = P-Target;

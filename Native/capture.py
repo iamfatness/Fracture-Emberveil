@@ -198,7 +198,31 @@ def check_livery(text, moon):
                 raise ValueError(f"Unexpected livery count for {viewer=} {side=} {rival=} {count=}")
 
 
-def approach_stats(text, moon):
+def guard_contests(text,straight=False):
+    """Count actual Veil contacts separately from opportunities to circle."""
+    steps = []
+    for row in re.findall(r"Guard step ([^\r\n]+)",text):
+        time,team,lane,target,distance,enabled = row.split()
+        if (int(team) not in (0,1) or int(lane) not in (3,4) or not 0<=int(target)<5
+                or not 0<float(distance)<=330 or int(enabled)!=int(not straight) or not 0<=float(time)<math.inf):
+            raise ValueError("Bad guard approach")
+        steps.append((float(time),team,lane,target))
+    outcomes = Counter()
+    for row in re.findall(r"Guard contest ([^\r\n]+)",text):
+        time,team,lane,target,kind,loss = row.split()
+        kind = int(kind)
+        if (int(team) not in (0,1) or not 0<=int(lane)<5 or not 0<=int(target)<5 or
+                kind not in (2,4,8) or not 0<float(loss)<={2:9.75,4:21.45,8:39}[kind] or not 0<=float(time)<math.inf):
+            raise ValueError("Bad guard outcome")
+        outcomes[{2:"front",4:"dawn",8:"flank"}[kind]] += 1
+        if kind==8 and any(0<=float(time)-at<=1.5 and (t,a,b)==(team,lane,target)
+                           for at,t,a,b in steps):
+            outcomes["flankAfterOpportunity"] += 1
+    return dict(opportunities=len(steps),front=outcomes["front"],dawn=outcomes["dawn"],
+                flank=outcomes["flank"],flankAfterOpportunity=outcomes["flankAfterOpportunity"])
+
+
+def approach_stats(text, moon, samples=320):
     rows = []
     for line in text.splitlines():
         if "Court approach " not in line:
@@ -210,8 +234,8 @@ def approach_stats(text, moon):
                 or (front != 150 and (front < 150) != bool(close))):
             raise ValueError("Invalid approach trace")
         rows.append(values)
-    if len(rows)!=320:
-        raise ValueError("Expected 320 approach samples")
+    if len(rows)!=samples:
+        raise ValueError(f"Expected {samples} approach samples")
     alive = [r for r in rows if r[4]>0]
     if not alive:
         raise ValueError('No live frames')
@@ -608,7 +632,7 @@ def check_seal(screens, pair=False, sun=False, wide=False, trace=None):
             raise ValueError("Mismatched Dominion transition")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False, crossfire=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False, crossfire=False, straight_guard=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -657,7 +681,9 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
     if advance:
         args.append("-CaptureAdvance")
     if fight:
-        args.append("-CaptureFight")
+        args.extend(["-CaptureFight",f"-FightRate={hz}"])
+        if straight_guard:
+            args.append("-StraightGuard")
         if close_pass:
             args.append("-CaptureClosePass")
     if dawn:
@@ -676,6 +702,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
     subprocess.run(args, cwd=exe.parent, timeout=180, check=True,
                    creationflags=subprocess.CREATE_NO_WINDOW)
     text = log.read_text(encoding="utf8", errors="replace")
+    if fight and ("Guard step " in text or "Guard contest " in text or straight_guard):
+        print("Guard contests",guard_contests(text,straight_guard))
     if ally_spacing and "Court opposing slide active allies 1" not in text:
         raise ValueError("No ground spacing event recorded")
     if flat_light is not None and ("Basalt eclipse lighting ready" in text)==flat_light:
@@ -716,7 +744,7 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             print('Evaluated facial poses',check_face(text))
     if measure:
         print("Approach trace",log,flush=True)
-        print(approach_stats(text,moon),flush=True)
+        print(approach_stats(text,moon,320*hz//30 if fight else 320),flush=True)
     if rival:
         samples = [tuple(map(float,line.split())) for line in re.findall(r"Dawn rival ([^\r\n]+)",text)]
         if (not any(t>4 for _,t,_ in samples) or not any(0<t<=4 for _,t,_ in samples) or
@@ -803,7 +831,8 @@ if __name__ == "__main__":
     spacing.add_argument("--capsule-only",action="store_true",help="Earlier ground movement for the Moon transition")
     spacing.add_argument("--ally-spacing",action="store_true",help="Enable spacing on trial builds")
     parser.add_argument("--check-sun-seal",action="store_true",help="Check the spaced Sun approach and floor timing")
-    parser.add_argument("--fight", action="store_true", help="Run a fixed 30 Hz opening fight")
+    parser.add_argument("--straight-guard",action="store_true",help="Baseline without outer lane guard footwork")
+    parser.add_argument("--fight", action="store_true", help="Run a fixed-step opening fight")
     parser.add_argument("--rival-dawn",action="store_true",help="Cast Dawn from the nearest visible opposing bot")
     parser.add_argument("--dawn", action="store_true",help="Give the local player one full charge in the offline fight")
     parser.add_argument("--sound", action="store_true", help="Record generated stereo offline for the clip")
@@ -821,8 +850,9 @@ if __name__ == "__main__":
         parser.error("Use --round alone with optional --review, --height and --moon")
     if args.controls and (args.measure or args.fight or args.advance or args.sound or args.stats):
         parser.error("Use --controls separately from gameplay and audio tests")
-    if args.hz != 30 and (not args.measure or not args.advance or args.movie):
-        parser.error("Use 45 or 60 only with --measure --advance without a movie")
+    if args.hz != 30 and (not args.measure or not (args.advance or args.fight) or args.movie
+                          or args.dawn or args.rival_dawn):
+        parser.error("Use 45 or 60 with --measure and --advance or --fight without a movie or Dawn fixture")
     if (args.sound or (args.fight and not args.measure)) and not args.movie:
         parser.error("--sound requires --movie and --fight needs --movie or --measure")
     if args.advance and args.fight:
@@ -844,6 +874,8 @@ if __name__ == "__main__":
         parser.error("--check-sun-seal requires --check-sweep with spacing and no Moon check")
     if args.check_seal and (not args.movie or not args.fight or args.moon or args.height!=720):
         parser.error("--check-seal requires a 720p Sun fight movie")
+    if args.straight_guard and not (args.fight and args.measure):
+        parser.error("--straight-guard requires --fight --measure")
     if args.require_veil and not args.corner:
         parser.error("--require-veil needs --corner")
     if args.corner or args.defense or args.crossfire:
@@ -862,6 +894,6 @@ if __name__ == "__main__":
         raise SystemExit(0)
     if args.close_pass and not args.check_sun_seal:
         parser.error("--close-pass requires --check-sun-seal")
-    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment,fall=args.fall,close_pass=args.close_pass)
+    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment,fall=args.fall,close_pass=args.close_pass,straight_guard=args.straight_guard)
     if args.check_seal or args.check_sun_seal:
         check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows",args.check_sweep,args.check_sun_seal,wide=True,trace=trace)

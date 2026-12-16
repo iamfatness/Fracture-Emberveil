@@ -111,8 +111,40 @@ static void CheckSpacing(float Side)
     assert(MinGap > 125);
 }
 
+static void GuardPressure(float Sign,int Lane,bool Turn)
+{
+    Point Here{228*Sign,0}, Target{}, Facing{Sign,0};
+    int Bypassed=0;
+    for (int Tick=0; Tick<16; ++Tick)
+    {
+        if (Turn) Facing=Here.Unit();
+        const auto Tangent=GuardStep(Here,Target,Facing,Lane,true);
+        if (Tangent.Length()<.1f) ++Bypassed;
+        const auto Step=Engage(Here,Target,&Target,1,{},Tangent);
+        Here=Here+Step*34;
+        assert(Here.Length()>=185.f && Here.Length()<=300.f);
+        if (!Tick) assert(Here.Y*Sign*(Lane==3 ? -1 : 1)>30);
+    }
+    std::printf("Guard lane %d mirror %.0f turning %d bypass decisions %d/16\n",Lane,Sign,int(Turn),Bypassed);
+    if (Turn) assert(Bypassed==0);
+    else assert(Bypassed>=5);
+}
+
 int main()
 {
+    for (float Sign : {-1.f,1.f}) for (int Lane : {3,4})
+    {
+        GuardPressure(Sign,Lane,false);
+        GuardPressure(Sign,Lane,true);
+    }
+    assert(GuardStep({220,0},{},{1,0},3,false).Length()==0);
+    assert(GuardStep({220,0},{},{1,0},2,true).Length()==0);
+    assert(GuardStep({350,0},{},{1,0},3,true).Length()==0);
+    assert(GuardStep({220,0},{},{-1,0},3,true).Length()==0);
+    const Point Peer{220,103};
+    assert(Engage({220,0},{},&Peer,1,{},{0,1}).Y<.6f);
+    const Point Rim{0,590};
+    assert((Rim+Engage(Rim,{220,590},nullptr,0,{},{0,1})*65).Length()<=Radius);
     assert(Guide({0,0}).Length()==0 && Guide({514,0}).Length()==0);
     assert(Compass({1,0},0).Y==-1 && Compass({-1,0},0).Y==1);
     assert(Compass({0,1},0).X==1 && Compass({1,0},1.5707963f).X<-.999f);
