@@ -132,7 +132,12 @@ function slide(p,x,y){
  if(free(p.x+x,p.y))p.x+=x
  if(free(p.x,p.y+y))p.y+=y
 }
+function clearCounter(p){
+ delete p.counterUntil;delete p.counterSpent;delete p.pushedAt;delete p.counterAt
+ delete p.pushX;delete p.pushY;delete p.pushLeft
+}
 function revive(p){
+ clearCounter(p)
  Object.assign(p,{recap:null,vx:0,vz:0,wind:0,land:0,x:p.team?p.home:-p.home,y:(p.team?-1:1)*[0,-2.85,2.85,-1.48,1.48,4.25][p.slot],
  a:p.team?Math.PI:0,hp:heroes[p.h][4],lift:0,vy:0,pitch:0,jumping:false,slow:0,pressure:0,secondary:0,altCd:0,ult:0,boost:1,guard:1,exposed:1,weak:1,clean:false,dead:0,cd:0,active:0,delay:0,flash:0,hit:0})
 }
@@ -265,7 +270,7 @@ function escortOpening(w,orders,team,ray){
   const delta=Math.atan2(y,x)-cmd.a,pace=Math.min(.88,Math.hypot(x,y)*1.8)
   cmd.f=pace*Math.cos(delta);cmd.r=pace*Math.sin(delta)
  }
- if(lead< -10||Math.hypot(dx,dy)>=2.5)return
+ if(tank.counterUntil>w.time||lead< -10||Math.hypot(dx,dy)>=2.5)return
  let trigger=0
  for(const q of w.players){
   const x=q.x-tank.x,y=q.y-tank.y
@@ -349,6 +354,15 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1,crash=crashWindow,crossing
     d>3.6&&d<7&&(p.h!==3||crash(w,p,a,style,ray)),d>3.4&&d<6.3,!!ally||p.hp<105,d<7&&p.hp<300,d<5,!!ally][p.h]
   orders.push({a,pitch:q?Math.atan2(q.lift-p.lift,Math.max(1,d)):0,f:move*Math.cos(delta),r:move*Math.sin(delta),fire:!!q&&(ally!==null||d<=heroes[p.h][8]),skill,alt:[d<6,d<5,!!ally||p.hp<125,d<4,d<5,!!ally||d<5,d<7&&p.hp<250,d<4&&p.hp<180,d<5||!!ally][p.h],ultimate:d<[5,13,6,5,9,6,6,4,7][p.h]})
   if(p.h===4&&crossing)crossing(w,p,orders[i],ray)
+  if(p.h===0&&p.counterUntil>w.time){
+   // Save the push for a contested edge or for peeling a teammate.
+   const r=target?Math.hypot(target.x,target.y):Infinity
+   const edge=r<rr&&r>rr-1.55&&Math.hypot(target.x+1.6*Math.cos(a),target.y+1.6*Math.sin(a))>=rr
+   const peel=target&&w.players.some(f=>f!==p&&f.team===p.team&&!f.dead&&
+    f.hp<heroes[f.h][4]*.72&&dist(f,target)<2.65&&sight(f,target)&&sight(f,p)&&
+    (target.x-f.x)*Math.cos(a)+(target.y-f.y)*Math.sin(a)>0)
+   orders[i].skill=!!(edge||peel)
+  }
  }
  if(escort)for(let team=0;team<2;team++)if(plans[team]===1)escort(w,orders,team,ray)
  return orders
@@ -417,11 +431,47 @@ function moveOnCourt(w,p,m,dt,ground,u,v,slice){
   slide(p,p.vx*dt,p.vz*dt)
   if(p.x===ox)p.vx=0
   if(p.y===oz)p.vz=0
+  if(slice&&p.pushLeft>0){
+   // Integrate a decelerating displacement, separately from steering and aim.
+   // Both the server and local replay take the same steps against court walls.
+   const left=Math.max(0,p.pushLeft-dt),part=(p.pushLeft**2-left**2)/.24**2
+   slide(p,p.pushX*part,p.pushY*part)
+   p.pushLeft=left
+   if(left<1e-8){delete p.pushLeft;delete p.pushX;delete p.pushY}
+  }
   const floor=floorAt(w.forge,p.x,p.y,w.n)
   p.land=Math.max(0,p.land-dt*4)
   if(p.lift<=floor){if(p.vy< -3)p.land=Math.min(1,-p.vy/6);p.lift=floor;p.vy=0}
 }
-function step(w,inputs,dt,stage=stageReturn){
+// Resolve after damage so actor iteration cannot turn a simultaneous block
+// into an instant counter. One deliberate central contact per Veil cast.
+function resolveCounters(w,hits){
+ const targets=new Map(),earned=new Set()
+ for(const hit of hits){
+  const {p,q,veiled,healing,cover}=hit
+  if(healing)continue
+  if(veiled)earned.add(cover||q)
+  if(!hit.counter||!(p.counterUntil>w.time))continue
+  const d=dist(p,q)
+  if(!d)continue
+  const focus=hit.along/d
+  if(focus<.94)continue
+  const prev=targets.get(p)
+  if(!prev||focus>prev.focus||focus===prev.focus&&(d<prev.d||d===prev.d&&q.uid<prev.hit.q.uid))
+   targets.set(p,{hit,d,focus})
+ }
+ for(const [p,{hit,d}] of targets){
+  delete p.counterUntil
+  const q=hit.q
+  if(hit.veiled||q.hp<=0||q.pushLeft>0)continue
+  q.pushX=(q.x-p.x)/d*1.6;q.pushY=(q.y-p.y)/d*1.6
+  q.pushLeft=.24;q.pushedAt=p.counterAt=w.time
+ }
+ for(const p of earned)if(!p.counterSpent&&p.hp>0){
+  p.counterSpent=true;p.counterUntil=w.time+2.4
+ }
+}
+function step(w,inputs,dt,stage=stageReturn,counters=resolveCounters){
  blocks=courtBlocks(w.forge,w.n)
  if(w.win>=0)return
  w.time+=dt;w.tick++
@@ -442,6 +492,7 @@ function step(w,inputs,dt,stage=stageReturn){
    continue
   }
   for(let k of ['cd','active','delay','flash','hit','slow','pressure','ult','secondary','altCd'])p[k]=Math.max(0,p[k]-dt-1e-12)
+  if(p.counterUntil<=w.time)delete p.counterUntil
   const m=commands[i]||{a:p.a,pitch:p.pitch,f:0,r:0}
   p.a=m.a;p.pitch=Math.max(-1.2,Math.min(1.2,m.pitch||0))
   const ground=floorAt(w.forge,p.x,p.y,w.n)
@@ -449,6 +500,7 @@ function step(w,inputs,dt,stage=stageReturn){
   p.jumping=!!m.jump;p.vy-=15*dt;p.lift+=p.vy*dt
   const u=Math.cos(p.a),v=Math.sin(p.a),cast=m.skill&&!p.cd
   if(cast){
+   if(slice&&p.h===0){delete p.counterSpent;delete p.counterUntil}
    p.cd=heroes[p.h][9];p.active=[2,.24,3,.45,.55,.55,2.5,2,3][p.h]
    if(p.h===1||p.h===3||p.h===4)walkBurst(p,u,v,p.h===3?25:p.h===1?18:17)
   }
@@ -510,6 +562,7 @@ function step(w,inputs,dt,stage=stageReturn){
    const height=1.42+p.lift+along*Math.tan(p.pitch)-q.lift
    if(cleave?Math.abs(height-1)>1.46:height<.04||height>1.9)continue
    const hit={p,q,along,healing:friendly,power:friendly?(p.h===2?(q.hp<heroes[q.h][4]*.4?36.8:32):p.h===5?21:(p.active?56:34)*isolated):p.h===1&&!p.ult?power*Math.max(.65,1-Math.max(0,d-8)*.05):power}
+   if(slice&&p.h===0&&m.skill&&!friendly)hit.counter=true
    if(fan)fan.push(hit)
    else if(cleave)hits.push(hit)
    else if(!nearest||along<nearest.along||along===nearest.along&&q.uid<nearest.q.uid)nearest=hit
@@ -557,7 +610,7 @@ function step(w,inputs,dt,stage=stageReturn){
     if(!h.veiled&&guards.length){
      const cover=guards.find(g=>guardBetween(g,q,h))
      if(cover){
-      h.veiled=h.covered=true
+      h.cover=cover;h.veiled=h.covered=true
       cover.coverAt=w.time
      }
     }
@@ -587,10 +640,12 @@ function step(w,inputs,dt,stage=stageReturn){
    if(q.hp<=0){q.recap=deathSummary(q,best.p,w.time);q.recap.focus=pressured;q.wind=0;dead.push(q);best.p.kills++}
   }
  }
+ if(slice&&counters&&hits.length)counters(w,hits)
  for(const {p} of ready)if(p.leech){if(p.hp>0)heal(p,p,p.leech);p.leech=0}
  for(const q of dead){q.weak=1;q.secondary=q.ult=0;q.dead=formats[w.n].wait+(3-w.time%3)}
  for(const q of dead){
   if(slice)q.recap.position=fallPosition(w,q)
+  clearCounter(q)
   q.active=0
  }
  const count=[0,0]

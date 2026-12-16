@@ -879,3 +879,17 @@ Held-out seeds 101-110. Each pair shows old / new. Health is the mean at five se
 | Poke | 1 / 17 | 0 / 9 | 96 / 186 | 243 / 206 | 3.38 / 3.50 |
 
 Only 20 of 240 non-tank entries followed a screened hit under the new orders. The position change can alter incoming fire even without a screened hit. Brawl mirrors received no protection before entry. The AI comparison runs in the browser simulation only.
+
+### Basalt browser | Vael push | 16 December 2026
+
+Run node Balance/slice/counter.cjs and repeat with --holdout. Each group compares 60 paired bot openings of 20 s at 60 Hz with counters disabled or enabled for both teams. Brawl from both spawns faces three compositions over seeds 101-110 and 201-210. Mean Brawl score follows.
+
+| Rival | Initial off / on | Holdout off / on | Holdout exits / pushes |
+| --- | --- | --- | --- |
+| Dive | 16.54 / 14.80 | 16.08 / 16.85 | 12 / 20 |
+| Brawl | 5.21 / 8.06 | 6.25 / 5.86 | 17 / 19 |
+| Poke | 11.64 / 13.02 | 11.41 / 14.00 | 17 / 22 |
+
+Exits count living recipients crossing out during displacement, including voluntary movement. The blocks field counts observed charges. Only Poke showed consistent scoring gains. A prior automatic trigger reduced the Dive matchup score to 13.44 on initial seeds. Keep manual timing for human testing. These are short scenarios and give no full-match balance estimate.
+
+Headless Chrome staged duel, two live actors. Confirmed the gold countdown, full axe and shield in first person, opposing Vael visible and the contested point becoming friendly. Loopback Worker measured 29.9 snapshots/s, median two ticks per snapshot, p95 delivery 35.02 ms. Internet play and human reactions remain unverified.

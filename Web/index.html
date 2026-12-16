@@ -420,6 +420,13 @@ function draw(state=w,confirmed=state.players[id],waiting=false){
   box(x+10,680,123*(1-left/full),3,color)
  }
  if(w.n===5&&!w.forge&&!p.dead){
+  if(p.counterUntil>w.time){
+   const remain=p.counterUntil-w.time
+   plaque(950,558,292,32,gold)
+   text('PUSH   /   E + CENTER HIT   '+remain.toFixed(1)+'s',1096,579,14,gold)
+   box(955,586,282*remain/2.4,3,gold)
+  }else if(w.time-p.counterAt<.54)text('PUSH',1028,579,16,gold)
+  if(w.time-p.pushedAt<.48)text('PUSHED',334,579,14,'#ffae78')
   if(w.time-p.coverAt<.68)text('ALLY COVERED',878,603,14,gold)
   else if(w.time-p.coveredAt<.68)text('ALLY VEIL    −75%',878,603,14,gold)
   else if(p.h===0&&p.active)text('FRONT 140°    −75%',878,603,14,gold)
@@ -455,7 +462,7 @@ function draw(state=w,confirmed=state.players[id],waiting=false){
   text('More heroes on the ring score 1.25% per second. Unopposed teams score 3%.',640,462,14)
   const tempo=Math.round(((formats[w.n].tempo[p.h]||1)-1)*100)
   text(kit[5]+(tempo?'    /    '+w.n+'v'+w.n+' attack rate '+(tempo>0?'+':'')+tempo+'%':''),640,490,16,sky)
-  const tip=p.h===0&&w.n===5&&!w.forge?'Face the threat. Veil protects you and allies close behind for 2s.':advice[p.h]
+  const tip=p.h===0&&w.n===5&&!w.forge?'Veil protects allies behind. After a block, hold E and hit center to push.':advice[p.h]
   text('E   '+H[3]+'   /   '+tip,640,517,15,gold)
   text('R   '+kit[0]+'   /   '+kit[6]+'   ·   '+kit[1]+'s cooldown',640,544,15,sky)
   text('X   '+kit[3]+'   /   '+kit[7]+'   ·   '+kit[4]+'s',640,571,15,gold)

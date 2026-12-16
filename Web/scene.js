@@ -455,7 +455,9 @@ function buildCourt(T){
   block+=((q.active?1:0)-block)*blend
   performVael({pelvis,torso,head,hips,arms,cape,tip,locks},{clock:t,phase:cycle,speed:velocity,forward:heading,side:lateral*Math.min(1,velocity),air,jump:Math.max(0,Math.min(1,(5.35-(q.vy||0))/10.7)),guard:block,swing:1-attack,pitch:q.pitch,impact,fall,landing,faceOffset,facial:detail===0&&visible})
  }
- cast.scale.setScalar(.31+push*.9);spell.scale.setScalar(.045+push*.07)
+ // A bright double pulse on the carried hand warns of a ready counter.
+ const charge=code===0&&q.counterUntil>simTime?.5+.5*cos(12*t):0
+ cast.scale.setScalar(.31+push*.9+charge*.53);spell.scale.setScalar(.045+push*.07+charge*.053)
  fx.visible=q.active>0&&distance>(h===0&&directional?1.15:2.25)&&!q.dead;band.visible=code===0&&!directional
  if(veilArc){
   bubble.visible=!directional;veilArc.visible=directional
@@ -717,7 +719,8 @@ const motion=[
  [-.045,-.06,.055,.58,-.32,.19],[-.35,.086,-.048,.12,-.93,-.8],
  [-.065,.1,-.02,.24,.68,.36]
 ]
-function animateCast(p,t,pulse,cycle){
+function animateCast(p,t,pulse,cycle,simTime){
+ if(!p.h)solarEdge.children[0].material.emissive?.setHex(p.counterUntil>simTime?0x643100:0)
  const [x,y,z,rx,ry,rz]=motion[p.h]
  const phase=p.h===7||p.h===3?Math.sin(cycle*pi)*Math.sin((cycle-.18)*pi):pulse
  const lift=p.wind?(.5-p.wind)*.33:0
@@ -881,7 +884,7 @@ function fieldsView(w,p,t){
  wrist.rotation.set(-.71-pulse*.58,.28-sweep*.85,-.48+pulse*.31+.21*follow-.19*load)
  fingers.forEach((j,i)=>j.rotation.x=-.63+pulse*.46+.07*sin(3*t+i))
  focus.position.set(.282-pulse*.055-sweep*.54,-.195+bob+.064*sweep-.047*load-.034*follow,-.666+.062*recoil)
- animateCast(p,t,pulse,cycle)
+ animateCast(p,t,pulse,cycle,w.time)
  if(!p.h){
   // Recover below the strike line and keep the carried light with the glove.
   for(const part of [wrist,focus]){

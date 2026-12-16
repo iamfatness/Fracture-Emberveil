@@ -17,3 +17,9 @@ The three Brawl, Dive and Poke plans still share nine kits. The browser now diff
 Run .venv/Scripts/python Tests/hands.py output/hands on Windows after building. The two contact sheets show the roster in array order at idle and at a sampled primary pose. They use fixed positions and scripted timing. Check the full movement in a match, including occlusion of the crosshair and any clipping into the HUD.
 
 Web/sound.js creates original noise bursts and pitched envelopes for nine primaries. Nearby casts pan by relative angle and attenuate through cover. The mix compressor and mute control affect game sounds. Speech remains a separate operating-system voice. Tests/sound.py checks the synthesized output, independent left and right playback, silence under mute and a twelve-cast stress mix. The resulting WAV plays the nine heroes in order, Iven left and right, then the simultaneous mix. No listener recognition or professional voice recording has been validated.
+
+### Vael | Basalt 5v5 browser experiment | 16 December 2026
+
+Facing pressure with Silver Veil earns one push when it absorbs damage for Vael or a teammate. For 2.4 seconds, hold E and land a centered primary hit to spend it. Release E to keep dealing ordinary sweep damage. The sweep still hits multiple opponents. The push selects one by horizontal alignment, then distance and stable player ID. A facing Veil absorbs the push. Flank hits do not earn a charge for the defender.
+
+The push travels up to 1.6 m over 240 ms with ordinary collision and steering. It adds no damage or stun. Aim across the rim to take control or away from an exposed teammate to buy time. Pushing a vulnerable opponent toward safety can cost the next elimination. Check the timing with people, especially whether continuing to hold E after casting causes unintended pushes.

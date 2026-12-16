@@ -84,6 +84,11 @@ function trackCombat(w,id,now){
  if(s.id!==id||s.time>w.time){feedback={id,time:w.time,old:w.players.map(q=>({...q})),step:now,events:[]};return}
  s.before=s.time;s.time=w.time
  const prev=s.old[id]
+ if(p.counterUntil>w.time&&p.counterUntil!==prev.counterUntil){
+  note(392,523,.11,.065,'sine');note(784,1046,.18,.05,'sine',0,.06)
+ }
+ if(p.counterAt&&p.counterAt!==prev.counterAt)note(112,32,.26,.19,'triangle')
+ if(p.pushedAt&&p.pushedAt!==prev.pushedAt)note(240,54,.28,.1,'triangle',Math.sin(p.from-angle))
  if(p.hurt!==prev.hurt){
   s.damage=now;s.from=p.from;s.veil=p.veilHit;shake=s.veil?.006:.015
   note(118,39,.19,.15,'triangle',Math.sin(p.from-angle))
