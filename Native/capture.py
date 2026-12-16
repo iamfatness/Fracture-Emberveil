@@ -246,7 +246,7 @@ def check_seal(screens):
         raise ValueError("Missing or mismatched Dominion transitions")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -256,6 +256,10 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             "-nosound", "-nop4", "-NoLiveCoding", "-NoCrashDialog", "-NoSteam",
             f"-ResX={width}", f"-ResY={height}", "-d3d11", "-ExecCmds=t.MaxFPS 45",
             "-NoScreenMessages", "-abslog=" + str(log)]
+    if sightline:
+        args.extend(["-CaptureSightline","-BENCHMARK","-FPS=30"])
+        if sightline=="solid":
+            args.append("-SolidAllies")
     if full_round:
         args.append("-CaptureRound")
         if drive_return:
@@ -300,6 +304,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
                    text.count("Vael review mesh and six clips loaded") < 10 or
                    "missing usage flag SkeletalMesh" in text or "Failed to compile Material" in text):
         raise RuntimeError(f"Check imported review assets in {log}")
+    if sightline and text.count("Vael close ally mask loaded")!=(10 if sightline=="mask" else 0):
+        raise ValueError("Unexpected friendly sightline material")
     if review:
         check_livery(text, moon)
         if require_face:
@@ -343,6 +349,7 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         if abs(before)>.20 or not .28<after<1.1:
             raise ValueError("Expected an initial forward cue followed by a right turn")
     print(*fresh, sep="\n")
+    return fresh
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@
 #include "EngineUtils.h"
 #include "Engine/Canvas.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerState.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
@@ -288,6 +289,31 @@ void ACourtHUD::DrawHUD()
 #endif
         static int32 Frames = 0;
         ++Frames;
+        // Repeatable visibility fixture for the close, distant and rival cases.
+        if (FParse::Param(FCommandLine::Get(),TEXT("CaptureSightline")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("unattended")) && Frames>=10)
+        {
+            if (auto* Local = Cast<AVaelPawn>(GetOwningPawn()))
+            {
+                bool PlacedAlly = false, PlacedRival = false;
+                for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+                {
+                    if (*It==Local) continue;
+                    const bool Ally = It->Team==Local->Team;
+                    bool& Placed = Ally ? PlacedAlly : PlacedRival;
+                    It->SetActorTickEnabled(false);
+                    It->GetCharacterMovement()->DisableMovement();
+                    It->SetActorEnableCollision(false);
+                    It->SetActorHiddenInGame(Placed || (Ally && Frames>=200));
+                    if (Placed) continue;
+                    Placed = true;
+                    const float Distance = Frames<100 ? (Ally ? 120.f : 375.f) :
+                        Frames<200 ? (Ally ? 410.f : 620.f) : 120.f;
+                    It->SetActorLocationAndRotation(Local->GetActorLocation()+Distance*Local->GetActorForwardVector(),
+                        Local->GetActorRotation()+FRotator(0,Ally ? 0 : 180,0));
+                }
+            }
+        }
         if (FParse::Param(FCommandLine::Get(),TEXT("CaptureControls")))
             if (auto* View = Cast<UCourtViewport>(GetWorld()->GetGameViewport())) View->Probe(Frames);
         if (Soundscape) Soundscape->CaptureFrame(Frames);

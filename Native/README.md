@@ -318,6 +318,17 @@ Read pairedMotion in court.json for seven common remote players per pair. Each m
 python -B Native/court_load.py $game --mixed-fps --jitter 12 --loss 1 --remainder --film output/network.mp4
 ```
 
-Use an unused output filename and a drive with at least 4 GB free. This runs ten local scripted players with a 60 FPS cap on the recording client. Without --mixed-fps the other clients also use 60 FPS. The offscreen 1280x720 client records about 12 seconds after all ten players join. The Unreal screenshot delegate writes raw BGRA and a monotonic time trace into the isolated smoke directory. Up to 900 raw frames occupy 3.32 GB. After the match ffmpeg maps the frames to the nearest 60 Hz video timestamp. The report lists skipped and repeated frames. Raw data remains available in the run directory.
+Use an unused output filename and a drive with at least 4 GB free. This runs ten local scripted players with a 60 FPS cap on the recording client. Without --mixed-fps the other clients also use 60 FPS. The offscreen 1280x720 client records about 12 seconds after all ten players join. The Unreal screenshot delegate writes raw BGRA and a monotonic time trace into the isolated smoke directory. Up to 900 raw frames occupy 3.32 GB. After the match ffmpeg keeps consecutive video frames until a capture gap reaches two video frames or timing drift reaches one 60 Hz frame, then realigns to the nearest timestamp. The report lists skipped and repeated frames. Raw data remains available in the run directory.
 
 Capture includes game UI and excludes audio. Frame readback and file output affect the game loop. This mode has no performance verdict. Use a separate run without --film to assess timing, input and camera behavior.
+
+### Friendly sightlines (build 51)
+
+```powershell
+python -B Native/sightline.py output/verified51
+python -B Native/sightline.py output/verified51 --moon --height 1080
+```
+
+Each command starts two standalone offscreen runs with the same fixed 30 Hz poses. The first uses solid allies. The second uses the default review material settings. The three views show an ally at 120 cm with an opponent behind, an ally at 410 cm and an opponent alone at 120 cm. This fixture disables bot movement and collision for composition. It cannot test hit registration. The center square spans one sixth of the screen height. A pixel counts as changed if any RGB channel differs by more than 24. Inspect the resulting images too, since a changed pixel alone cannot identify the subject it reveals.
+
+The close ally mask uses camera depth in centimeters. In the central 10.5% radius of screen height, friendly pixels within 170 cm are removed. The opening tapers out at 310 cm depth or a radius of 28.5% of the screen height. All layers share screen-space dithering. Enemy materials and world geometry stay opaque.

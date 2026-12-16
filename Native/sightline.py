@@ -1,0 +1,39 @@
+"""Compare identical close ally, distant ally and close rival views offscreen."""
+from pathlib import Path
+import argparse
+import subprocess
+
+from capture import capture
+
+
+def center(image, height):
+    side = height//6
+    return subprocess.check_output([
+        "ffmpeg","-v","error","-i",image,"-vf",f"crop={side}:{side}",
+        "-frames:v","1","-f","rawvideo","-pix_fmt","rgb24","-"])
+
+
+def difference(before, after):
+    if not before or len(before)!=len(after) or len(before)%3:
+        raise ValueError("Invalid RGB comparison")
+    changed = sum(any(abs(x-y)>24 for x,y in zip(before[i:i+3],after[i:i+3]))
+                  for i in range(0,len(before),3))
+    return changed*3/len(before)
+
+
+def compare(game, height, moon):
+    views = [capture(game,True,height=height,moon=moon,sightline=mode)
+             for mode in ("solid","mask")]
+    near,far,rival = [difference(center(a,height),center(b,height)) for a,b in zip(*views)]
+    print("Center changed fraction",dict(near=near,far=far,rival=rival))
+    if near<.5 or max(far,rival)>.05:
+        raise ValueError("Expected the close ally alone to clear the reticle")
+
+
+if __name__=="__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("game",type=Path)
+    parser.add_argument("--height",type=int,choices=(720,1080),default=720)
+    parser.add_argument("--moon",action="store_true")
+    args = parser.parse_args()
+    compare(args.game.resolve(),args.height,args.moon)

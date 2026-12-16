@@ -9,6 +9,7 @@ from court_load import Court, film_counts, paired_motion, frame_delivery, delive
 from capture import arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 from online_round import check_results
+from sightline import difference
 import zipfile
 from smoke import pacing_failures, remote_updates, wave_returns, correction_stats, motion_metrics, movement_warnings, tick_report, Sample, Session, progressed, replicated
 
@@ -321,9 +322,19 @@ class SmokeJudge(unittest.TestCase):
             self.assertFalse(session.uses_catchup("server"))
             self.assertEqual([i for i in range(10) if session.uses_catchup(f"seat{i}")],ids)
 
+    def test_sightline_difference(self):
+        self.assertEqual(difference(bytes(6),bytes([24,0,0,0,25,0])),.5)
+        self.assertEqual(difference(bytes([255,250,249]),bytes(3)),1)
+        for first,second in ((b"",b""),(bytes(4),bytes(4)),(bytes(3),bytes(6))):
+            with self.assertRaises(ValueError):
+                difference(first,second)
+
     def test_film_clock(self):
         self.assertEqual(film_counts([1,1.01,1.012,1.049,11]),[1,0,2,597,1])
         self.assertEqual(film_counts([5+i/60 for i in range(601)]),[1]*601)
+        # A real gap followed by sub-frame jitter should hold only once.
+        times = [i/60+(0 if i<100 else (1.4+.2*(i%2))/60) for i in range(601)]
+        self.assertEqual(film_counts(times),[1]*99+[2]+[1]*501)
         self.assertEqual(film_counts([5+i/60+(i%2)*.01 for i in range(601)]),[1]*601)
         with self.assertRaises(ValueError):
             film_counts([1,1,11])

@@ -262,3 +262,13 @@ At fixed 40 ms each way with the filter on all nine clients, all 81 raw delivery
 Fracture-Win64-Basalt-014-50.zip, 315752380 bytes, SHA-256 0bb22272324427dffa91c905942c186a4f05d02ef26d6290aa96ca16519173f9, 44 files verified. Build 49's initial PNG capture averaged just 9.54 FPS by file timestamps, with visible debug lines and severe stalls. Build 50 uses a separate local raw-frame recording mode. The first run reached 59.95 Hz. Its debug overlay and unnecessary repeated frames prompted changes to the Python recorder.
 
 The second capture used ten scripted players, mixed caps, the bounded correction filter and requested 40 ms delay, +/-12 ms variation and 1% loss each way. The 720p offscreen Moon client recorded 731 frames in 12.210 seconds at 59.79 Hz. The longest interval was 33.64 ms. The silent MP4 contains 734 frames at 60 FPS, including ten repeats and seven skipped source frames. Its duration is 12.233 seconds. This run is excluded from performance judgments. Twelve sampled images show the approach and close engagement. In both runs nearby teammates could occlude the reticle and obscure opponents. Group movement and ally visibility require further work. No player acceptance was collected.
+
+### Build 51 friendly sightlines
+
+Fracture-Win64-Basalt-014-51.zip, 315771627 bytes, SHA-256 a246a22e0e2f0751b5a8da753d935033ad70f5ebde8eff5400778e955bf1efec. Verified 44 files. The asset pipeline derives the mask from M_Ally. The rival material and server gameplay remain unchanged.
+
+In the controlled Sun 720p comparison the fractions of center pixels changed were 91.27% for a nearby ally, 0% for a distant ally and 0% for a nearby rival alone. Moon 1080p measured 90.97%, 0.056% and 0%. Visual inspection confirmed the red rival was visible through the center of the close friendly silhouette. The outer cloak and shoulders remained visible. Stippling at the transition and parts of several bodies near each other can still look busy.
+
+One local mixed 5v5 with 40 ms fixed lag each way passed 81/81 delivery checks using standard smoothing. The server averaged 63.98 Hz with P99 16.31 ms. The 1080p offscreen client averaged 143.91 FPS with game-thread P99 7.54 ms. This is a single workstation result.
+
+A separate silent 720p mixed 5v5 recording used +/-12 ms jitter and 1% loss each way. It shows the approach, overlapping allies and the first defeat. The source averaged 59.79 Hz with one 37.29 ms gap. Re-encoding the same 716 source frames with a one-frame tolerance reduced 23 repeats and 21 skips to two repeats and zero skips. Verified 718 decoded frames in Basalt-Sightlines-51.mp4. The visual run is excluded from timing judgments. The delivery problem under variable latency and human readability remain open.

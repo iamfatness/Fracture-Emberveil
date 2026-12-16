@@ -49,14 +49,14 @@ def finish(project, engine, bpy):
     palm = inputs / "Palm.json"
     subprocess.run(["node", ROOT / "Forge/tools/gauntlet.mjs", palm, "--rig"], check=True)
     subprocess.run([bpy, ROOT / "Forge/pipeline/gauntlet.py", palm], check=True)
-    for name in ("ue_surface.py", "ue_livery.py", "ue_grip.py", "ue_hand.py", "ue_seal.py", "ue_dawn.py"):
+    for name in ("ue_surface.py", "ue_livery.py", "ue_sightline.py", "ue_grip.py", "ue_hand.py", "ue_seal.py", "ue_dawn.py"):
         script = project / "Forge/pipeline" / name
         shutil.copyfile(ROOT / "Forge/pipeline" / name, script)
         subprocess.run([editor, project / "Fracture.uproject", "-run=pythonscript", f"-script={script}",
                         "-unattended", "-RenderOffScreen", "-nop4", "-nosplash", "-nullrhi", "-nosound"],
                        cwd=project, check=True)
     for name in ("Finish/M_VaelAtlas", "Finish/M_Horizon", "Grip/Grip", "Grip/M_Grip",
-                 "Dawn/M_Dawn", "Dominion/M_Seal", "Hand/Palm", "Hand/Release", "Hand/M_Hand", "Livery/M_Ally", "Livery/M_Rival"):
+                 "Dawn/M_Dawn", "Dominion/M_Seal", "Hand/Palm", "Hand/Release", "Hand/M_Hand", "Livery/M_Ally", "Livery/M_AllyClose", "Livery/M_Rival"):
         if not (project / "Content/Review" / (name+".uasset")).is_file():
             raise ValueError("Missing " + name)
     data = project / "Content/ReviewData"

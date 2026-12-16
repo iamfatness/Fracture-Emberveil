@@ -103,7 +103,18 @@ void AVaelPawn::LoadReview()
     if (UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/Review/Finish/M_VaelAtlas.M_VaelAtlas")))
         for (int32 Slot=0; Slot<Visual->GetNumMaterials(); ++Slot) Visual->SetMaterial(Slot,Surface);
-    AllySurface = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Livery/M_Ally.M_Ally"));
+    const bool Solid = GetNetMode()==NM_Standalone &&
+        FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("SolidAllies"));
+    if (!Solid)
+        AllySurface = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Livery/M_AllyClose.M_AllyClose"));
+    if (AllySurface)
+    {
+        UE_LOG(LogTemp,Display,TEXT("Vael close ally mask loaded"));
+    }
+    else
+        AllySurface = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Livery/M_Ally.M_Ally"));
     RivalSurface = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Livery/M_Rival.M_Rival"));
     UStaticMesh* Grip = LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Review/Grip/Grip.Grip"));
     UMaterialInterface* Paint = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Grip/M_Grip.M_Grip"));

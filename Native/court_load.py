@@ -48,15 +48,18 @@ def seated(rows, sides, listen, size=5):
 
 
 def film_counts(stamps):
-    # Place frames at their nearest video timestamp. Hold during pauses.
+    # Keep consecutive frames until the capture clock differs from the
+    # video clock by a full frame. Rounding each sample independently
+    # alternates skips and repeats around a half-frame phase offset.
     if tick_report(stamps,10)["seconds"]>20:
         raise ValueError("Unexpected film duration")
-    # Choose the common clock phase that keeps every source frame when
-    # sub-frame jitter alone would create duplicate/drop pairs.
-    errors = [(t-stamps[0])*60-i for i,t in enumerate(stamps)]
-    if max(errors)-min(errors)<1:
-        return [1]*len(stamps)
-    indices = [round((t-stamps[0])*60) for t in stamps]
+    indices = [0]
+    for previous,stamp in zip(stamps,stamps[1:]):
+        target = (stamp-stamps[0])*60
+        following = indices[-1]+1
+        late = stamp-previous>=2/60 or abs(following-target)>=1
+        slot = round(target) if late else following
+        indices.append(max(indices[-1],slot))
     return [b-a for a,b in zip(indices,indices[1:])]+[1]
 
 
