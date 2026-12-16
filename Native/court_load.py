@@ -339,6 +339,26 @@ def sweep_response(log):
                 medianObservedMs=median(observed) if observed else None)
 
 
+def finish_events(log, owner=None):
+    events = {}
+    for line in re.findall(r"Court finish ([^\r\n]+)",log):
+        key, local, stamp, count = line.split()
+        pair = (int(key),float(stamp))
+        if (pair in events or not 0<=pair[1]<float("inf") or not 1<=int(count)<=6 or
+                (owner is not None and (local!="1" or pair[0]!=owner))):
+            raise ValueError("Invalid, duplicate or foreign final blow")
+        events[pair] = int(count)
+    return events
+
+
+def check_finishes(host, peer, owner):
+    expected = {k:v for k,v in host.items() if k[0]==owner}
+    received = finish_events(peer,owner)
+    if received!=expected:
+        raise ValueError(f"Final blow mismatch for {owner}: {expected} vs {received}")
+    return sum(received.values())
+
+
 def pacing_reports(log):
     samples = re.findall(r"Court pacing (\d+) (\S+) (\S+)",log)
     if len(samples)<25:
@@ -618,7 +638,9 @@ def report_court(session):
     report["serverPacing"] = ticks
     print("Server pacing", ticks, flush=True)
     failed = []
-    if "Court sample write failed" in (root/"server.log").read_text(encoding="utf8",errors="replace"):
+    server_log = (root/"server.log").read_text(encoding="utf8",errors="replace")
+    finishes = finish_events(server_log) if session.require_finishes else {}
+    if "Court sample write failed" in server_log:
         failed.append("server sample write")
     if ticks["hz"] < session.host_hz*60/64 or ticks["p99Ms"] > 20 or ticks["over50Ms"]:
         failed.append("server pacing")
@@ -654,6 +676,8 @@ def report_court(session):
         log = (root/f"{name}.log").read_text(encoding="utf8", errors="replace")
         if "Court sample write failed" in log:
             failed.append(f"{name} sample write")
+        if session.require_finishes:
+            stats["confirmedBlows"] = check_finishes(finishes,log,own)
         stats["serverDisplay"] = pacing_reports(log)
         stats["recaps"] = recap_reports(log,len(lines),size)
         if session.extended:
@@ -730,6 +754,11 @@ def report_court(session):
               round(min(v["meanHz"] for v in views.values()),2),
               round(max(v["p99Ms"] for v in views.values()),2),
               stats["medianPingMs"], stats["corrections"]["maxCm"],flush=True)
+    if session.require_finishes:
+        counts = {name:c["confirmedBlows"] for name,c in clients.items()}
+        print("Confirmed final blows",counts,flush=True)
+        if not any(counts.values()):
+            failed.append("no remote final blows")
     if session.listen and [sides[k] for k in set(sides)-observed] != [0]:
         raise ValueError("Missing listen host")
     if session.burst:
@@ -955,6 +984,7 @@ if __name__ == "__main__":
     parser.add_argument("--require-hud",action="store_true",help="Require Dominion and damage indicator samples")
     parser.add_argument("--require-windup",action="store_true",
                         help="Require local glove response within two frame budgets on a delayed rendered peer")
+    parser.add_argument("--require-finishes",action="store_true",help="Match each remote final blow to its owner and server time")
     parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
     parser.add_argument("--film",type=Path,help="Separate 720p visual run only, no timing verdict")
     parser.add_argument("--burst",action="store_true",help="Experimental one-tick burst deferral on the offscreen host")
@@ -988,8 +1018,8 @@ if __name__ == "__main__":
     if args.film:
         if args.film.exists() or args.film.suffix.lower()!=".mp4" or not args.film.parent.is_dir():
             parser.error("Choose an unused .mp4 in an existing folder")
-        if args.require_hud or args.require_eye or args.require_windup:
-            parser.error("Use a separate performance run for HUD, camera and windup checks")
+        if args.require_hud or args.require_eye or args.require_windup or args.require_finishes:
+            parser.error("Use a separate performance run for HUD, camera, windup and final blow checks")
         if args.dawn or args.editor or args.twelve or args.split_catchup or args.split_remainder:
             parser.error("Film requires a short 5v5 listen run without split filters")
         if not shutil.which("ffmpeg") or shutil.disk_usage(args.game.resolve().parent).free<4_000_000_000:
@@ -1038,6 +1068,7 @@ if __name__ == "__main__":
     session.insights = session.report["insights"] = args.insights
     session.require_windup = args.require_windup
     session.require_hud = args.require_hud
+    session.require_finishes = session.report["requireFinishes"] = args.require_finishes
     session.require_eye = args.require_eye
     session.rendered_peer = session.report["renderedPeer"] = session.last_seat if args.render else None
     session.variation = args.variation

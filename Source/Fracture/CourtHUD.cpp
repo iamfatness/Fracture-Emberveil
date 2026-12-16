@@ -117,6 +117,25 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
         P.Box(-24,22,48,17,Night);
         P.Center(0,30,FString::Printf(TEXT("%d HITS"),Hero.LastCount),Gold,1.f);
     }
+    if (Hero.ShowFinish(Now))
+    {
+        const float Age=Now-Hero.FinishAt;
+        const float Fade=FMath::Clamp((1.1f-Age)/.3f,0.f,1.f);
+        const float Settle=FMath::Clamp(1.f-Age/.14f,0.f,1.f);
+        const float V=136+9*Settle*Settle;
+        const auto Ink=Gold.CopyWithNewOpacity(Fade);
+        P.Box(-84,V-13,168,26,Night.CopyWithNewOpacity(.86f*Fade));
+        for (int Side : {-1,1})
+        {
+            P.Line(84*Side,V-13,92*Side,V,Ink,2);
+            P.Line(92*Side,V,84*Side,V+13,Ink,2);
+        }
+        P.Diamond(-64,V,7+4*Settle,Ink,1.6f);
+        P.Diamond(-64,V,3,Ink,2);
+        const FString Caption=Hero.FinishCount==1 ? FString(TEXT("FINAL BLOW")) :
+            FString::Printf(TEXT("%d FINAL BLOWS"),int32(Hero.FinishCount));
+        P.Center(10,V,Caption,White.CopyWithNewOpacity(Fade),1.32f);
+    }
     if (Hurt>=-.1f && Hurt<.68f && PlayerOwner)
     {
         const float Angle = FMath::DegreesToRadians(22.5f*Hero.HurtSector-float(PlayerOwner->GetControlRotation().Yaw));

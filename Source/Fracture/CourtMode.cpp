@@ -440,6 +440,8 @@ void ACourtHUD::DrawHUD()
     TArray<FBox2D> Occupied;
     Occupied.Emplace(FVector2D(X-216*Scale,0),FVector2D(X+216*Scale,106*Scale));
     Occupied.Emplace(FVector2D(X-40*Scale,Y-40*Scale),FVector2D(X+40*Scale,Y+40*Scale));
+    if (Hero->ShowFinish(Now))
+        Occupied.Emplace(FVector2D(X-95*Scale,Y+121*Scale),FVector2D(X+95*Scale,Y+161*Scale));
     if (Now-Hero->HurtAt>=-.1f && Now-Hero->HurtAt<.68f && PlayerOwner)
     {
         const float Az = FMath::DegreesToRadians(22.5f*Hero->HurtSector-float(PlayerOwner->GetControlRotation().Yaw));

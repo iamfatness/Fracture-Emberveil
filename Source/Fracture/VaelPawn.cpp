@@ -131,6 +131,8 @@ void AVaelPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
     DOREPLIFETIME_CONDITION(AVaelPawn,LastRange,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastContact,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastCount,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,FinishAt,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,FinishCount,COND_OwnerOnly);
     DOREPLIFETIME(AVaelPawn,LastSwing);
 }
 
@@ -304,6 +306,9 @@ void AVaelPawn::ExecuteAction(int32 Slot)
         if (It->HP <= 0)
         {
             ++Record.FinalBlows;
+            if (FinishAt!=Now) FinishCount=0;
+            FinishAt=Now;
+            ++FinishCount;
             ++It->Record.Defeats;
             It->RecapHits = It->DamageHistory.Hits;
             It->RecapSources = It->DamageHistory.Sources;
@@ -366,7 +371,8 @@ void AVaelPawn::SpawnAtHome()
     RecapHits = RecapSources = 0;
     RecapDuration = 0;
     GuardUntil = 0;
-    HurtAt = LastContact = -10.f;
+    HurtAt = LastContact = FinishAt = -10.f;
+    FinishCount = 0;
     HurtSector = LastCount = 0;
     LastLoss = LastRange = 0.f;
     ReviveAt = 0;

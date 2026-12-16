@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 from online_round import check_results
@@ -21,6 +21,16 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_finish_audience(self):
+        own = "Court finish 8 1 9.125 2\n"
+        other = "Court finish 3 0 8.9 1\n"
+        host = finish_events(own.replace("8 1","8 0")+other)
+        self.assertEqual(check_finishes(host,own,8),2)
+        for log in ("", own*2, own+other, own.replace("125","126"), own.replace(" 2"," 1"),
+                    own.replace("8 1","8 0"), own+other.replace("3 0","3 1")):
+            with self.assertRaises(ValueError):
+                check_finishes(host,log,8)
+
     def test_shared_gaps(self):
         long = [1,1.08]
         short = [1,1.03,1.03,1.06,1.08]

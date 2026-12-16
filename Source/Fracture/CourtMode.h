@@ -85,6 +85,12 @@ public:
     UPROPERTY(Replicated) float LastRange = 0.f;
     UPROPERTY(Replicated) float LastContact = -1.f;
     UPROPERTY(Replicated) int32 LastCount = 0;
+    UPROPERTY(Replicated) float FinishAt = -10.f;
+    UPROPERTY(Replicated) uint8 FinishCount = 0;
+#if !UE_BUILD_SHIPPING
+    float LoggedFinish = -10.f;
+#endif
+    bool ShowFinish(float Now) const { return FinishCount && Now-FinishAt>=-.1f && Now-FinishAt<1.1f; }
     UPROPERTY(Replicated) float MovementSpeed = 340.f;
     UPROPERTY(Replicated) float LastSwing = -1.f;
     UPROPERTY(Replicated) bool bDrillBot = false;

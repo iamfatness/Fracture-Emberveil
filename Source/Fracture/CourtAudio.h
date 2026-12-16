@@ -10,7 +10,7 @@
 // Independent of Unreal so signal generation and panning can be tested offline.
 namespace CourtAudio
 {
-    enum class Cue { Step, Land, Sweep, Veil, Rally, Dawn, Hit, Hurt, Down, Return, Win, Loss, Count };
+    enum class Cue { Step, Land, Sweep, Veil, Rally, Dawn, Hit, Hurt, Down, Return, Win, Loss, Finish, Count };
     struct Event
     {
         Cue Kind;
@@ -72,7 +72,8 @@ namespace CourtAudio
         {.88f,.39f,.018f,.17f,.30f, {0,147,55,.36f,.6f},{.03f,330,165,.27f,.19f},{.09f,494,247,.25f,.11f}},
         {.65f,.16f,.022f,.12f,.23f, {0,294,392,.21f,.29f},{.09f,587,588,.18f,.23f},{.18f,878,880,.17f,.15f}},
         {1.25f,.22f,.03f,.21f,.26f, {0,294,294,.32f,.44f},{.16f,440,440,.32f,.34f},{.32f,587,587,.32f,.3f}},
-        {1.25f,.32f,.03f,.21f,.26f, {0,294,294,.32f,.4f},{.16f,220,220,.32f,.32f},{.32f,147,147,.36f,.4f}}
+        {1.25f,.32f,.03f,.21f,.26f, {0,294,294,.32f,.4f},{.16f,220,220,.32f,.32f},{.32f,147,147,.36f,.4f}},
+        {.52f,.35f,.002f,.022f,.36f, {0,522,119,.045f,.58f},{.006f,893,880,.12f,.31f},{.082f,1326,1320,.14f,.29f}}
     };
     static_assert(sizeof(Score)/sizeof(Score[0])==static_cast<unsigned>(Cue::Count));
 

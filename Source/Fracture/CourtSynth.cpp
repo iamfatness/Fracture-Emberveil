@@ -146,7 +146,7 @@ void UCourtSynth::Listen(APlayerController* Viewer,float Delta)
             if (P->HP>0 && Old.HP>0)
             {
                 if (P->LastSwing>Old.Swing && Now-P->LastSwing<.5f) Emit(Cue::Sweep);
-                if (Self && P->LastContact>Old.Contact && Now-P->LastContact<.5f) Emit(Cue::Hit);
+                if (Self && P->LastContact>Old.Contact && Now-P->LastContact<.5f) Emit(P->FinishAt==P->LastContact ? Cue::Finish : Cue::Hit);
                 if (P->VeilUntil>Old.Veil && P->VeilUntil>Now) Emit(Cue::Veil);
                 if (P->RallyUntil>Old.Rally && P->RallyUntil>Now) Emit(Cue::Rally);
                 if (P->DawnUntil>Old.Dawn && P->DawnUntil>Now) Emit(Cue::Dawn);

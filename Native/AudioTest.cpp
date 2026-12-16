@@ -56,5 +56,5 @@ int main()
         assert(Left.Send(Pan(0)));
         for (float V : L) assert(std::isfinite(V) && std::abs(V)<1);
     }
-    std::puts("Twelve distinct cues, pan symmetry, attenuation, sample rates, headroom and bounded queue passed");
+    std::printf("%zu distinct cues, pan symmetry, attenuation, sample rates, headroom and bounded queue passed\n",Sounds.Clips.size());
 }

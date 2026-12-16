@@ -284,7 +284,7 @@ def check_mix(raw, text, fight):
         print("Observer sweep triggers",dict(ally=ally,rival=rival))
     if fight and "Sweep arc " in text:
         events = sweep_events(text)
-        if len(events)!=local[2] or sum(hit for _,hit in events)!=local[6]:
+        if len(events)!=local[2] or sum(hit for _,hit in events)!=local[6]+local[12] or remote[12]:
             raise ValueError("Local arc and audio totals disagree")
         print("Sweep visual triggers",events)
     samples = array.array("f", raw.read_bytes())

@@ -384,7 +384,7 @@ class Session:
         for name, peer in self.peers.items():
             if peer.poll() is not None:
                 raise RuntimeError(f"{name} exited unexpectedly ({peer.returncode})")
-            # Windows may deny the read while UE appends its 250 ms sample.
+            # Older builds may deny the read while UE appends a sample.
             # Retry only a sharing conflict. Never reuse cached player state.
             text = ""
             for attempt in range(5):

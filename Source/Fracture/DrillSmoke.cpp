@@ -248,6 +248,14 @@ void ACourtState::SampleDrill()
     {
         if (It->Team < 0 || It->Team > 1 || It->HasAuthority() != HasAuthority()) return;
         ++Team[It->Team];
+        if (It->FinishCount && It->FinishAt>=0 && It->FinishAt!=It->LoggedFinish)
+        {
+            It->LoggedFinish=It->FinishAt;
+            const auto* OwnerState=It->GetPlayerState();
+            UE_LOG(LogTemp,Display,TEXT("Court finish %d %d %.6f %d"),
+                OwnerState ? OwnerState->GetPlayerId() : -1,int32(It->IsLocallyControlled()),
+                It->FinishAt,int32(It->FinishCount));
+        }
         if (bFullCourt && DriveStart && !bSamplingEnded)
         {
             Fields += It->HP>0 && It->DawnUntil>GetServerWorldTimeSeconds();
@@ -312,8 +320,10 @@ void ACourtState::SampleDrill()
         TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_WriteSample);
         auto Append = [&](const FString& Text,const TCHAR* Extension)
         {
+            // The Python session polls complete newline-terminated rows during play.
+            // Permit that reader even if it opened the file just before this append.
             if (!FFileHelper::SaveStringToFile(Text,*(Path+Extension),
-                FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append))
+                FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append|FILEWRITE_AllowRead))
             {
                 UE_LOG(LogTemp,Error,TEXT("Court sample write failed %s"),Extension);
             }
