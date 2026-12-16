@@ -510,7 +510,7 @@ def check_seal(screens, pair=False, sun=False, wide=False, trace=None):
             raise ValueError("Mismatched Dominion transition")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -554,6 +554,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         args.append("-CaptureAdvance")
     if fight:
         args.append("-CaptureFight")
+        if close_pass:
+            args.append("-CaptureClosePass")
     if dawn:
         args.append("-CaptureDawn")
     if rival:
@@ -667,6 +669,7 @@ if __name__ == "__main__":
     parser.add_argument("game", type=Path)
     parser.add_argument("--check-guide",action="store_true",help="Verify the first two route arrows in build 48+")
     parser.add_argument("--drive-return",action="store_true",help="Capture a straight run from the first wave spawn")
+    parser.add_argument("--close-pass",action="store_true",help="Use the build 105 turn settings for the Sun recap regression only")
     parser.add_argument("--fall",action="store_true",help="Capture the first defeat of the scripted offline player")
     parser.add_argument("--round",action="store_true",help="Play through the score limit and verify offline replay")
     parser.add_argument("--controls",action="store_true",help="Test the controls overlay without desktop input")
@@ -726,6 +729,8 @@ if __name__ == "__main__":
         parser.error("--check-sun-seal requires --check-sweep with spacing and no Moon check")
     if args.check_seal and (not args.movie or not args.fight or args.moon or args.height!=720):
         parser.error("--check-seal requires a 720p Sun fight movie")
-    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment,fall=args.fall)
+    if args.close_pass and not args.check_sun_seal:
+        parser.error("--close-pass requires --check-sun-seal")
+    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment,fall=args.fall,close_pass=args.close_pass)
     if args.check_seal or args.check_sun_seal:
         check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows",args.check_sweep,args.check_sun_seal,wide=True,trace=trace)

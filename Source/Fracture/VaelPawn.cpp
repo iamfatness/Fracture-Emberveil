@@ -77,6 +77,17 @@ AVaelPawn::AVaelPawn(const FObjectInitializer& Initializer)
         Move->GroundFriction=12.f;
         Move->BrakingDecelerationWalking=2550.f;
         Move->BrakingFrictionFactor=1.4f;
+#if UE_BUILD_DEVELOPMENT
+        // Reproduce the close pass and defeat in the build 105 standalone fixture.
+        const TCHAR* Cmd = FCommandLine::Get();
+        if (FParse::Param(Cmd,TEXT("CaptureClosePass")) && FParse::Param(Cmd,TEXT("CaptureFight")) &&
+            FParse::Param(Cmd,TEXT("FractureCapture")) && FParse::Param(Cmd,TEXT("RenderOffScreen")) &&
+            FParse::Param(Cmd,TEXT("unattended")))
+        {
+            Move->GroundFriction=18.f;
+            Move->BrakingFrictionFactor=16.8f/Move->GroundFriction;
+        }
+#endif
         Move->AirControl=.45f*2048.f/Move->MaxAcceleration;
     }
     // Shorten the visual trail during close contact without changing capsule movement.

@@ -10,7 +10,15 @@ namespace CourtMarkers
         const float Radius=std::clamp(.54f*HalfHeight,20.f,138.f);
         const float Side=std::abs(X)/Radius;
         const float Vertical=std::abs(Y)/std::max(28.f,HalfHeight);
-        if (Side>1.35f || Vertical>1.f) return -1.f;
+        if (Vertical>1.f) return -1.f;
+        if (Side>1.35f)
+        {
+            // When a nearby opponent crosses the reticle, retain the health
+            // strip over their shoulder until a new target is acquired.
+            if (!Previous || Distance>255.f || HalfHeight<150.f ||
+                std::abs(X)>std::min(236.f,1.35f*Radius+56.f)) return -1.f;
+            return 10.f;
+        }
         return Side+.45f*Vertical+.00055f*Distance+(Previous ? 0.f : .16f);
     }
 

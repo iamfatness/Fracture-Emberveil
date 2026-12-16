@@ -514,3 +514,14 @@ Run python -B Native/capture.py output/verified99 --review --fall. The 30 Hz sta
 The packaged court report includes a reversals section computed from every observer's saved remote mesh and velocity frames. A qualifying reversal links two horizontal speeds of at least 200 cm/s, at least roughly 150 degrees apart, within 250 ms. The transition spans the last fast frame in the old direction to the first fast frame in the new one. It can include interaction with another player. The new direction must sustain at least 100 cm/s for 50 ms after that frame. Samples spanning a capsule jump of 40 cm or a 60 ms frame gap are excluded.
 
 Response starts on the first frame of continuous travel at least 100 cm/s along the new direction. Zero means at least 0.5 cm of visible progress on that very frame. A missing response is counted separately. Backward excursion measures the largest retreat from the furthest projected position since the frame just before response starts. The reference subtracts the local visual adjustment on identical frames, retaining Unreal smoothing. Counts represent observer events and can include many views of a single turn. None of these values measure the time from input to display.
+
+### Close-pass and recap regression
+
+For native build 106 or later, run the normal wide Sun fight in a fresh extraction. Repeat in a second fresh extraction with --close-pass added. This switch recreates the offline build 105 ground friction experiment. Use the default extraction for playable settings and performance tests.
+
+```powershell
+python -B Native/capture.py $game --review --measure --fight --sound --movie $movie --require-stride --require-face --require-equipment --check-sun-seal --check-sweep --close-pass
+python -B Native/markers.py "$game/Fracture/Saved/Screenshots/Windows" --wide
+```
+
+The damaged focus strip should remain visible at frame 100. Inspect frames 228, 298 and 299 for equipment crossing the downed camera. Other players' primitives within 125 cm of the downed view are omitted for this view only. Normal visibility resumes as soon as the local pawn is alive. The tradeoff is an abrupt disappearance at the boundary while downed. Evaluate that transition and the information visible during the recap with human players.

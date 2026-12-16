@@ -23,6 +23,12 @@ int main()
         assert(FocusCost(0,0,100,130,true)>=0);
         assert(FocusCost(3,0,100,200,true)<FocusCost(0,0,100,200,false));
         assert(FocusCost(90,0,100,200,true)<0);
+        assert(FocusCost(200,0,255,180,true)>FocusCost(0,0,100,500,false));
+        assert(FocusCost(200,0,255,180,false)<0);
+        assert(FocusCost(200,0,255,225,true)>0);
+        assert(FocusCost(200,0,255,256,true)<0);
+        assert(FocusCost(240,0,255,180,true)<0);
+        assert(FocusCost(200,260,255,180,true)<0);
         assert(FocusCost(0,130,100,200,true)<0);
         assert(HealthBar(false,1,false).Width==0);
         assert(HealthBar(false,.3f,false).Width>0);

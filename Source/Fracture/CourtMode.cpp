@@ -35,8 +35,27 @@ int32 CourtTeamSize()
     return FractureRules::TeamSize;
 }
 
+void ACourtController::UpdateHiddenComponents(const FVector& ViewLocation, TSet<FPrimitiveComponentId>& Hidden)
+{
+    Super::UpdateHiddenComponents(ViewLocation,Hidden);
+    const AVaelPawn* OwnerPawn = Cast<AVaelPawn>(GetPawn());
+    if (!OwnerPawn || OwnerPawn->HP>0 || GetViewTarget()!=OwnerPawn) return;
+
+    // A fallen player no longer blocks passage. Keep passing models out of
+    // this camera only, without changing visibility on the listen host's peers.
+    for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+    {
+        if (*It==OwnerPawn || FVector::DistSquared(ViewLocation,It->GetActorLocation())>125.*125.) continue;
+        TInlineComponentArray<UPrimitiveComponent*> Parts;
+        It->GetComponents(Parts);
+        for (const UPrimitiveComponent* Part : Parts)
+            if (Part->IsRegistered()) Hidden.Add(Part->GetPrimitiveSceneId());
+    }
+}
+
 ACourtMode::ACourtMode()
 {
+    PlayerControllerClass = ACourtController::StaticClass();
     GameStateClass = ACourtState::StaticClass();
     DefaultPawnClass = AVaelPawn::StaticClass();
     HUDClass = ACourtHUD::StaticClass();

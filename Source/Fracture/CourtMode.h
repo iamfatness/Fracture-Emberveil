@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/Character.h"
 #include "AbilitySystemInterface.h"
 #include "Abilities/GameplayAbility.h"
@@ -169,6 +170,14 @@ private:
     void SendAction(uint8 Slot);
     void Release();
     UFUNCTION(Server, Reliable) void ServerInput(uint8 Slot);
+};
+
+UCLASS()
+class FRACTURE_API ACourtController : public APlayerController
+{
+    GENERATED_BODY()
+public:
+    virtual void UpdateHiddenComponents(const FVector& ViewLocation, TSet<FPrimitiveComponentId>& Hidden) override;
 };
 
 UCLASS()
