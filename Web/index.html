@@ -192,7 +192,7 @@ function entryAngle(world,player){
 }
 function start(i){
  if(sock)return
- resetPrediction();netLine='';ackMs=nextSend=0;wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;previousPose.length=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
+ recentPresses.fill(0);resetPrediction();netLine='';ackMs=nextSend=0;wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;previousPose.length=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
 
  const initial=match(+size.value,arena.value==='forge',plans())
  const slot=join(initial,i,+team.value)
@@ -245,7 +245,18 @@ onkeydown=e=>{
  keys[e.code]=1
 }
 onkeyup=e=>keys[e.code]=0
+const recentPresses=[0,0,0,0,0]
+function inputPacket(m,stamp){
+ // Carry recent press times across a burst. A held key does not mint new presses.
+ const taps=[jumpTap,fireTap,abilityTap,altTap,ultTap]
+ for(let i=0;i<taps.length;i++){
+  if(taps[i])recentPresses[i]=stamp
+  else if(stamp-recentPresses[i]>150)recentPresses[i]=0
+ }
+ return JSON.stringify({...m,stamp,taps:recentPresses})
+}
 function clearInput(){
+ recentPresses.fill(0)
  keys={};altTap=ultTap=false;fireTap=jumpTap=abilityTap=false
 }
 onblur=()=>{
@@ -474,12 +485,13 @@ function frame(now){
  if(menu.hidden&&w){
  const self=w.players[id]
  if(wasDead&&!self.dead){angle=self.pier?exitAngle(self):Math.atan2(-self.y,-self.x);pitch=0;view=null}
+ if(self.dead)recentPresses.fill(0)
  wasDead=!!self.dead
  angle+=dt*2.5*((keys.ArrowRight||0)-(keys.ArrowLeft||0))
  let m={a:angle,pitch:court3?pitch:0,jump:jumpTap||!!keys.Space,f:(keys.KeyW||0)-(keys.KeyS||0),r:(keys.KeyD||0)-(keys.KeyA||0),fire:fireTap||!!keys.Mouse||!!keys.KeyF,alt:altTap,ultimate:ultTap,skill:abilityTap||!!keys.KeyE}
  anticipate(w.players[id],m,now)
  if(!online){tickLocal(w,id,m,dt);capture(w)}
- else if(sock?.readyState===1&&now+.01>=nextSend){sock.send(JSON.stringify({...m,stamp:Math.floor(now)}));
+ else if(sock?.readyState===1&&now+.01>=nextSend){sock.send(inputPacket(m,Math.floor(now)))
   // Carry fractional send deadlines across frames. Never flood after a pause.
   nextSend=nextSend&&now-nextSend<1000/60?nextSend+1000/30:now+1000/30
   altTap=ultTap=false;fireTap=jumpTap=abilityTap=false}

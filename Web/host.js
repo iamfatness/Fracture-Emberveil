@@ -58,29 +58,63 @@ export class Court {
  else{
  s.compact=q.get('wire')==='1'
  this.peers.set(s,id)
- let seen=Date.now(),refill=seen,allowance=80
+ let seen=Date.now(),refill=seen,allowance=80,pending=null
  const leave=()=>{
  if(!this.peers.delete(s))return
+ pending=null
  this.w.players[id].human=false;delete this.inputs[id]
  if(!this.peers.size){this.timer?.();this.timer=null}
  }
  s.addEventListener('close',leave);s.addEventListener('error',leave)
+ function replenish(now){
+  allowance=Math.min(80,allowance+Math.max(0,now-refill))
+  refill=Math.max(now,refill)
+ }
+ const accepted=[0,0,0,0,0]
+ const consume=()=>{
+  const {data,now}=pending
+  pending=null
+  allowance-=20
+  try{
+   const {a,f,r,fire,skill,alt,ultimate,pitch=0,jump,stamp,taps}=JSON.parse(data)
+   if(![a,f,r,pitch].every(Number.isFinite)||Math.abs(pitch)>1.21||Math.abs(f)>1||Math.abs(r)>1)return
+   const prev=this.inputs[id]
+   // All updates share an ordered socket. Accept a recent press only once,
+   // even if it appears again after cooldown or the next packet arrives late.
+   const pressed=i=>{
+    const at=taps?.[i]
+    if(!Number.isSafeInteger(stamp)||!Number.isSafeInteger(at)||at<=accepted[i]||
+       at>stamp||stamp-at>150)return false
+    accepted[i]=at
+    return true
+   }
+   const tapJump=pressed(0)||!!jump||!!prev?.tapJump
+   const tapFire=pressed(1)||!!fire||!!prev?.tapFire
+   const tapSkill=pressed(2)||!!skill||!!prev?.tapSkill
+   this.inputs[id]={a,f,r,pitch,tapJump,tapFire,tapSkill,jump:tapJump,fire:tapFire,skill:tapSkill,
+    alt:pressed(3)||!!alt||!!prev?.alt,ultimate:pressed(4)||!!ultimate||!!prev?.ultimate,
+    stamp:Number.isSafeInteger(stamp)?stamp:0,held:[!!jump,!!fire,!!skill],seenAt:now}
+   seen=now
+  }catch{}
+ }
  s.addEventListener('message',e=>{
- // Accept up to four bunched intents after jitter, still averaging at most 50/s.
- const now=Date.now()
- allowance=Math.min(80,allowance+Math.max(0,now-refill));refill=now
- if(allowance<20||typeof e.data!=='string'||e.data.length>260)return
- allowance-=20
- try{let {a,f,r,fire,skill,alt,ultimate,pitch=0,jump,stamp}=JSON.parse(e.data)
- if([a,f,r,pitch].every(Number.isFinite)&&Math.abs(pitch)<=1.21&&Math.abs(f)<=1&&Math.abs(r)<=1){let prev=this.inputs[id]
- this.inputs[id]={a,f,r,pitch,alt:!!alt||!!prev?.alt,ultimate:!!ultimate||!!prev?.ultimate,jump:!!jump||!!prev?.tapJump,fire:!!fire||!!prev?.tapFire,skill:!!skill||!!prev?.tapSkill,
- tapJump:!!jump||!!prev?.tapJump,tapFire:!!fire||!!prev?.tapFire,tapSkill:!!skill||!!prev?.tapSkill,
- stamp:Number.isSafeInteger(stamp)?stamp:0,held:[!!jump,!!fire,!!skill],seenAt:now};seen=now}
- }catch{}
+  if(!this.peers.has(s)||typeof e.data!=='string'||e.data.length>260)return
+  const now=Date.now()
+  replenish(now)
+  // Reserve the final token for the newest input at the next simulation step.
+  // Keep one unparsed message so a backed-up move cannot suppress a release.
+  pending={data:e.data,now}
+  if(allowance>=40)consume()
  })
+ s.flushInput=now=>{
+  if(!pending)return
+  replenish(now)
+  if(allowance>=20)consume()
+ }
  s.stale=()=>Date.now()-seen>20000
  if(!this.timer){
  this.timer=startCourtClock(now=>{
+ for(const peer of this.peers.keys())peer.flushInput(now)
  for(const m of Object.values(this.inputs))if(now-m.seenAt>450){
   m.f=m.r=0;m.alt=m.ultimate=false;m.fire=m.jump=m.skill=false;m.held=[false,false,false]
  }

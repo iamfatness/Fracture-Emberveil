@@ -62,11 +62,24 @@ try{
     peer.last=arrival;peer.serverMs=serverMs
    }
    peer.id=id;peer.w=w;peer.count++
-   if(echo)lags.push(Date.now()-echo)
+   if(measuring&&echo)lags.push(Date.now()-echo)
+   peer.echo=echo
   })
   peers.push(peer)
  }
  await sleep(200)
+ // Deliver a compressed input history over the real loopback WebSocket.
+ // The release must win and the brief secondary press must execute once.
+ const source=peers[0],end=Date.now()
+ for(let i=0;i<12;i++){
+  const stamp=end-(11-i)*33
+  source.s.send(JSON.stringify({stamp,a:0,f:i<11?1:0,r:0,alt:i===9,
+   taps:[0,0,0,i<9?0:end-66,0]}))
+ }
+ for(let attempt=0;attempt<40&&source.echo!==end;attempt++)await sleep(25)
+ assert.equal(source.echo,end,'last input in burst was lost')
+ assert.equal(source.w.players[source.id].alts,1,'secondary action lost or repeated')
+ console.log('PASS loopback input burst, release and short secondary press')
  const initialTick=peers[0].w.tick
  measuring=true
  const start=performance.now()
