@@ -6,10 +6,12 @@ import os
 def run():
     import unreal as ue
     source = Path(os.environ["COURT_EQUIPMENT"])
-    target = "/Game/Review/Equipment"
+    arc = (source/"DawnArc.fbx").is_file()
+    target = "/Game/Review/Solar" if arc else "/Game/Review/Equipment"
     if ue.EditorAssetLibrary.does_directory_exist(target):
         raise FileExistsError(target)
-    for name, height in (("SunEdge", 108), ("SunCrest", 126)):
+    items = (("DawnArc",139),) if arc else (("SunEdge",108),("SunCrest",126))
+    for name, height in items:
         task = ue.AssetImportTask()
         task.filename = str(source / (name+".fbx"))
         task.destination_path = target

@@ -592,3 +592,17 @@ python -B Native/proxy_trial.py $Directory
 Use the local runtime evidence directory printed by the first command. Repeat with --jitter 12 --loss 1. The comparison reads the evidence even when delivery fails. Check court.json separately for pacing, stream delivery, movement warnings and hit agreement. The comparison reconstructs alternate positions by replacing the logged residual on each frame. Mesh and stepChange are horizontal displacement errors and changes in displacement at steady velocity, in cm. Reported percentiles are medians of per-stream p99 values. Reversal response starts at the velocity threshold and ends at half a cm of progress along the new direction.
 
 For a dedicated 5v5 run with --mixed-fps, seats 1 through 8 pair opposing players at 60, 120, 144 and 240 FPS. Seats 0 and 9 use --client-fps. Only seat 9 renders with --render. This assignment preserves the existing listen test where seat 0 is the host. Split continuity experiments still use listen mode.
+
+## Dawn Arc visual review
+
+With the crest and hand material already installed, prepare a fresh folder for the new model. Use the same Blender Python and editor paths as the directional Veil instructions.
+
+```powershell
+$env:COURT_EQUIPMENT=(New-Item -ItemType Directory output/ArcStudy).FullName
+python -B Forge/pipeline/dawn_arc.py $env:COURT_EQUIPMENT
+& $python Forge/pipeline/gauntlet.py "$env:COURT_EQUIPMENT/DawnArc.json"
+$script=(Resolve-Path Forge/pipeline/ue_equipment.py).Path
+& $editor $project -run=pythonscript "-script=$script" -unattended -nop4 -nosplash -nullrhi -nosound -RenderOffScreen
+```
+
+The importer places DawnArc in the unused /Game/Review/Solar folder. Keep SunCrest in /Game/Review/Equipment. Rebuild the Development game and editor, then capture a Sun fight with --review --fight --measure --sound --check-sweep --require-stride --require-equipment --require-face --movie and an unused output filename. Verify ten carried attachments and one owner view. Inspect the approach at frame 28, swing at frames 88-103 and guard at 140. Check the cyan miss and gold impact independently. The pose offset is cosmetic and has no effect on sweep tests against player positions.

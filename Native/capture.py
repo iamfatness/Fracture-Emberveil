@@ -525,6 +525,12 @@ def arrow_tilt(image, height):
     return tilt
 
 
+def check_dawn_arc(text):
+    rows = re.findall(r"Dawn Arc attached owner (\d+) scale ([^\s]+)",text)
+    if sorted(rows)!=[("0","1.000")]*10+[("1","0.480")]:
+        raise ValueError("Dawn Arc attachment count or scale mismatch")
+
+
 def check_sweep(screens, events, equipment=False):
     # Bright metallic trim biases the centroid. With equipment, isolate the
     # saturated emissive core while retaining the area, motion and decay gates.
@@ -774,6 +780,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             counts = tuple(text.count("Vael "+label+" ready") for label in ("carried edge","first person equipment"))
             if counts != (10,1):
                 raise ValueError(f"Equipment attachment count mismatch {counts}")
+            if "Dawn Arc attached" in text:
+                check_dawn_arc(text)
             print("Carried and first person equipment",counts)
         if require_stride:
             print('Evaluated leg poses',check_stride(text))

@@ -31,7 +31,9 @@ namespace VaelReview
                                         const TCHAR* Model,bool FirstPerson,float Scale)
     {
         if (!FApp::CanEverRender() || FParse::Param(FCommandLine::Get(),TEXT("nullrhi"))) return nullptr;
-        const FString Path=FString::Printf(TEXT("/Game/Review/Equipment/%s"),Model);
+        const bool Arc=FCString::Strcmp(Model,TEXT("DawnArc"))==0;
+        const FString Path=FString::Printf(TEXT("/Game/Review/%s/%s"),
+            Arc ? TEXT("Solar") : TEXT("Equipment"),Model);
         if (!FPackageName::DoesPackageExist(Path)) return nullptr;
         auto* Mesh=LoadObject<UStaticMesh>(nullptr,*(Path+TEXT(".")+Model));
         auto* Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Hand/M_Hand.M_Hand"));
@@ -51,6 +53,7 @@ namespace VaelReview
         Item->SetAbsolute(false,false,true);
         Item->SetRelativeScale3D(FVector(Scale));
         Item->RegisterComponent();
+        if (Arc) UE_LOG(LogTemp,Display,TEXT("Dawn Arc attached owner %d scale %.3f"),int32(FirstPerson),Scale);
         return Item;
     }
 
@@ -206,7 +209,7 @@ void AVaelPawn::UpdateReview(float Now)
             {
                 if (!CarriedEdge)
                 {
-                    CarriedEdge=VaelReview::Attach(this,GetMesh(),FreeHand,TEXT("SunEdge"),false,.85f);
+                    CarriedEdge=VaelReview::Attach(this,GetMesh(),FreeHand,TEXT("DawnArc"),false,1.f);
                     if (CarriedEdge)
                     {
                         CarriedEdge->SetRelativeLocationAndRotation(FVector::ZeroVector,FRotator(0,0,15));
@@ -387,7 +390,7 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
             Glove->PlayAnimation(ReleasePose,false);
             Glove->SetPlayRate(0);
             Arm->SetVisibility(false);
-            SunEdge=VaelReview::Attach(this,Arm,NAME_None,TEXT("SunEdge"),true,.35f);
+            SunEdge=VaelReview::Attach(this,Arm,NAME_None,TEXT("DawnArc"),true,.48f);
             SunCrest=VaelReview::Attach(this,Eye,NAME_None,TEXT("SunCrest"),true,.44f);
             if (SunEdge && SunCrest)
                 UE_LOG(LogTemp,Display,TEXT("Vael first person equipment ready"));
@@ -398,16 +401,25 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
     const FVector V = GetVelocity();
     const auto Pose = HandMotion.Update(Dt,Now,float(V.Size2D()),float(V.Dot(GetActorRightVector())),
         GetCharacterMovement()->IsFalling(),float(V.Z),LastSwing,VeilUntil,RallyUntil,DawnUntil,LastCount>0 && LastContact==LastSwing);
-    Arm->SetRelativeLocationAndRotation(FVector(Pose.X,Pose.Y,Pose.Z),FRotator(Pose.Pitch,Pose.Yaw,Pose.Roll));
+    float Lower=0;
+#if UE_BUILD_DEVELOPMENT
+    const float Across=VaelHand::Ease((22.f-Pose.Y)/23.f);
+    // Dip the whole wrist through the centre so the grip stays seated.
+    if (SunEdge)
+    {
+        const float Grip=VaelHand::Pulse(Now-VeilUntil+2,.14f,1.82f,2.f);
+        Lower=Across*(9.f+36.f*(1.f-Across))+2.5f*Grip*(1.f-Across);
+    }
+#endif
+    Arm->SetRelativeLocationAndRotation(FVector(Pose.X,Pose.Y,Pose.Z-Lower),FRotator(Pose.Pitch,Pose.Yaw,Pose.Roll));
     if (Glove) Glove->SetPosition(Pose.Open,false);
 #if UE_BUILD_DEVELOPMENT
     if (SunEdge)
     {
         // The open palm releases the suspended core slightly during casts.
         // Lay the relic across the lower arc as the wrist crosses the sightline.
-        const float Across=VaelHand::Ease((22.f-Pose.Y)/23.f);
-        SunEdge->SetRelativeLocationAndRotation(FVector(10+Pose.Open*3,3,4),
-            FRotator(-15,18,8+Pose.Open*5-96*Across));
+        SunEdge->SetRelativeLocationAndRotation(FVector(8+Pose.Open*3,3,1-3*Across),
+            FRotator(-24-8*Across,22,14+Pose.Open*5-131*Across));
     }
     if (SunCrest)
     {

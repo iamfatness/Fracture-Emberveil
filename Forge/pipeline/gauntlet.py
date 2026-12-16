@@ -24,5 +24,15 @@ if "frames" in data:
     from hand_pose import bake
     bake(obj,data,target)
 else:
+    options = {}
+    if name=="DawnArc":
+        # The vertex-painted facets have hard seams. Give every triangle
+        # independent tangent coordinates and export its flat smoothing group.
+        uv = mesh.uv_layers.new(name="FacetUV")
+        for poly in mesh.polygons:
+            assert len(poly.loop_indices)==3
+            for index,coord in zip(poly.loop_indices,((0.,0.),(1.,0.),(0.,1.))):
+                uv.data[index].uv = coord
+        options["mesh_smooth_type"] = "FACE"
     bpy.ops.export_scene.fbx(filepath=str(target.resolve()), object_types={"MESH"}, bake_anim=False,
-                             colors_type="SRGB", use_mesh_modifiers=False)
+                             colors_type="SRGB", use_mesh_modifiers=False, **options)

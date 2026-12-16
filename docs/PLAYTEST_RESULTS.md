@@ -843,3 +843,11 @@ Dedicated editor authority and ten Development clients at a 144 FPS cap, one off
 | Variable | 63.88 | 0/90 | .985 / .872 | .736 / .648 | 8.217 / 8.404 | 1054 |
 
 Position columns are medians of stream p99 values during steady movement. All qualifying reversals resolved with no backslide over half a centimetre in either calculation. Eight steps exceeded 5 cm error in both variable calculations. The variable run failed delivery with a 55.73 ms worst p99 gap. The candidate reduces typical high errors at the cost of slightly wider separation. It does not address transport, and has no effect on live visuals.
+
+## Build 122 - Vael Dawn Arc
+
+In the Unreal Development court the carried model is 139 cm high at unit scale. The owner sees it at 48 percent scale. For reference the old kit used roughly 108 cm at 85 and 35 percent respectively. In the new capture the log recorded all ten carried meshes and the owner mesh at the expected scales. The crest is unchanged. No change to input, collision, aim or the server sweep.
+
+Build 120 obscured the hit trail. Lowering the wrist in 121 helped but the observed movement of the gold centroid reached 344 pixels and failed the existing 350 pixel check. The revised arc in 122 passed at 403 pixels for gold and 652 for cyan. Stereo, leg motion, facial poses, equipment and movie checks passed in a 320 frame 720p capture. The 96 Python checks include rejecting incorrect counts and a stale owner scale. Checked the idle view, approach, 16 consecutive opening swing frames and raised guard. DawnArc122.png pairs 118 at left with 122 at right. The head moves partly out of frame at extension and high guard. Large props can obscure nearby faces in the mirror match. No human readability claim.
+
+The scripted 118 and 122 openings matched on point entry frame 62, first damage frame 96, 206 live frames and four bypasses. The package was re-extracted and compared with 44 staged files. SHA256 e30cbce58e302e102e1e960547768bef1f96a3d05683b1b94fcba838980d3798.
