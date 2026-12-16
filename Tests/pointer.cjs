@@ -28,3 +28,12 @@ assert.equal(env.fireTap,false)
 env.keys.KeyW=1;document.onpointerlockchange()
 assert.equal(env.keys.KeyW,undefined)
 console.log('PASS mouse capture requires a focused human click in the game and releases on blur')
+for(const folder of ['Tests','Forge/tests','Balance']){
+ for(const file of fs.readdirSync(folder).filter(f=>f.endsWith('.py'))){
+  const path=folder+'/'+file,src=fs.readFileSync(path,'utf8')
+  if(!src.includes('.new_page('))continue
+  const guard=src.indexOf("Object.defineProperty(Element.prototype,'requestPointerLock'")
+  assert.ok(guard>src.indexOf('.new_page(')&&guard<src.indexOf('.goto('),path+' must disable capture before navigation')
+ }
+}
+console.log('PASS all game browser test harnesses suppress pointer capture before navigation')

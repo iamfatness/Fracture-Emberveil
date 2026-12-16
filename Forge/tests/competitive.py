@@ -15,7 +15,10 @@ with sync_playwright() as pw:
   assert p.evaluate("document.querySelector('#preview').getContext('2d').getImageData(640,360,1,1).data[3]")>0
  p.locator('#distance').click()
  p.locator('#leave').click()
- p.select_option('#size','6');p.select_option('#arena','forge');p.locator('.hero').nth(1).click()
+ p.select_option('#size','6');p.select_option('#arena','forge')
+ # The Windows software renderer compiles the full court on first entry.
+ p.locator('.hero').nth(1).click(timeout=90000)
+ assert p.evaluate('menu.hidden && w.n===6 && w.forge && w.players[id].h===1 && !document.pointerLockElement')
  p.keyboard.press('p')
  p.keyboard.down('w');p.keyboard.press('Space');p.wait_for_function('keys.KeyW && w.players[id].lift>0');p.keyboard.up('w')
  p.wait_for_function('court3 && menu.hidden && w.n===6 && w.forge && w.time>.2 && showStats && stats.includes("FPS")')

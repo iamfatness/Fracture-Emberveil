@@ -1,7 +1,7 @@
 Emberveil Fracture 0.14-dev | Private internal build | {revision}
 
 Open Emberveil-Competitive-v014.html in Chrome. No server or login required.
-Choose Basalt Court 5v5 and Vael. Click the scene if the cursor is visible.
+Choose Basalt Court 5v5 and Vael. Click the scene to aim. Esc releases the mouse.
 Move with WASD. Aim with the mouse. Hold left click to attack. Space jumps.
 E guards, R rallies allies, X uses Dawn Wall at full charge.
 Tab shows kits. P toggles timing. M mutes. Q returns to the lobby.
