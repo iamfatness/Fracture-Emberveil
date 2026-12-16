@@ -64,3 +64,22 @@ On Basalt the original Poke roster won 60/240 training and 10/48 reserve games. 
 Run node Balance/slice/formation.cjs to isolate the Poke setback using new phases 3100001 + 37j for j from 0 through 23. The default 1.5 m offset outside the radius yielded 18/96 wins. Zero yielded 35/96. A 0.85 m inward offset yielded 46/96. These are formation targets along the approach axis, subject to lateral spacing, drift and other behavior. Damage and healing were unchanged. See formation.json.
 
 The second preview uses the inward offset for Basalt 5v5 alone. The confirm split starts at 5100001. Run node Balance/slice/run.cjs output/fresh.jsonl 24 pilot confirm then python Balance/slice/report.py output/fresh.jsonl. The resulting 288 games include 144 per map. Basalt wins were Dive 47/96, Brawl 52/96 and Poke 45/96. Foundry retained its own behavior and Poke won 36/96. No timeouts. See confirm.json. Retire all observed seeds when making further decisions. Another major pass should use new seed blocks. The major.ps1 script currently reproduces the historical seed schedule in a new output folder.
+
+## One online round from multiple clients
+
+Ask consenting players to choose Review round and Export JSON before starting another match. Place only exports from one 5v5 round in a private folder outside the repository. Use at least two different player slots. Start a new folder for every rematch. Do not send invitation links with exports. Run locally from the repository root.
+
+~~~powershell
+$files = (Get-ChildItem -LiteralPath "$HOME/FractureReviews/round-01" -Filter '*.json' -File).FullName
+python -B Balance/slice/session.py @files
+python -B Balance/slice/test_session.py
+~~~
+
+The report uses the shared server tick at 60 Hz. A repeated world sample counts once. Each local slot contributes at most one acknowledgment per tick. Shared frames count all extra copies after removing within-file repeats, including duplicate local samples. The duplicate counts overlap. Contradictions in metadata, shared state, repeated local samples, cumulative scores or counters stop analysis. Rerun with the known matching exports. No file names, player names, invitation keys or arbitrary metadata appear in the report.
+
+The exports lack a round identifier. By default traces must connect through at least two shared matching ticks. Even a matching opening cannot prove that two exports came from the same match. If client sampling offsets prevent overlap on exact ticks, verify the round independently with participants before adding --same-round to the command. This permits offset sampling across overlapping recording windows. It cannot bypass contradictory evidence. The tool never shifts timestamps to force agreement.
+
+- Check firstSecond, lastSecond, completed and skippedSeconds before comparing rounds. Intervals over half a second are excluded. Shorter intervals use the earlier snapshot. Late joins and short events between samples limit precision.
+- Human slot-seconds count the time each server seat had a human controller flag, including death waits. Multiple clients can share the same seat over time. Exporting slots, human-controlled seats and unique people are different quantities. Team totals include the role subtotals. Controller flags cannot distinguish automation or inactivity. Team plans describe the chosen strategy and may include hero substitutions.
+- A missed return means another death before reaching the ring. Gaps, controller or hero changes and the end of a recording censor an outstanding return. Only observed completed intervals contribute to means and nearest-rank p90. Team regroup includes bots and measures a transition to at least three dead followed by at least three on point. A break underway at the first sample has no measurable start.
+- Sampled ACK is elapsed client time since the echoed input stamp. It includes server processing and snapshot scheduling. It covers exporting slots only. Use replay.py for a local player's interaction timing. Session tests exercise the real capture function using simulated clients and do not count as human feedback.
