@@ -11,6 +11,7 @@ import shutil
 import time
 import subprocess
 
+import reversals
 from capture import POINT_RADIUS_CM, verify_movie
 from smoke import (ROOT, Session, motion_metrics, movement_warnings, tick_report,
                    wave_returns, correction_stats, remote_updates)
@@ -884,6 +885,7 @@ def report_court(session):
     clients = report["clients"] = {}
     observed = set()
     movement_traces = {}
+    turn_events = []
     gaps_by_origin = defaultdict(lambda: defaultdict(list))
     for name, side in session.full.items():
         if name=="server":
@@ -983,6 +985,7 @@ def report_court(session):
                     timing["p99Ms"] > 1500/cap or timing["over50Ms"]):
                 failed.append(f"{name} client pacing")
         for player, data in views.items():
+            turn_events.extend(reversals.reversals(visuals[player],shifts[player] if stats["continuity"] else None))
             data["steady"] = displacement(visuals[player])
             gap_motion(movement_traces[own,player],visuals[player],gaps_by_origin[player])
             if stats["continuity"]:
@@ -1018,6 +1021,8 @@ def report_court(session):
         baseline = report["referenceMotion"] = model_motion(clients,field="reference")
         report["continuityByFps"] = continuity_by_fps(clients)
         print("Unadjusted model motion",baseline,flush=True)
+    report["reversals"] = reversals.summary(turn_events)
+    print("Reversal response",report["reversals"],flush=True)
     report["modelMotion"] = model_motion(clients)
     print("Remote model motion", report["modelMotion"],flush=True)
     if session.split_catchup or session.split_remainder or session.split_continuity:

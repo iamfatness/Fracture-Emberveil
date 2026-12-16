@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import pose_alignment
+import reversals
 from markers import focused_strip
 from court_load import gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
@@ -24,6 +25,31 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_reversal_response(self):
+        # New direction is negative Y. On the crossing frame the model
+        # still moves one cm forward while the unadjusted mesh responds.
+        rows = [f"{i/64},0,0,0,{y},0,{v}" for i,(y,v) in enumerate(
+            [(0,300),(1,50),(2,-110),(0,-220),(-2,-250),(-5,-300),(-8,-300),(-12,-300)])]
+        shifts = [f"{i/64},0,{1.5 if i==2 else 0}" for i in range(len(rows))]
+        events = reversals.reversals(rows,shifts)
+        self.assertEqual(len(events),1)
+        result = reversals.summary(events)
+        self.assertEqual(result["medianTransitionMs"],46.875)
+        self.assertEqual(result["shown"]["p95Ms"],15.625)
+        self.assertEqual(result["shown"]["worstBackCm"],1.)
+        self.assertEqual(result["reference"]["p95Ms"],0.)
+        self.assertEqual(result["reference"]["worstBackCm"],0.)
+        wobble = rows.copy()
+        wobble[5] = wobble[5].replace(",-5,",",-1,")
+        self.assertEqual(reversals.reversals(wobble,shifts)[0]["reference"]["backCm"],1.)
+        self.assertFalse(reversals.reversals(rows[:-1]))
+        self.assertFalse(reversals.reversals([rows[0].replace("0,300","300,0")]+rows[1:]))
+        self.assertFalse(reversals.reversals([rows[0].replace(",0,0,",",80,0,",1)]+rows[1:]))
+        with self.assertRaises(ValueError):
+            reversals.reversals(rows,shifts[:-1])
+        with self.assertRaises(ValueError):
+            reversals.reversals(rows,shifts[::-1])
+
     def test_contact_route(self):
         def record(gap,side):
             rows=["Court blocker 0 290 0"]

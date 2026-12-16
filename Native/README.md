@@ -508,3 +508,9 @@ The court manifest uses terraces(false,5). This corrects the recorded stair posi
 ## First defeat in build 99
 
 Run python -B Native/capture.py output/verified99 --review --fall. The 30 Hz standalone probe uses the scripted approach for 300 frames, then waits at the player's position until a defeat. It checks the recap data and saves one offscreen view. Add --moon for the opposite side. Direction is relative to facing when struck. The last contact's side, point membership and Veil result are recorded once before the effects end. These bits replicate to the owner and clear on respawn. The native drill fields Vael on both teams and has no healer sight report.
+
+### Seeing a reversal
+
+The packaged court report includes a reversals section computed from every observer's saved remote mesh and velocity frames. A qualifying reversal links two horizontal speeds of at least 200 cm/s, at least roughly 150 degrees apart, within 250 ms. The transition spans the last fast frame in the old direction to the first fast frame in the new one. It can include interaction with another player. The new direction must sustain at least 100 cm/s for 50 ms after that frame. Samples spanning a capsule jump of 40 cm or a 60 ms frame gap are excluded.
+
+Response starts on the first frame of continuous travel at least 100 cm/s along the new direction. Zero means at least 0.5 cm of visible progress on that very frame. A missing response is counted separately. Backward excursion measures the largest retreat from the furthest projected position since the frame just before response starts. The reference subtracts the local visual adjustment on identical frames, retaining Unreal smoothing. Counts represent observer events and can include many views of a single turn. None of these values measure the time from input to display.
