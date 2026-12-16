@@ -13,6 +13,7 @@ public:
 #if !UE_BUILD_SHIPPING
     FVector ReferenceOffset() const { return FVector(PriorEye.X,PriorEye.Y,PriorEye.Z); }
     FVector2D VisualShift() const { return FVector2D(Continuity.DX,Continuity.DY); }
+    FVector2D TrialShift() const { return FVector2D(ProxyTrial.DX,ProxyTrial.DY); }
     void DrainBurst();
     void ReportBurst(int32 PlayerId);
     virtual void ServerMove_HandleMoveData(const FCharacterNetworkMoveDataContainer& Moves) override;
@@ -28,6 +29,7 @@ protected:
 private:
     CourtView::ProxyContinuity Continuity;
 #if !UE_BUILD_SHIPPING
+    CourtView::ProxyContinuity ProxyTrial;
     CourtView::Correction PriorEye;
     FCharacterNetworkMoveDataContainer DelayedMoves;
     TWeakObjectPtr<AController> DelayedOwner;

@@ -1252,8 +1252,8 @@ class Court(Session):
     mixed_fps = False
 
     def fps_for(self, name):
-        if self.mixed_fps and name != self.last_seat:
-            # Each pair contains one Moon and one Sun player.
+        if self.mixed_fps and name not in ("seat0",self.last_seat):
+            # Seats 1-8 pair Moon and Sun. Dedicated seat 0 matches the final observer.
             return (60,120,144,240)[((int(name.removeprefix("seat"))-1)//2)%4]
         return self.client_fps
 
@@ -1398,7 +1398,7 @@ if __name__ == "__main__":
     parser.add_argument("--burst",action="store_true",help="Experimental one-tick burst deferral on the offscreen host")
     parser.add_argument("--insights",action="store_true",help="Record local CPU and frame traces for the host and rendered client")
     parser.add_argument("--render",action="store_true",help="Render the last client offscreen at 1080p D3D11")
-    parser.add_argument("--mixed-fps",action="store_true",help="5v5 listen test with paired 60/120/144/240 FPS clients and last seat at --client-fps")
+    parser.add_argument("--mixed-fps",action="store_true",help="5v5 paired 60/120/144/240 FPS clients, remaining clients at --client-fps")
     parser.add_argument("--client-fps",type=int,choices=(60,120,144,240),default=144)
     parser.add_argument("--centered",action="store_true",
                         help="Remove persistent correction rate from --remainder or --split-remainder on build 60+")
@@ -1423,8 +1423,8 @@ if __name__ == "__main__":
     parser.add_argument("--loss",type=int,default=0,help="Requested packet loss percent per direction")
     parser.add_argument("--uncombined",action="store_true",help="Measure the cost of sending each move separately")
     args = parser.parse_args()
-    if args.split_continuity and (not args.mixed_fps or args.film or not args.render):
-        parser.error("--split-continuity requires --mixed-fps --render and no film")
+    if args.split_continuity and (not args.mixed_fps or args.film or args.editor or not args.render):
+        parser.error("--split-continuity requires --mixed-fps --render on a listen host and no film")
     if args.pairs and (args.taps or args.film or args.editor or args.dawn or args.twelve):
         parser.error("--pairs requires a separate packaged 5v5 test")
     if args.taps and (args.film or args.dawn or args.twelve):
@@ -1446,8 +1446,8 @@ if __name__ == "__main__":
             parser.error("Court footage requires ffmpeg and 4 GB of space on the game drive")
         args.client_fps = 60
         args.render = True
-    if args.mixed_fps and (args.twelve or args.editor or args.dawn):
-        parser.error("Mixed FPS requires a 31 second 5v5 listen test")
+    if args.mixed_fps and (args.twelve or args.dawn):
+        parser.error("Mixed FPS requires a 31 second 5v5 test")
     if args.centered and not (args.remainder or args.split_remainder):
         parser.error("--centered requires --remainder or --split-remainder")
     if args.split_remainder and (args.twelve or args.editor):

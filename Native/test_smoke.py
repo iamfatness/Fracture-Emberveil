@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import pose_alignment
+from proxy_trial import alternate
 import reversals
 from markers import focused_strip
 from court_load import incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
@@ -25,6 +26,16 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_trial_position(self):
+        row = ["1,0,0,4,2,310,0"]
+        base = ["1,1,-1"]
+        self.assertEqual(alternate(row,base,["1,-2,0"]), ["1.0,0.0,0.0,1.0,3.0,310.0,0.0"])
+        for trial in ([],["1,2,.1"],["1,nan,0"],["2,1,0"]):
+            with self.assertRaises(ValueError):
+                alternate(row,base,trial)
+        with self.assertRaises(ValueError):
+            alternate(["1,0,0,20,0,310,0"],["1,0,0"],["1,1,0"])
+
     def test_reversal_response(self):
         # New direction is negative Y. On the crossing frame the model
         # still moves one cm forward while the unadjusted mesh responds.
@@ -335,6 +346,7 @@ class SmokeJudge(unittest.TestCase):
         court.last_seat = "seat9"
         self.assertEqual(court.fps_for("seat1"),120)
         court.mixed_fps = True
+        self.assertEqual(court.fps_for('seat0'),120)
         self.assertEqual([court.fps_for(f"seat{i}") for i in range(1,10)],
                          [60,60,120,120,144,144,240,240,120])
 

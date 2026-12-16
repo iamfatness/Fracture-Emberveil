@@ -260,6 +260,16 @@ void UCourtMovement::TickComponent(float DeltaTime, ELevelTick TickType, FActorC
         const bool Restore=Continuity.DX || Continuity.DY;
         Continuity.Advance(DeltaTime,Target.X,Target.Y,Velocity.X,Velocity.Y,
                            Pawn->HP>0 ? EngineOffset.Size2D() : -1.);
+#if !UE_BUILD_SHIPPING
+        // Evaluate the alternate residual on the same engine pose and delta.
+        // It never enters the displayed mesh, movement prediction or collision.
+        static const bool Compare=FParse::Param(FCommandLine::Get(),TEXT("FullCourt")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("unattended"));
+        if (Compare)
+            ProxyTrial.Advance(DeltaTime,Target.X,Target.Y,Velocity.X,Velocity.Y,
+                          Pawn->HP>0 ? EngineOffset.Size2D() : -1.,true);
+#endif
         if (Restore || Continuity.DX || Continuity.DY)
         {
             Data->MeshTranslationOffset+=FVector(Continuity.DX,Continuity.DY,0.);
@@ -275,7 +285,13 @@ void UCourtMovement::TickComponent(float DeltaTime, ELevelTick TickType, FActorC
         }
 #endif
     }
-    else Continuity={};
+    else
+    {
+        Continuity={};
+#if !UE_BUILD_SHIPPING
+        ProxyTrial={};
+#endif
+    }
     if (Pawn->GetLocalRole()!=ROLE_AutonomousProxy || !Pawn->IsLocallyControlled() || Pawn->HP<=0)
     {
         if (Offset.X || Offset.Y || Offset.Z) Pawn->Eye->SetRelativeLocation(FVector(0,0,46));

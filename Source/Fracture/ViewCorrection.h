@@ -9,7 +9,7 @@ namespace CourtView
     {
         double X=0, Y=0, U=0, V=0, DX=0, DY=0;
 
-        void Advance(double Dt,double MX,double MY,double VX,double VY,double Distance)
+        void Advance(double Dt,double MX,double MY,double VX,double VY,double Distance,bool Extended=false)
         {
             if (!(Dt>0 && Dt<.060 && Distance>=0 && Distance<20.))
             {
@@ -34,7 +34,9 @@ namespace CourtView
             }
             else
             {
-                const double Weight=Error>0 ? std::fmin(std::exp(-Dt/.016),std::fmin(1.5,20.-Distance)/Error) : 0.;
+                const double Memory=Extended ? .020 : .016;
+                const double Limit=Extended ? 2. : 1.5;
+                const double Weight=Error>0 ? std::fmin(std::exp(-Dt/Memory),std::fmin(Limit,20.-Distance)/Error) : 0.;
                 DX=A*Weight;
                 DY=B*Weight;
             }

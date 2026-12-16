@@ -832,3 +832,14 @@ One scripted 5v5 opening per spawn, clock and fixed simulation rate in the same 
 At 64 Hz the longest single interval stayed 109.375 ms. First damage moved from 3.22 to 3.16 seconds. Sun survival dropped from 7.55 to 6.14 seconds and Moon from 7.14 to 6.14. At 60 Hz Moon survived the entire new opening after lasting 6.82 seconds with the old clock. The schedule is more consistent while positioning and combat outcomes remain sensitive to simulation rate. No Wi-Fi or network transport in these runs. Six native test programs and 94 Python tests passed including a synthetic 60-second check at nine rates and a missed-deadline check.
 
 Two 30 Hz guided rounds passed route arrows, result, pointer release and replay reset checks. The scripted Sun player lost 73.150 to 100 at 720p, returning to the point after all 11 respawns. Moon lost 71.117 to 100 at 1080p with 12 returns in 12 respawns. Both recorded 12 defeats. The 720p Basalt118.mp4 capture passed stereo, stride, equipment, face and Sweep checks. Six inspected frames show close shields filling much of the lower view and the defeat recap after the opening. No human playtest.
+
+## Build 119 - paired remote model positions
+
+Dedicated editor authority and ten Development clients at a 144 FPS cap, one offscreen 1080p observer. The trial recalculated positions on the same engine steps without applying them. Both tests used 40 ms requested one-way delay. Variable added +/-12 ms and 1 percent loss in both directions. Each pair is displayed / trial.
+
+| Run | Server Hz | Delivery passed | Mesh error cm | Step change cm | Separation cm | Reversals |
+| --- | --- | --- | --- | --- | --- | --- |
+| Fixed | 63.87 | 90/90 | .529 / .491 | .521 / .505 | 4.140 / 4.220 | 1161 |
+| Variable | 63.88 | 0/90 | .985 / .872 | .736 / .648 | 8.217 / 8.404 | 1054 |
+
+Position columns are medians of stream p99 values during steady movement. All qualifying reversals resolved with no backslide over half a centimetre in either calculation. Eight steps exceeded 5 cm error in both variable calculations. The variable run failed delivery with a 55.73 ms worst p99 gap. The candidate reduces typical high errors at the cost of slightly wider separation. It does not address transport, and has no effect on live visuals.

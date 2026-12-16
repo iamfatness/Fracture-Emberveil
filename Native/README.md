@@ -579,3 +579,16 @@ Build 118 anchors each bot's decisions to the first decision of its life at 100 
 Run `python -B Native/capture.py output/verified118 --review --fight --measure --hz 64` on an extracted Development build. Add --sliding-clock for the previous schedule that counted 100 ms from the last actual decision. The comparison flag only works in unattended offscreen standalone fight captures. Repeat both from --moon and at 30, 45, 60 and 144 Hz. The 64 Hz sequence runs for 683 frames and the 144 Hz sequence for 1536. Keep movie capture at 30 Hz.
 
 Decision timing combines complete intervals across the nine bots, excluding respawn waits. maxDriftMs measures accumulated lateness against each life's schedule. longestMs measures a single interval. A run can improve accumulated drift while retaining the same longest interval. These fixed simulation steps do not measure real-time server throughput or client frame pacing.
+
+## Dedicated server comparison of remote models
+
+Build 119 records two candidate positions on each remote client in an unattended offscreen FullCourt run. The client applies the existing 16 ms decay and 1.5 cm limit. A second calculation uses a 20 ms decay with a 2 cm limit on the same engine pose. It writes a .trial file alongside .shift. This calculation cannot affect what the player sees, who takes damage or when the server sends movement. Both calculations retain the same 20 cm separation guard and the same release behavior at stops and turns.
+
+```powershell
+python -B Native/court_load.py $Game --editor $Editor --server-project $Project --render --require-eye --require-hud --taps --lag 40 --client-fps 144
+python -B Native/proxy_trial.py $Directory
+```
+
+Use the local runtime evidence directory printed by the first command. Repeat with --jitter 12 --loss 1. The comparison reads the evidence even when delivery fails. Check court.json separately for pacing, stream delivery, movement warnings and hit agreement. The comparison reconstructs alternate positions by replacing the logged residual on each frame. Mesh and stepChange are horizontal displacement errors and changes in displacement at steady velocity, in cm. Reported percentiles are medians of per-stream p99 values. Reversal response starts at the velocity threshold and ends at half a cm of progress along the new direction.
+
+For a dedicated 5v5 run with --mixed-fps, seats 1 through 8 pair opposing players at 60, 120, 144 and 240 FPS. Seats 0 and 9 use --client-fps. Only seat 9 renders with --render. This assignment preserves the existing listen test where seat 0 is the host. Split continuity experiments still use listen mode.

@@ -185,6 +185,14 @@ int main()
             auto R = ReferenceHand.Update(Dt,Time,0,0,false,0,3.05f,0,0,0);
             assert(P.X==R.X && P.Y==R.Y && P.Open==R.Open);
         }
+        CourtView::ProxyContinuity Candidate;
+        Candidate.Advance(Dt,0,0,340,0,0,true);
+        Candidate.Advance(Dt,340*Dt+12,0,340,0,5,true);
+        assert(std::abs(Candidate.DX+2.)<.00001);
+        Candidate.Advance(Dt,680*Dt+13,0,340,0,19.9,true);
+        assert(std::abs(Candidate.DX)<=.100001);
+        Candidate.Advance(.1,0,0,340,0,0,true);
+        assert(!Candidate.DX && !Candidate.DY);
         CourtView::ProxyContinuity Flow;
         Flow.Advance(Dt,0,0,340,0,0);
         assert(!Flow.DX && !Flow.DY);
