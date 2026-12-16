@@ -96,10 +96,10 @@ function game({seed,map,a,b,variant,split}, side) {
 }
 
 function jobs(n,mode,split) {
-  if(!Number.isInteger(n)||n<1||n>10000||!['pilot','full'].includes(mode)||!['train','holdout'].includes(split)) throw Error('Expected 1..10000 seeds, pilot|full, train|holdout')
+  if(!Number.isInteger(n)||n<1||n>10000||!['pilot','full'].includes(mode)||!['train','holdout','reserve'].includes(split)) throw Error('Expected 1..10000 seeds, pilot|full, train|holdout|reserve')
   const out=[]
   for(let j=0;j<n;j++) {
-    const seed=(split==='train'?10101:900001)+j*37
+    const seed=(split==='train'?10101:split==='holdout'?900001:1900001)+j*37
     for(const map of [0,1]) for(const [x,y] of [[0,1],[1,2],[2,0]]) {
       const [a,b]=j%2?[y,x]:[x,y]
       for(const variant of mode==='full'?variants:['reference']) out.push({seed,map,a,b,variant,split})
@@ -112,13 +112,16 @@ if(!isMainThread) {
 } else if(require.main===module) {
   const [file,n='1',mode='pilot',split='train']=process.argv.slice(2)
   const pending=jobs(Number(n),mode,split)
+  const workers=Number(process.env.EF_WORKERS || 2)
+  if (!Number.isInteger(workers) || workers<1 || workers>6) throw Error('EF_WORKERS must be 1..6')
   const fd=fs.openSync(file,'wx')
   let count=0
-  for(const id of [0,1]) {
-    const worker=new Worker(__filename,{workerData:pending.filter((_,i)=>i%2===id)})
+  for(let id=0;id<workers;id++) {
+    const worker=new Worker(__filename,{workerData:pending.filter((_,i)=>i%workers===id)})
     worker.on('message',pair=>{
       fs.writeSync(fd,pair.map(r=>JSON.stringify(r)+'\n').join(''))
-      if(++count===pending.length) {
+      if(++count%50===0) console.log(new Date().toISOString(),count*2,'of',pending.length*2)
+      if(count===pending.length) {
         fs.closeSync(fd)
         console.log(count*2,'games',revision)
       }
