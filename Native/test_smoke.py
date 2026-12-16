@@ -9,7 +9,7 @@ import pose_alignment
 import reversals
 from markers import focused_strip
 from court_load import gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from footwork import measure as footwork, contact as ground_contact
 from archive import verify_extraction
 from online_round import check_results
@@ -337,6 +337,15 @@ class SmokeJudge(unittest.TestCase):
         read.return_value = bytes(28*28*3)
         with self.assertRaises(ValueError):
             arrow_tilt(Path("probe"),720)
+
+    def test_returning_camera(self):
+        samples = [f"Court approach {i} 0 " + ("-22 0 0" if i<270 else "-1580 385 320")
+                   for i in range(1,321)]
+        regions = sun_floor_regions("\n".join(samples),221)
+        self.assertEqual([s[1:] for s in regions],[[221,48],[269,51]])
+        self.assertNotEqual(regions[0][0],regions[1][0])
+        with self.assertRaises(ValueError):
+            sun_floor_regions("\n".join(samples[1:]),221)
 
     def test_score_trace(self):
         text = "".join(f"Court capture status {i} {int(i>100)*4} 1 0\n" for i in range(1,321))

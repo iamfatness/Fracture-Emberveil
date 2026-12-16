@@ -408,6 +408,33 @@ def capture_status(text):
     return rows
 
 
+def sun_floor_regions(trace,first):
+    """Select the ring location from the camera's logged spawn position."""
+    center = (854,110,424,462)
+    respawn = (114,42,670,398)
+    samples = re.findall(r"Court approach ([^\r\n]+)",trace)
+    if not samples:
+        return [(center,first,320-first)]
+    if len(samples)!=320:
+        raise ValueError("Incomplete camera positions")
+    segments = []
+    for index,sample in enumerate(samples):
+        frame,team,x,y,hp,*_ = map(float,sample.split())
+        if frame!=index+1 or team!=0 or not math.isfinite(math.hypot(x,y)):
+            raise ValueError("Invalid Sun camera position")
+        if index<first:
+            continue
+        # The death recap has a cyan border across the center stripe.
+        region = (408,110,870,462) if hp<=0 else center
+        if hp>0 and abs(x+1580)<1 and abs(y-385)<1:
+            region = respawn
+        if segments and region==segments[-1][0]:
+            segments[-1][2] += 1
+        else:
+            segments.append([region,index,1])
+    return segments
+
+
 def check_seal(screens, pair=False, sun=False, wide=False, trace=None):
     """Sun fight at 720p. After defeat the camera fixes the eastern diamond in view."""
     def colored_frames(rect,start,count):
@@ -440,7 +467,8 @@ def check_seal(screens, pair=False, sun=False, wide=False, trace=None):
         first = expected[0]-1
         # Sample the central stripe and its right extension. The glove can
         # obscure either one when the strike crosses the camera.
-        floor = colored_frames((854,110,424,462),first,320-first)
+        floor = [n for rect,start,count in sun_floor_regions(trace,first)
+                 for n in colored_frames(rect,start,count)]
         if floor!=expected:
             raise ValueError("Floor disagrees with the Sun state")
         print("Sun HUD and seal",len(expected),"frames from",first+1)

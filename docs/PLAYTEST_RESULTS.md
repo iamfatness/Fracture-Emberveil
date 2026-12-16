@@ -698,3 +698,22 @@ Verified 44 staging files in Fracture-Win64-Basalt-014-100.zip (315965979 bytes,
 ## Native 103 | F6 remote movement gap
 
 UE 5.9 Win64 development archive verified 44 staged files. All six C++ suites and 82 Python tests passed. Mixed-rate scripted 5v5 with fixed 40 ms one way passed 81/81 movement streams at 63.98 Hz host and 16.37 ms p99. Remote-origin worst gap was 40.26 ms. Separate offscreen movie with 12 ms variation and 1% requested loss each way shows 64.0 Hz server and 83.3 ms gold gap at five seconds. Source averaged 59.68 fps, four output frames repeated and none skipped. Visual inspection covers the timing panel. No human playtest or WAN validation. See NETWORKING.md for build 100 directional experiments. The F6 change measures delivery and leaves smoothing untouched.
+
+## Ground acceleration experiment | Native 104
+
+Build 103 used 3400 cm/s squared. Build 104 tried 4400, keeping the same top speed, walking brake settings and compensating air control. Simulated right to left input through Enhanced Input at 60/144/240 Hz reached 90% reverse speed in 116.67/111.11/112.50 ms compared with 133.33/138.89/141.67 in 103. Travel before reversing fell 0.72/0.72/0.75 cm. The first negative step still took 50 ms at 60 Hz. Teammate and opponent slide and retreat tests passed at 60 and 144 Hz.
+
+Local scripted listen 5v5, one rendered peer, mixed frame caps, --taps --require-windup --require-hud --require-eye and 40 ms one way. Jitter adds 12 ms variation and 1% requested loss each way. Correction and camera columns count events over 10 cm. Camera counts are replay displacement after local smoothing over sampled live intervals. Corrections use the engine log, including unmatched returns. A 3349.7 cm correction in the first 103 run began at the last dead position and ended in the spawn area past available authority samples. It is included because the return was unconfirmed. Agreement compares shown and authoritative target sets for actual swings including misses.
+
+| Build and trial | Server Hz | Passing streams | Median / p95 reversal ms | Corrections | Camera | Agreement |
+| --- | --- | --- | --- | --- | --- | --- |
+| 103 fixed | 64.00 | 81/81 | 97.6 / 117.0 | 93 | 46/33220 | 279/293 |
+| 104 fixed | 63.94 | 81/81 | 83.3 / 153.1 | 151 | 41/37300 | 316/329 |
+| 104 jitter | 63.89 | 0/81 | 83.2 / 167.3 | 89 | 64/37094 | 312/324 |
+| 103 jitter | 63.97 | 0/81 | 97.6 / 139.4 | 42 | 40/37074 | 304/318 |
+| 104 fixed repeat | 63.99 | 81/81 | 83.2 / 100.0 | 60 | 30/35120 | 284/298 |
+| 103 fixed repeat | 64.00 | 81/81 | 100.1 / 133.9 | 89 | 47/36661 | 300/312 |
+
+Rejected the acceleration increase. Median reversals improved, but the jitter trial saw more camera jumps and a longer p95 transition. Fixed repeats show significant variability. Only one jitter trial each, with different paths and match outcomes. No human feedback.
+
+In 104 the hero died and returned at logged frame 270. The cyan recap border crossed the old floor test region and the ring moved up after the respawn. Sampling the exposed right stripe during death and the ring at the recorded rear spawn matched all 75 Sun frames and all intervening contests. All 320 source frames and the encoded movie decoded with FFmpeg under -xerror after a PNG warning in the original capture. The wide marker test failed. At frames 98 and 99 the focused opponent still had full HP. The health strip then disappeared at frame 100 while the team chevron remained.
