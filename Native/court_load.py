@@ -376,6 +376,63 @@ def sweep_response(log):
                 medianObservedMs=median(observed) if observed else None)
 
 
+def sweep_alignment(server, logs, sides, expected=38):
+    """Join reliable individual presses to the authoritative damage list on one machine."""
+    if "Court repeated tap" in server:
+        raise ValueError("Held attack in single tap trial")
+    verdicts = {}
+    for line in re.findall(r"Court verdict ([^\r\n]+)",server):
+        key,seq,stamp,state,count,*hits = line.split()
+        pair = int(key),int(seq)
+        targets = set(map(int,hits))
+        if (pair in verdicts or state not in ("swing","blocked","down") or
+                len(hits)!=len(targets) or len(hits)!=int(count) or (targets and state!="swing")):
+            raise ValueError("Invalid server verdict")
+        verdicts[pair] = float(stamp),state,targets
+    if set(verdicts)!={(key,i) for key in logs for i in range(1,expected+1)}:
+        raise ValueError("Missing or unexpected server input")
+    counts = dict(swing=0,blocked=0,down=0,aliveDisagreement=0,hits=0,poseFlips=0,presses=0)
+    paths = {path:dict(matches=0,extra=0,missing=0,exactSwings=0) for path in ("capsule","reference","shown")}
+    delays = []
+    for owner,log in logs.items():
+        rivals = {k for k in sides if sides[k]!=sides[owner]}
+        rows = re.findall(r"Court tap ([^\r\n]+)",log)
+        if len(rows)!=expected:
+            raise ValueError("Missing local presses")
+        for i,line in enumerate(rows,1):
+            key,seq,stamp,alive,*entries = line.split()
+            end,state,hits = verdicts[owner,i]
+            delay = 1000*(end-float(stamp))
+            if ((int(key),int(seq))!=(owner,i) or alive not in ("0","1") or not 0<=delay<800
+                    or not hits<=rivals or len(entries)!=len(rivals)):
+                raise ValueError("Invalid press identity, timing or target")
+            samples = {}
+            for entry in entries:
+                target,*bits = map(int,entry.split(","))
+                if len(bits)!=5 or not set(bits)<={0,1}:
+                    raise ValueError("Invalid target state")
+                samples[target] = bits
+            if set(samples)!=rivals:
+                raise ValueError("Incomplete rival set")
+            counts["presses"] += 1
+            counts[state] += 1
+            counts["aliveDisagreement"] += (alive=="0")!=(state=="down")
+            delays.append(delay)
+            if state!="swing":
+                continue
+            counts["hits"] += len(hits)
+            for index,stats in enumerate(paths.values(),2):
+                predicted = {k for k,b in samples.items() if alive=="1" and b[0] and b[1] and b[index]}
+                stats["matches"] += len(hits & predicted)
+                stats["extra"] += len(predicted-hits)
+                stats["missing"] += len(hits-predicted)
+                stats["exactSwings"] += predicted==hits
+            counts["poseFlips"] += sum(b[3]!=b[4] and b[0] and b[1] and alive=="1" for b in samples.values())
+    if not counts["hits"]:
+        raise ValueError("No actual sweep contacts")
+    return dict(**counts,paths=paths,medianInputMs=median(delays),maxInputMs=max(delays))
+
+
 def finish_events(log, owner=None):
     events = {}
     for line in re.findall(r"Court finish ([^\r\n]+)",log):
@@ -817,6 +874,11 @@ def report_court(session):
               round(min(v["meanHz"] for v in views.values()),2),
               round(max(v["p99Ms"] for v in views.values()),2),
               stats["medianPingMs"], stats["corrections"]["maxCm"],flush=True)
+    if session.taps:
+        logs = {c["id"]:(root/f"{name}.log").read_text(encoding="utf8",errors="replace")
+                for name,c in clients.items()}
+        report["tapComparison"] = sweep_alignment(server_log,logs,sides)
+        print("Sweep comparison",report["tapComparison"],flush=True)
     if session.require_finishes:
         counts = {name:c["confirmedBlows"] for name,c in clients.items()}
         print("Confirmed final blows",counts,flush=True)
@@ -1051,6 +1113,7 @@ if __name__ == "__main__":
     parser.add_argument("--require-hud",action="store_true",help="Require Dominion and damage indicator samples")
     parser.add_argument("--require-windup",action="store_true",
                         help="Require local glove response within two frame budgets on a delayed rendered peer")
+    parser.add_argument("--taps",action="store_true",help="Match individual client sweep attempts against server damage")
     parser.add_argument("--require-finishes",action="store_true",help="Match each remote final blow to its owner and server time")
     parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
     parser.add_argument("--film",type=Path,help="Separate 720p visual run only, no timing verdict")
@@ -1079,6 +1142,8 @@ if __name__ == "__main__":
     parser.add_argument("--loss",type=int,default=0,help="Requested packet loss percent per direction")
     parser.add_argument("--uncombined",action="store_true",help="Measure the cost of sending each move separately")
     args = parser.parse_args()
+    if args.taps and (args.film or args.editor or args.dawn or args.twelve):
+        parser.error("--taps requires the 31 second 5v5 listen test")
     if args.burst and (args.film or args.editor):
         parser.error("--burst requires packaged listen timing")
     if args.insights and (args.film or args.editor or not args.render):
@@ -1124,6 +1189,7 @@ if __name__ == "__main__":
     session.last_seat = f"seat{2*session.team_size-1}"
     session.jitter, session.loss = args.jitter, args.loss
     session.centered = session.report["centered"] = args.centered
+    session.taps = session.report["taps"] = args.taps
     session.continuity = session.report["continuity"] = args.continuity
     session.remainder = session.report["remainder"] = args.remainder
     session.split_remainder = session.report["splitRemainder"] = args.split_remainder

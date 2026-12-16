@@ -271,6 +271,7 @@ class Session:
     remainder = False
     centered = False
     continuity = False
+    taps = False
 
     def uses_remainder(self, name):
         if self.split_remainder:
@@ -347,6 +348,8 @@ class Session:
             command.extend(["-trace=cpu,frame",f"-tracefile={self.directory / (name+'.utrace')}"])
         if self.full_court:
             command.extend(["-FullCourt", "-corelimit=4"])
+            if self.taps:
+                command.append("-CourtTaps")
             if self.team_size==6:
                 command.append("-CourtTwelve")
         if name == self.rendered_peer:

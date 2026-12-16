@@ -118,6 +118,9 @@ private:
     UPROPERTY(Transient) TObjectPtr<class USkeletalMeshComponent> Glove;
     VaelHand::Motion HandMotion;
 #if !UE_BUILD_SHIPPING
+    int32 ProbeTap = 0, LastTapWindow = -1;
+    TArray<int32> ProbeHits;
+    void SampleSweepPress();
     double SweepPressedAt = 0;
     float PrepMillis = -1;
 #endif

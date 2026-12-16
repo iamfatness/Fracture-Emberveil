@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 from online_round import check_results
@@ -21,6 +21,24 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_sweep_alignment(self):
+        host = "Court verdict 1 1 10.05 swing 1 2\nCourt verdict 1 2 10.85 down 0\n"
+        log = "Court tap 1 1 10 1 2,1,1,0,1,0 3,1,1,0,0,1\nCourt tap 1 2 10.8 1 2,0,1,0,0,0 3,1,1,1,1,1\n"
+        def compare(a,b):
+            return sweep_alignment(a,{1:b},{1:0,2:1,3:1},2)
+        r = compare(host,log)
+        self.assertEqual(r["paths"]["shown"],dict(matches=0,missing=1,extra=1,exactSwings=0))
+        self.assertEqual(r["paths"]["reference"]["matches"],1)
+        self.assertEqual((r["poseFlips"],r["down"],r["aliveDisagreement"]),(2,1,1))
+        self.assertAlmostEqual(r["medianInputMs"],50)
+        for bad in (host*2,host.replace("1 2\n","2 2\n"),host.replace("10.05","9.9"),
+                    host.replace("1 2\n","1 1\n"),host+"Court repeated tap",host.splitlines()[0]):
+            with self.assertRaises(ValueError):
+                compare(bad,log)
+        for bad in (log*2,log.replace("3,1","2,1"),log.replace("1 1 10","2 1 10"),log.replace(",1,",",3,")):
+            with self.assertRaises(ValueError):
+                compare(host,bad)
+
     def test_finish_audience(self):
         own = "Court finish 8 1 9.125 2\n"
         other = "Court finish 3 0 8.9 1\n"

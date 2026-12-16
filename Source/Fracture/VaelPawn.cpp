@@ -17,6 +17,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "InputMappingContext.h"
 #include "InputAction.h"
 #include "Net/UnrealNetwork.h"
@@ -193,6 +194,51 @@ void AVaelPawn::Look(const FInputActionValue& V, bool bHorizontal)
     if (bHorizontal) AddControllerYawInput(Degrees);
     else AddControllerPitchInput(Degrees);
 }
+#if !UE_BUILD_SHIPPING
+namespace
+{
+    bool SweepTrial()
+    {
+        static const bool Enabled=FParse::Param(FCommandLine::Get(),TEXT("CourtTaps")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("FullCourt")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("unattended"));
+        return Enabled;
+    }
+}
+
+void AVaelPawn::SampleSweepPress()
+{
+    const double Stamp=FPlatformTime::Seconds();
+    const float Now=GetWorld()->GetGameState<ACourtState>()->GetServerWorldTimeSeconds();
+    const float Pitch=FMath::DegreesToRadians(float(GetControlRotation().GetNormalized().Pitch));
+    const FTransform Facing=GetActorTransform();
+    const FVector EyeShift=Eye->GetComponentLocation()-Facing.TransformPosition(FVector(0,0,46));
+    FString Targets;
+    for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+    {
+        if (It->Team==Team || !It->GetPlayerState()) continue;
+        const FVector Center=It->GetActorLocation();
+        const FVector Shown=It->GetMesh()->GetComponentLocation();
+        const FVector2D Shift=CastChecked<UCourtMovement>(It->GetCharacterMovement())->VisualShift();
+        auto Inside=[&](FVector Point)
+        {
+            const FVector D=Facing.InverseTransformPosition(Point);
+            return FractureRules::InsideSweep(D.X,D.Y,D.Z,Pitch);
+        };
+        // Keep vertical extent and occlusion common, isolate the horizontal pose.
+        const FVector Model=FVector(Shown.X,Shown.Y,Center.Z)-EyeShift;
+        const bool Eligible=It->HP>0 && !FractureRules::Sheltered(It->Team,Center.X,It->ShelterUntil,Now);
+        Targets+=FString::Printf(TEXT(" %d,%d,%d,%d,%d,%d"),It->GetPlayerState()->GetPlayerId(),
+            int32(Eligible),int32(VisibleTo(*It)),int32(Inside(Center)),
+            int32(Inside(Model-FVector(Shift.X,Shift.Y,0))),int32(Inside(Model)));
+    }
+    ++ProbeTap;
+    UE_LOG(LogTemp,Display,TEXT("Court tap %d %d %.9f %d%s"),GetPlayerState()->GetPlayerId(),
+        ProbeTap,Stamp,int32(HP>0),*Targets);
+}
+#endif
+
 void AVaelPawn::SendAction(uint8 Slot)
 {
     if (Slot == FractureRules::Sweep && !HasAuthority() && HP > 0)
@@ -209,6 +255,10 @@ void AVaelPawn::SendAction(uint8 Slot)
 #endif
         }
     }
+#if !UE_BUILD_SHIPPING
+    if (Slot==FractureRules::Sweep && !HasAuthority() && SweepTrial() && GetPlayerState())
+        SampleSweepPress();
+#endif
     ServerInput(Slot);
 }
 void AVaelPawn::Release() { ServerInput(FractureRules::Count); }
@@ -219,9 +269,32 @@ void AVaelPawn::ServerInput_Implementation(uint8 Slot)
     CastChecked<UCourtMovement>(GetCharacterMovement())->DrainBurst();
 #endif
     if (Slot == FractureRules::Count) { bHeld = false; return; }
+#if !UE_BUILD_SHIPPING
+    const bool Probe=Slot==FractureRules::Sweep && SweepTrial() && GetPlayerState() && !IsLocallyControlled();
+    const double Stamp=Probe ? FPlatformTime::Seconds() : 0.;
+    const float Before=LastSwing;
+    if (Probe)
+    {
+        ++ProbeTap;
+        ProbeHits.Reset();
+        if (bHeld) UE_LOG(LogTemp,Error,TEXT("Court repeated tap"));
+        if (HP<=0) UE_LOG(LogTemp,Display,TEXT("Court verdict %d %d %.9f down 0"),
+            GetPlayerState()->GetPlayerId(),ProbeTap,Stamp);
+    }
+#endif
     if (HP <= 0 || Slot >= FractureRules::Count) return;
     if (Slot == FractureRules::Sweep) bHeld = true;
     ActivateSlot(Slot);
+#if !UE_BUILD_SHIPPING
+    if (Probe)
+    {
+        FString Targets;
+        for (int32 Id : ProbeHits) Targets+=FString::Printf(TEXT(" %d"),Id);
+        UE_LOG(LogTemp,Display,TEXT("Court verdict %d %d %.9f %s %d%s"),GetPlayerState()->GetPlayerId(),
+            ProbeTap,Stamp,Before==LastSwing ? TEXT("blocked") : TEXT("swing"),
+            Before==LastSwing ? 0 : LastCount,*Targets);
+    }
+#endif
 }
 
 void AVaelPawn::ActivateSlot(uint8 Slot)
@@ -303,6 +376,9 @@ void AVaelPawn::ExecuteAction(int32 Slot)
         It->DamageHistory.Record(Lane,Now,CourtTeamSize());
         LastContact = Now;
         ++LastCount;
+#if !UE_BUILD_SHIPPING
+        if (ProbeTap && It->GetPlayerState()) ProbeHits.Add(It->GetPlayerState()->GetPlayerId());
+#endif
         if (It->HP <= 0)
         {
             ++Record.FinalBlows;
@@ -402,7 +478,11 @@ void AVaelPawn::Tick(float DeltaSeconds)
     // input, synthetic RPCs, teleports, or direct changes to replicated state.
     if (LocalInput && Mapping && IsLocallyControlled() && IsPlayerControlled() && State->DriveTime() >= 0)
     {
-        const float PhaseSeconds = FMath::Fmod(State->DriveTime(),4.f);
+        const float Time=State->DriveTime();
+        const int32 Window=FMath::FloorToInt((Time-.4f)/.8f);
+        const bool Tap=SweepTrial() && Window>LastTapWindow && Window<38;
+        if (Tap) LastTapWindow=Window;
+        const float PhaseSeconds = FMath::Fmod(Time,4.f);
         const float Cast = FMath::Fmod(State->DriveTime(),10.f);
         for (const FEnhancedActionKeyMapping& Binding : Mapping->GetMappings())
         {
@@ -415,7 +495,7 @@ void AVaelPawn::Tick(float DeltaSeconds)
                 (K==EKeys::X && Charge>=100 && HP>0 && State->DriveTime()>=33.f) ||
                 (K==EKeys::E && Cast>1.f && Cast<1.15f) ||
                 (K==EKeys::R && Cast>3.f && Cast<3.15f) ||
-                (K==EKeys::LeftMouseButton && PhaseSeconds<3.4f);
+                (K==EKeys::LeftMouseButton && (SweepTrial() ? Tap : PhaseSeconds<3.4f));
             if (bPress) LocalInput->InjectInputForAction(Binding.Action,FInputActionValue(1.f),{},{});
         }
     }
