@@ -3,6 +3,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/World.h"
 #include "UObject/ConstructorHelpers.h"
@@ -80,6 +81,10 @@ ACourtState::ACourtState()
 {
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     Block = Cube.Object;
+#if UE_BUILD_DEVELOPMENT
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
+    SealPlane = Plane.Object;
+#endif
     SetActorHiddenInGame(false);
 }
 
@@ -149,7 +154,28 @@ void ACourtState::BeginPlay()
     }
     for (const auto& Pillar : FractureRules::Pillars())
         Box({Pillar.Center.X,Pillar.Center.Y,162.5}, {2.*Pillar.Half.X,2.*Pillar.Half.Y,325});
-    for (int32 I = 0; I < 48; ++I)
+#if UE_BUILD_DEVELOPMENT
+    if (bReviewVisible && SealPlane)
+    {
+        auto* Source = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Dominion/M_Seal.M_Seal"));
+        if (Source) Seal = UMaterialInstanceDynamic::Create(Source,this);
+        if (Seal)
+        {
+            auto* Boundary = NewObject<UStaticMeshComponent>(Arena);
+            Arena->AddInstanceComponent(Boundary);
+            Boundary->SetStaticMesh(SealPlane);
+            Boundary->SetMaterial(0,Seal);
+            Boundary->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Boundary->SetCastShadow(false);
+            Boundary->SetWorldLocation(FVector(0,0,4));
+            const double Size = 2.3*FractureRules::Radius/100.;
+            Boundary->SetWorldScale3D(FVector(Size,Size,1));
+            Boundary->RegisterComponent();
+            UE_LOG(LogTemp,Display,TEXT("Dominion seal ready at %.1f cm"),FractureRules::Radius);
+        }
+    }
+#endif
+    for (int32 I = 0; !Seal && I < 48; ++I)
     {
         FRotator Rotation(0,7.5*I,0);
         Box(Rotation.Vector()*FractureRules::Radius, {16,48,8}, false)->SetWorldRotation(Rotation);
@@ -161,4 +187,21 @@ void ACourtState::BeginPlay()
         Sun->SetActorRotation(FRotator(-57,32,0));
         if (bReviewVisible) Sun->GetLightComponent()->SetIntensity(3.2f);
     }
+}
+
+void ACourtState::UpdateSeal(int32 ViewerTeam)
+{
+    using namespace FractureRules;
+    if (!Seal) return;
+    const int32 Style = PointStatus + 8*ViewerTeam;
+    if (Style==SealStyle) return;
+    SealStyle = Style;
+    FLinearColor Dye(1.f,.58f,.11f);
+    if (PointStatus==Stalled) Dye = FLinearColor(1.f,.92f,.72f);
+    else if (PointStatus!=Open)
+    {
+        const int32 OwningTeam = (PointStatus==SunControl || PointStatus==SunAdvantage) ? 0 : 1;
+        Dye = ViewerTeam==OwningTeam ? FLinearColor(.012f,.61f,1.f) : FLinearColor(1.f,.06f,.015f);
+    }
+    Seal->SetVectorParameterValue(TEXT("Banner"),Dye);
 }

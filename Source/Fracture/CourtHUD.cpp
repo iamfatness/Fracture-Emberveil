@@ -1,0 +1,159 @@
+#include "CourtMode.h"
+#include "CourtState.h"
+#include "Engine/Canvas.h"
+#include "GameFramework/PlayerController.h"
+
+namespace
+{
+    const FLinearColor Night(.004f,.011f,.027f,.94f), Track(.042f,.078f,.12f),
+        Ice(.11f,.83f,1.f), Ember(1.f,.18f,.09f), Gold(1.f,.66f,.22f),
+        Quiet(.57f,.7f,.84f), White(1.f,1.f,1.f);
+
+    struct Panel
+    {
+        AHUD& HUD;
+        float X, Y, S;
+        void Box(float L,float T,float W,float H,FLinearColor Color) const
+        {
+            if (W>0 && H>0) HUD.DrawRect(Color,X+L*S,Y+T*S,W*S,H*S);
+        }
+        void Line(float A,float B,float C,float D,FLinearColor Color,float Weight=1.f) const
+        {
+            HUD.DrawLine(X+A*S,Y+B*S,X+C*S,Y+D*S,Color,Weight*S);
+        }
+        void Center(float U,float V,const FString& Text,FLinearColor Color,float Size) const
+        {
+            float W=0,H=0;
+            HUD.GetTextSize(Text,W,H,nullptr,Size*S);
+            HUD.DrawText(Text,Color,X+U*S-W*.5f,Y+V*S-H*.5f,nullptr,Size*S);
+        }
+        void Diamond(float U,float V,float R,FLinearColor Color,float Weight=1.f) const
+        {
+            for (int A : {-1,1}) for (int B : {-1,1})
+                Line(U+A*R,V,U,V+B*R,Color,Weight);
+        }
+    };
+}
+
+void ACourtHUD::DrawObjective(const ACourtState& State,const AVaelPawn& Hero,float Scale)
+{
+    using namespace FractureRules;
+    const Panel P{*this,Canvas->ClipX*.5f,14*Scale,Scale};
+    const FLinearColor Sun = Hero.Team==0 ? Ice : Ember, Moon = Hero.Team==1 ? Ice : Ember;
+    FLinearColor Tint = Gold;
+    const TCHAR* Status = TEXT("OPEN");
+    switch (State.PointStatus)
+    {
+        case SunControl: Status=TEXT("SUN HOLDS"); Tint=Sun; break;
+        case MoonControl: Status=TEXT("MOON HOLDS"); Tint=Moon; break;
+        case SunAdvantage: Status=TEXT("SUN ADVANTAGE"); Tint=Sun; break;
+        case MoonAdvantage: Status=TEXT("MOON ADVANTAGE"); Tint=Moon; break;
+        case Stalled: Status=TEXT("CONTESTED"); break;
+        default: break;
+    }
+    P.Box(-203,0,406,50,Night);
+    P.Box(-203,0,406,1,Track);
+    P.Box(-203,46,406,4,Track);
+    for (int Side=0; Side<2; ++Side)
+    {
+        const float Sign=Side ? 1.f : -1.f;
+        const FLinearColor Color=Side ? Moon : Sun;
+        const float Score=Side ? State.MoonScore : State.SunScore;
+        const float Fill=2.01f*Score;
+        P.Box(Side ? 203-Fill : -203,46,Fill,4,Color);
+        P.Box(Side ? 200 : -203,0,3,46,Color);
+        P.Center(Sign*171,23,Side ? TEXT("MOON") : TEXT("SUN"),Color,1.05f);
+        P.Center(Sign*106,22,FString::Printf(TEXT("%d%%"),FMath::FloorToInt(Score)),White,1.65f);
+        P.Line(Sign*77,7,Sign*64,39,Track,1.4f);
+    }
+    P.Center(0,13,TEXT("DOMINION"),Quiet,.95f);
+    P.Center(0,31,Status,Tint,1.1f);
+    P.Diamond(0,48,5,Night,5);
+    P.Diamond(0,48,5,Tint,1.6f);
+}
+
+void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
+{
+    const Panel P{*this,Canvas->ClipX*.5f,Canvas->ClipY*.5f,Scale};
+    const float Hurt=Now-Hero.HurtAt;
+    const float Hit=Now-Hero.LastContact;
+    const bool Confirm=Hero.LastCount>0 && Hit>=-.1f && Hit<.26f;
+    // The central dot and its dark outline stay visible against both sky and plate.
+    P.Box(-2,-2,4,4,Night);
+    P.Box(-1,-1,2,2,White);
+    for (int I : {-1,1})
+    {
+        P.Line(5*I,0,11*I,0,Night,4);
+        P.Line(5*I,0,11*I,0,White,2);
+        P.Line(0,5*I,0,10*I,Night,4);
+        P.Line(0,5*I,0,10*I,White,2);
+        if (Confirm) for (int J : {-1,1})
+        {
+            const float A=7+FMath::Clamp(1-Hit/.12f,0.f,1.f)*5;
+            P.Line(A*I,A*J,(A+6)*I,(A+6)*J,Night,4);
+            P.Line(A*I,A*J,(A+6)*I,(A+6)*J,Gold,2);
+        }
+    }
+    if (Confirm && Hero.LastCount>1)
+    {
+        P.Box(-24,22,48,17,Night);
+        P.Center(0,30,FString::Printf(TEXT("%d HITS"),Hero.LastCount),Gold,1.f);
+    }
+    if (Hurt>=-.1f && Hurt<.68f && PlayerOwner)
+    {
+        const float Angle = FMath::DegreesToRadians(22.5f*Hero.HurtSector-float(PlayerOwner->GetControlRotation().Yaw));
+        const float A = FMath::Clamp((.68f-Hurt)/.4f,0.f,1.f);
+        const float R = 87+FMath::Clamp(Hurt*18,0.f,9.f);
+        const float U=FMath::Sin(Angle), V=-FMath::Cos(Angle);
+        const FLinearColor Red(1.f,.055f,.015f,A), Dark(0,0,0,.72f*A);
+        for (int I : {-1,1})
+        {
+            const float X=(R-10)*U+I*24*V, Y=(R-10)*V-I*24*U;
+            P.Line(U*R,V*R,X,Y,Dark,7);
+            P.Line(U*R,V*R,X,Y,Red,4);
+        }
+        P.Line(U*(R-4),V*(R-4),U*(R+2),V*(R+2),FLinearColor(1,.82f,.54f,A),3);
+    }
+    const Panel Life{*this,22*Scale,Canvas->ClipY-86*Scale,Scale};
+    const float HP = FMath::Clamp(Hero.HP/FractureRules::Health,0.f,1.f);
+    const FLinearColor Color = HP<=.3f ? Ember : Ice;
+    Life.Box(0,0,258,66,Night);
+    Life.Box(0,0,3,66,Color);
+    Life.Diamond(30,31,17,Color,1.6f);
+    Life.Diamond(30,31,11,Gold);
+    Life.Line(24,26,30,38,White,2);
+    Life.Line(36,26,30,38,White,2);
+    Life.Center(83,20,TEXT("VAEL"),White,1.38f);
+    Life.Center(132,20,Hero.Team ? TEXT("MOON") : TEXT("SUN"),Ice,1.f);
+    Life.Center(187,18,FString::FromInt(FMath::CeilToInt(Hero.HP)),Color,1.8f);
+    Life.Center(231,21,TEXT("/ 320"),Quiet,1.f);
+    Life.Box(60,37,184,12,Track);
+    if (Hurt>=-.1f && Hurt<.46f)
+        Life.Box(60,37,184*FMath::Min(1.f,HP+Hero.LastLoss/FractureRules::Health),12,Ember);
+    Life.Box(60,37,184*HP,12,Color);
+    for (int I=1; I<8; ++I) Life.Box(59+23*I,37,2,12,Night);
+
+    auto Skill=[&](int Index,const TCHAR* Key,const TCHAR* Label,float Until,float Delay,float Duration)
+    {
+        const Panel Card{*this,Canvas->ClipX-(378-120*Index)*Scale,Life.Y,Scale};
+        const bool Ultimate=Index==2;
+        const bool Active=Until>Now;
+        const float Left=FMath::Max(0.f,Until+Delay-Now);
+        const bool Ready=Ultimate ? Hero.Charge>=100 : Left<=0;
+        const float Fill=Active ? (Until-Now)/Duration : Ultimate ? Hero.Charge*.01f : 1-Left/(Duration+Delay);
+        const FLinearColor Accent=Active ? Gold : Ready ? Ice : Quiet;
+        Card.Box(0,0,114,66,Night);
+        Card.Box(0,62,114,4,Track);
+        Card.Box(0,62,114*FMath::Clamp(Fill,0.f,1.f),4,Accent);
+        Card.Diamond(21,29,15,Accent,1.4f);
+        Card.Center(21,29,Key,White,1.18f);
+        Card.Center(73,17,Label,White,1.23f);
+        const FString Value=Active ? FString::Printf(TEXT("UP  %.1f s"),Until-Now) :
+            Ready ? FString(TEXT("READY")) : Ultimate ? FString::Printf(TEXT("%d%%"),FMath::FloorToInt(Hero.Charge)) :
+            FString::Printf(TEXT("%.1f s"),Left);
+        Card.Center(73,40,Value,Accent,1.12f);
+    };
+    Skill(0,TEXT("E"),TEXT("VEIL"),Hero.VeilUntil,5,2);
+    Skill(1,TEXT("R"),TEXT("RALLY"),Hero.RallyUntil,7,2);
+    Skill(2,TEXT("X"),TEXT("DAWN"),Hero.DawnUntil,0,4.5f);
+}

@@ -202,3 +202,7 @@ When a full-court test drives players, each remote process logs the timing repor
 For a network preview use `python -B Native/online_capture.py $GameFolder` on a fresh extraction. This launches a null RHI listen host and a rendered D3D11 client on loopback, with no desktop window or sound. It records PNGs at 720p and requests 40 ms delay each way. Saving every frame has a large cost and distorts ping. Use these frames only for visual inspection.
 
 Use `python -B Native/online_capture.py $GameFolder --profile` for a separate uncapped 1080p run with the timing panel enabled. This records a 9,000-frame Unreal CSV without image output. It checks possession, team materials, the scene and host pacing, then summarizes 8,500 frames after warmup. Both players hold their spawn views while eight bots contest the point.
+
+### Native HUD tests
+
+Add --require-hud to court_load.py with a build 29 or newer executable. The test checks point status, sampled hit bearings and timestamps alongside health on remote clients. Full health requires a cleared direction and time. Each seat must observe activity on the point. This validates the data feeding the display. Inspect the rendered indicators separately. Native/capture.py --height 1080 requests 1920 by 1080. Its default is 1280 by 720. The script checks the dimensions of every new PNG in either case.

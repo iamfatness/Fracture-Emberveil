@@ -39,3 +39,9 @@ In the private Vael drill, blue enamel and fabric indicate allies. Red enamel an
 The 014-06 rig combines an atlas with three vertex-painted sections. The new material recolors pale plate and blue fabric on the atlas and keeps warm trim. Vertex-painted pieces use their own color without sampling the atlas corner. The cape needs a two-sided material because its outward-facing surface uses the back of the cloth mesh. The first test showed only thin strips from behind. The second restored the woven blue field and sun insignia. Check fill cost and overdraw on lower-end hardware.
 
 Identical silhouettes, synchronized attacks, occasional cape intersections and occlusion by nearby characters still need work. Test with players who have difficulty distinguishing team hues. A material assignment check cannot establish recognition speed or acceptable color contrast.
+
+### Dominion and hit feedback
+
+The open court uses gold against the pale paving with dark outlines around the 5.15 m scoring boundary. The paired rails and twelve compass diamonds distinguish the boundary from floor seams. A tie shifts the ring toward ivory. Friendly control appears cyan and rival control appears red. The text above the reticle names the team and distinguishes an advantage from unopposed scoring. Keep Sun on the left from either spawn. Confirm these signals in motion with players who have difficulty distinguishing the team hues.
+
+The eight health segments represent 40 HP each. A red trail shows the latest loss. The reticle briefly grows four gold diagonal strokes on contact. Preserve the central gap and avoid covering it with overhead bars. Check the 720p and 1080p layouts with F6 visible as well as without the timing panel.

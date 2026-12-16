@@ -4,6 +4,7 @@
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, Fracture, "Fracture");
 void ACourtState::AdvancePoint(float Seconds,int32 SunInside,int32 MoonInside){
  if(!HasAuthority())return;
+ PointStatus=FractureRules::PointState(SunInside,MoonInside);
  Round.Tick(Seconds,SunInside,MoonInside);
  SunScore=Round.Score[0]; MoonScore=Round.Score[1]; Winner=Round.Winner;
  if(Winner>=0 && RestartAt==0) RestartAt=GetServerWorldTimeSeconds()+10.f;
@@ -35,6 +36,7 @@ const FCourtPacing* ACourtState::RecentPacing() const
 
 void ACourtState::ResetRound(){
  if(!HasAuthority())return;
+ PointStatus=FractureRules::Open;
  Round=FractureRules::Round{};
  SunScore=MoonScore=RestartAt=0;
  Winner=-1;
@@ -43,6 +45,7 @@ void ACourtState::ResetRound(){
 void ACourtState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {
  Super::GetLifetimeReplicatedProps(OutLifetimeProps);
  DOREPLIFETIME(ACourtState,Pacing);
+ DOREPLIFETIME(ACourtState,PointStatus);
  DOREPLIFETIME(ACourtState,SunScore);
  DOREPLIFETIME(ACourtState,MoonScore);
  DOREPLIFETIME(ACourtState,Winner);

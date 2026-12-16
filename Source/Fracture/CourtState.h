@@ -67,11 +67,16 @@ public:
 private:
 #endif
  UPROPERTY() TObjectPtr<class UStaticMesh> Block;
+ UPROPERTY() TObjectPtr<class UStaticMesh> SealPlane;
+ UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> Seal;
+ int32 SealStyle = INDEX_NONE;
 public:
  ACourtState();
  void SampleAuthority();
+ void UpdateSeal(int32 ViewerTeam);
  const FCourtPacing* RecentPacing() const;
  virtual void BeginPlay() override;
+ UPROPERTY(Replicated) uint8 PointStatus = FractureRules::Open;
  UPROPERTY(Replicated, BlueprintReadOnly, Category="Court")
  float SunScore=0;
  UPROPERTY(Replicated, BlueprintReadOnly, Category="Court")

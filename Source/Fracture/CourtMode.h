@@ -53,6 +53,8 @@ public:
     UPROPERTY(Replicated) int32 RecapHits = 0;
     UPROPERTY(Replicated) int32 RecapSources = 0;
     UPROPERTY(Replicated) float RecapDuration = 0;
+    UPROPERTY(Replicated) float HurtAt = -10.f;
+    UPROPERTY(Replicated) uint8 HurtSector = 0;
     UPROPERTY(Replicated) float LastLoss = 0.f;
     UPROPERTY(Replicated) float LastRange = 0.f;
     UPROPERTY(Replicated) float LastContact = -1.f;
@@ -125,6 +127,8 @@ public:
 private:
     FractureTiming::Window FrameWindow;
     bool bShowTiming = false;
+    void DrawObjective(const class ACourtState& State,const AVaelPawn& Hero,float Scale);
+    void DrawCombat(const AVaelPawn& Hero,float Now,float Scale);
     void DrawTiming(const class ACourtState& State);
     UPROPERTY(Transient) TObjectPtr<class UCourtSynth> Soundscape;
 };

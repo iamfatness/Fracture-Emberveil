@@ -108,6 +108,8 @@ void AVaelPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
     DOREPLIFETIME_CONDITION(AVaelPawn,RecapHits,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,RecapSources,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,RecapDuration,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,HurtAt,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,HurtSector,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastLoss,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastRange,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastContact,COND_OwnerOnly);
@@ -238,6 +240,8 @@ void AVaelPawn::ExecuteAction(int32 Slot)
         It->bReturning = false;
         It->LastLoss = FMath::Min(It->HP,SweepDamage(It->VeilUntil > Now,It->HasField(true,Now)));
         It->LastRange = float(D.Size2D())*.01f;
+        It->HurtAt = Now;
+        It->HurtSector = FractureRules::Sector(float((GetActorLocation()-It->GetActorLocation()).Rotation().Yaw));
         It->HP -= It->LastLoss;
         It->DamageHistory.Record(Lane,Now);
         LastContact = Now;
@@ -302,6 +306,8 @@ void AVaelPawn::SpawnAtHome()
     DamageHistory = {};
     RecapHits = RecapSources = 0;
     RecapDuration = 0;
+    HurtAt = LastContact = -10.f;
+    HurtSector = LastCount = 0;
     LastLoss = LastRange = 0.f;
     ReviveAt = 0;
     HP = FractureRules::Health;

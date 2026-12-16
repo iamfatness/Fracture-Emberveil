@@ -7,6 +7,12 @@ namespace FractureRules
     constexpr float Health = 320.f;
     enum Input { Sweep, Veil, Rally, Dawn, Count };
 
+    // Store just the direction at impact. No ongoing attacker tracking.
+    inline unsigned char Sector(float Yaw)
+    {
+        return static_cast<unsigned char>((int(std::round(Yaw/22.5f))%16+16)%16);
+    }
+
     inline bool Sheltered(int Side, float X, float Until, float Now)
     {
         return Until > Now && (Side ? X : -X) >= 1260.f;

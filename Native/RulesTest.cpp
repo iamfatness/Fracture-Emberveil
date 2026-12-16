@@ -6,6 +6,19 @@
 int main()
 {
     using namespace FractureRules;
+    assert(Sector(0)==0 && Sector(359)==0 && Sector(-90)==12 && Sector(180)==8);
+    assert(Sector(-11)==0 && Sector(12)==1 && Sector(-12)==15);
+    for (int A=0; A<=5; ++A) for (int B=0; B<=5; ++B)
+    {
+        Round Test;
+        Test.Tick(1,A,B);
+        const auto Status = PointState(A,B);
+        if (A==B) assert(Status==(A?Stalled:Open));
+        if (A>B) assert(Status==(B?SunAdvantage:SunControl));
+        if (B>A) assert(Status==(A?MoonAdvantage:MoonControl));
+        assert(Test.Score[0]==(A>B?(B?1.25f:3.f):0.f));
+        assert(Test.Score[1]==(B>A?(A?1.25f:3.f):0.f));
+    }
     LifeDamage Life;
     Life.Record(-1,0);
     Life.Record(TeamSize,1);

@@ -143,6 +143,29 @@ def pacing_reports(log):
                 maximumMs=max(peaks))
 
 
+def status_reports(log, expected):
+    rows = re.findall(r"Court status ([^\r\n]+)",log)
+    if len(rows)!=expected or not rows:
+        raise ValueError("Incomplete control and damage samples")
+    states, hits = set(), set()
+    previous = -10.
+    for line in rows:
+        point, sector, when, health = line.split()
+        point,sector,when,health = int(point),int(sector),float(when),float(health)
+        if not (0<=point<6 and 0<=sector<16 and math.isfinite(when) and 0<=health<=320):
+            raise ValueError("Invalid point or direction")
+        if health==320:
+            if when!=-10 or sector:
+                raise ValueError("Stale direction after regroup")
+        elif when<0 or when<previous:
+            raise ValueError("Missing or reversed hit")
+        else:
+            hits.add((when,sector))
+        previous = when
+        states.add(point)
+    return dict(states=sorted(states),directions=sorted({s for _,s in hits}),hitsObserved=len(hits))
+
+
 def recap_reports(log, expected):
     rows = re.findall(r"Court recap ([^\r\n]+)",log)
     if len(rows)!=expected or not rows:
@@ -287,6 +310,10 @@ def report_court(session):
         log = (root/f"{name}.log").read_text(encoding="utf8", errors="replace")
         stats["serverDisplay"] = pacing_reports(log)
         stats["recaps"] = recap_reports(log,len(lines))
+        if session.require_hud or "Court status " in log:
+            stats["hud"] = status_reports(log,len(lines))
+            if not any(stats["hud"]["states"]):
+                failed.append(f"{name} static point status")
         expected = {"t.MaxFPS": session.client_fps, "p.NetShowCorrections": 1}
         if session.uncombined:
             expected["p.NetEnableMoveCombining"] = 0
@@ -456,6 +483,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game",type=Path)
     parser.add_argument("--editor",type=Path,help="UE editor dedicated mode, otherwise use a listen host")
+    parser.add_argument("--require-hud",action="store_true",help="Require Dominion and damage indicator samples")
     parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
     parser.add_argument("--render",action="store_true",help="Render the last client offscreen at 1080p D3D11")
     parser.add_argument("--client-fps",type=int,choices=(60,120,144,240),default=144)
@@ -472,6 +500,7 @@ if __name__ == "__main__":
         parser.error("Check executable paths and one-way delay (0-100 ms)")
     session = Court(args.game.resolve(),args.editor.resolve() if args.editor else None,args.lag,args.client_fps)
     session.jitter, session.loss = args.jitter, args.loss
+    session.require_hud = args.require_hud
     session.require_eye = args.require_eye
     session.rendered_peer = session.report["renderedPeer"] = "seat9" if args.render else None
     session.variation = args.variation

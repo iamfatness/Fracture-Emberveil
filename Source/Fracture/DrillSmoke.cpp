@@ -209,8 +209,12 @@ void ACourtState::SampleDrill()
             {
                 Owned = It->Team;
                 if (bFullCourt && DriveStart && !bSamplingEnded)
+                {
+                    UE_LOG(LogTemp,Display,TEXT("Court status %d %d %.3f %.2f"),int32(PointStatus),
+                        int32(It->HurtSector),It->HurtAt,It->HP);
                     UE_LOG(LogTemp,Display,TEXT("Court recap %.2f %d %d %.3f %.2f"),It->HP,
                         It->RecapHits,It->RecapSources,It->RecapDuration,It->LastLoss);
+                }
             }
         }
     }

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
@@ -17,6 +17,15 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_status_reports(self):
+        log = "Court status 0 0 -10 320\nCourt status 4 15 12.5 281\nCourt status 1 0 13.5 0\n"
+        self.assertEqual(status_reports(log,3),dict(states=[0,1,4],directions=[0,15],hitsObserved=2))
+        for row in ("6 0 13.5 0","1 16 13.5 0","0 0 13.5 320","2 0 -10 0","2 0 12 0","1 0 nan 0"):
+            with self.assertRaises(ValueError):
+                status_reports(log+"Court status "+row,4)
+        with self.assertRaises(ValueError):
+            status_reports(log,4)
+
     def test_previous_spacing(self):
         trace = ["0,100,0,0,0,0,0","1,120,0,0,0,0,0","2,105,0,0,0,0,0",
                  "3,100,0,0,0,0,0","4,120,0,0,0,0,0"]

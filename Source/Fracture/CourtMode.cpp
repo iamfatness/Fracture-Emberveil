@@ -221,22 +221,10 @@ void ACourtHUD::DrawHUD()
     const float Now = State->GetServerWorldTimeSeconds();
     const float X = Canvas->ClipX*.5f, Y = Canvas->ClipY*.5f;
     auto Side = [](int32 Team){ return Team ? TEXT("Moon") : TEXT("Sun"); };
-    const FLinearColor Plate(.004f,.009f,.023f,.93f), Sun(.1f,.78f,1.f), Moon(1.f,.16f,.1f);
-    const FLinearColor West = Hero->Team == 0 ? Sun : Moon;
-    const FLinearColor East = Hero->Team == 0 ? Moon : Sun;
-    DrawRect(Plate,X-168,15,336,58);
-    DrawRect(West,X-168,70,168*State->SunScore*.01f,3);
-    DrawRect(East,X+168-168*State->MoonScore*.01f,70,168*State->MoonScore*.01f,3);
-    DrawText(FString::Printf(TEXT("%.0f%%"),State->SunScore),West,X-148,28,nullptr,1.7f);
-    DrawText(FString::Printf(TEXT("%.0f%%"),State->MoonScore),East,X+102,28,nullptr,1.7f);
-    DrawText(TEXT("DOMINION"),FLinearColor(1.f,.66f,.22f),X-42,22,nullptr,1.35f);
-    int32 Members[2]{};
-    for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
-    {
-        ++Members[It->Team];
-    }
-    DrawText(FString::Printf(TEXT("SUN %d     /     MOON %d"),Members[0],Members[1]),
-        FLinearColor::White,X-57,48,nullptr,1.f);
+    const FLinearColor Plate(.004f,.009f,.023f,.93f), Sun(.1f,.78f,1.f);
+    const float Scale = FMath::Clamp(FMath::Min(X/640.f,Y/360.f),.72f,1.7f);
+    State->UpdateSeal(Hero->Team);
+    DrawObjective(*State,*Hero,Scale);
     if (State->Winner >= 0)
     {
         DrawRect(Plate,X-185,Y-12,370,55);
@@ -263,31 +251,18 @@ void ACourtHUD::DrawHUD()
         }
         return;
     }
-    if (Hero->LastCount && Now-Hero->LastContact < .25f)
-        DrawText(FString::Printf(TEXT("%d HIT"),Hero->LastCount),FLinearColor::Yellow,X+20,Y-25,nullptr,1.2f);
-    DrawText(TEXT("+"),FLinearColor::White,X-5,Y-10,nullptr,1.5f);
-    const FLinearColor TeamInk = Sun;
-    const float Bottom = 2*Y-76;
-    DrawRect(Plate,22,Bottom,224,56);
-    DrawText(Hero->Team ? TEXT("MOON  /  VAEL") : TEXT("SUN  /  VAEL"),TeamInk,36,Bottom+12,nullptr,1.f);
-    DrawText(FString::Printf(TEXT("%.0f / 320"),Hero->HP),FLinearColor::White,140,Bottom+10,nullptr,1.25f);
-    DrawRect(FLinearColor(.06f,.09f,.13f),36,Bottom+36,196,7);
-    DrawRect(TeamInk,36,Bottom+36,196*FMath::Clamp(Hero->HP/320.f,0.f,1.f),7);
-    auto Slot = [&](float Offset, const TCHAR* Name, float Value, bool bCharge)
-    {
-        const float L = 2*X-Offset;
-        const bool bReady = bCharge ? Value>=100 : Value<=0;
-        DrawRect(Plate,L,Bottom,102,56);
-        DrawText(Name,FLinearColor::White,L+10,Bottom+9,nullptr,1.1f);
-        const FString Text = bReady ? FString(TEXT("READY")) :
-            (bCharge ? FString::Printf(TEXT("%.0f%%"),Value) : FString::Printf(TEXT("%.1fs"),Value));
-        DrawText(Text,bReady ? Sun : FLinearColor(1.f,.66f,.22f),L+10,Bottom+30,nullptr,1.f);
-    };
-    Slot(344,TEXT("E   VEIL"),Hero->VeilUntil+5-Now,false);
-    Slot(234,TEXT("R   RALLY"),Hero->RallyUntil+7-Now,false);
-    Slot(124,TEXT("X   DAWN"),Hero->Charge,true);
+    DrawCombat(*Hero,Now,Scale);
+    const float Bottom = 2*Y-88*Scale;
     TArray<FBox2D> Occupied;
-    Occupied.Emplace(FVector2D(X-172,10),FVector2D(X+172,77));
+    Occupied.Emplace(FVector2D(X-216*Scale,0),FVector2D(X+216*Scale,82*Scale));
+    Occupied.Emplace(FVector2D(X-40*Scale,Y-40*Scale),FVector2D(X+40*Scale,Y+40*Scale));
+    if (Now-Hero->HurtAt>=-.1f && Now-Hero->HurtAt<.68f && PlayerOwner)
+    {
+        const float Az = FMath::DegreesToRadians(22.5f*Hero->HurtSector-float(PlayerOwner->GetControlRotation().Yaw));
+        const FVector2D Arrow(X+FMath::Sin(Az)*90*Scale,Y-FMath::Cos(Az)*90*Scale);
+        const FVector2D Padding(31*Scale,31*Scale);
+        Occupied.Emplace(Arrow-Padding,Arrow+Padding);
+    }
     if (bShowTiming)
     {
         const float Top = Canvas->ClipX >= 890 ? 15.f : 84.f;
@@ -297,7 +272,7 @@ void ACourtHUD::DrawHUD()
     {
         if (It->HP <= 0) continue;
         const bool bSelf = *It == Hero;
-        FVector2D Pos(X-45,2*Y-102);
+        FVector2D Pos(X,Bottom-5);
         if (!bSelf && (!PlayerOwner->LineOfSightTo(*It) ||
             !PlayerOwner->ProjectWorldLocationToScreen(It->GetActorLocation()+FVector(0,0,118),Pos))) continue;
         const FLinearColor Tint = It->Team == Hero->Team ?
