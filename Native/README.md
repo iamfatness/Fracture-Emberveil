@@ -159,7 +159,7 @@ Six of twenty voices are reserved for local feedback. Other players share a 45 m
 For a fixed-step audio review, set the game directory to a fresh extraction and use an unused video name.
 
 ~~~powershell
-python -B Native/capture.py output/verified16 --review --fight --sound --movie output/Basalt-fight.mp4
+python -B Native/capture.py $GameFolder --review --fight --sound --movie output/Basalt-fight.mp4 --check-seal
 ~~~
 
 The capture uses the same generator and a 48 kHz stereo buffer with 1,600 sample frames per image. The test disables device output and drives mapped actions in a standalone offscreen Development process. It checks the image sequence, event log, buffer size, peak, average power and channel difference before muxing AAC. Playback through the Windows sound device, speaker orientation, headset intelligibility, perceptual timing and the live mix under network load need separate checks.
@@ -206,3 +206,5 @@ Use `python -B Native/online_capture.py $GameFolder --profile` for a separate un
 ### Native HUD tests
 
 Add --require-hud to court_load.py with a build 29 or newer executable. The test checks point status, sampled hit bearings and timestamps alongside health on remote clients. Full health requires a cleared direction and time. Each seat must observe activity on the point. This validates the data feeding the display. Inspect the rendered indicators separately. Native/capture.py --height 1080 requests 1920 by 1080. Its default is 1280 by 720. The script checks the dimensions of every new PNG in either case.
+
+The current --review check requires both the animated hand and the Dominion seal. Use a fresh extraction of the latest native review for --check-seal. This test inspects the score label and one fixed patch of floor during a recorded transition in the 720p Sun fight. It checks the red tint over frames 265 through 275. Changes to camera framing, HUD layout, combat timing or the material may require inspection of both regions and a revised test.

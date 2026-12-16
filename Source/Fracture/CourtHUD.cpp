@@ -106,13 +106,25 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
         const float R = 87+FMath::Clamp(Hurt*18,0.f,9.f);
         const float U=FMath::Sin(Angle), V=-FMath::Cos(Angle);
         const FLinearColor Red(1.f,.055f,.015f,A), Dark(0,0,0,.72f*A);
-        for (int I : {-1,1})
+        // A curved band and a pointed notch remain legible at diagonal bearings.
+        for (int Pass=0; Pass<2; ++Pass)
         {
-            const float X=(R-10)*U+I*24*V, Y=(R-10)*V-I*24*U;
-            P.Line(U*R,V*R,X,Y,Dark,7);
-            P.Line(U*R,V*R,X,Y,Red,4);
+            const float Weight = Pass ? 4.f : 7.f;
+            const auto Ink = Pass ? Red : Dark;
+            for (int Side : {-1,1})
+            {
+                float X=U*(R+7), Y=V*(R+7);
+                for (int K=1; K<=5; ++K)
+                {
+                    const float T=Angle+Side*(.06f*K+.02f);
+                    const float NX=R*FMath::Sin(T), NY=-R*FMath::Cos(T);
+                    P.Line(X,Y,NX,NY,Ink,Weight);
+                    X=NX;
+                    Y=NY;
+                }
+            }
         }
-        P.Line(U*(R-4),V*(R-4),U*(R+2),V*(R+2),FLinearColor(1,.82f,.54f,A),3);
+        P.Line(U*(R-3),V*(R-3),U*(R+5),V*(R+5),FLinearColor(1,.82f,.54f,A),3);
     }
     const Panel Life{*this,22*Scale,Canvas->ClipY-86*Scale,Scale};
     const float HP = FMath::Clamp(Hero.HP/FractureRules::Health,0.f,1.f);

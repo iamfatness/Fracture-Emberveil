@@ -260,7 +260,7 @@ void ACourtHUD::DrawHUD()
     {
         const float Az = FMath::DegreesToRadians(22.5f*Hero->HurtSector-float(PlayerOwner->GetControlRotation().Yaw));
         const FVector2D Arrow(X+FMath::Sin(Az)*90*Scale,Y-FMath::Cos(Az)*90*Scale);
-        const FVector2D Padding(31*Scale,31*Scale);
+        const FVector2D Padding(37*Scale,37*Scale);
         Occupied.Emplace(Arrow-Padding,Arrow+Padding);
     }
     if (bShowTiming)

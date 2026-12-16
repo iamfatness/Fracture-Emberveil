@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from court_load import status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import approach_stats, audio_stats, check_livery
+from capture import check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
 from smoke import pacing_failures, remote_updates, wave_returns, correction_stats, motion_metrics, movement_warnings, tick_report, Sample, Session, progressed, replicated
@@ -17,6 +17,19 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    @patch("capture.subprocess.check_output")
+    def test_seal_transition(self, read):
+        def pixels(area, active):
+            return b"".join((bytes((255,64,0)) if i in active else bytes((255,250,240)))*area
+                            for i in range(11))
+        title = pixels(120*18,range(1,5))
+        read.side_effect = [title,pixels(96*32,range(1,5))]
+        check_seal(Path("test"))
+        for bad in (pixels(96*32,range(2,6)),b"",pixels(96*32,[])):
+            read.side_effect = [title,bad]
+            with self.assertRaises(ValueError):
+                check_seal(Path("test"))
+
     def test_status_reports(self):
         log = "Court status 0 0 -10 320\nCourt status 4 15 12.5 281\nCourt status 1 0 13.5 0\n"
         self.assertEqual(status_reports(log,3),dict(states=[0,1,4],directions=[0,15],hitsObserved=2))

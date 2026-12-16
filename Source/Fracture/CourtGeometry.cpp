@@ -193,6 +193,7 @@ void ACourtState::UpdateSeal(int32 ViewerTeam)
 {
     using namespace FractureRules;
     if (!Seal) return;
+    SealViewer = ViewerTeam;
     const int32 Style = PointStatus + 8*ViewerTeam;
     if (Style==SealStyle) return;
     SealStyle = Style;

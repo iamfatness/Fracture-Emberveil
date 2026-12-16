@@ -69,6 +69,31 @@ def check_mix(raw, text, fight):
     print("Stereo peak, RMS, difference RMS", *audio_stats(samples, 320*1600))
 
 
+def check_seal(screens):
+    """Sun fight at 720p. After defeat the camera fixes the eastern diamond in view."""
+    def red_frames(rect):
+        width,height,x,y = rect
+        raw = subprocess.check_output([
+            "ffmpeg","-v","error","-start_number","265","-i",screens/"MovieFrame%05d.png",
+            "-frames:v","11","-vf",f"crop={width}:{height}:{x}:{y}",
+            "-pix_fmt","rgb24","-f","rawvideo","-"])
+        size = width*height*3
+        if len(raw)!=size*11:
+            raise ValueError("Incomplete transition capture")
+        red = []
+        for n in range(11):
+            pixels = raw[n*size:(n+1)*size]
+            count = sum(r-max(g,b)>65 for r,g,b in zip(pixels[0::3],pixels[1::3],pixels[2::3]))
+            if count>40:
+                red.append(n+265)
+        return red
+    title = red_frames((120,18,580,36))
+    floor = red_frames((96,32,900,514))
+    print("Moon advantage frames",title,"red floor frames",floor)
+    if not title or min(title)==265 or max(title)==275 or title!=floor:
+        raise ValueError("Missing or mismatched Dominion transitions")
+
+
 def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
@@ -135,6 +160,7 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", type=Path)
+    parser.add_argument("--check-seal",action="store_true",help="Check timing of the 720p Sun fight floor transition")
     parser.add_argument("--height",type=int,choices=(720,1080),default=720,help="Offscreen 16:9 capture height")
     parser.add_argument("--stats", action="store_true", help="Show the F6 timing panel")
     parser.add_argument("--review", action="store_true")
@@ -152,4 +178,8 @@ if __name__ == "__main__":
         parser.error("--sound requires --movie and --fight needs --movie or --measure")
     if args.advance and args.fight:
         parser.error("Choose either --advance or --fight")
+    if args.check_seal and (not args.movie or not args.fight or args.moon or args.height!=720):
+        parser.error("--check-seal requires a 720p Sun fight movie")
     capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height)
+    if args.check_seal:
+        check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows")
