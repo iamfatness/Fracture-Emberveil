@@ -2,14 +2,28 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
 #include "Dominion.h"
+#include "CourtTiming.h"
 #include "TimerManager.h"
 #include "CourtState.generated.h"
+
+USTRUCT()
+struct FCourtPacing
+{
+ GENERATED_BODY()
+ UPROPERTY() float Hz = 0;
+ UPROPERTY() float PeakMs = 0;
+ UPROPERTY() uint16 Sequence = 0;
+};
 
 UCLASS()
 class FRACTURE_API ACourtState : public AGameStateBase
 {
  GENERATED_BODY()
  FractureRules::Round Round;
+ FractureTiming::Window ServerWindow;
+ UPROPERTY(ReplicatedUsing=OnRep_Pacing) FCourtPacing Pacing;
+ double LastReport = -1;
+ UFUNCTION() void OnRep_Pacing();
 #if !UE_BUILD_SHIPPING
  FTimerHandle SmokeTimer;
  FString SmokePath;
@@ -46,6 +60,8 @@ private:
  UPROPERTY() TObjectPtr<class UStaticMesh> Block;
 public:
  ACourtState();
+ void SampleAuthority();
+ const FCourtPacing* RecentPacing() const;
  virtual void BeginPlay() override;
  UPROPERTY(Replicated, BlueprintReadOnly, Category="Court")
  float SunScore=0;

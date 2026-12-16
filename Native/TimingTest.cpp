@@ -1,0 +1,22 @@
+#include "../Source/Fracture/CourtTiming.h"
+#include <cassert>
+
+int main()
+{
+    FractureTiming::Window Clock;
+    assert(!Clock.Sample(10.));
+    for (int i=1; i<64; ++i) assert(!Clock.Sample(10.+i/64.));
+    assert(Clock.Sample(11.));
+    assert(Clock.Rate==64 && Clock.WorstMs==15.625f);
+    assert(!Clock.Sample(11.));
+    assert(!Clock.Sample(11.5));
+    assert(Clock.Sample(12.25));
+    assert(Clock.Rate==1.6f && Clock.WorstMs==750.f);
+    assert(Clock.Sample(14.25));
+    assert(Clock.Rate==.5f && Clock.WorstMs==2000.f);
+    assert(!Clock.Sample(0.));
+    assert(Clock.Rate==0 && Clock.WorstMs==0);
+    for (int i=1; i<256; ++i) assert(!Clock.Sample(i/256.));
+    assert(Clock.Sample(1.));
+    assert(Clock.Rate==256 && Clock.WorstMs==3.90625f);
+}

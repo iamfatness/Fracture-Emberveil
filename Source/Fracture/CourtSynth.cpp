@@ -166,6 +166,7 @@ void UCourtSynth::Listen(APlayerController* Viewer,float Delta)
 void ACourtHUD::BeginPlay()
 {
     Super::BeginPlay();
+    bShowTiming = FParse::Param(FCommandLine::Get(),TEXT("CourtStats"));
     if (GetNetMode()!=NM_DedicatedServer)
     {
         Soundscape = NewObject<UCourtSynth>(this);
@@ -177,5 +178,6 @@ void ACourtHUD::BeginPlay()
 void ACourtHUD::Tick(float Delta)
 {
     Super::Tick(Delta);
+    if (PlayerOwner && PlayerOwner->WasInputKeyJustPressed(EKeys::F6)) bShowTiming = !bShowTiming;
     if (Soundscape) Soundscape->Listen(PlayerOwner,Delta);
 }

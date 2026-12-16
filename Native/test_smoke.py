@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import displacement, move_cadence, seated, streams
+from court_load import displacement, move_cadence, pacing_reports, seated, streams
 from capture import audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
@@ -113,6 +113,16 @@ class SmokeJudge(unittest.TestCase):
         sides["server"] = 0
         rows["server"] = rows["server"]._replace(owned=0)
         self.assertTrue(seated(rows,sides,True))
+
+    def test_server_timing_display(self):
+        rows = [f"Court pacing {i%65536} 64.000 15.625" for i in range(65530,65560)]
+        metrics = pacing_reports("\n".join(rows))
+        self.assertEqual(metrics["averageHz"],64)
+        self.assertEqual(metrics["maximumMs"],15.625)
+        for bad in (rows[:5],rows+rows[-1:],rows[:4]+rows[6:],
+                    rows+["Court pacing 24 64.000 2.0"],rows+["Court pacing 24 nan 15.625"]):
+            with self.assertRaises(ValueError):
+                pacing_reports("\n".join(bad))
 
     def test_server_move_cadence(self):
         times = [i/64 for i in range(641)]

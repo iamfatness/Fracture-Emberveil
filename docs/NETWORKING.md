@@ -220,3 +220,9 @@ Two editor authority trials used ten packaged build 20 clients. No loss was requ
 | 28–52 ms upload, 40 ms download | 63.89 | 49.10 / 49.10 | 49.10 | 49.37 | 3,374 / 14,546 |
 
 The largest per-player difference between position change rate and average observer rate was 0.48 Hz rounded up in the variable run. Sampling predicates operate at different points in time on the two ends. The fixed case passed all 90 views, while all 90 failed with upload variation alone. In this emulation a large portion of the missing updates already appears at server input. More frequent replication alone cannot create fresher inputs. These observations cannot establish how many datagrams were sent, dropped, grouped or rejected.
+
+### Build 21 server timing panel
+
+F6 shows the latest completed frame and authority timing windows. In a packaged listen-host trial with nine remote clients, 40 ms delay each way and a 144 FPS client cap, all 81 views passed. Authority rate was 63.997 Hz and its longest interval was 16.63 ms. Each client received 31 server timing reports averaging 64.00 Hz. Median movement delivery was 63.97 Hz with a 34.92 ms maximum gap.
+
+Repeating with ±12 ms delay variation and 1% requested loss in each direction, the authority measured 63.997 Hz with a 16.69 ms maximum. Clients received 30 or 31 reports apiece averaging 64.00 Hz. Despite those readings, 78/81 views missed the timing budget. Median movement delivery was 49.22 Hz. The 850 gaps longer than 50 ms included a 97.27 ms maximum. Of 13,933 moving intervals across the nine remote players on the host, 3,223 lacked a fresh processed movement timestamp. The median incoming rate of distinct timestamps per tick was 49.11 Hz. The panel measures host tick and local frame timing. It cannot certify freshness of remote movement.

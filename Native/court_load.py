@@ -125,6 +125,24 @@ def move_cadence(lines, times):
                 unchangedTicks=intervals-processed,longestUnchangedMs=longest*1000)
 
 
+def pacing_reports(log):
+    samples = re.findall(r"Court pacing (\d+) (\S+) (\S+)",log)
+    if len(samples)<25:
+        raise ValueError("Missing client timing reports")
+    ids, rates, peaks = [], [], []
+    for serial, rate, peak in samples:
+        seq, hz, ms = int(serial), float(rate), float(peak)
+        if not (0<=seq<=65535 and 0<hz<1000 and 0<ms<60000 and hz*ms>=999):
+            raise ValueError("Invalid client timing report")
+        if ids and not 0 < (seq-ids[-1])%65536 <= 2:
+            raise ValueError("Stale or discontinuous client timing reports")
+        ids.append(seq)
+        rates.append(hz)
+        peaks.append(ms)
+    return dict(reports=len(samples),minimumHz=min(rates),averageHz=sum(rates)/len(rates),
+                maximumMs=max(peaks))
+
+
 def report_court(session):
     report, root = session.report, session.directory
     server_dir = session.server_dir
@@ -165,6 +183,7 @@ def report_court(session):
         stats = clients[name] = motion_metrics(lines, side)
         stats["id"] = own
         log = (root/f"{name}.log").read_text(encoding="utf8", errors="replace")
+        stats["serverDisplay"] = pacing_reports(log)
         expected = {"t.MaxFPS": session.client_fps, "p.NetShowCorrections": 1}
         if session.uncombined:
             expected["p.NetEnableMoveCombining"] = 0
@@ -195,15 +214,14 @@ def report_court(session):
     if session.listen and [sides[k] for k in set(sides)-observed] != [0]:
         raise ValueError("Missing listen host")
     source = evidence("server","moves")
-    if not session.listen or source.exists():
-        traces = group(source)
-        if set(traces) != observed:
-            raise ValueError("Missing or extraneous authority move traces")
-        for player, lines in traces.items():
-            result = move_cadence(lines,times)
-            rates = [c["streams"][player]["meanHz"] for c in clients.values() if c["id"]!=player]
-            result["meanObserverHz"] = sum(rates)/len(rates)
-            report["authority"][player]["cadence"] = result
+    traces = group(source)
+    if set(traces) != observed:
+        raise ValueError("Missing or extraneous authority move traces")
+    for player, lines in traces.items():
+        result = move_cadence(lines,times)
+        rates = [c["streams"][player]["meanHz"] for c in clients.values() if c["id"]!=player]
+        result["meanObserverHz"] = sum(rates)/len(rates)
+        report["authority"][player]["cadence"] = result
     report["pacingFailures"] = failed
     if failed:
         raise RuntimeError(f"Local regression in {len(failed)} measurements: {failed[:6]}")

@@ -180,3 +180,17 @@ For a bandwidth comparison, add `--uncombined` to disable client move combining 
 The capsule and skeletal mesh are sampled together during pawn ticks. The offset is their horizontal separation. These metrics can show smoothing of position changes and how far the model trails or leads collision. They exclude most turns, starts and stops. They cannot measure animation pose quality, display timing, owner camera movement or agreement with authoritative hit detection. Check `reviewMeshLoads` before interpreting skeletal results on a graybox package.
 
 Use `--variation upload` or `--variation download` with `--jitter` to vary delay in only one direction. The other direction keeps the fixed one-way lag. Loss still applies in both directions.
+
+## Timing overlay
+
+Press **F6** to toggle timing or pass `-CourtStats` at launch. To check the panel without a desktop window use `python -B Native/capture.py $GameFolder --review --advance --stats` on an extracted internal review package.
+
+- The first line identifies offline or host play. Remote clients show Unreal's player-state ping estimate once available.
+- Local FPS and peak frame interval use elapsed wall time between HUD draws. This includes stalls. It does not measure scanout or hardware input latency.
+- The online server line measures GameMode tick intervals on the authority. Each report covers at least one second, including the interval that crosses the boundary. Gold warns below 60 Hz or above 25 ms peak. A missing reading or one older than 2.5 seconds shows dashes. Offline play has no server line.
+
+When a full-court test drives players, each remote process logs the timing reports it receives. The judge requires at least 25 valid updates with no gap larger than two sequence numbers. Rebuild both sides together after the replicated state change.
+
+For a network preview use `python -B Native/online_capture.py $GameFolder` on a fresh extraction. This launches a null RHI listen host and a rendered D3D11 client on loopback, with no desktop window or sound. It records PNGs at 720p and requests 40 ms delay each way. Saving every frame has a large cost and distorts ping. Use these frames only for visual inspection.
+
+Use `python -B Native/online_capture.py $GameFolder --profile` for a separate uncapped 1080p run with the timing panel enabled. This records a 9,000-frame Unreal CSV without image output. It checks possession, team materials, the scene and host pacing, then summarizes 8,500 frames after warmup. Both players hold their spawn views while eight bots contest the point.

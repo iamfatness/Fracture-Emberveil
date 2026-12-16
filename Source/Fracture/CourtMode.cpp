@@ -9,6 +9,7 @@
 #include "EngineUtils.h"
 #include "Engine/Canvas.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
 ACourtMode::ACourtMode()
@@ -102,6 +103,7 @@ void ACourtMode::Tick(float DeltaSeconds)
     TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_Dominion);
     ACourtState* State = GetWorld()->GetGameState<ACourtState>();
     if (!State) return;
+    State->SampleAuthority();
     const auto Roster = ReadRoster(GetWorld());
 #if !UE_BUILD_SHIPPING
     State->MeasureServerFrame(Roster.Players[0]+Roster.Players[1]);
@@ -137,9 +139,37 @@ void ACourtMode::Tick(float DeltaSeconds)
     State->AdvancePoint(DeltaSeconds, Counts[0], Counts[1]);
 }
 
+void ACourtHUD::DrawTiming(const ACourtState& State)
+{
+    const FLinearColor Panel(.004f,.009f,.023f,.93f), Cyan(.1f,.78f,1.f), Gold(1.f,.66f,.22f);
+    const bool bOnline = GetNetMode()!=NM_Standalone;
+    const float Top = Canvas->ClipX >= 890 ? 15.f : 84.f;
+    DrawRect(Panel,22,Top,245,bOnline ? 75.f : 50.f);
+    DrawRect(Cyan,22,Top,3,bOnline ? 75.f : 50.f);
+    auto Line = [&](float Y, const FString& Text, FLinearColor Ink)
+    {
+        DrawText(Text,Ink,35,Top+Y,nullptr,1.12f);
+    };
+    const APlayerState* PS = PlayerOwner ? PlayerOwner->GetPlayerState<APlayerState>() : nullptr;
+    const float Ping = PS ? PS->GetPingInMilliseconds() : 0;
+    FString Title = TEXT("F6    /    OFFLINE");
+    if (GetNetMode()==NM_ListenServer) Title = TEXT("F6    /    HOST");
+    if (GetNetMode()==NM_Client)
+        Title = Ping>0 ? FString::Printf(TEXT("F6    /    PING   %.0f ms"),Ping) : TEXT("F6    /    PING   --");
+    Line(7,Title,Cyan);
+    Line(27,FrameWindow.Rate>0 ? FString::Printf(TEXT("%.0f FPS     peak %.1f ms"),FrameWindow.Rate,
+        FrameWindow.WorstMs) : FString(TEXT("Sampling frames...")),FLinearColor::White);
+    if (!bOnline) return;
+    if (const FCourtPacing* P = State.RecentPacing())
+        Line(48,FString::Printf(TEXT("Server %.1f Hz    peak %.1f ms"),P->Hz,P->PeakMs),
+            P->Hz<60 || P->PeakMs>25 ? Gold : FLinearColor::White);
+    else Line(48,TEXT("Server   --"),Gold);
+}
+
 void ACourtHUD::DrawHUD()
 {
     Super::DrawHUD();
+    FrameWindow.Sample(FPlatformTime::Seconds());
 #if UE_BUILD_DEVELOPMENT
     if (GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
         FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")))
@@ -164,7 +194,9 @@ void ACourtHUD::DrawHUD()
 #endif
     ACourtState* State = GetWorld()->GetGameState<ACourtState>();
     AVaelPawn* Hero = Cast<AVaelPawn>(GetOwningPawn());
-    if (!State || !Hero || !Canvas) return;
+    if (!State || !Canvas) return;
+    if (bShowTiming) DrawTiming(*State);
+    if (!Hero) return;
     const float Now = State->GetServerWorldTimeSeconds();
     const float X = Canvas->ClipX*.5f, Y = Canvas->ClipY*.5f;
     auto Side = [](int32 Team){ return Team ? TEXT("Moon") : TEXT("Sun"); };
@@ -229,6 +261,11 @@ void ACourtHUD::DrawHUD()
     Slot(124,TEXT("X   DAWN"),Hero->Charge,true);
     TArray<FBox2D> Occupied;
     Occupied.Emplace(FVector2D(X-172,10),FVector2D(X+172,77));
+    if (bShowTiming)
+    {
+        const float Top = Canvas->ClipX >= 890 ? 15.f : 84.f;
+        Occupied.Emplace(FVector2D(20,Top-2),FVector2D(269,Top+77));
+    }
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
     {
         if (It->HP <= 0) continue;

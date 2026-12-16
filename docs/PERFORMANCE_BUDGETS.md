@@ -78,3 +78,20 @@ The extracted Win64 package matched all 44 staged files. ZIP SHA-256 58e44d554e0
 The raw mix measured 0.2474 peak, 0.0295 RMS and 0.00976 RMS channel difference. The encoded clip reported 10.666016 s of H.264 video and 10.666 s of stereo AAC at 48 kHz. FFmpeg reported a true peak of -11.9 dBFS. The capture demonstrates the game event path and the offline generator. It excludes Windows playback, physical output latency and subjective listening.
 
 The same extraction passed a separate 30.81 s loopback test with sound and graphics disabled. The capped listen host averaged 63.998 Hz and its longest tick was 16.26 ms. The client capped at 144 FPS reported 95.0 ms median ping, 64.04 moving notifications per second and a 20.93 ms P99 gap. The largest position correction measured 5.28 cm. This run cannot establish the cost of mixing while playing online.
+
+### Build 21 connected client
+
+The private Windows development ZIP has SHA-256 7adacba07e5ab4da352956c4bed7fa861749cba221c47ad21529f1a0762f4fa2. All 44 staged files matched the fresh extraction. The uncapped RTX 4090 test used D3D11 at 1920×1080 offscreen with VSync and audio disabled. One client observed the match from Moon spawn with F6 timing visible. A null RHI listen host on the same workstation ran at an explicit 64 FPS cap. Both players stayed at spawn while eight bots fought. Each direction requested 40 ms of delay.
+
+| Metric | Median | P95 | P99 | Maximum |
+|---|---:|---:|---:|---:|
+| Frame interval, ms | 2.83 | 4.44 | 5.01 | 6.49 |
+| Game thread, ms | 1.69 | 2.29 | 2.52 | 3.13 |
+| Render thread, ms | 2.80 | 4.40 | 4.96 | 6.45 |
+| GPU, ms | 2.90 | 4.34 | 5.04 | 7.60 |
+| Draw calls | 290 | 317 | 319 | 324 |
+| Primitives | 766,055 | 853,453 | 853,657 | 917,541 |
+
+After 500 warmup frames, 8,500 samples covered 25.547 seconds. Zero frame intervals exceeded the 60 or 144 FPS budgets. 767 exceeded the 240 FPS budget. Peak physical use was 580.03 MB and the local GPU memory counter reported 561.93 MB. The authority recorded 1,673 intervals in 26.14 seconds at 63.999 Hz with a 16.16 ms maximum. The test excludes real presentation, headset output, physical controls and internet routing.
+
+The separate timing panel inspection showed 45 FPS offline at a 45 FPS cap. The connected client saved 91 images at 720p. A frame near the end showed 10 FPS and 293 ms ping while the host reported 64 Hz. Saving each frame interferes with client timing. Do not use that capture as a performance run.

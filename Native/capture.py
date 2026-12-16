@@ -41,7 +41,7 @@ def check_mix(raw, text, fight):
     print("Stereo peak, RMS, difference RMS", *audio_stats(samples, 320*1600))
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False):
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
     existing = set(screens.glob("*.png"))
@@ -50,6 +50,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             "-nosound", "-nop4", "-NoLiveCoding", "-NoCrashDialog", "-NoSteam",
             "-ResX=1280", "-ResY=720", "-d3d11", "-ExecCmds=t.MaxFPS 45",
             "-NoScreenMessages", "-abslog=" + str(log)]
+    if stats:
+        args.append("-CourtStats")
     if moon:
         args.append("-CaptureMoon")
     if advance:
@@ -92,6 +94,7 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", type=Path)
+    parser.add_argument("--stats", action="store_true", help="Show the F6 timing panel")
     parser.add_argument("--review", action="store_true")
     parser.add_argument("--movie", type=Path)
     parser.add_argument("--moon", action="store_true", help="Observe from the Moon spawn")
@@ -103,4 +106,4 @@ if __name__ == "__main__":
         parser.error("--fight and --sound require --movie")
     if args.advance and args.fight:
         parser.error("Choose either --advance or --fight")
-    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound)
+    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats)

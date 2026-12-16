@@ -6,6 +6,7 @@
 #include "GameFramework/Character.h"
 #include "AbilitySystemInterface.h"
 #include "Abilities/GameplayAbility.h"
+#include "CourtTiming.h"
 #include "CourtMode.generated.h"
 
 class UInputMappingContext;
@@ -110,5 +111,8 @@ public:
     virtual void Tick(float Delta) override;
     virtual void DrawHUD() override;
 private:
+    FractureTiming::Window FrameWindow;
+    bool bShowTiming = false;
+    void DrawTiming(const class ACourtState& State);
     UPROPERTY(Transient) TObjectPtr<class UCourtSynth> Soundscape;
 };
