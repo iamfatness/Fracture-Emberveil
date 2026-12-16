@@ -156,6 +156,9 @@ void AVaelPawn::LoadReview()
     Visual->SetLightingChannels(true,true,false);
     Arm->SetLightingChannels(true,true,false);
     Visual->SetSkeletalMesh(Model);
+    // Fit the visible body to the standing capsule while keeping the sole at
+    // the mesh origin. Equipped props use absolute scale.
+    Visual->SetRelativeScale3D(FVector(.94,.94,1.075));
     Visual->SetAnimInstanceClass(UVaelPerformance::StaticClass());
     if (UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/Review/Finish/M_VaelAtlas.M_VaelAtlas")))
@@ -328,12 +331,13 @@ void AVaelPawn::UpdatePulse(float Now)
         PulseBeam->SetCanEverAffectNavigation(false);
         PulseBeam->SetCastShadow(false);
         PulseBeam->RegisterComponent();
-        PulseBeam->CreateDynamicMaterialInstance(0);
+        PulseBeam->CreateDynamicMaterialInstance(0,LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/Review/Sera/M_Pulse.M_Pulse")));
     }
     if (auto* Color=Cast<UMaterialInstanceDynamic>(PulseBeam->GetMaterial(0)))
         Color->SetVectorParameterValue(TEXT("Color"),Target->Team==Team ?
             FLinearColor(.08f,3.f,1.3f) : FLinearColor(3.f,.45f,.08f));
-    const FVector Start=GetMesh()->GetSocketLocation(TEXT("hand_R"));
+    const FVector Start=Prism ? Prism->GetComponentLocation() : GetMesh()->GetSocketLocation(TEXT("hand_R"));
     const FVector End=Target->GetActorLocation()+FVector(0,0,8);
     PulseBeam->SetWorldLocationAndRotation((Start+End)*.5,FRotationMatrix::MakeFromZ(End-Start).ToQuat());
     PulseBeam->SetWorldScale3D(FVector(.022,.022,(End-Start).Size()/100.));
@@ -435,8 +439,8 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
                 Arc->RegisterComponent();
                 return Arc;
             };
-            SweepArc = MakeArc(TEXT("/Game/Review/Sweep/NS_Sweep.NS_Sweep"));
-            ContactArc = MakeArc(TEXT("/Game/Review/Sweep/NS_Contact.NS_Contact"));
+            if (!bSera) SweepArc = MakeArc(TEXT("/Game/Review/Sweep/NS_Sweep.NS_Sweep"));
+            if (!bSera) ContactArc = MakeArc(TEXT("/Game/Review/Sweep/NS_Contact.NS_Contact"));
         }
         auto* Palm = LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Review/Hand/Palm.Palm"));
         auto* HoldPose = LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Review/Hand/Hold.Hold"));
@@ -456,8 +460,22 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
             Glove->PlayAnimation(HoldPose,false);
             Glove->SetPlayRate(0);
             Arm->SetVisibility(false);
-            SunEdge=VaelReview::Attach(this,Arm,NAME_None,TEXT("DawnArc"),true,.48f);
-            SunCrest=VaelReview::Attach(this,Eye,NAME_None,TEXT("SunCrest"),true,.44f);
+            if (bSera)
+            {
+                Prism=NewObject<UStaticMeshComponent>(this);
+                Prism->SetupAttachment(Arm);
+                Prism->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+                Prism->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Prism->SetOnlyOwnerSee(true);
+                Prism->SetCastShadow(false);
+                Prism->SetLightingChannels(true,true,false);
+                Prism->RegisterComponent();
+                Prism->CreateDynamicMaterialInstance(0,LoadObject<UMaterialInterface>(nullptr,
+                    TEXT("/Game/Review/Sera/M_Pulse.M_Pulse")));
+                UE_LOG(LogTemp,Display,TEXT("Sera first person prism ready"));
+            }
+            else SunEdge=VaelReview::Attach(this,Arm,NAME_None,TEXT("DawnArc"),true,.48f);
+            if (!bSera) SunCrest=VaelReview::Attach(this,Eye,NAME_None,TEXT("SunCrest"),true,.44f);
             if (SunEdge && SunCrest)
                 UE_LOG(LogTemp,Display,TEXT("Vael first person equipment ready"));
             UE_LOG(LogTemp,Display,TEXT("Vael articulated hand ready. Bones %d"),Glove->GetNumBones());
@@ -468,6 +486,31 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
     const auto Pose = HandMotion.Update(Dt,Now,float(V.Size2D()),float(V.Dot(GetActorRightVector())),
         GetCharacterMovement()->IsFalling(),float(V.Z),LastSwing,VeilUntil,RallyUntil,DawnUntil,LastCount>0 && LastContact==LastSwing,
         float(V.Dot(GetActorForwardVector())));
+#if UE_BUILD_DEVELOPMENT
+    if (bSera && Prism && Glove)
+    {
+        const float Flare=VaelHand::Pulse(Now-PulseAt,.045f,.08f,.23f);
+        const float Field=VaelHand::Pulse(Now-SanctuaryUntil+3,.18f,2.8f,3.f);
+        Arm->SetRelativeLocationAndRotation(
+            FVector(49+7*Flare,29+.104*Pose.Roll,-24+4*Field+.6*FMath::Sin(Now*3)),
+            FRotator(8+12*Flare,-16,-12));
+        const FQuat Rest=FRotationMatrix::MakeFromXY(
+            FVector(-.355812,.822696,-.443361),FVector(.400176,.562837,.723239)).ToQuat();
+        const FQuat Lift=FRotationMatrix::MakeFromXY(
+            FVector(0,-1,0),FVector(.82,-.48,.55)).ToQuat()*Rest.Inverse();
+        Glove->SetRelativeLocationAndRotation(FVector(9,0,0)-Lift.RotateVector(
+            Rest.RotateVector(FVector(0,7.6,3.25))),Lift);
+        Glove->SetPosition(.30f-.25f*Flare,false);
+        Prism->SetRelativeLocationAndRotation(FVector(11,0,12+FMath::Sin(Now*4)),
+            FRotator(45,Now*64,35));
+        Prism->SetRelativeScale3D(FVector(.092+.018*Flare));
+        Prism->SetVisibility(HP>0);
+        if (auto* Tint=Cast<UMaterialInstanceDynamic>(Prism->GetMaterial(0)))
+            Tint->SetVectorParameterValue(TEXT("Color"),Flare>0 && !bMending ?
+                FLinearColor(3,.48f,.10f) : FLinearColor(.08f,1.3f+Field,1.25f+Flare));
+        return;
+    }
+#endif
     float Lower=0;
 #if UE_BUILD_DEVELOPMENT
     const float Across=VaelHand::Ease((22.f-Pose.Y)/23.f);

@@ -389,6 +389,13 @@ class SmokeJudge(unittest.TestCase):
                          f"Court sanctuary {t} 0 0.767 399"])
         text="\n".join(rows)
         self.assertEqual(check_sera(text)["heal",1],1)
+        owner=text+"\nSera first person prism ready\n"+"".join(f"Court cue {n} local 1\n" for n in (14,15,16))
+        self.assertEqual(check_sera(owner,0)["hit",0],1)
+        for broken in (owner.replace("local 1","local 0"),owner+"Court cue 16 local 1",
+                       owner.replace("prism ready","missing"),owner+"Vael first person equipment ready",
+                       owner.replace("1 100 136.8 320","1 320 320 320",1)):
+            with self.assertRaises(ValueError):
+                check_sera(broken,0)
         for bad in ("",text.replace("136.8","132"),text.replace("303","281"),
                     text.replace("399","401"),text.replace("2.25","2.1"),text.replace("800","2201")):
             with self.assertRaises(ValueError):

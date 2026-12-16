@@ -73,6 +73,7 @@ return lerp(base,dye*(.34+value*1.8),clothMask*.88);
             raise RuntimeError("Material write failed")
     runpy.run_path(str(Path(__file__).with_name("ue_sightline.py")))["build"](
         target+"/M_Ally",target+"/M_AllyClose")
+    runpy.run_path(str(Path(__file__).with_name("ue_pulse.py")))["build"]()
     ue.log("Sera review ready")
 
 if __name__=="__main__":

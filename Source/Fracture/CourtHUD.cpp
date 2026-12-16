@@ -175,7 +175,7 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
     if (PlayerOwner && FractureRules::RecentImpact(Now,Hero.Impact.HurtAt))
         DrawImpact(Hero.Impact.HurtSector,Hero.Impact.HurtOutcome,Hurt);
     const Panel Life{*this,22*Scale,Canvas->ClipY-86*Scale,Scale};
-    const float HP = FMath::Clamp(Hero.HP/FractureRules::Health,0.f,1.f);
+    const float HP = FMath::Clamp(Hero.HP/Hero.MaxHealth(),0.f,1.f);
     const FLinearColor Color = HP<=.3f ? Ember : Ice;
     Life.Box(0,0,258,66,Night);
     Life.Box(0,0,3,66,Color);
@@ -183,13 +183,13 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
     Life.Diamond(30,31,11,Gold);
     Life.Line(24,26,30,38,White,2);
     Life.Line(36,26,30,38,White,2);
-    Life.Center(83,20,TEXT("VAEL"),White,1.38f);
+    Life.Center(83,20,Hero.bSera ? TEXT("SERA") : TEXT("VAEL"),White,1.38f);
     Life.Center(132,20,Hero.Team ? TEXT("MOON") : TEXT("SUN"),Ice,1.f);
     Life.Center(187,18,FString::FromInt(FMath::CeilToInt(Hero.HP)),Color,1.8f);
-    Life.Center(231,21,TEXT("/ 320"),Quiet,1.f);
+    Life.Center(231,21,FString::Printf(TEXT("/ %d"),int32(Hero.MaxHealth())),Quiet,1.f);
     Life.Box(60,37,184,12,Track);
     if (Hurt>=-.1f && Hurt<.46f)
-        Life.Box(60,37,184*FMath::Min(1.f,HP+Hero.LastLoss/FractureRules::Health),12,Hero.VeilHit() ? Gold : Ember);
+        Life.Box(60,37,184*FMath::Min(1.f,HP+Hero.LastLoss/Hero.MaxHealth()),12,Hero.VeilHit() ? Gold : Ember);
     Life.Box(60,37,184*HP,12,Color);
     for (int I=1; I<8; ++I) Life.Box(59+23*I,37,2,12,Night);
 
@@ -254,6 +254,22 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
             FString::Printf(TEXT("%.1f s"),Left);
         Card.Center(73,40,Value,Accent,1.12f);
     };
+    if (Hero.bSera)
+    {
+        const Panel Pulse{*this,Canvas->ClipX-378*Scale,Life.Y,Scale};
+        Pulse.Box(0,0,230,66,Night);
+        Pulse.Center(115,16,TEXT("LMB    /    MEND OR PULSE"),White,1.15f);
+        Pulse.Center(115,40,TEXT("Aim at an ally or rival"),Ice,1.05f);
+        Pulse.Box(0,62,230*FMath::Clamp((Now-Hero.PulseAt)/FractureRules::Sera::Period,0.f,1.f),4,
+            Hero.bMending ? Ice : Gold);
+        const Panel Field{*this,Canvas->ClipX-138*Scale,Life.Y,Scale};
+        const float Left=Hero.SanctuaryUntil-Now;
+        Field.Box(0,0,114,66,Night);
+        Field.Center(57,17,TEXT("E   SANCTUARY"),White,1.f);
+        Field.Center(57,40,Left>0 ? FString::Printf(TEXT("UP %.1f s"),Left) :
+            Left>-5 ? FString::Printf(TEXT("%.1f s"),Left+5) : FString(TEXT("READY")),Left>0 ? Gold : Ice,1.1f);
+        return;
+    }
     Skill(0,TEXT("E"),TEXT("VEIL"),Hero.VeilUntil,5,2);
     Skill(1,TEXT("R"),TEXT("RALLY"),Hero.RallyUntil,7,2);
     Skill(2,TEXT("X"),TEXT("DAWN"),Hero.DawnUntil,0,FractureRules::DawnProtection);
@@ -282,7 +298,7 @@ void ACourtHUD::DrawResult(const ACourtState& State,const AVaelPawn& Hero,float 
         P.Box(X-116,-43,232,4,Track);
         P.Box(X-116,-43,232*Score*.01f,4,Tint);
     }
-    P.Center(0,-8,TEXT("VAEL     /     YOUR ROUND"),Gold,1.06f);
+    P.Center(0,-8,Hero.bSera ? TEXT("SERA     /     YOUR ROUND") : TEXT("VAEL     /     YOUR ROUND"),Gold,1.06f);
     const auto& R = Hero.Result;
     if (R.Ready)
     {
@@ -318,7 +334,8 @@ void ACourtHUD::DrawControls(const UCourtViewport& Controls,float Scale)
     const auto& Aim = Controls.Aim();
     P.Box(-277,-199,554,398,Night);
     P.Box(-277,-199,554,2,Gold);
-    P.Center(0,-166,TEXT("BASALT COURT    /    VAEL"),Gold,1.16f);
+    const auto* Subject=Cast<AVaelPawn>(GetOwningPawn());
+    P.Center(0,-166,Subject && Subject->bSera ? TEXT("BASALT COURT    /    SERA") : TEXT("BASALT COURT    /    VAEL"),Gold,1.16f);
     P.Center(0,-131,TEXT("Mouse & camera"),White,2.25f);
     P.Center(0,-99,Controls.PausedHere() ? TEXT("Mouse free     /     Offline match paused") :
         TEXT("Mouse free     /     Match continues"),Ice,1.13f);

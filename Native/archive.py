@@ -50,6 +50,8 @@ def build(target, project=ROOT, extract=None):
         support=""
         if review and (project/"Content/Review/Sera/Sera.uasset").is_file():
             support="Run Fracture.exe -CourtSupport for the offline Sera bot drill. You play Vael.\n"
+            if (project/"Content/Review/Sera/M_Pulse.uasset").is_file():
+                support+="Run Fracture.exe -PlaySera to play Sera offline. Aim and hold left click to heal or damage. E casts Sanctuary.\n"
         archive.writestr("PLAY.txt", f"""Emberveil Fracture | Windows development | Private internal testing
 Extract the entire folder. Run Fracture.exe manually for the {title} drill.
 The game can capture your mouse. Alt+F4 exits. WASD moves. Space jumps.

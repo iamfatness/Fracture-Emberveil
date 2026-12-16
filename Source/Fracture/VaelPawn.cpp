@@ -142,6 +142,13 @@ void AVaelPawn::BeginPlay()
     Super::BeginPlay();
     Abilities->InitAbilityActorInfo(this,this);
     LoadReview();
+#if UE_BUILD_DEVELOPMENT
+    if (Lane==4 && !bSera && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("PlaySera")))
+    {
+        SetDrillBot(bDrillBot);
+        HP=MaxHealth();
+    }
+#endif
     if (HasAuthority())
         for (int32 I = 0; I < FractureRules::Count; ++I)
             Abilities->GiveAbility(FGameplayAbilitySpec(UVaelAction::StaticClass(),1,I,this));
@@ -351,6 +358,20 @@ void AVaelPawn::ServerInput_Implementation(uint8 Slot)
     }
 #endif
     if (HP <= 0 || Slot >= FractureRules::Count) return;
+    if (bSera)
+    {
+        const auto* Match=GetWorld()->GetGameState<ACourtState>();
+        if (!Match || Match->Winner>=0 || GetNetMode()!=NM_Standalone) return;
+        const float Time=Match->GetServerWorldTimeSeconds();
+        if (Slot==FractureRules::Sweep) bHeld=true;
+        if (Slot==FractureRules::Veil && Time>=SanctuaryUntil+5.f)
+        {
+            SanctuaryUntil=Time+3.f;
+            ShelterUntil=0;
+            bReturning=false;
+        }
+        return;
+    }
     if (Slot == FractureRules::Veil) bVeilHeld=true;
     if (Slot == FractureRules::Sweep)
     {
@@ -813,7 +834,7 @@ void AVaelPawn::Tick(float DeltaSeconds)
             }
             else SweepTrail = {};
             Charge = FMath::Min(100.f,Charge+3*DeltaSeconds);
-            if (bDrillBot && bSera) RunSera(Now,DeltaSeconds);
+            if (bSera) RunSera(Now,DeltaSeconds);
             else if (bDrillBot) RunDrill(Now);
             else if (const auto Action=PendingSweep.Next(Now,NextSwing,bHeld); Action!=VaelHand::SweepBuffer::Wait)
             {
@@ -882,8 +903,9 @@ void AVaelPawn::SetDrillBot(bool bEnabled)
     if (bDrillBot!=bEnabled) CastChecked<UCourtMovement>(GetCharacterMovement())->ClearPush();
     bDrillBot = bEnabled;
 #if UE_BUILD_DEVELOPMENT
-    if (bEnabled && Lane==4 && GetNetMode()==NM_Standalone && CourtTeamSize()==5 &&
-        FParse::Param(FCommandLine::Get(),TEXT("CourtSupport")) && !ReviewClips.IsEmpty())
+    if (!bSera && Lane==4 && GetNetMode()==NM_Standalone && CourtTeamSize()==5 &&
+        (FParse::Param(FCommandLine::Get(),TEXT("PlaySera")) ||
+         (bEnabled && FParse::Param(FCommandLine::Get(),TEXT("CourtSupport")))) && !ReviewClips.IsEmpty())
     {
         auto* Skin=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Review/Sera/Sera.Sera"));
         auto* Friendly=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Sera/M_AllyClose.M_AllyClose"));
@@ -912,8 +934,8 @@ void AVaelPawn::SetDrillBot(bool bEnabled)
 void AVaelPawn::RunSera(float Now,float Dt)
 {
     using namespace FractureRules;
-    if (!HasAuthority() || GetController() || GetNetMode()!=NM_Standalone) return;
-    const bool DecideNow=DecisionDue(NextDecision,Now);
+    if (!HasAuthority() || GetNetMode()!=NM_Standalone) return;
+    const bool DecideNow=bDrillBot && DecisionDue(NextDecision,Now);
     const FVector Here=GetActorLocation();
     const float Sign=Team ? -1.f : 1.f;
     const bool ThroughGate=Here.X*Sign>-570.;
@@ -922,7 +944,7 @@ void AVaelPawn::RunSera(float Now,float Dt)
     float Lowest=1.f, Range=Sera::Range;
     const bool Trace=FParse::Param(FCommandLine::Get(),TEXT("FractureCapture"));
     const bool PulseReady=Now>=NextPulse;
-    if (DecideNow || PulseReady || Now<SanctuaryUntil)
+    if (DecideNow || (bDrillBot && PulseReady) || Now<SanctuaryUntil)
     {
         for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
         {
@@ -944,6 +966,27 @@ void AVaelPawn::RunSera(float Now,float Dt)
             const float Ratio=It->HP/It->MaxHealth();
             if (*It!=this && Ratio<Lowest) { Patient=*It; Lowest=Ratio; }
         }
+    }
+    if (!bDrillBot)
+    {
+        if (PulseReady && bHeld && IsLocallyControlled())
+        {
+            const FVector Start=Eye->GetComponentLocation();
+            const FVector End=Start+GetControlRotation().Vector()*Sera::Range;
+            FCollisionQueryParams Query;
+            Query.AddIgnoredActor(this);
+            FHitResult Hit;
+            GetWorld()->LineTraceSingleByObjectType(Hit,Start,End,FCollisionObjectQueryParams(ECC_Pawn),Query);
+            auto* Aimed=Cast<AVaelPawn>(Hit.GetActor());
+            if (Aimed && Aimed->HP>0 && GetDistanceTo(Aimed)<=Sera::Range && VisibleTo(Aimed) &&
+                (Aimed->Team==Team || !Sheltered(Aimed->Team,float(Aimed->GetActorLocation().X),Aimed->ShelterUntil,Now)))
+            {
+                Query.AddIgnoredActor(Aimed);
+                if (!GetWorld()->LineTraceTestByChannel(Start,Hit.ImpactPoint,ECC_Visibility,Query))
+                    CastPulse(Aimed,Now);
+            }
+        }
+        return;
     }
     if (DecideNow)
     {
@@ -968,19 +1011,26 @@ void AVaelPawn::RunSera(float Now,float Dt)
     {
         auto* Target=Patient ? Patient : Rival;
         SetActorRotation(FRotator(0,(Target->GetActorLocation()-Here).Rotation().Yaw,0));
-        PulseTarget=Target;
-        PulseAt=Now;
-        bMending=Patient!=nullptr;
-        NextPulse=Now+Sera::Period;
-        bReturning=false;
-        ShelterUntil=0;
-        const float Before=Target->HP;
-        if (Patient) Target->HP+=Sera::Mend(Before,Target->MaxHealth());
-        else ActivateSlot(Sweep);
-        if (Trace) UE_LOG(LogTemp,Display,TEXT("Court pulse %.4f %d %d %d %.3f %.3f %.3f %.3f"),
-            Now,Team,Target->Team,Target->Lane,Before,Target->HP,Target->MaxHealth(),GetDistanceTo(Target));
+        CastPulse(Target,Now);
     }
     AddMovementInput(Steering,1.f,true);
+}
+
+void AVaelPawn::CastPulse(AVaelPawn* Target,float Now)
+{
+    using namespace FractureRules;
+    PulseTarget=Target;
+    PulseAt=Now;
+    bMending=Target->Team==Team;
+    NextPulse=Now+Sera::Period;
+    bReturning=false;
+    ShelterUntil=0;
+    const float Before=Target->HP;
+    if (bMending) Target->HP+=Sera::Mend(Before,Target->MaxHealth());
+    else ActivateSlot(Sweep);
+    if (FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")))
+        UE_LOG(LogTemp,Display,TEXT("Court pulse %.4f %d %d %d %.3f %.3f %.3f %.3f"),
+            Now,Team,Target->Team,Target->Lane,Before,Target->HP,Target->MaxHealth(),GetDistanceTo(Target));
 }
 
 void AVaelPawn::RunDrill(float Now)
@@ -1147,6 +1197,41 @@ void AVaelPawn::CaptureFight(int32 Frame)
 {
     // Called only by the standalone offscreen HUD probe.
     if (!LocalInput || !Mapping || !IsLocallyControlled() || GetNetMode()!=NM_Standalone) return;
+    // Develop a repeatable offscreen aim path through the same input bindings.
+    if (bSera && FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("unattended")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")))
+    {
+        FRotator Turn=FRotator::ZeroRotator;
+        if (Frame>=85 && HP>0)
+        {
+            const bool Heal=Frame>=111 && Frame<216;
+            float Best=FractureRules::Sera::Range;
+            for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+            {
+                if (*It==this || It->HP<=0 || (It->Team==Team)!=Heal ||
+                    (Heal && It->HP>=It->MaxHealth()) || !VisibleTo(*It)) continue;
+                const float Range=GetDistanceTo(*It);
+                if (Range>=Best) continue;
+                Best=Range;
+                const FVector To=It->GetActorLocation()+FVector(0,0,18)-Eye->GetComponentLocation();
+                Turn=(To.Rotation()-GetControlRotation()).GetNormalized();
+            }
+        }
+        for (const auto& Binding : Mapping->GetMappings())
+        {
+            const FKey& Key=Binding.Key;
+            if ((Key==EKeys::W && Frame<61) || (Key==EKeys::E && (Frame==119 || Frame==145)) ||
+                (Key==EKeys::LeftMouseButton && Frame>=87 && Frame<290))
+                LocalInput->InjectInputForAction(Binding.Action,FInputActionValue(1.f),{},{});
+            if (Key==EKeys::MouseX || Key==EKeys::MouseY)
+            {
+                const float Delta=FMath::Clamp(float(Key==EKeys::MouseX ? Turn.Yaw : Turn.Pitch),-6.f,6.f);
+                LocalInput->InjectInputForAction(Binding.Action,FInputActionValue(Delta/.12f),{},{});
+            }
+        }
+        return;
+    }
     const bool bDawn = FParse::Param(FCommandLine::Get(),TEXT("CaptureDawn"));
     // Open-loop input only. No target data, actor transforms or desktop input.
     static const bool Moving=FParse::Param(FCommandLine::Get(),TEXT("CaptureFightWeave")) &&

@@ -423,6 +423,12 @@ struct FVaelProxy final : FAnimInstanceProxy
             Turn(Torso,Lean);
             Turn(Gaze,FQuat::Slerp(FQuat::Identity,Lean.Inverse(),.72));
         }
+        // The neck pivot remains attached. Scale its children as a unit so
+        // the jaw, hair and expression joints follow the revised proportions.
+        static const FName Skull(TEXT("head"));
+        const auto SkullIndex=Find(Skull);
+        if (SkullIndex.GetInt()>=0)
+            Pose[SkullIndex].SetScale3D(Pose[SkullIndex].GetScale3D()*.84);
         static const FName Names[] = {TEXT("lid_L"),TEXT("lower_L"),TEXT("brow_L"),TEXT("smile_L"),
             TEXT("lid_R"),TEXT("lower_R"),TEXT("brow_R"),TEXT("smile_R"),TEXT("jaw"),TEXT("head")};
         TArray<FCompactPoseBoneIndex,TInlineAllocator<10>> Indices;

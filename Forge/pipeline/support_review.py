@@ -28,7 +28,7 @@ def install(project,engine,bpy):
                    cwd=project,check=True)
     if hashlib.sha256(model.read_bytes()).digest()!=before:
         raise RuntimeError("Shared review skeleton changed")
-    for name in ("Sera","Portraits","M_Ally","M_AllyClose","M_Rival"):
+    for name in ("Sera","Portraits","M_Ally","M_AllyClose","M_Rival","M_Pulse"):
         if not (content/"Sera"/(name+".uasset")).is_file():
             raise RuntimeError("Missing "+name)
 

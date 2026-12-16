@@ -205,6 +205,8 @@ private:
     void UpdateReview(float Now);
     void RunDrill(float Now);
     void RunSera(float Now,float Dt);
+    void CastPulse(AVaelPawn* Target,float Now);
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Prism;
     TWeakObjectPtr<AVaelPawn> PulseTarget;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> PulseBeam;
     float NextPulse=0;

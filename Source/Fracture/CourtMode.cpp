@@ -114,7 +114,11 @@ void ACourtMode::RestartPlayer(AController* Player)
         FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")) &&
         FParse::Param(FCommandLine::Get(),TEXT("CaptureMoon"))) Side = 1;
 #endif
-    const int32 Lane = Roster.FreeLane(Side,true);
+    int32 Lane = Roster.FreeLane(Side,true);
+#if UE_BUILD_DEVELOPMENT
+    if (Side>=0 && GetNetMode()==NM_Standalone && CourtTeamSize()==5 &&
+        FParse::Param(FCommandLine::Get(),TEXT("PlaySera")) && !Roster.Human[Side][4]) Lane=4;
+#endif
     if (Lane < 0) return;
     // Transfer the existing pawn, including defeat timer, charge and position.
     // Reconnecting must not provide a fresh health bar during an active fight.
@@ -136,6 +140,7 @@ void ACourtMode::RestartPlayer(AController* Player)
     {
         Pawn->Team = Side;
         Pawn->Lane = Lane;
+        if (Lane==4 && GetNetMode()==NM_Standalone) Pawn->SetDrillBot(false);
         Pawn->SpawnAtHome();
     }
 }
