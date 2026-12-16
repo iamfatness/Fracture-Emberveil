@@ -4,6 +4,14 @@ const renderStats={}
 const presets={low:[960,0,2,3,7],competitive:[1280,0,3,4,9],medium:[1280,512,5,5,10],high:[1280,1024,9,7,13],epic:[1280,2048,14,9,16]}
 function buildCourt(T){
  const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(73,16/9,.025,140)
+ // Keep WebGL and HUD in separate compositor layers during play. Capture utilities
+ // drawing behind the menu still receive a complete frame on the HUD canvas.
+ const layered=!url.searchParams.has('copyFrame')
+ if(layered){
+  renderer.domElement.id='worldLayer'
+  renderer.domElement.setAttribute('aria-hidden','true')
+  c.before(renderer.domElement)
+ }
  renderer.info.autoReset=false
  // Read completed GPU queries later. Waiting on an active query stalls rendering.
  const gl=renderer.getContext(),timer=gl.getExtension('EXT_disjoint_timer_query_webgl2')
@@ -140,6 +148,13 @@ function buildCourt(T){
   box(badge,0,-.22,0,.055,.62,.045,0x80c5da,true)
  }else for(let j=-1;j<=1;j++)
   box(badge,j*.19,.04,0,.067,j?.59:.96,.05,0xeab679,true).rotation.z=-j*.27
+ // Put the individual heraldry meshes in the common instancing batch.
+ badge.updateMatrix()
+ for(const obj of [...badge.children]){
+  obj.applyMatrix4(badge.matrix)
+  b.add(obj)
+ }
+ b.remove(badge)
  continue
  }
  for(let i=-2;i<=2;i++){
@@ -310,7 +325,8 @@ function buildCourt(T){
  bar.quaternion.copy(root.quaternion).invert().multiply(cam.quaternion)
  life.material.color.setHex(q.team===p.team?0x50e9ff:0xff5449);life.scale.x=Math.max(.01,q.hp/heroes[code][4]);life.position.x=(life.scale.x-1)/2
  let air=Math.min(1,Math.abs(q.vy)*.32)
- move+=(Math.min(1,travel/(dt*3+.0001))*(1-air)-move)*alpha
+ const speed=Math.min(heroes[code][5]*1.35,travel/Math.max(dt,.001))
+ move+=(Math.min(1,speed/3)*(1-air)-move)*alpha
  phase+=Math.min(.62,travel*4.7)
  let forward=(dx*cos(yaw)+dz*sin(yaw))/(travel+.00001),strafe=(dx*sin(yaw)-dz*cos(yaw))/(travel+.00001)
  if(!h){
@@ -347,12 +363,10 @@ function buildCourt(T){
  if(h===0&&!url.searchParams.has('legacyPose')){
   let blend=1-Math.exp(-dt*12)
   // Hold direction between server snapshots. The render rate may exceed simulation rate.
-  if(snap||simTime<sampleTime){sampleTime=simTime;pace=velocity=cycle=0}
-  if(simTime>sampleTime){
-   pace=Math.min(3.4,travel/(simTime-sampleTime))
-   if(travel>.0001){heading=forward;lateral=strafe}
-   sampleTime=simTime
-  }
+  if(snap||simTime<sampleTime)velocity=cycle=0
+  pace=Math.min(3.4,speed)
+  if(travel>.0001){heading=forward;lateral=strafe}
+  sampleTime=simTime
   velocity+=(pace-velocity)*blend
   cycle=(cycle+dt*velocity/(1.36+.95*Math.min(1,Math.max(0,(velocity-1.2)/1.15))))%1
   block+=((q.active?1:0)-block)*blend
@@ -600,7 +614,8 @@ function fieldsView(w,p,t){
   renderer.info.reset();renderer.autoClear=true;renderer.render(scene,cam);renderer.autoClear=false;renderer.clearDepth();renderer.render(hands,eye)
  if(query){gl.endQuery(timer.TIME_ELAPSED_EXT);pending.push(query)}
  Object.assign(renderStats,renderer.info.render)
- g.drawImage(renderer.domElement,0,0,1280,720)
+ if(layered&&menu.hidden)g.clearRect(0,0,1280,720)
+ else g.drawImage(renderer.domElement,0,0,1280,720)
  if(pulse||p.active||p.wind||p.secondary||p.ult)effects(p,color,t,pulse,cycle)
  }
  function materialForLight(color){

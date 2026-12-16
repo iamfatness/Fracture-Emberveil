@@ -43,7 +43,10 @@ main select:disabled{opacity:.75}
 .hero.fit em:before{content:'✓  '}
 #choices .hero:is(:hover,:focus-visible){outline-color:#ffdf9c;box-shadow:0 0 18px #ffbd5538}
 #choices .hero:is(:hover,:focus-visible) img{object-position:50% 38%}
-</style><canvas width="1280" height="720"></canvas><main>
+#worldLayer{position:fixed;inset:0;pointer-events:none}
+#hud{position:relative}
+body:has(main:not([hidden])) #worldLayer,body:has(main:not([hidden])) #hud{visibility:hidden}
+</style><canvas id=hud width="1280"  height="720"></canvas><main>
 <section id=setup>
 <small>EMBERVEIL &nbsp; / &nbsp; 0.14-dev</small>
 <h1>FRACTURE</h1>
@@ -608,10 +611,19 @@ for(let [i,h] of heroes.entries()){
  btn.onfocus=btn.onmouseenter=explain;btn.onclick=()=>start(i);$('#choices').append(btn)
 }
 setup()
+// One tick of history keeps local remote actors smooth at arbitrary display rates.
 let accumulator=0
+const previousPose=[]
+function rememberPose(players){
+ for(let i=0;i<players.length;i++){
+  const q=players[i],sample=previousPose[i]??={}
+  sample.x=q.x;sample.y=q.y;sample.lift=q.lift;sample.dead=q.dead;sample.h=q.h
+ }
+}
 function tickLocal(world,player,m,dt){
  accumulator+=dt
  while(accumulator+1e-9>=1/60){
+  rememberPose(world.players)
   step(world,{[player]:m},1/60);accumulator-=1/60
   fireTap=jumpTap=abilityTap=false
   if(m.alt||m.ultimate){m.alt=m.ultimate=altTap=ultTap=false}
@@ -724,7 +736,7 @@ function entryAngle(world,player){
 }
 function start(i){
  if(sock)return
- wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
+ wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;previousPose.length=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
 
  if(online){
  url.searchParams.set('room',room);url.searchParams.set('n',size.value);url.searchParams.set('hero',i);url.searchParams.set('team',team.value)
@@ -779,10 +791,28 @@ onmousemove=e=>{
  }}
 // Interpolate only the display pose. Collision and scoring stay on the host.
 function displayFrame(state,dt){
- if(!online)return state
  if(!view||view.players.length!==state.players.length)view={players:state.players.map(q=>({...q}))}
  view.players.forEach((q,i)=>{
- let target=state.players[i],alpha=i===id?1-Math.exp(-dt*51):1-Math.exp(-dt*28)
+ const target=state.players[i]
+ if(!online){
+  Object.assign(q,target)
+  const prev=previousPose[i]
+  if(!prev||prev.h!==target.h||prev.dead||q.dead||dist(prev,q)>.55)return
+  const frac=Math.min(1,Math.max(0,accumulator*60))
+  if(i===id){
+   // Project only residual time since the last step, respecting static cover.
+   // Use actual displacement so pushing straight into a character cannot add camera jitter.
+   const dx=q.x-prev.x,dy=q.y-prev.y
+   if(Math.hypot(dx,dy)<.16)slide(q,dx*frac,dy*frac)
+   if(q.lift>floorAt(state.forge,q.x,q.y)+.001)
+    q.lift=Math.max(floorAt(state.forge,q.x,q.y),q.lift+q.vy*frac/60)
+  }else{
+   q.x=prev.x+(q.x-prev.x)*frac;q.y=prev.y+(q.y-prev.y)*frac
+   q.lift=prev.lift+(q.lift-prev.lift)*frac
+  }
+  return
+ }
+ let alpha=i===id?1-Math.exp(-dt*51):1-Math.exp(-dt*28)
  if(dist(q,target)>1.4||q.dead||target.dead)alpha=1
  let x=q.x+(target.x-q.x)*alpha,y=q.y+(target.y-q.y)*alpha,lift=q.lift+(target.lift-q.lift)*alpha
  Object.assign(q,target,{x,y,lift})
@@ -938,6 +968,14 @@ const renderStats={}
 const presets={low:[960,0,2,3,7],competitive:[1280,0,3,4,9],medium:[1280,512,5,5,10],high:[1280,1024,9,7,13],epic:[1280,2048,14,9,16]}
 function buildCourt(T){
  const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(73,16/9,.025,140)
+ // Keep WebGL and HUD in separate compositor layers during play. Capture utilities
+ // drawing behind the menu still receive a complete frame on the HUD canvas.
+ const layered=!url.searchParams.has('copyFrame')
+ if(layered){
+  renderer.domElement.id='worldLayer'
+  renderer.domElement.setAttribute('aria-hidden','true')
+  c.before(renderer.domElement)
+ }
  renderer.info.autoReset=false
  // Read completed GPU queries later. Waiting on an active query stalls rendering.
  const gl=renderer.getContext(),timer=gl.getExtension('EXT_disjoint_timer_query_webgl2')
@@ -1074,6 +1112,13 @@ function buildCourt(T){
   box(badge,0,-.22,0,.055,.62,.045,0x80c5da,true)
  }else for(let j=-1;j<=1;j++)
   box(badge,j*.19,.04,0,.067,j?.59:.96,.05,0xeab679,true).rotation.z=-j*.27
+ // Put the individual heraldry meshes in the common instancing batch.
+ badge.updateMatrix()
+ for(const obj of [...badge.children]){
+  obj.applyMatrix4(badge.matrix)
+  b.add(obj)
+ }
+ b.remove(badge)
  continue
  }
  for(let i=-2;i<=2;i++){
@@ -1819,7 +1864,8 @@ function dawnArm(shoulder,elbow,s){
  bar.quaternion.copy(root.quaternion).invert().multiply(cam.quaternion)
  life.material.color.setHex(q.team===p.team?0x50e9ff:0xff5449);life.scale.x=Math.max(.01,q.hp/heroes[code][4]);life.position.x=(life.scale.x-1)/2
  let air=Math.min(1,Math.abs(q.vy)*.32)
- move+=(Math.min(1,travel/(dt*3+.0001))*(1-air)-move)*alpha
+ const speed=Math.min(heroes[code][5]*1.35,travel/Math.max(dt,.001))
+ move+=(Math.min(1,speed/3)*(1-air)-move)*alpha
  phase+=Math.min(.62,travel*4.7)
  let forward=(dx*cos(yaw)+dz*sin(yaw))/(travel+.00001),strafe=(dx*sin(yaw)-dz*cos(yaw))/(travel+.00001)
  if(!h){
@@ -1856,12 +1902,10 @@ function dawnArm(shoulder,elbow,s){
  if(h===0&&!url.searchParams.has('legacyPose')){
   let blend=1-Math.exp(-dt*12)
   // Hold direction between server snapshots. The render rate may exceed simulation rate.
-  if(snap||simTime<sampleTime){sampleTime=simTime;pace=velocity=cycle=0}
-  if(simTime>sampleTime){
-   pace=Math.min(3.4,travel/(simTime-sampleTime))
-   if(travel>.0001){heading=forward;lateral=strafe}
-   sampleTime=simTime
-  }
+  if(snap||simTime<sampleTime)velocity=cycle=0
+  pace=Math.min(3.4,speed)
+  if(travel>.0001){heading=forward;lateral=strafe}
+  sampleTime=simTime
   velocity+=(pace-velocity)*blend
   cycle=(cycle+dt*velocity/(1.36+.95*Math.min(1,Math.max(0,(velocity-1.2)/1.15))))%1
   block+=((q.active?1:0)-block)*blend
@@ -2109,7 +2153,8 @@ function fieldsView(w,p,t){
   renderer.info.reset();renderer.autoClear=true;renderer.render(scene,cam);renderer.autoClear=false;renderer.clearDepth();renderer.render(hands,eye)
  if(query){gl.endQuery(timer.TIME_ELAPSED_EXT);pending.push(query)}
  Object.assign(renderStats,renderer.info.render)
- g.drawImage(renderer.domElement,0,0,1280,720)
+ if(layered&&menu.hidden)g.clearRect(0,0,1280,720)
+ else g.drawImage(renderer.domElement,0,0,1280,720)
  if(pulse||p.active||p.wind||p.secondary||p.ult)effects(p,color,t,pulse,cycle)
  }
  function materialForLight(color){
@@ -2311,7 +2356,17 @@ function frame(now){
  if(!online){tickLocal(w,id,m,dt);capture(w)}
  else if(sock?.readyState===1&&now-sent>=1000/30){sock.send(JSON.stringify({...m,stamp:Math.floor(now)}));sent=now;altTap=ultTap=false;fireTap=jumpTap=abilityTap=false}
  const renderAt=performance.now()
- let display=displayFrame(w,dt);trackCombat(display,id,now);draw(display);renderStats.cpuMs=performance.now()-renderAt;performanceHUD(now,elapsed);if(!online&&w.win>=0)end()
+ const display=displayFrame(w,dt)
+ trackCombat(display,id,now)
+ draw(display)
+ renderStats.cpuMs=performance.now()-renderAt
+ performanceHUD(now,elapsed)
+ if(showStats){
+  renderStats.frameMs=elapsed
+  renderStats.tick=w.tick
+  renderStats.live=performance.now()-now
+ }
+ if(!online&&w.win>=0)end()
  }
  requestAnimationFrame(frame)
 }
