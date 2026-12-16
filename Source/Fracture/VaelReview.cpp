@@ -11,6 +11,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "GameFramework/PlayerController.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -83,6 +84,12 @@ void AVaelPawn::LoadReview()
         return;
     }
 
+    if (Corona && Corona->GetStaticMesh())
+    {
+        if (auto* Base = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Dawn/M_Dawn.M_Dawn")))
+            DawnSurface = Corona->CreateDynamicMaterialInstance(0,Base);
+    }
+
     float Yaw = -90.f;
     float OverrideYaw = 0.f;
     if (FParse::Value(FCommandLine::Get(),TEXT("VaelReviewYaw="),OverrideYaw) && FMath::IsFinite(OverrideYaw))
@@ -143,6 +150,29 @@ void AVaelPawn::UpdateReview(float Now)
     }
     GetMesh()->SetPlayRate(Pose.Rate);
     if (Pose.Phase >= 0) GetMesh()->SetPosition(Pose.Phase * Sequence->GetPlayLength(),false);
+#else
+    (void)Now;
+#endif
+}
+
+void AVaelPawn::UpdateDawn(float Now)
+{
+#if UE_BUILD_DEVELOPMENT
+    if (!DawnSurface) return;
+    const float Remaining = DawnUntil-Now;
+    bool Show = HP>0 && DawnUntil>0 && Remaining>0 && ReviewRelation!=INDEX_NONE;
+    if (Show && !IsLocallyControlled())
+    {
+        auto* Observer = GetWorld()->GetFirstPlayerController();
+        Show = Observer && Observer->LineOfSightTo(this);
+    }
+    if (Show)
+    {
+        DawnSurface->SetVectorParameterValue(TEXT("DawnTint"),
+            ReviewRelation ? FLinearColor(1.f,.035f,.006f) : FLinearColor(.005f,.42f,1.f));
+        DawnSurface->SetScalarParameterValue(TEXT("Elapsed"),FractureRules::DawnDuration-Remaining);
+    }
+    if (Corona->IsVisible()!=Show) Corona->SetVisibility(Show);
 #else
     (void)Now;
 #endif

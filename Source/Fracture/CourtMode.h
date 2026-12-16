@@ -37,6 +37,7 @@ public:
 #if !UE_BUILD_SHIPPING
     virtual void OnRep_ReplicatedMovement() override;
     void CaptureFight(int32 Frame);
+    bool ShowsDawn() const;
 #endif
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -47,6 +48,7 @@ public:
     UPROPERTY(Replicated) float Charge = 0.f;
     UPROPERTY(Replicated) float VeilUntil = 0.f;
     UPROPERTY(Replicated) float RallyUntil = 0.f;
+    UPROPERTY(Replicated) float GuardUntil = 0.f;
     UPROPERTY(Replicated) float DawnUntil = 0.f;
     UPROPERTY(Replicated) float ReviveAt = 0.f;
     UPROPERTY(Replicated) float ShelterUntil = 0.f;
@@ -86,6 +88,9 @@ private:
     UPROPERTY(Transient) TObjectPtr<class UMaterialInterface> RivalSurface;
     int32 ReviewRelation = INDEX_NONE;
     int32 ReviewClip = INDEX_NONE;
+    UPROPERTY(Transient) TObjectPtr<class UStaticMeshComponent> Corona;
+    UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> DawnSurface;
+    void UpdateDawn(float Now);
     void LoadReview();
     void UpdateReview(float Now);
     void RunDrill(float Now);
@@ -96,7 +101,8 @@ private:
     bool bReturning = false;
     bool bHeld = false;
     bool bWasDead = false;
-    bool HasField(bool bWall, float Time) const;
+    float FieldEnd(bool bWall, float Time) const;
+    bool HasField(bool bWall,float Time) const { return FieldEnd(bWall,Time)>Time; }
     bool VisibleTo(const AVaelPawn* Target) const;
     void Forward(const FInputActionValue& Value, float Sign);
     void Strafe(const FInputActionValue& Value, float Sign);

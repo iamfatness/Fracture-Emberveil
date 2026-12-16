@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import check_seal, approach_stats, audio_stats, check_livery
+from court_load import dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from capture import check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
 from smoke import pacing_failures, remote_updates, wave_returns, correction_stats, motion_metrics, movement_warnings, tick_report, Sample, Session, progressed, replicated
@@ -29,6 +29,38 @@ class SmokeJudge(unittest.TestCase):
             read.side_effect = [title,bad]
             with self.assertRaises(ValueError):
                 check_seal(Path("test"))
+
+    def test_dawn_window(self):
+        frames = []
+        for i in range(1,321):
+            left = (213-i)/30 if i>=78 else -1
+            guard = left if 0<left<=4 else -1
+            frames.append(f"Dawn frame {i} {left:.5f} {guard:.5f} {int(left>0)} 320")
+        log = "\n".join(frames)+"\nDawn damage 3.2000 1 0 21.45\n"
+        self.assertEqual(check_dawn(log),dict(warningFrames=15,activeFrames=120,guardedHits=1))
+        for old,new in [("21.45","39"),("3.2000 1 0","4.2000 1 0"),("Dawn frame 80 ","Lost 80 "),
+                        (frames[77],"Dawn frame 78 4.5 4.5 1 320"),
+                        (frames[120],"Dawn frame 121 3.06667 3.06667 0 320")]:
+            with self.assertRaises(ValueError):
+                check_dawn(log.replace(old,new))
+
+    def test_network_dawn(self):
+        rows = []
+        for i in range(192):
+            t = i*.25
+            left = 38.5-t if t>=34 else -1
+            guard = left if 0<left<=4 else -1
+            charge = min(3*t,100) if t<34 else 3*(t-34)
+            rows.append(f"Court dawn {t} {charge} {left} {guard} {int(left>0)} 320")
+            rows.append(f"Court fields {int(left>0)} {int(left>0)}")
+        log = "\n".join(rows)
+        report = dawn_reports(log,192)
+        self.assertEqual((report["firstCast"],report["warning"],report["active"]),(34.,2,16))
+        for bad in [log.replace("Court fields 1","Court fields 11"),
+                    log.replace("Court dawn 34.0 ","Court dawn 32.0 "),
+                    log.replace("3.5 3.5 1 320","3.5 -1 1 320"),log[:-3]]:
+            with self.assertRaises(ValueError):
+                dawn_reports(bad,192)
 
     def test_status_reports(self):
         log = "Court status 0 0 -10 320\nCourt status 4 15 12.5 281\nCourt status 1 0 13.5 0\n"

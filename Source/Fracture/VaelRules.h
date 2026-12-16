@@ -3,6 +3,15 @@
 
 namespace FractureRules
 {
+    constexpr float DawnWarning = .5f;
+    constexpr float DawnProtection = 4.f;
+    constexpr float DawnDuration = DawnWarning+DawnProtection;
+    constexpr float FieldRadius = 500.f;
+    inline bool GuardActive(float Remaining)
+    {
+        return Remaining>0 && Remaining<=DawnProtection;
+    }
+
     constexpr float Radius = 515.f;
     constexpr float Health = 320.f;
     enum Input { Sweep, Veil, Rally, Dawn, Count };

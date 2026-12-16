@@ -69,6 +69,47 @@ def check_mix(raw, text, fight):
     print("Stereo peak, RMS, difference RMS", *audio_stats(samples, 320*1600))
 
 
+def check_dawn(text):
+    frames = re.findall(r"Dawn frame ([^\r\n]+)",text)
+    if len(frames)!=320:
+        raise ValueError("Missing Dawn capture frames")
+    windup, active = [], []
+    for index,line in enumerate(frames,1):
+        number,left,guard,visible,hp = map(float,line.split())
+        if number!=index or not all(map(math.isfinite,(left,guard,hp))) or not 0<=hp<=320:
+            raise ValueError("Invalid Dawn frame")
+        if visible not in (0,1) or (left>.0001 and not visible) or (left<-.0001 and visible):
+            raise ValueError("Field visibility mismatch")
+        if left>4.0001:
+            windup.append(index)
+            if guard>0:
+                raise ValueError("Premature protection")
+        elif left>.0001:
+            if abs(left-guard)>.0001 and left<3.9999:
+                raise ValueError("Missing protection")
+            active.append(index)
+        elif guard>.0001:
+            raise ValueError("Stale protection")
+    if not 14<=len(windup)<=16 or not 119<=len(active)<=121 or not 77<=windup[0]<=79:
+        raise ValueError(f"Unexpected Dawn timing {len(windup)} / {len(active)}")
+    if windup+active!=list(range(windup[0],active[-1]+1)):
+        raise ValueError("Interrupted Dawn capture")
+    guarded = 0
+    for line in re.findall(r"Dawn damage ([^\r\n]+)",text):
+        left,protect,veil,loss = map(float,line.split())
+        if not all(map(math.isfinite,(left,loss))) or protect not in (0,1) or veil not in (0,1):
+            raise ValueError("Invalid Dawn damage")
+        if (0.0001<left<3.9999 and not protect) or ((left<-.0001 or left>4.0001) and protect):
+            raise ValueError("Damage disagrees with phase")
+        if protect and not veil:
+            if abs(loss-21.45)>.01:
+                raise ValueError("Unexpected guarded damage")
+            guarded += 1
+    if not guarded:
+        raise ValueError("Missing guarded damage")
+    return dict(warningFrames=len(windup),activeFrames=len(active),guardedHits=guarded)
+
+
 def check_seal(screens):
     """Sun fight at 720p. After defeat the camera fixes the eastern diamond in view."""
     def red_frames(rect):
@@ -94,7 +135,7 @@ def check_seal(screens):
         raise ValueError("Missing or mismatched Dominion transitions")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -114,6 +155,10 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         args.append("-CaptureAdvance")
     if fight:
         args.append("-CaptureFight")
+    if dawn:
+        args.append("-CaptureDawn")
+    if rival:
+        args.append("-CaptureRivalDawn")
     inputs = ["-an"]
     if sound:
         args.append("-CourtMix=" + log.stem)
@@ -137,6 +182,18 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
     if measure:
         print("Approach trace",log,flush=True)
         print(approach_stats(text,moon),flush=True)
+    if rival:
+        samples = [tuple(map(float,line.split())) for line in re.findall(r"Dawn rival ([^\r\n]+)",text)]
+        if (not any(t>4 for _,t,_ in samples) or not any(0<t<=4 for _,t,_ in samples) or
+                any(g>0 for _,_,g in samples)):
+            raise ValueError("Missing hostile warning, field or team isolation")
+        if sound and text.count("Court cue 5 local 0")!=1:
+            raise ValueError("Expected one remote Dawn cue")
+        print("Visible rival Dawn samples",len(samples))
+    if dawn:
+        print("Dawn",check_dawn(text))
+        if sound and text.count("Court cue 5 local 1")!=1:
+            raise ValueError("Expected one local Dawn cue")
     fresh = sorted(set(screens.glob("*.png")) - existing)
     for frame in fresh:
         with frame.open("rb") as image:
@@ -168,6 +225,8 @@ if __name__ == "__main__":
     parser.add_argument("--moon", action="store_true", help="Observe from the Moon spawn")
     parser.add_argument("--advance", action="store_true", help="Walk forward into the objective fight")
     parser.add_argument("--fight", action="store_true", help="Run a fixed 30 Hz opening fight")
+    parser.add_argument("--rival-dawn",action="store_true",help="Cast Dawn from the nearest visible opposing bot")
+    parser.add_argument("--dawn", action="store_true",help="Give the local player one full charge in the offline fight")
     parser.add_argument("--sound", action="store_true", help="Record generated stereo offline for the clip")
     parser.add_argument("--measure",action="store_true",help="Run with fixed steps and summarize spacing")
     parser.add_argument("--hz",type=int,choices=(30,45,60),default=30)
@@ -178,8 +237,12 @@ if __name__ == "__main__":
         parser.error("--sound requires --movie and --fight needs --movie or --measure")
     if args.advance and args.fight:
         parser.error("Choose either --advance or --fight")
+    if args.rival_dawn and (args.dawn or not args.fight or args.check_seal):
+        parser.error("Record the opposing Dawn in its own --fight run")
+    if args.dawn and (not args.fight or args.check_seal):
+        parser.error("--dawn requires --fight and a separate recording from --check-seal")
     if args.check_seal and (not args.movie or not args.fight or args.moon or args.height!=720):
         parser.error("--check-seal requires a 720p Sun fight movie")
-    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height)
+    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn)
     if args.check_seal:
         check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows")

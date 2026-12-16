@@ -145,14 +145,25 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
     Life.Box(60,37,184*HP,12,Color);
     for (int I=1; I<8; ++I) Life.Box(59+23*I,37,2,12,Night);
 
+    if (Hero.GuardUntil>Now)
+    {
+        Life.Box(0,-26,165,23,Night);
+        Life.Box(0,-26,3,23,Gold);
+        const FString Guard=Hero.VeilUntil>Now ? TEXT("VEIL   /   75%") :
+            FString::Printf(TEXT("DAWN   /   45%%   %.1f s"),Hero.GuardUntil-Now);
+        Life.Center(82,-15,Guard,Gold,1.08f);
+    }
+
     auto Skill=[&](int Index,const TCHAR* Key,const TCHAR* Label,float Until,float Delay,float Duration)
     {
         const Panel Card{*this,Canvas->ClipX-(378-120*Index)*Scale,Life.Y,Scale};
         const bool Ultimate=Index==2;
+        const bool Winding=Ultimate && Until-Now>FractureRules::DawnProtection;
         const bool Active=Until>Now;
         const float Left=FMath::Max(0.f,Until+Delay-Now);
         const bool Ready=Ultimate ? Hero.Charge>=100 : Left<=0;
-        const float Fill=Active ? (Until-Now)/Duration : Ultimate ? Hero.Charge*.01f : 1-Left/(Duration+Delay);
+        const float Fill=Winding ? (FractureRules::DawnDuration-(Until-Now))/FractureRules::DawnWarning :
+            Active ? (Until-Now)/Duration : Ultimate ? Hero.Charge*.01f : 1-Left/(Duration+Delay);
         const FLinearColor Accent=Active ? Gold : Ready ? Ice : Quiet;
         Card.Box(0,0,114,66,Night);
         Card.Box(0,62,114,4,Track);
@@ -160,12 +171,12 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
         Card.Diamond(21,29,15,Accent,1.4f);
         Card.Center(21,29,Key,White,1.18f);
         Card.Center(73,17,Label,White,1.23f);
-        const FString Value=Active ? FString::Printf(TEXT("UP  %.1f s"),Until-Now) :
+        const FString Value=Winding ? FString(TEXT("CASTING")) : Active ? FString::Printf(TEXT("UP  %.1f s"),Until-Now) :
             Ready ? FString(TEXT("READY")) : Ultimate ? FString::Printf(TEXT("%d%%"),FMath::FloorToInt(Hero.Charge)) :
             FString::Printf(TEXT("%.1f s"),Left);
         Card.Center(73,40,Value,Accent,1.12f);
     };
     Skill(0,TEXT("E"),TEXT("VEIL"),Hero.VeilUntil,5,2);
     Skill(1,TEXT("R"),TEXT("RALLY"),Hero.RallyUntil,7,2);
-    Skill(2,TEXT("X"),TEXT("DAWN"),Hero.DawnUntil,0,4.5f);
+    Skill(2,TEXT("X"),TEXT("DAWN"),Hero.DawnUntil,0,FractureRules::DawnProtection);
 }

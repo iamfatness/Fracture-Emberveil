@@ -13,3 +13,7 @@ The server records successful sweeps over the current life and counts each attac
 The score panel follows the authoritative point status. With nobody inside, the point is open. Equal nonzero numbers contest it and pause scoring. A team holding the point alone gains 3 percentage points per second. A team with a numerical advantage while both sides are inside gains 1.25. Percentages round down until the round ends.
 
 The central white reticle gains gold diagonal marks for a confirmed Sweep. Hitting several opponents adds a brief count. The red chevron points toward the latest damage source by compass sector. The server sends the victim the time and one of sixteen bearings at impact. Turning changes where the chevron appears. The attacker can move without updating it. Simultaneous damage can replace an earlier indicator. The recap still totals every hit. Ability cards count down the active effect in gold, then show time to recharge. Dawn also shows charge between activations.
+
+### Dawn protection
+
+The cast warning lasts half a second. Protection then lasts four seconds unless the caster falls. The effect moves with the caster. Allies must be within five meters in three dimensions with a clear visibility trace to the caster. The boundary shows potential reach. The status above the health bar confirms protection on the receiving player. Sweep damage drops from 39 to 21.45. Veil takes precedence at 9.75. Multiple Dawn fields do not multiply protection. The timer uses the latest end time among currently eligible fields.

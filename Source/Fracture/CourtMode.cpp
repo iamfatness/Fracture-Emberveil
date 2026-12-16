@@ -182,12 +182,22 @@ void ACourtHUD::DrawHUD()
         if (Soundscape) Soundscape->CaptureFrame(Frames);
         if (const auto* Viewer = Cast<AVaelPawn>(GetOwningPawn()))
         {
+            if (FParse::Param(FCommandLine::Get(),TEXT("CaptureDawn")))
+            {
+                const float Clock = GetWorld()->GetGameState<ACourtState>()->GetServerWorldTimeSeconds();
+                UE_LOG(LogTemp,Display,TEXT("Dawn frame %d %.5f %.5f %d %.2f"),Frames,
+                    Viewer->DawnUntil-Clock,Viewer->GuardUntil-Clock,int32(Viewer->ShowsDawn()),Viewer->HP);
+            }
             const FVector Origin = Viewer->GetActorLocation();
             double Ally = 5000., Rival = 5000., Front = 5000.;
             int32 Close = 0;
             for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
             {
                 if (*It==Viewer || It->HP<=0) continue;
+                if (It->Team!=Viewer->Team && It->ShowsDawn() &&
+                    FParse::Param(FCommandLine::Get(),TEXT("CaptureRivalDawn")))
+                    UE_LOG(LogTemp,Display,TEXT("Dawn rival %d %.4f %.4f"),Frames,
+                        It->DawnUntil-GetWorld()->GetTimeSeconds(),Viewer->GuardUntil-GetWorld()->GetTimeSeconds());
                 const FVector Offset = It->GetActorLocation()-Origin;
                 const double Range = Offset.Size2D();
                 double& Nearest = It->Team==Viewer->Team ? Ally : Rival;
@@ -278,7 +288,7 @@ void ACourtHUD::DrawHUD()
         const FLinearColor Tint = It->Team == Hero->Team ?
             FLinearColor(.11f,.78f,1.f) : FLinearColor(1.f,.19f,.1f);
         FString Label;
-        if (It->DawnUntil > Now) Label = It->DawnUntil > Now+4 ? TEXT("DAWN INCOMING") : TEXT("DAWN");
+        if (It->DawnUntil > Now) Label = It->DawnUntil > Now+FractureRules::DawnProtection ? TEXT("DAWN INCOMING") : TEXT("DAWN");
         else if (It->ShelterUntil > Now) Label = TEXT("PROTECTED");
         else if (It->VeilUntil > Now) Label = TEXT("VEIL");
         else if (It->RallyUntil > Now) Label = TEXT("RALLY");

@@ -143,6 +143,41 @@ def pacing_reports(log):
                 maximumMs=max(peaks))
 
 
+def dawn_reports(log, expected):
+    rows = re.findall(r"Court dawn ([^\r\n]+)",log)
+    fields = re.findall(r"Court fields (\d+) (\d+)",log)
+    if len(rows)!=expected or len(fields)!=expected or expected<180:
+        raise ValueError("Incomplete extended field samples")
+    warning = active = own = allied = 0
+    peak = peak_visible = 0
+    highest_charge = 0.
+    first = None
+    for line,(total,visible) in zip(rows,fields):
+        t,charge,left,guard,shown,hp = map(float,line.split())
+        if (not all(map(math.isfinite,(t,charge,left,guard,hp))) or not 0<=charge<=100 or
+                shown not in (0,1) or not 0<=hp<=320 or left>4.8 or guard>4.3 or
+                not 0<=int(total)<=10 or not 0<=int(visible)<=10):
+            raise ValueError("Invalid field state")
+        if left>0:
+            if t<33 or hp<=0 or charge>16 or highest_charge<98.5:
+                raise ValueError("Unexpected cast before full charge or while down")
+            if .15<left<3.8 and guard<left-.1:
+                raise ValueError("Active caster missing protection")
+            first = t if first is None else first
+            warning += left>4
+            active += left<=4
+            own += int(shown)
+        elif guard>0 and hp>0:
+            allied += 1
+        highest_charge = max(highest_charge,charge)
+        peak = max(peak,int(total))
+        peak_visible = max(peak_visible,int(visible))
+    if t<47 or not peak:
+        raise ValueError("Extended fight did not include Dawn")
+    return dict(firstCast=first,warning=warning,active=active,shown=own,
+                allied=allied,peak=peak,visible=peak_visible)
+
+
 def status_reports(log, expected):
     rows = re.findall(r"Court status ([^\r\n]+)",log)
     if len(rows)!=expected or not rows:
@@ -310,6 +345,8 @@ def report_court(session):
         log = (root/f"{name}.log").read_text(encoding="utf8", errors="replace")
         stats["serverDisplay"] = pacing_reports(log)
         stats["recaps"] = recap_reports(log,len(lines))
+        if session.extended:
+            stats["dawn"] = dawn_reports(log,len(lines))
         if session.require_hud or "Court status " in log:
             stats["hud"] = status_reports(log,len(lines))
             if not any(stats["hud"]["states"]):
@@ -378,6 +415,13 @@ def report_court(session):
         print("Owner view",report["ownerView"],flush=True)
         if raw<=0 or shown>=raw:
             failed.append("owner camera correction")
+    if session.extended:
+        fields = [v["dawn"] for v in clients.values()]
+        if not all(any(v[k] for v in fields) for k in ("active","warning","shown","allied")):
+            failed.append("missing local or allied Dawn coverage")
+        print("Dawn casts",sum(v["firstCast"] is not None for v in fields),
+              "peak fields",max(v["peak"] for v in fields),
+              "peak visible",max(v["visible"] for v in fields),flush=True)
     report["pacingFailures"] = failed
     if failed:
         raise RuntimeError(f"Local regression in {len(failed)} measurements: {failed[:6]}")
@@ -433,7 +477,7 @@ class Court(Session):
             self.full = dict(self.sides)
             for peer in self.peers.values():
                 self.path(peer,"drive").touch()
-            deadline = time.monotonic()+31
+            deadline = time.monotonic()+(48 if self.extended else 31)
             scores = []
             while time.monotonic()<deadline:
                 time.sleep(.25)
@@ -483,6 +527,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game",type=Path)
     parser.add_argument("--editor",type=Path,help="UE editor dedicated mode, otherwise use a listen host")
+    parser.add_argument("--dawn",action="store_true",help="Drive for 48 seconds and use naturally charged ultimates")
     parser.add_argument("--require-hud",action="store_true",help="Require Dominion and damage indicator samples")
     parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
     parser.add_argument("--render",action="store_true",help="Render the last client offscreen at 1080p D3D11")
@@ -494,12 +539,15 @@ if __name__ == "__main__":
     parser.add_argument("--loss",type=int,default=0,help="Requested packet loss percent per direction")
     parser.add_argument("--uncombined",action="store_true",help="Measure the cost of sending each move separately")
     args = parser.parse_args()
+    if args.dawn and args.client_fps>144:
+        parser.error("Use at most 144 FPS for 48 seconds to fit the proxy sample buffer")
     if not 0<=args.jitter<=args.lag or not 0<=args.loss<=5:
         parser.error("Use jitter between zero and one-way delay and loss of 0 to 5 percent")
     if not args.game.is_file() or (args.editor and not args.editor.is_file()) or not 0<=args.lag<=100:
         parser.error("Check executable paths and one-way delay (0-100 ms)")
     session = Court(args.game.resolve(),args.editor.resolve() if args.editor else None,args.lag,args.client_fps)
     session.jitter, session.loss = args.jitter, args.loss
+    session.extended = session.report["extended"] = args.dawn
     session.require_hud = args.require_hud
     session.require_eye = args.require_eye
     session.rendered_peer = session.report["renderedPeer"] = "seat9" if args.render else None

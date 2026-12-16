@@ -208,3 +208,15 @@ Use `python -B Native/online_capture.py $GameFolder --profile` for a separate un
 Add --require-hud to court_load.py with a build 29 or newer executable. The test checks point status, sampled hit bearings and timestamps alongside health on remote clients. Full health requires a cleared direction and time. Each seat must observe activity on the point. This validates the data feeding the display. Inspect the rendered indicators separately. Native/capture.py --height 1080 requests 1920 by 1080. Its default is 1280 by 720. The script checks the dimensions of every new PNG in either case.
 
 The current --review check requires both the animated hand and the Dominion seal. Use a fresh extraction of the latest native review for --check-seal. This test inspects the score label and one fixed patch of floor during a recorded transition in the 720p Sun fight. It checks the red tint over frames 265 through 275. Changes to camera framing, HUD layout, combat timing or the material may require inspection of both regions and a revised test.
+
+### Dawn checks
+
+Use fresh extracted directories for the two standalone movies. Both are offscreen Development probes. The first fills the player's charge once before pressing X via Enhanced Input on frame 77. The second fills a visible enemy bot's charge and asks its normal ability system to cast on frame 60. Both shortcuts run only through the standalone capture path. They do not test natural charge accumulation.
+
+~~~powershell
+python -B Native/capture.py $LocalFolder --review --fight --dawn --measure --sound --movie output/Dawn-local.mp4
+python -B Native/capture.py $RivalFolder --review --fight --rival-dawn --measure --sound --movie output/Dawn-rival.mp4
+python -B Native/court_load.py $Game --render --require-eye --require-hud --dawn
+~~~
+
+The 48-second court_load run uses normal charge gain. Scripted players press X once they are alive, fully charged and at least 33 seconds into the moving portion. The 48-second mode supports 60, 120 or 144 FPS caps within the existing proxy sample buffer. The extra log samples record remaining field and guard times, visible components and charge at quarter-second intervals. They can miss brief events. Inspect images separately to check pixel coverage and team tint.

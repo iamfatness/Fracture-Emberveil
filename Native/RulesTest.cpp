@@ -19,6 +19,10 @@ int main()
         assert(Test.Score[0]==(A>B?(B?1.25f:3.f):0.f));
         assert(Test.Score[1]==(B>A?(A?1.25f:3.f):0.f));
     }
+    assert(!GuardActive(DawnDuration) && !GuardActive(4.0001f));
+    assert(GuardActive(4.f) && GuardActive(.001f) && !GuardActive(0) && !GuardActive(-1));
+    assert(std::abs(SweepDamage(false,GuardActive(4.f))-21.45f)<.001f);
+    assert(SweepDamage(true,GuardActive(2.f))==9.75f);
     LifeDamage Life;
     Life.Record(-1,0);
     Life.Record(TeamSize,1);

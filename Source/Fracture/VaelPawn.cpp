@@ -64,6 +64,19 @@ AVaelPawn::AVaelPawn(const FObjectInitializer& Initializer)
     Eye->PostProcessSettings.bOverride_MotionBlurAmount = true;
     Eye->PostProcessSettings.MotionBlurAmount = 0.f;
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+#if UE_BUILD_DEVELOPMENT
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Orb(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+    Corona = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DawnField"));
+    Corona->SetupAttachment(GetCapsuleComponent());
+    Corona->SetAbsolute(false,true,true);
+    Corona->SetStaticMesh(Orb.Object);
+    Corona->SetRelativeScale3D(FVector(FractureRules::FieldRadius/50.f));
+    Corona->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Corona->SetGenerateOverlapEvents(false);
+    Corona->SetCanEverAffectNavigation(false);
+    Corona->SetCastShadow(false);
+    Corona->SetVisibility(false);
+#endif
     Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
     Body->SetupAttachment(GetCapsuleComponent());
     Body->SetStaticMesh(Cube.Object);
@@ -102,6 +115,7 @@ void AVaelPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
     DOREPLIFETIME(AVaelPawn,VeilUntil);
     DOREPLIFETIME(AVaelPawn,RallyUntil);
     DOREPLIFETIME(AVaelPawn,DawnUntil);
+    DOREPLIFETIME_CONDITION(AVaelPawn,GuardUntil,COND_OwnerOnly);
     DOREPLIFETIME(AVaelPawn,ReviveAt);
     DOREPLIFETIME(AVaelPawn,MovementSpeed);
     DOREPLIFETIME(AVaelPawn,ShelterUntil);
@@ -191,16 +205,18 @@ bool AVaelPawn::VisibleTo(const AVaelPawn* Target) const
     return !GetWorld()->LineTraceTestByChannel(GetActorLocation(),Target->GetActorLocation(),ECC_Visibility,Query);
 }
 
-bool AVaelPawn::HasField(bool bWall, float Time) const
+float AVaelPawn::FieldEnd(bool bWall, float Time) const
 {
+    float End = 0;
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
     {
         if (It->Team != Team || It->HP <= 0) continue;
-        const float Remaining = (bWall ? It->DawnUntil : It->RallyUntil) - Time;
-        if (Remaining <= 0 || (bWall && Remaining > 4)) continue;
-        if (*It == this || (GetDistanceTo(*It) <= 500 && VisibleTo(*It))) return true;
+        const float Expires = bWall ? It->DawnUntil : It->RallyUntil;
+        if (Expires<=Time || Expires<=End || (bWall && !FractureRules::GuardActive(Expires-Time))) continue;
+        if (*It == this || (GetDistanceTo(*It)<=FractureRules::FieldRadius && VisibleTo(*It)))
+            End = Expires;
     }
-    return false;
+    return End;
 }
 
 void AVaelPawn::ExecuteAction(int32 Slot)
@@ -218,7 +234,7 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             if (Now >= RallyUntil+7) { RallyUntil = Now+2; bReturning = false; ShelterUntil = 0; }
             return;
         case Dawn:
-            if (Charge >= 100) { Charge = 0; DawnUntil = Now+4.5f; bReturning = false; ShelterUntil = 0; }
+            if (Charge >= 100) { Charge = 0; DawnUntil = Now+DawnDuration; ForceNetUpdate(); bReturning = false; ShelterUntil = 0; }
             return;
         case Sweep:
             if (Now < NextSwing) return;
@@ -238,7 +254,14 @@ void AVaelPawn::ExecuteAction(int32 Slot)
         const FVector D = GetActorTransform().InverseTransformPosition(It->GetActorLocation());
         if (!InsideSweep(D.X,D.Y,D.Z,Pitch) || !VisibleTo(*It)) continue;
         It->bReturning = false;
-        It->LastLoss = FMath::Min(It->HP,SweepDamage(It->VeilUntil > Now,It->HasField(true,Now)));
+        const bool Protected = It->HasField(true,Now);
+        It->LastLoss = FMath::Min(It->HP,SweepDamage(It->VeilUntil > Now,Protected));
+#if UE_BUILD_DEVELOPMENT
+        if (GetNetMode()==NM_Standalone && It->IsPlayerControlled() &&
+            FParse::Param(FCommandLine::Get(),TEXT("CaptureDawn")))
+            UE_LOG(LogTemp,Display,TEXT("Dawn damage %.4f %d %d %.2f"),It->DawnUntil-Now,
+                int32(Protected),int32(It->VeilUntil>Now),It->LastLoss);
+#endif
         It->LastRange = float(D.Size2D())*.01f;
         It->HurtAt = Now;
         It->HurtSector = FractureRules::Sector(float((GetActorLocation()-It->GetActorLocation()).Rotation().Yaw));
@@ -254,7 +277,7 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             It->bHeld = false;
             It->ReviveAt = Now+WaveWait(Now);
             It->VeilUntil = It->RallyUntil = -10.f;
-            It->DawnUntil = 0;
+            It->GuardUntil = It->DawnUntil = 0;
             It->Abilities->SetLooseGameplayTagCount(TAG_Defeated,1);
             It->GetCharacterMovement()->DisableMovement();
             It->SetActorEnableCollision(false);
@@ -306,6 +329,7 @@ void AVaelPawn::SpawnAtHome()
     DamageHistory = {};
     RecapHits = RecapSources = 0;
     RecapDuration = 0;
+    GuardUntil = 0;
     HurtAt = LastContact = -10.f;
     HurtSector = LastCount = 0;
     LastLoss = LastRange = 0.f;
@@ -322,6 +346,7 @@ void AVaelPawn::Tick(float DeltaSeconds)
     if (!State) return;
     if (State->Winner >= 0)
     {
+        if (Corona) Corona->SetVisibility(false);
         if (HasAuthority()) GetCharacterMovement()->DisableMovement();
         return;
     }
@@ -343,6 +368,7 @@ void AVaelPawn::Tick(float DeltaSeconds)
                 (K==EKeys::A && PhaseSeconds>=1.9f && PhaseSeconds<3.1f) ||
                 (K==EKeys::D && PhaseSeconds>=3.1f && PhaseSeconds<3.7f) ||
                 (K==EKeys::SpaceBar && PhaseSeconds>.42f && PhaseSeconds<.55f) ||
+                (K==EKeys::X && Charge>=100 && HP>0 && State->DriveTime()>=33.f) ||
                 (K==EKeys::E && Cast>1.f && Cast<1.15f) ||
                 (K==EKeys::R && Cast>3.f && Cast<3.15f) ||
                 (K==EKeys::LeftMouseButton && PhaseSeconds<3.4f);
@@ -364,6 +390,7 @@ void AVaelPawn::Tick(float DeltaSeconds)
             if (bDrillBot) RunDrill(Now);
             else if (bHeld && Now >= NextSwing) ServerInput_Implementation(FractureRules::Sweep);
             if (FMath::Abs(GetActorLocation().X) < 850) bReturning = false;
+            if (IsPlayerControlled()) GuardUntil = FieldEnd(true,Now);
             MovementSpeed = FractureRules::Speed(0,HasField(false,Now),bReturning);
         }
     }
@@ -378,6 +405,7 @@ void AVaelPawn::Tick(float DeltaSeconds)
         HandMotion = {};
     }
     if (!bWasDead && !ReviewClips.IsEmpty()) UpdateReview(Now);
+    if (Corona) UpdateDawn(Now);
     GetCharacterMovement()->MaxWalkSpeed = MovementSpeed;
     if (!bWasDead && IsLocallyControlled() && IsPlayerControlled() && GetNetMode()!=NM_DedicatedServer)
         UpdateHand(Now,DeltaSeconds);
@@ -418,7 +446,7 @@ void AVaelPawn::RunDrill(float Now)
                 Neighbors[NeighborCount++] = {float(Other.X),float(Other.Y)};
             if (It->Team == Team)
             {
-                if (It->DawnUntil > Now && GetDistanceTo(*It) <= 500 && VisibleTo(*It))
+                if (It->DawnUntil > Now && GetDistanceTo(*It) <= FractureRules::FieldRadius && VisibleTo(*It))
                     bDawnCommitted = true;
                 continue;
             }
@@ -451,16 +479,38 @@ void AVaelPawn::RunDrill(float Now)
 }
 
 #if !UE_BUILD_SHIPPING
+bool AVaelPawn::ShowsDawn() const
+{
+    return Corona && Corona->IsVisible();
+}
+
 void AVaelPawn::CaptureFight(int32 Frame)
 {
     // Called only by the standalone offscreen HUD probe.
     if (!LocalInput || !Mapping || !IsLocallyControlled() || GetNetMode()!=NM_Standalone) return;
+    const bool bDawn = FParse::Param(FCommandLine::Get(),TEXT("CaptureDawn"));
+    if (bDawn && Frame==77) Charge = 100;
+    if (Frame==60 && FParse::Param(FCommandLine::Get(),TEXT("CaptureRivalDawn")))
+    {
+        AVaelPawn* Rival = nullptr;
+        for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+        {
+            if (!It->bDrillBot || It->Team==Team || It->HP<=0 || !VisibleTo(*It)) continue;
+            if (!Rival || GetDistanceTo(*It)<GetDistanceTo(Rival)) Rival = *It;
+        }
+        if (Rival)
+        {
+            Rival->Charge = 100;
+            Rival->ActivateSlot(FractureRules::Dawn);
+        }
+    }
     for (const FEnhancedActionKeyMapping& Binding : Mapping->GetMappings())
     {
         const FKey& Key = Binding.Key;
         if ((Key==EKeys::W && Frame<105) ||
             (Key==EKeys::R && Frame==38) ||
-            (Key==EKeys::E && Frame==93) ||
+            (Key==EKeys::X && bDawn && Frame==77) ||
+            (Key==EKeys::E && Frame==(bDawn ? 217 : 93)) ||
             (Key==EKeys::LeftMouseButton && Frame>=96 && Frame<289))
             LocalInput->InjectInputForAction(Binding.Action,FInputActionValue(1.f),{},{});
     }

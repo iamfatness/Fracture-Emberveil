@@ -179,11 +179,17 @@ void ACourtState::SampleDrill()
     if (bFullCourt && DriveStart && !bSamplingEnded && IFileManager::Get().FileExists(*(SmokePath+TEXT(".end"))))
         bSamplingEnded = true;
     FString Motion;
+    int32 Fields = 0, Displayed = 0;
     int32 Team[2]{}, Bots[2]{}, Owned = -1, Players = 0, Active = 0, Hits = 0;
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
     {
         if (It->Team < 0 || It->Team > 1 || It->HasAuthority() != HasAuthority()) return;
         ++Team[It->Team];
+        if (bFullCourt && DriveStart && !bSamplingEnded)
+        {
+            Fields += It->HP>0 && It->DawnUntil>GetServerWorldTimeSeconds();
+            Displayed += It->ShowsDawn();
+        }
         if (It->bDrillBot)
         {
             ++Bots[It->Team];
@@ -210,6 +216,10 @@ void ACourtState::SampleDrill()
                 Owned = It->Team;
                 if (bFullCourt && DriveStart && !bSamplingEnded)
                 {
+                    const float Clock = GetServerWorldTimeSeconds();
+                    UE_LOG(LogTemp,Display,TEXT("Court dawn %.3f %.2f %.3f %.3f %d %.2f"),
+                        DriveTime(),It->Charge,It->DawnUntil-Clock,It->GuardUntil-Clock,
+                        int32(It->ShowsDawn()),It->HP);
                     UE_LOG(LogTemp,Display,TEXT("Court status %d %d %.3f %.2f"),int32(PointStatus),
                         int32(It->HurtSector),It->HurtAt,It->HP);
                     UE_LOG(LogTemp,Display,TEXT("Court recap %.2f %d %d %.3f %.2f"),It->HP,
@@ -218,6 +228,8 @@ void ACourtState::SampleDrill()
             }
         }
     }
+    if (bFullCourt && DriveStart && !bSamplingEnded)
+        UE_LOG(LogTemp,Display,TEXT("Court fields %d %d"),Fields,Displayed);
     if (!Motion.IsEmpty())
         FFileHelper::SaveStringToFile(Motion,*(SmokePath+TEXT(".motion")),
             FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append);
