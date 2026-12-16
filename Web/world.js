@@ -220,7 +220,21 @@ function opening(w,p,q,style,d,ray){
  if(style===1)return d<=4.6?1.4:0
  return role(p.h)===1?3:1.5
 }
-function decide(w,plans,seed,tick,ray,heroes,spread=1,crash=crashWindow){
+// Against a visible Iven, let Vael lead the initial crossing. Preserve aim,
+// lateral movement and retreat. A hidden enemy cannot trigger this response.
+function stageKael(w,p,cmd,ray){
+ if(w.n!==5||w.forge||p.h!==4||w.tick>=360)return
+ const tank=w.players.find(q=>q.team===p.team&&q.h===0)
+ if(!tank||!w.players.some(q=>q.team!==p.team&&q.h===6&&!q.dead&&
+  ray(p.x,p.y,q.x-p.x,q.y-p.y)>=1))return
+ const sign=p.team?-1:1,lead=(p.x-tank.x)*sign
+ const c=Math.cos(cmd.a),s=Math.sin(cmd.a)
+ if((lead> -2||tank.dead)&&c*sign>0)cmd.skill=false
+ if(tank.dead||lead<=-.75)return
+ const dx=cmd.f*c-cmd.r*s
+ if(dx*sign>0){cmd.f-=dx*c;cmd.r+=dx*s}
+}
+function decide(w,plans,seed,tick,ray,heroes,spread=1,crash=crashWindow,crossing=stageKael){
  const orders=[]
  for(const [i,p] of w.players.entries()){
   if(p.dead){orders.push(null);continue}
@@ -291,6 +305,7 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1,crash=crashWindow){
   const skill=[d<4.2&&p.hp<275,d>7&&d<9&&style===0,!!ally||p.hp<125,
     d>3.6&&d<7&&(p.h!==3||crash(w,p,a,style,ray)),d>3.4&&d<6.3,!!ally||p.hp<105,d<7&&p.hp<300,d<5,!!ally][p.h]
   orders.push({a,pitch:q?Math.atan2(q.lift-p.lift,Math.max(1,d)):0,f:move*Math.cos(delta),r:move*Math.sin(delta),fire:!!q&&(ally!==null||d<=heroes[p.h][8]),skill,alt:[d<6,d<5,!!ally||p.hp<125,d<4,d<5,!!ally||d<5,d<7&&p.hp<250,d<4&&p.hp<180,d<5||!!ally][p.h],ultimate:d<[5,13,6,5,9,6,6,4,7][p.h]})
+  if(p.h===4&&crossing)crossing(w,p,orders[i],ray)
  }
  return orders
 }

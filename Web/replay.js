@@ -58,6 +58,17 @@ function showMoment(){
   cue.textContent='Fell first   '+fallen+'    /    Point gain   West +'+gain[0]+'   East +'+gain[1]
    +(pos?'    ·    '+fallLine(pos):'')
  }
+ // Show the recorded fall position. Never track a live opponent after the hit.
+ if(pos){
+  const x=319+local.x*16,y=230+local.y*16
+  g.save()
+  g.translate(x,y)
+  g.beginPath();g.arc(0,0,11,0,Math.PI*2)
+  g.fillStyle='#201721';g.fill()
+  g.strokeStyle='#ffdc98';g.lineWidth=2;g.stroke()
+  g.beginPath();g.moveTo(-4,-4);g.lineTo(4,4);g.moveTo(-4,4);g.lineTo(4,-4);g.stroke()
+  g.restore()
+ }
  const colors=['#59e7ff','#ff9586']
  g.font='bold 14px Arial'
  for(let t=0;t<2;t++){
