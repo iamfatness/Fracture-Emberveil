@@ -52,7 +52,7 @@ class FRACTURE_API ACourtState : public AGameStateBase
  struct FEyeSample
  {
      uint64 Frame;
-     FVector Location, Eye, Shift;
+     FVector Location, Eye, Shift, Reference;
  };
  TArray<FEyeSample> EyeSamples;
  struct FAuthorityFrame
@@ -68,7 +68,7 @@ class FRACTURE_API ACourtState : public AGameStateBase
 public:
  float DriveTime() const;
  bool WaitingForCourt() const { return bFullCourt && !DriveStart; }
- void RecordEye(const class AVaelPawn& Pawn,FVector Eye,FVector Shift);
+ void RecordEye(const class AVaelPawn& Pawn,FVector Eye,FVector Shift,FVector Reference);
  void RecordProxyFrame(const class AVaelPawn& Pawn);
  void RecordRemoteMove(bool bMoving,int32 PlayerId);
  void MeasureServerFrame(int32 Humans);

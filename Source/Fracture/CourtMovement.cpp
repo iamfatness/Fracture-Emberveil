@@ -280,6 +280,9 @@ void UCourtMovement::TickComponent(float DeltaTime, ELevelTick TickType, FActorC
     {
         if (Offset.X || Offset.Y || Offset.Z) Pawn->Eye->SetRelativeLocation(FVector(0,0,46));
         Offset = {};
+#if !UE_BUILD_SHIPPING
+        PriorEye = {};
+#endif
         BeforeReplay.Reset();
         Shift = FVector::ZeroVector;
         return;
@@ -288,8 +291,15 @@ void UCourtMovement::TickComponent(float DeltaTime, ELevelTick TickType, FActorC
     const FVector Local = Pawn->GetActorQuat().UnrotateVector(FVector(Offset.X,Offset.Y,Offset.Z));
     Pawn->Eye->SetRelativeLocation(Local + FVector(0,0,46));
 #if !UE_BUILD_SHIPPING
-    if (ACourtState* State = GetWorld()->GetGameState<ACourtState>())
-        State->RecordEye(*Pawn,Pawn->Eye->GetComponentLocation(),Shift);
+    static const bool Compare = FParse::Param(FCommandLine::Get(),TEXT("FullCourt")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("unattended")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen"));
+    if (Compare)
+    {
+        PriorEye.Advance(DeltaTime,Shift.X,Shift.Y,Shift.Z,true);
+        if (ACourtState* State = GetWorld()->GetGameState<ACourtState>())
+            State->RecordEye(*Pawn,Pawn->Eye->GetComponentLocation(),Shift,ReferenceOffset());
+    }
 #endif
     Shift = FVector::ZeroVector;
 }

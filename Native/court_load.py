@@ -465,6 +465,7 @@ def sweep_alignment(server, logs, sides, expected=38):
         raise ValueError("Missing or unexpected server input")
     counts = dict(swing=0,blocked=0,down=0,aliveDisagreement=0,hits=0,poseFlips=0,presses=0)
     paths = {path:dict(matches=0,extra=0,missing=0,exactSwings=0) for path in ("capsule","reference","shown")}
+    bit_count = None
     delays = []
     for owner,log in logs.items():
         rivals = {k for k in sides if sides[k]!=sides[owner]}
@@ -481,7 +482,12 @@ def sweep_alignment(server, logs, sides, expected=38):
             samples = {}
             for entry in entries:
                 target,*bits = map(int,entry.split(","))
-                if len(bits)!=5 or not set(bits)<={0,1}:
+                if bit_count is None:
+                    bit_count = len(bits)
+                    if bit_count==6:
+                        paths["eye23"] = dict(matches=0,extra=0,missing=0,exactSwings=0)
+                        counts["eyeFlips"] = 0
+                if len(bits)!=bit_count or bit_count not in (5,6) or not set(bits)<={0,1}:
                     raise ValueError("Invalid target state")
                 samples[target] = bits
             if set(samples)!=rivals:
@@ -499,6 +505,8 @@ def sweep_alignment(server, logs, sides, expected=38):
                 stats["extra"] += len(predicted-hits)
                 stats["missing"] += len(hits-predicted)
                 stats["exactSwings"] += predicted==hits
+            if bit_count==6:
+                counts["eyeFlips"] += sum(b[4]!=b[5] and b[0] and b[1] and alive=="1" for b in samples.values())
             counts["poseFlips"] += sum(b[3]!=b[4] and b[0] and b[1] and alive=="1" for b in samples.values())
     if not counts["hits"]:
         raise ValueError("No actual sweep contacts")
@@ -663,12 +671,14 @@ def recap_reports(log, expected, size=5):
     return dict(episodes=episodes,resets=resets)
 
 
-def eye_motion(lines):
+def eye_motion(lines, reference=None):
     """Isolate replay-induced displacement by subtracting the same frame's ordinary movement."""
     last = previous = None
     large = 0
     raw, shown, offsets = [], [], []
-    for line in lines:
+    if reference is not None and len(lines)!=len(reference):
+        raise ValueError("Incomplete reference camera trace")
+    for index,line in enumerate(lines):
         frame, *values = line.split(",")
         frame = int(frame)
         data = list(map(float,values))
@@ -676,6 +686,11 @@ def eye_motion(lines):
             raise ValueError("Invalid owner eye sample")
         x,y,z,ex,ey,ez,*shift = data
         offset = (ex-x,ey-y,ez-z-46)
+        if reference is not None:
+            stamp,*values = reference[index].split(",")
+            offset = tuple(map(float,values))
+            if int(stamp)!=frame or len(offset)!=3 or not all(map(math.isfinite,offset)):
+                raise ValueError("Unmatched reference camera trace")
         size = math.hypot(*shift)
         offsets.append(math.hypot(*offset))
         if offsets[-1] > 12.001:
@@ -694,6 +709,7 @@ def eye_motion(lines):
         return dict(above5Cm=sum(v>5 for v in values), above10Cm=sum(v>10 for v in values),
                     maxCm=max(values), squaredCm=sum(v*v for v in values))
     return dict(intervals=len(raw),largeDiscontinuities=large,maxOffsetCm=max(offsets),
+                samples=len(offsets),offsetCm=sum(offsets),offsetAbove5=sum(x>5 for x in offsets),
                 changed=sum(v>.01 for v in raw),capsule=summary(raw),eye=summary(shown))
 
 
@@ -968,6 +984,9 @@ def report_court(session):
         if eye.exists():
             eyes = eye.read_text().splitlines()
             stats["view"] = eye_motion(eyes)
+            prior = evidence(name,"eye23")
+            if prior.exists():
+                stats["eye23"] = eye_motion(eyes,prior.read_text().splitlines())
         elif session.require_eye:
             raise ValueError(f"Missing eye trace for {name}")
         if any(stats.get(k+"BytesPerSec",{}).get("median",0)<=0 for k in ("send","receive")):
@@ -1113,6 +1132,17 @@ def report_court(session):
         report["ownerView"] = dict(events=sum(v["changed"] for v in views),
                                    capsuleSquaredCm=raw,eyeSquaredCm=shown)
         print("Owner view",report["ownerView"],flush=True)
+        if any("eye23" in c for c in clients.values()):
+            def compare_eye(field):
+                items = [c[field] for c in clients.values()]
+                return dict(stepsOver10=sum(v["eye"]["above10Cm"] for v in items),
+                            stepsOver5=sum(v["eye"]["above5Cm"] for v in items),
+                            peakCm=max(v["eye"]["maxCm"] for v in items),
+                            squaredCm=sum(v["eye"]["squaredCm"] for v in items),
+                            offsetOver5=sum(v["offsetAbove5"] for v in items),
+                            meanOffsetCm=sum(v["offsetCm"] for v in items)/sum(v["samples"] for v in items))
+            paired = report["pairedEye"] = {k:compare_eye(k) for k in ("eye23","view")}
+            print("Same-frame camera comparison",paired,flush=True)
         if raw<=0 or shown>=raw:
             failed.append("owner camera correction")
     if session.extended:

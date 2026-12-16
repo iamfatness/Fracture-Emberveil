@@ -142,6 +142,10 @@ class SmokeJudge(unittest.TestCase):
         r = compare(host,log)
         self.assertEqual(r["paths"]["shown"],dict(matches=0,missing=1,extra=1,exactSwings=0))
         self.assertEqual(r["paths"]["reference"]["matches"],1)
+        dual = compare(host,"\n".join(" ".join(s+(",1" if s.startswith("2,") else ",0") if "," in s else s
+                                             for s in row.split()) for row in log.splitlines()))
+        self.assertEqual(dual["eyeFlips"],2)
+        self.assertEqual(dual["paths"]["eye23"]["exactSwings"],1)
         self.assertEqual((r["poseFlips"],r["down"],r["aliveDisagreement"]),(2,1,1))
         self.assertAlmostEqual(r["medianInputMs"],50)
         late = compare(host.replace("10.05","10.32"),log)
@@ -536,6 +540,11 @@ class SmokeJudge(unittest.TestCase):
         self.assertEqual(result["capsule"]["maxCm"],10)
         self.assertEqual(result["eye"]["maxCm"],4)
         self.assertEqual(result["eye"]["squaredCm"],34)
+        prior = [f"{i},0,0,0" for i in range(len(samples))]
+        self.assertEqual(eye_motion(samples,prior)["eye"]["squaredCm"],100)
+        for bad in (prior[1:],prior[::-1],prior[:-1]+["104,nan,0,0"],prior[:-1]+["104,1,0,0"]):
+            with self.assertRaises(ValueError):
+                eye_motion(samples,bad)
         for bad in ["101,0,0,100,13,0,146,0,0,0","101,0,0,100,1,0,146,1000,0,0",
                     "100,0,0,100,0,0,146,0,0,0","101,nan,0,100,0,0,146,0,0,0"]:
             with self.assertRaises(ValueError):

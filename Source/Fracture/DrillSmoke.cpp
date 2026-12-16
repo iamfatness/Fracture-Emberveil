@@ -127,10 +127,10 @@ void ACourtState::RecordProxyFrame(const AVaelPawn& Pawn)
             CastChecked<UCourtMovement>(Pawn.GetCharacterMovement())->VisualShift()});
 }
 
-void ACourtState::RecordEye(const AVaelPawn& Pawn,FVector Eye,FVector Shift)
+void ACourtState::RecordEye(const AVaelPawn& Pawn,FVector Eye,FVector Shift,FVector Reference)
 {
     if (bFullCourt && DriveStart && !bSamplingEnded && EyeSamples.Num()<16384)
-        EyeSamples.Add(FEyeSample{GFrameCounter,Pawn.GetActorLocation(),Eye,Shift});
+        EyeSamples.Add(FEyeSample{GFrameCounter,Pawn.GetActorLocation(),Eye,Shift,Reference});
 }
 
 void ACourtState::SampleDrill()
@@ -170,6 +170,12 @@ void ACourtState::SampleDrill()
         if (!EyeSamples.IsEmpty())
         {
             FString Rows;
+            for (const FEyeSample& F : EyeSamples)
+                Rows.Appendf(TEXT("%llu,%.6f,%.6f,%.6f\n"),static_cast<unsigned long long>(F.Frame),
+                    F.Reference.X,F.Reference.Y,F.Reference.Z);
+            FFileHelper::SaveStringToFile(Rows,*(SmokePath+TEXT(".eye23")),
+                FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+            Rows.Reset();
             Rows.Reserve(EyeSamples.Num()*112);
             for (const FEyeSample& F : EyeSamples)
                 Rows.Appendf(TEXT("%llu,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n"),

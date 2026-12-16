@@ -148,9 +148,10 @@ namespace CourtView
     // World-space camera translation only. Keep the eye inside the 42 cm capsule.
     struct Correction
     {
-        double X = 0, Y = 0, Z = 0;
+        static constexpr double Duration = .062;
+        double X = 0, Y = 0, Z = 0, Remaining = 0;
 
-        void Advance(double Dt, double Dx, double Dy, double Dz)
+        void Advance(double Dt, double Dx, double Dy, double Dz, bool Reference=false)
         {
             // Never trail a teleport, respawn or long stall.
             if (!(Dt > 0 && Dt < .1 && Dx*Dx+Dy*Dy+Dz*Dz <= 40.*40.))
@@ -158,7 +159,13 @@ namespace CourtView
                 *this = {};
                 return;
             }
-            const double Decay = std::exp(-Dt/.023);
+            // Ease the current residual to zero over a finite interval.
+            // Only new replay corrections restart the clock. Ordinary movement
+            // and mouse rotation never enter this filter.
+            if (Dx || Dy || Dz) Remaining = Duration;
+            const double Fraction = Remaining>Dt ? 1.-Dt/Remaining : 0.;
+            const double Decay = Reference ? std::exp(-Dt/.023) : Fraction*Fraction;
+            Remaining = std::fmax(0.,Remaining-Dt);
             X = (X-Dx)*Decay;
             Y = (Y-Dy)*Decay;
             Z = (Z-Dz)*Decay;

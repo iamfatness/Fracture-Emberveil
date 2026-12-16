@@ -297,7 +297,22 @@ int main()
         assert(View.X==0 && View.Y==0 && View.Z==0);
         View.Advance(Dt,6,-8,0);
         assert(View.X<0 && View.Y>0 && View.Z==0);
-        assert(std::abs(View.X + 6*std::exp(-Dt/.023))<1e-5);
+        const double Retained=1.-Dt/CourtView::Correction::Duration;
+        assert(std::abs(View.X + 6*Retained*Retained)<1e-5);
+        CourtView::Correction Prior;
+        Prior.Advance(Dt,6,-8,0,true);
+        assert(std::abs(Prior.X+6*std::exp(-Dt/.023))<1e-5);
+        CourtView::Correction Split, Whole;
+        Split.Advance(.012,8,0,0);
+        Split.Advance(.008,0,0,0);
+        Whole.Advance(.020,8,0,0);
+        assert(std::abs(Split.X-Whole.X)<1e-6);
+        Split.Advance(.043,0,0,0);
+        assert(Split.X==0 && Split.Remaining==0);
+        Whole.Advance(.010,-3,0,0);
+        assert(std::abs(Whole.Remaining-.052)<1e-6);
+        Whole.Advance(.020,0,0,41);
+        assert(Whole.Remaining==0 && Whole.X==0 && Whole.Z==0);
         for (int I=0; I<Hz; ++I) View.Advance(Dt,0,0,0);
         assert(View.X==0 && View.Y==0);
         for (int I=0; I<Hz; ++I)

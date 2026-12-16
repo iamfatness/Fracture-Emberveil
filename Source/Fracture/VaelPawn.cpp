@@ -275,9 +275,11 @@ void AVaelPawn::SampleSweepPress()
         // Keep vertical extent and occlusion common, isolate the horizontal pose.
         const FVector Model=FVector(Shown.X,Shown.Y,Center.Z)-EyeShift;
         const bool Eligible=It->HP>0 && !FractureRules::Sheltered(It->Team,Center.X,It->ShelterUntil,Now);
-        Targets+=FString::Printf(TEXT(" %d,%d,%d,%d,%d,%d"),It->GetPlayerState()->GetPlayerId(),
+        const FVector PriorModel=FVector(Shown.X,Shown.Y,Center.Z)-
+            CastChecked<UCourtMovement>(GetCharacterMovement())->ReferenceOffset();
+        Targets+=FString::Printf(TEXT(" %d,%d,%d,%d,%d,%d,%d"),It->GetPlayerState()->GetPlayerId(),
             int32(Eligible),int32(VisibleTo(*It)),int32(Inside(Center)),
-            int32(Inside(Model-FVector(Shift.X,Shift.Y,0))),int32(Inside(Model)));
+            int32(Inside(Model-FVector(Shift.X,Shift.Y,0))),int32(Inside(Model)),int32(Inside(PriorModel)));
     }
     ++ProbeTap;
     UE_LOG(LogTemp,Display,TEXT("Court tap %d %d %.9f %d%s"),GetPlayerState()->GetPlayerId(),

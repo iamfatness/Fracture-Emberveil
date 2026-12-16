@@ -11,6 +11,7 @@ class FRACTURE_API UCourtMovement : public UCharacterMovementComponent
 public:
     static bool UsesContinuity();
 #if !UE_BUILD_SHIPPING
+    FVector ReferenceOffset() const { return FVector(PriorEye.X,PriorEye.Y,PriorEye.Z); }
     FVector2D VisualShift() const { return FVector2D(Continuity.DX,Continuity.DY); }
     void DrainBurst();
     void ReportBurst(int32 PlayerId);
@@ -27,6 +28,7 @@ protected:
 private:
     CourtView::ProxyContinuity Continuity;
 #if !UE_BUILD_SHIPPING
+    CourtView::Correction PriorEye;
     FCharacterNetworkMoveDataContainer DelayedMoves;
     TWeakObjectPtr<AController> DelayedOwner;
     uint64 LastArrival = MAX_uint64;
