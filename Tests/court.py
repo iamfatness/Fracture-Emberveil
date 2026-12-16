@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     }""",args.quality)
     page.wait_for_function('renderStats.courtReady===true',timeout=90000)
     page.wait_for_timeout(700)
-    for name in ['approach','flank','rivals','lineup','point','moon','skyJoin','front','ice','ember']:
+    for name in ['approach','flank','rivals','lineup','point','moon','skyJoin','front','ice','ember','full']:
         result=page.evaluate("""name=>{
           menu.hidden=true
           for(const q of w.players)if(q.uid!==id)q.dead=15
@@ -49,6 +49,11 @@ with sync_playwright() as pw:
             put(1,0,-3.65,-1.63,2.8)
             put(3,1,-3.88,0)
             put(5,2,-3.55,1.7,-2.8)
+          }
+          if(name==='full'){
+            p.x=-5.8
+            for(let i=1;i<10;i++)put(i,[0,3,1,4,2,5,6,7,8,0][i],
+                i%2?2.75:-1.35,((i>>1)-(i%2?2:2.5))*2.15,i%2?Math.PI:0)
           }
           if(name==='point'){
             p.x=-3.8

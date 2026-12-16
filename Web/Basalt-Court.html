@@ -285,6 +285,20 @@ function crashWindow(w,p,a,style,ray){
  if(style===2&&(Math.hypot(p.x,p.y)<=w.radius||Math.hypot(x,y)>w.radius||ray(p.x,p.y,u,v)<=4.5))return false
  return w.players.some(q=>q.team!==p.team&&!q.dead&&Math.hypot(q.x-x,q.y-y)<3&&(q.x-x)*u+(q.y-y)*v>1)
 }
+// Use only players this observer can see. A hidden teammate can still rescue
+// the apparent straggler. These priorities never change damage or healing.
+function opening(w,p,q,style,d,ray){
+ if(w.n!==5||w.forge||q.shelter||d>heroes[p.h][8]+(style===0?4.5:0))return 0
+ const isolated=!w.players.some(a=>a!==q&&a.team===q.team&&!a.dead&&
+  Math.hypot(a.x-q.x,a.y-q.y)<=5&&ray(p.x,p.y,a.x-p.x,a.y-p.y)>=1&&
+  ray(q.x,q.y,a.x-q.x,a.y-q.y)>=1)
+ if(!isolated)return 0
+ // Dive commits to a separated backliner. Brawl holds the close pocket.
+ // Poke can switch lanes to pressure someone crossing without support.
+ if(style===0)return role(q.h)===2?3.5:2
+ if(style===1)return d<=4.6?1.4:0
+ return role(p.h)===1?3:1.5
+}
 function decide(w,plans,seed,tick,ray,heroes,spread=1,crash=crashWindow){
  const orders=[]
  for(const [i,p] of w.players.entries()){
@@ -300,7 +314,7 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1,crash=crashWindow){
    if(q.team===p.team){
     if(p.h%3===2&&hp<low){low=hp;ally=q}
    }else{
-    const cost=d+hp*1.2-(style===0&&q.h%3===2?2:0)+(style===2&&q.active&&q.h%3===0?4:0)
+    const cost=d+hp*1.2-(style===0&&q.h%3===2?2:0)+(style===2&&q.active&&q.h%3===0?4:0)-opening(w,p,q,style,d,ray)
     if(cost<best||cost===best&&q.uid<target.uid){target=q;best=cost}
    }
   }
@@ -2359,8 +2373,14 @@ function dawnGlove(hand,s){
     gem(x,.025,z+.031,.108,.52-a*.095,.068,0x98e5ff,-s*.08)
     gem(x,.03,z+.084,.02,.32-a*.065,.024,light,-s*.08)
    }
-   ring(r,0,.03,.18,.17,metal,.019)
-   gem(0,.03,.185,.09,.15,.039,light)
+   ring(r,0,.03,.145,.176,metal,.016)
+   ring(r,0,.03,.15,.151,light,.006)
+   gem(0,.03,.154,.126,.22,.04,night)
+   gem(0,.03,.181,.09,.15,.039,light)
+   for(let i=0;i<8;i++){
+    const a=i*tau/8
+    gem(.18*sin(a),.03+.18*cos(a),.15,.022,.077,.024,metal,-a)
+   }
    return r
   }
   const length=[.84,.42,0,.87,.34,.94,.68,.31,1.12][code]
@@ -2374,8 +2394,14 @@ function dawnGlove(hand,s){
     gem(s*.139,y+.03,.008,.085,.25,.076,ivory,-s*.45)
     gem(s*.16,y+.07,.021,.037,.19,.065,light,-s*.45)
    }
-   ring(r,0,y,.008,.122,metal,.019)
-   gem(0,y,.01,.073,.162,.081,light)
+   ring(r,0,y,.074,.119,metal,.018)
+   ring(r,0,y,.08,.09,light,.007)
+   gem(0,y,.06,.092,.162,.046,night)
+   gem(0,y,.105,.055,.118,.031,light)
+   for(const s of [-1,1]){
+    gem(s*.148,y+.039,.068,.041,.176,.012,0x1c4274,-s*.45)
+    gem(s*.155,y+.054,.083,.013,.123,.008,light,-s*.45)
+   }
   }else if(code===1||code===4||code===7){
    const count=code===1?2:code===4?3:5
    for(let i=0;i<count;i++){
@@ -2908,7 +2934,8 @@ function setting(parent,x,y,z,w,h,d,color,lit=false,turn=0){
  return m
 }
 const solarEdge=relic(focus,0),emberFork=relic(focus,1),iceWard=relic(hands,6,true)
-solarEdge.scale.setScalar(.47)
+for(const item of [solarEdge,emberFork,iceWard])batch(item)
+solarEdge.scale.setScalar(.45)
 emberFork.scale.setScalar(.39)
 iceWard.scale.setScalar(.52)
 const devices=heroes.map((_,h)=>{
@@ -3007,17 +3034,16 @@ function animateDevice(p,t,pulse,cycle){
  const h=p.h
  solarEdge.visible=h===0;emberFork.visible=h===1;iceWard.visible=h===6
  if(h===0){
-  solarEdge.position.set(.038,-.115,.067)
-  solarEdge.rotation.set(-.24,.24,-.34+pulse*.93)
+  solarEdge.position.set(.071,-.105,.091)
+  solarEdge.rotation.set(-.28,-.39,-.24+pulse*.93)
  }
  if(h===1){
   emberFork.position.set(.012,-.073,.035)
   emberFork.rotation.set(-.95-pulse*.28,.2,-.33)
  }
  if(h===6){
-  const active=p.active>0
-  iceWard.position.set(active?-.41:-.57,active?-.21:-.39,-.62)
-  iceWard.rotation.set(-.13,-.57,.18)
+  iceWard.position.set(-.59+.15*guardEase,-.39+.18*guardEase,-.67)
+  iceWard.rotation.set(-.13,.62,.12)
  }
  for(let i=0;i<devices.length;i++)devices[i].node.visible=devices[i].cuff.visible=i===h
  const {node,wings}=devices[h]
@@ -3271,7 +3297,7 @@ function fieldsView(w,p,t){
  let age=localCast?t-localCast*.001:1,cycle=Math.max(0,Math.min(1,age/heroes[p.h][7]))
  const {load,reach,follow}=sweepPose(cycle)
  pulse=p.h?sin(Math.sqrt(cycle)*pi):reach
- guardEase+=((!p.h&&p.active?1:0)-guardEase)*(1-Math.exp(-dt*20))
+ guardEase+=(((p.h===0||p.h===6)&&p.active?1:0)-guardEase)*(1-Math.exp(-dt*20))
  const recoil=!p.h&&!p.dead?vaelContact(localCast,feedback.impactAt,t*1000):0
  const blockKick=!p.h&&p.active?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
  let color=tones[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.009*stride+.004*sin(t*2)-.028*drop-.018*air

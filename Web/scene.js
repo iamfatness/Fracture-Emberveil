@@ -848,7 +848,7 @@ function fieldsView(w,p,t){
  let age=localCast?t-localCast*.001:1,cycle=Math.max(0,Math.min(1,age/heroes[p.h][7]))
  const {load,reach,follow}=sweepPose(cycle)
  pulse=p.h?sin(Math.sqrt(cycle)*pi):reach
- guardEase+=((!p.h&&p.active?1:0)-guardEase)*(1-Math.exp(-dt*20))
+ guardEase+=(((p.h===0||p.h===6)&&p.active?1:0)-guardEase)*(1-Math.exp(-dt*20))
  const recoil=!p.h&&!p.dead?vaelContact(localCast,feedback.impactAt,t*1000):0
  const blockKick=!p.h&&p.active?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
  let color=tones[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.009*stride+.004*sin(t*2)-.028*drop-.018*air

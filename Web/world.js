@@ -201,6 +201,20 @@ function crashWindow(w,p,a,style,ray){
  if(style===2&&(Math.hypot(p.x,p.y)<=w.radius||Math.hypot(x,y)>w.radius||ray(p.x,p.y,u,v)<=4.5))return false
  return w.players.some(q=>q.team!==p.team&&!q.dead&&Math.hypot(q.x-x,q.y-y)<3&&(q.x-x)*u+(q.y-y)*v>1)
 }
+// Use only players this observer can see. A hidden teammate can still rescue
+// the apparent straggler. These priorities never change damage or healing.
+function opening(w,p,q,style,d,ray){
+ if(w.n!==5||w.forge||q.shelter||d>heroes[p.h][8]+(style===0?4.5:0))return 0
+ const isolated=!w.players.some(a=>a!==q&&a.team===q.team&&!a.dead&&
+  Math.hypot(a.x-q.x,a.y-q.y)<=5&&ray(p.x,p.y,a.x-p.x,a.y-p.y)>=1&&
+  ray(q.x,q.y,a.x-q.x,a.y-q.y)>=1)
+ if(!isolated)return 0
+ // Dive commits to a separated backliner. Brawl holds the close pocket.
+ // Poke can switch lanes to pressure someone crossing without support.
+ if(style===0)return role(q.h)===2?3.5:2
+ if(style===1)return d<=4.6?1.4:0
+ return role(p.h)===1?3:1.5
+}
 function decide(w,plans,seed,tick,ray,heroes,spread=1,crash=crashWindow){
  const orders=[]
  for(const [i,p] of w.players.entries()){
@@ -216,7 +230,7 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1,crash=crashWindow){
    if(q.team===p.team){
     if(p.h%3===2&&hp<low){low=hp;ally=q}
    }else{
-    const cost=d+hp*1.2-(style===0&&q.h%3===2?2:0)+(style===2&&q.active&&q.h%3===0?4:0)
+    const cost=d+hp*1.2-(style===0&&q.h%3===2?2:0)+(style===2&&q.active&&q.h%3===0?4:0)-opening(w,p,q,style,d,ray)
     if(cost<best||cost===best&&q.uid<target.uid){target=q;best=cost}
    }
   }
