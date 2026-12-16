@@ -63,6 +63,14 @@ namespace FractureRules
         return Forward>0 && Forward>=Cos70*std::hypot(Forward,Lateral);
     }
 
+    // Combine contacts without depending on actor order. A mixed sweep
+    // keeps its ordinary hit count instead of attributing one result to all.
+    enum Contact : unsigned char { PlainHit=1, VeilReduced=2, DawnReduced=4, VeilBypassed=8 };
+    inline Contact ContactType(bool VeilUp,bool Veiled,bool Guarded)
+    {
+        return Veiled ? VeilReduced : Guarded ? DawnReduced : VeilUp ? VeilBypassed : PlainHit;
+    }
+
     inline float SweepDamage(bool Veiled, bool Guarded)
     {
         return 39.f * (Veiled ? .25f : Guarded ? .55f : 1.f);

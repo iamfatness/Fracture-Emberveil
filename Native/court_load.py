@@ -509,6 +509,33 @@ def sweep_alignment(server, logs, sides, expected=38):
                 over100Ms=sum(d>100 for d in delays),over200Ms=sum(d>200 for d in delays))
 
 
+def contact_outcomes(server,logs):
+    """Match individual authoritative confirmations to the owning peers."""
+    def events(log,owner=None):
+        hits = {}
+        for line in re.findall(r"Court outcome ([^\r\n]+)",log):
+            player,stamp,count,flags = line.split()
+            key = int(player),float(stamp)
+            count,flags = int(count),int(flags)
+            if (key in hits or key[0] not in logs or not 0<=key[1]<math.inf or
+                    not 1<=flags<=15 or not flags.bit_count()<=count<=6 or
+                    (owner is not None and key[0]!=owner)):
+                raise ValueError("Invalid, duplicate or foreign contact")
+            hits[key] = count,flags
+        return hits
+
+    truth = events(server)
+    seen = {}
+    for player,log in logs.items():
+        seen.update(events(log,player))
+    if not truth or not seen or any(truth.get(key)!=value for key,value in seen.items()):
+        raise ValueError("Unmatched or missing strike confirmation")
+    counts = dict(plain=0,veil=0,dawn=0,flank=0,mixed=0)
+    for _,flags in seen.values():
+        counts[{1:"plain",2:"veil",4:"dawn",8:"flank"}.get(flags,"mixed")] += 1
+    return dict(sent=len(truth),observed=len(seen),missing=len(truth)-len(seen),kinds=counts)
+
+
 def finish_events(log, owner=None):
     events = {}
     for line in re.findall(r"Court finish ([^\r\n]+)",log):
@@ -1004,6 +1031,11 @@ def report_court(session):
                 for name,c in clients.items()}
         report["tapComparison"] = sweep_alignment(server_log,logs,sides)
         print("Sweep comparison",report["tapComparison"],flush=True)
+        if "Court outcome " in server_log:
+            report["contacts"] = contact_outcomes(server_log,logs)
+            print("Contact outcomes",report["contacts"],flush=True)
+            if report["contacts"]["missing"]:
+                failed.append("missing strike confirmation")
     if session.require_finishes:
         counts = {name:c["confirmedBlows"] for name,c in clients.items()}
         print("Confirmed final blows",counts,flush=True)

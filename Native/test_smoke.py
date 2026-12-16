@@ -8,8 +8,8 @@ from unittest.mock import Mock, patch
 import pose_alignment
 import reversals
 from markers import focused_strip
-from court_load import gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from court_load import contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from capture import corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from footwork import measure as footwork, contact as ground_contact
 from archive import verify_extraction
 from online_round import check_results
@@ -337,6 +337,29 @@ class SmokeJudge(unittest.TestCase):
         read.return_value = bytes(28*28*3)
         with self.assertRaises(ValueError):
             arrow_tilt(Path("probe"),720)
+
+    def test_owner_contact(self):
+        front = "Court outcome 5 2.5 1 2\n"
+        mixed = "Court outcome 6 2.5 2 9\n"
+        server = front+mixed
+        result = contact_outcomes(server,{5:front,6:mixed})
+        self.assertEqual(result["kinds"]["mixed"],1)
+        self.assertEqual(result["kinds"]["veil"],1)
+        self.assertEqual(contact_outcomes(server,{5:"",6:mixed})["missing"],1)
+        for row in (mixed,front*2,front.replace("1 2","1 8"),front.replace("1 2","1 9")):
+            with self.assertRaises(ValueError):
+                contact_outcomes(server,{5:row,6:mixed})
+
+    def test_corner(self):
+        text = "".join(f"Corner focus {int(65<=i<258)}\n" for i in range(320))
+        for frame,kind,loss in zip(range(35,320,50),(0,2,8,4,1,0),(0,9.75,39,21.45,39,0)):
+            text += f"Corner contact {frame} {int(loss>0)} {kind} {loss} 300 1 320\n"
+        self.assertEqual(corner_results(text),[0,9.75,39,21.45,39,0])
+        for bad in (text.replace("9.75","39"),text.replace("285 0","285 1"),
+                    text.replace("300 1","311 1"),text.replace("focus 0","focus 1"),
+                    text.replace("320","281"),text.replace("300 1","300 0"),text.replace("135 1 8","135 1 2")):
+            with self.assertRaises(ValueError):
+                corner_results(bad)
 
     def test_returning_camera(self):
         samples = [f"Court approach {i} 0 " + ("-22 0 0" if i<270 else "-1580 385 320")

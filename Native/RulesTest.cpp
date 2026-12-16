@@ -153,6 +153,12 @@ int main()
     assert(SweepDamage(VeilFaces(-100,0),false)==39.f);
     assert(SweepDamage(VeilFaces(-100,0),true)==39.f*.55f);
     assert(SweepDamage(VeilFaces(100,0),true) == 9.75f);
+    assert(ContactType(false,false,false)==PlainHit);
+    assert(ContactType(true,true,true)==VeilReduced);
+    assert(ContactType(true,false,true)==DawnReduced);
+    assert(ContactType(true,false,false)==VeilBypassed);
+    assert(ContactType(false,false,true)==DawnReduced);
+    assert((PlainHit|VeilReduced)!=VeilBypassed && (PlainHit|VeilReduced)!=DawnReduced);
     assert(SweepDamage(true, true) == 9.75f);
     assert(SweepDamage(false, true) == 39.f * .55f);
     assert(WaveWait(0) > 5.9f && WaveWait(2.99f) < 3.f);

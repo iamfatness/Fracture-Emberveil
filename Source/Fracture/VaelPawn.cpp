@@ -169,6 +169,7 @@ void AVaelPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
     DOREPLIFETIME_CONDITION(AVaelPawn,LastRange,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastContact,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastCount,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,ContactFlags,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,FinishAt,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,FinishCount,COND_OwnerOnly);
     DOREPLIFETIME(AVaelPawn,LastSwing);
@@ -401,7 +402,7 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             PendingSweep = {};
             LastSwing = Now;
             ShelterUntil = 0;
-            LastCount = 0;
+            LastCount = ContactFlags = 0;
             NextSwing = Now+VaelHand::SweepPeriod;
             bReturning = false;
             break;
@@ -417,6 +418,7 @@ void AVaelPawn::ExecuteAction(int32 Slot)
         It->bReturning = false;
         const bool Protected = It->HasField(true,Now);
         const bool Veiled = It->VeilUntil>Now && It->FacesSource(GetActorLocation());
+        ContactFlags |= ContactType(It->VeilUntil>Now,Veiled,Protected);
         It->bVeilHit = Veiled;
         It->LastLoss = FMath::Min(It->HP,SweepDamage(Veiled,Protected));
 #if !UE_BUILD_SHIPPING
@@ -465,6 +467,11 @@ void AVaelPawn::ExecuteAction(int32 Slot)
         }
         It->ForceNetUpdate();
     }
+#if !UE_BUILD_SHIPPING
+    if (ProbeTap && LastCount && GetPlayerState())
+        UE_LOG(LogTemp,Display,TEXT("Court outcome %d %.6f %d %d"),
+            GetPlayerState()->GetPlayerId(),LastContact,LastCount,int32(ContactFlags));
+#endif
 }
 
 void AVaelPawn::ResetForRound()
@@ -473,7 +480,7 @@ void AVaelPawn::ResetForRound()
     Record = Result = {};
     VeilUntil = RallyUntil = LastSwing = LastContact = -10.f;
     ReviveAt = Charge = DawnUntil = NextSwing = ShelterUntil = 0.f;
-    LastCount = 0;
+    LastCount = ContactFlags = 0;
     MovementSpeed = 340.f;
     bHeld = false;
     PendingSweep = {};
@@ -517,7 +524,8 @@ void AVaelPawn::SpawnAtHome()
     GuardUntil = 0;
     HurtAt = LastContact = FinishAt = -10.f;
     FinishCount = 0;
-    HurtSector = LastCount = 0;
+    HurtSector = ContactFlags = 0;
+    LastCount = 0;
     LastLoss = LastRange = 0.f;
     ReviveAt = 0;
     HP = FractureRules::Health;
@@ -529,6 +537,14 @@ void AVaelPawn::Tick(float DeltaSeconds)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_Pawn);
     Super::Tick(DeltaSeconds);
+#if !UE_BUILD_SHIPPING
+    if (!HasAuthority() && LastCount && LastContact>LoggedContact && GetPlayerState() && SweepTrial())
+    {
+        UE_LOG(LogTemp,Display,TEXT("Court outcome %d %.6f %d %d"),
+            GetPlayerState()->GetPlayerId(),LastContact,LastCount,int32(ContactFlags));
+        LoggedContact=LastContact;
+    }
+#endif
     ACourtState* State = GetWorld()->GetGameState<ACourtState>();
     if (!State) return;
     if (State->Winner >= 0)

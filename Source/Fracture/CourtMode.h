@@ -56,6 +56,7 @@ public:
     void CaptureFootwork(int32 Frame);
     void CaptureFight(int32 Frame);
 #if UE_BUILD_DEVELOPMENT
+    void HoldCornerPose() { NextDecision=MAX_flt; Steering=FVector::ZeroVector; }
     void CaptureCast(float Now, bool Start)
     {
         if (Start) LastSwing = Now;
@@ -91,10 +92,11 @@ public:
     UPROPERTY(Replicated) float LastRange = 0.f;
     UPROPERTY(Replicated) float LastContact = -1.f;
     UPROPERTY(Replicated) int32 LastCount = 0;
+    UPROPERTY(Replicated) uint8 ContactFlags = 0;
     UPROPERTY(Replicated) float FinishAt = -10.f;
     UPROPERTY(Replicated) uint8 FinishCount = 0;
 #if !UE_BUILD_SHIPPING
-    float LoggedFinish = -10.f;
+    float LoggedFinish = -10.f, LoggedContact = -10.f;
 #endif
     bool ShowFinish(float Now) const { return FinishCount && Now-FinishAt>=-.1f && Now-FinishAt<1.1f; }
     UPROPERTY(Replicated) float MovementSpeed = 340.f;
@@ -209,6 +211,7 @@ private:
     void DrawResult(const ACourtState& State,const AVaelPawn& Hero,float Scale);
 #if UE_BUILD_DEVELOPMENT
     void ProbeRound(int32 Frame);
+    void ProbeCorner(int32 Frame);
     int32 FinishedFrame = 0;
     int32 ReturnFrame = 0;
     int32 FallFrame = 0;

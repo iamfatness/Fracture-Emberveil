@@ -96,6 +96,10 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
     const float Hurt=Now-Hero.HurtAt;
     const float Hit=Now-Hero.LastContact;
     const bool Confirm=Hero.LastCount>0 && Hit>=-.1f && Hit<.26f;
+    const TCHAR* Outcome = Hero.ContactFlags==FractureRules::VeilReduced ? TEXT("VEIL") :
+        Hero.ContactFlags==FractureRules::DawnReduced ? TEXT("DAWN") :
+        Hero.ContactFlags==FractureRules::VeilBypassed ? TEXT("FLANK") : nullptr;
+    const auto& HitInk = Outcome && Hero.ContactFlags!=FractureRules::VeilBypassed ? Ice : Gold;
     // The central dot and its dark outline stay visible against both sky and plate.
     P.Box(-2,-2,4,4,Night);
     P.Box(-1,-1,2,2,White);
@@ -109,13 +113,15 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
         {
             const float A=7+FMath::Clamp(1-Hit/.12f,0.f,1.f)*5;
             P.Line(A*I,A*J,(A+6)*I,(A+6)*J,Night,4);
-            P.Line(A*I,A*J,(A+6)*I,(A+6)*J,Gold,2);
+            P.Line(A*I,A*J,(A+6)*I,(A+6)*J,HitInk,2);
         }
     }
-    if (Confirm && Hero.LastCount>1)
+    if (Hero.LastCount>0 && Hit>=-.1f && Hit<.45f && (Outcome || Hero.LastCount>1))
     {
-        P.Box(-24,22,48,17,Night);
-        P.Center(0,30,FString::Printf(TEXT("%d HITS"),Hero.LastCount),Gold,1.f);
+        FString Text = Outcome ? FString(Outcome) : FString::Printf(TEXT("%d HITS"),Hero.LastCount);
+        if (Outcome && Hero.LastCount>1) Text += FString::Printf(TEXT(" x%d"),Hero.LastCount);
+        P.Box(-36,22,72,17,Night);
+        P.Center(0,30,Text,HitInk,1.f);
     }
     if (Hero.ShowFinish(Now))
     {

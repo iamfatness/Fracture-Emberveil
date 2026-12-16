@@ -525,3 +525,11 @@ python -B Native/markers.py "$game/Fracture/Saved/Screenshots/Windows" --wide
 ```
 
 The damaged focus strip should remain visible at frame 100. Inspect frames 228, 298 and 299 for equipment crossing the downed camera. Other players' primitives within 125 cm of the downed view are omitted for this view only. Normal visibility resumes as soon as the local pawn is alive. The tradeoff is an abrupt disappearance at the boundary while downed. Evaluate that transition and the information visible during the recap with human players.
+
+### Pillar and guard check
+
+Run `python -B Native/capture.py $game --corner --movie $movie` in a fresh extraction of build 108 or later. This standalone encounter uses the real east pillar and normal authoritative Sweep resolution. The capture controls positions, facing and timers. It calls the action directly, so this fixture cannot validate network input or natural guard timing.
+
+At frames 35 and 285 the opponent is within sweep range but behind the pillar. Neither swing should damage the opponent or show a confirmation. Frame 85 faces Veil, frame 135 passes outside its arc, frame 185 encounters Dawn and frame 235 has no protection. Expect 9.75, 39, 21.45 and 39 HP losses respectively. Check the reticle for VEIL, FLANK, DAWN and an ordinary hit. The fixture also checks that the opponent remains untargeted during the covered holds and that the attacker takes no damage.
+
+In normal play the caption lasts 450 ms from the authoritative impact. Cyan marks reduced damage. FLANK in gold means Veil was active but faced away and Dawn did not reduce the damage. It gives no bonus damage. Multiple contacts of one kind carry a count. Mixed hits show only the total. With --taps the court harness matches contact time, count and outcome bits by owner when the packaged host emits contact diagnostics. Look for the contacts field in court.json. Old builds without those diagnostics provide no evidence for this check.

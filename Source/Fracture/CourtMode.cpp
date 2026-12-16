@@ -251,6 +251,50 @@ void ACourtHUD::DrawTiming(const ACourtState& State)
 }
 
 #if UE_BUILD_DEVELOPMENT
+// Standalone capture only. Cross the near edge of the eastern pillar, then
+// rotate the same rival without changing range or the attacker's aim.
+void ACourtHUD::ProbeCorner(int32 Frame)
+{
+    auto* Hero = Cast<AVaelPawn>(GetOwningPawn());
+    if (!Hero || Frame<10) return;
+    AVaelPawn* Rival = nullptr;
+    for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+    {
+        if (*It==Hero) continue;
+        It->GetCharacterMovement()->DisableMovement();
+        if (It->Team!=Hero->Team && It->Lane==0)
+        {
+            Rival=*It;
+            It->HoldCornerPose();
+        }
+        else
+        {
+            It->SetActorTickEnabled(false);
+            It->SetActorHiddenInGame(true);
+            It->SetActorEnableCollision(false);
+        }
+    }
+    if (!Rival) return;
+    const FVector Here(535,450,98.15);
+    const FRotator Aim(0,-47,0);
+    PlayerOwner->SetControlRotation(Aim);
+    Hero->SetActorLocationAndRotation(Here,Aim);
+    const float Peek = FMath::Clamp(FMath::Min(Frame-50,270-Frame)/20.f,0.f,1.f);
+    const float Turn = FMath::Clamp((Frame-100)/20.f,0.f,1.f);
+    const FVector There(740,300-70*Peek,98.15);
+    Rival->SetActorLocationAndRotation(There,FRotator(0,137+120*Turn,0));
+    const float Now = GetWorld()->GetGameState<ACourtState>()->GetServerWorldTimeSeconds();
+    Rival->VeilUntil = Frame>=60 && Frame<160 ? Now+1 : 0;
+    Rival->DawnUntil = Frame>=165 && Frame<210 ? Now+1 : 0;
+    if (Frame%50==35)
+    {
+        const float Before=Rival->HP;
+        Hero->ExecuteAction(FractureRules::Sweep);
+        UE_LOG(LogTemp,Display,TEXT("Corner contact %d %d %d %.2f %.2f %d %.2f"),Frame,Hero->LastCount,
+            int32(Hero->ContactFlags),Before-Rival->HP,Hero->GetDistanceTo(Rival),int32(Hero->LastSwing==Now),Hero->HP);
+    }
+}
+
 void ACourtHUD::ProbeRound(int32 Frame)
 {
     // Only the unattended standalone capture calls this. Let Dominion finish normally.
@@ -347,6 +391,8 @@ void ACourtHUD::DrawHUD()
 #endif
         static int32 Frames = 0;
         ++Frames;
+        if (FParse::Param(FCommandLine::Get(),TEXT("CaptureCorner")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("unattended"))) ProbeCorner(Frames);
         if (FParse::Param(FCommandLine::Get(),TEXT("CaptureFootwork")) &&
             FParse::Param(FCommandLine::Get(),TEXT("unattended")))
         {
@@ -612,6 +658,11 @@ void ACourtHUD::DrawMarkers(AVaelPawn* Hero,float Now,float Scale)
         else if (It->RallyUntil > Now) Label = TEXT("RALLY");
         Plates.Add(FPlate{*It,Pos,Distance,MoveTemp(Label),0});
     }
+#if UE_BUILD_DEVELOPMENT
+    if (GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("CaptureCorner")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")))
+        UE_LOG(LogTemp,Display,TEXT("Corner focus %d"),int32(Focus!=nullptr));
+#endif
     MarkerFocus=Focus;
     for (auto& Item:Plates)
         Item.Rank=CourtMarkers::Priority(Item.Pawn->DawnUntil>Now,Item.Pawn==Focus,
