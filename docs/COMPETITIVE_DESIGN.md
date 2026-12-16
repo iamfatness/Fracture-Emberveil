@@ -9,3 +9,11 @@ Run node Tests/position.cjs for matched-kit trades, one missed opening, a projec
 5v5 fields one tank, two damage dealers and two healers. The 3v3 and 6v6 formats use one and two of each role respectively. Heroes are unique per side. Hold roster and rules constant during route comparisons.
 
 Pair teams across sides. Track control time, failed returns, first elimination conversion and recovery after three deaths. Compare aim and timing interventions with matching untreated seeds. Test whether the losing team can contest after regrouping. Review unreturned deaths alongside completed returns to avoid survivorship bias.
+
+## Basalt preview 10 | turning and retreat
+
+Silver Veil covers 70 degrees either side of Vael's facing for two seconds in Basalt 5v5. It reduces qualifying damage by 75%. The direction of a travelling hit is evaluated on arrival. Each contact is resolved independently, so two attackers on opposite sides force a facing decision. The crest represents personal protection. Allies behind it remain exposed.
+
+Run node Balance/slice/pier.cjs to sweep retreat start times in a scripted Tala matchup from both sides. Two Talas start seven metres apart beside the pier, at (2, 2.8) and (9, 2.8) or their rotations. The defender strafes to cover while facing the attacker. At 60 Hz the latest surviving start was tick 76 (1.267 s) against continuous tracking, tick 78 with Slipstream on retreat and tick 84 with one missed opening. Each last survivor had 12 HP. These 606 trials bound one angle without healing, return fire, latency or aim correction delay. Retest against people before tuning the very small two-tick movement advantage.
+
+For human pairs, alternate sides and swap who opens the duel. Ask each player to point out the first exposed step and the angle that forced the retreat. Repeat with a healer watching the corner, then with a second attacker splitting the angle. Record whether the right response changed, whether the cue arrived in time and whether either player could explain a loss.

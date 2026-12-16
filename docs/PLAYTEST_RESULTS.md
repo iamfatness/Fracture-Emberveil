@@ -633,3 +633,11 @@ The 320-frame scripted recording entered at 62 instead of 70 and took damage at 
 | 5v5 single taps with 12 ms jitter and 1 percent loss | 64.00 | 16.47 | 1/81 | 104.14 |
 
 Delivery tests use mean rate and p99, so individual spikes can remain in passing streams. The fixed 5v5 offscreen client averaged 143.46 Hz. Median windup 7.26 ms, confirmation 113.50 ms over 34 presses. Ally under 105 cm 125/1146 samples and rival 20/1146. Under jitter, arrival frame p99 deviation from previous velocity was 18.01 cm capsule and 3.96 cm model over 1462 steady samples. Displayed targets matched the server set on 313 of 324 swings, with six extra and six missing contacts. No human acceptance yet.
+
+### Basalt preview 10 and native 95 | 2026-12-16
+
+The private site was updated to f540d6c after local regression, mixed-wire loopback and run 49810631083 passed. The Worker retained all three bindings and the compatibility date. Missing and invalid invitations received 403. The seven-day link returned 200 with the expected HTML prefix. Local mixed-wire acknowledgements had median 22 ms and p95 37 ms. The remote browser captures show front guard and side exposure. No local browser or desktop input capture was needed.
+
+In 48 paired Basalt games per revision across eight training seeds, preview 9 and 10 both produced Dive 21, Brawl 17 and Poke 10 wins. Eighteen results changed winner. Vael deaths rose from 240 over 53.98 alive minutes to 267 over 54.84 minutes. Mean match length moved from 137.15 to 140.18 s. Small exploratory sample.
+
+Native 95 added the guarded contact sound and logged point state during the fight. The fixed 320-frame Sun run survived with 27.5 HP. All 113 Sun frames agreed with the shown title and floor. This replaces the earlier scripted death outcome. With 40 ms each way the packaged mixed-rate 5v5 trial measured 63.96 Hz server, p99 16.43 ms, 81/81 movement streams, 143.77 Hz rendered and p99 7.55 ms. Displayed and confirmed target sets agreed 308/321 times. With 12 ms jitter and 1% loss each way the server measured 64 Hz, p99 16.46 ms. Only 79/81 streams passed. Worst remote gap 108.13 ms, target agreement 286/297 and maximum request delay 206.79 ms across 342 presses. These local scripted network conditions still expose stutters. No human sign-off.
