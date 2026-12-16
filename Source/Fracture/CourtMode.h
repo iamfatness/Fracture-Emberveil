@@ -10,6 +10,7 @@
 #include "CourtAim.h"
 #include "Drill.h"
 #include "VaelHand.h"
+#include "VaelMotion.h"
 #include "CourtMode.generated.h"
 
 int32 CourtTeamSize();
@@ -127,6 +128,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<class UMaterialInterface> RivalSurface;
     int32 ReviewRelation = INDEX_NONE;
     int32 ReviewClip = INDEX_NONE;
+    VaelMotion::Clip TravelClip = VaelMotion::Count;
     UPROPERTY(Transient) TObjectPtr<class UStaticMeshComponent> Corona;
     UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> DawnSurface;
     void UpdateDawn(float Now);

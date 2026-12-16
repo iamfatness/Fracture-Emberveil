@@ -187,14 +187,17 @@ void AVaelPawn::UpdateReview(float Now)
         }
     }
     const FVector MotionVelocity = GetVelocity();
-    const auto Previous = ReviewClip == INDEX_NONE ? VaelMotion::Count : static_cast<VaelMotion::Clip>(ReviewClip);
+    const auto Previous = TravelClip;
     const auto Pose = VaelMotion::Select(Now,LastSwing,VeilUntil,GetCharacterMovement()->IsFalling(),
                                          float(MotionVelocity.Z),float(MotionVelocity.Size2D()),Previous);
+    const auto Travel = VaelMotion::Select(Now,-1,-1,GetCharacterMovement()->IsFalling(),
+        float(MotionVelocity.Z),float(MotionVelocity.Size2D()),Previous);
+    TravelClip = Travel.Action;
     UAnimSequence* Sequence = ReviewClips[Pose.Action].Get();
     if (auto* Performance = Cast<UVaelPerformance>(GetMesh()->GetAnimInstance()))
     {
         ReviewClip = Pose.Action;
-        Performance->Drive(Sequence,Pose,GetWorld()->GetDeltaSeconds(),HP,
+        Performance->Drive(Sequence,Pose,ReviewClips[TravelClip].Get(),Travel,GetWorld()->GetDeltaSeconds(),HP,
             LastSwing>=0 ? Now-LastSwing : 1.f,VeilUntil>Now,HasAuthority() ? uint32(Lane+5*Team) : GetUniqueID());
         return;
     }

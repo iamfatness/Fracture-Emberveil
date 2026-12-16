@@ -79,6 +79,21 @@ def check_controls(text):
     return len(rows)
 
 
+def check_stride(text):
+    rows = re.findall(r"Court stride ([^\r\n]+)",text)
+    times = set()
+    turns = 0
+    for line in rows:
+        joints, phase, angle = map(float,line.split())
+        if joints!=7 or not 0<=phase<=1.2 or not 0<=angle<=math.pi+.00001:
+            raise ValueError("Invalid lower body sample")
+        times.add(round(phase,2))
+        turns += angle>.15
+    if len(times)<8 or turns<10:
+        raise ValueError("Missing independent lower body movement")
+    return dict(samples=len(rows),distinctTimes=len(times),changed=turns)
+
+
 def check_face(text):
     rows = re.findall(r"Court face ([^\r\n]+)",text)
     blinks = hits = blends = open_eyes = 0
@@ -314,7 +329,7 @@ def check_seal(screens):
         raise ValueError("Missing or mismatched Dominion transitions")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -380,6 +395,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         raise ValueError("Unexpected friendly sightline material")
     if review:
         check_livery(text, moon)
+        if require_stride:
+            print('Evaluated leg poses',check_stride(text))
         if require_face:
             print('Evaluated facial poses',check_face(text))
     if measure:
@@ -429,6 +446,7 @@ if __name__ == "__main__":
     parser.add_argument("--drive-return",action="store_true",help="Capture a straight run from the first wave spawn")
     parser.add_argument("--round",action="store_true",help="Play through the score limit and verify offline replay")
     parser.add_argument("--controls",action="store_true",help="Test the controls overlay without desktop input")
+    parser.add_argument("--require-stride",action="store_true",help="Verify evaluated moving combat poses in a build 61+ fight")
     parser.add_argument("--require-face",action="store_true",help="Verify evaluated expressions in a build 37+ fight")
     parser.add_argument("--check-sweep",action="store_true",help="Verify the cyan and gold Niagara sweeps on a 720p Sun fight movie")
     parser.add_argument("--check-seal",action="store_true",help="Check timing of the 720p Sun fight floor transition")
@@ -463,6 +481,8 @@ if __name__ == "__main__":
         parser.error("Record the opposing Dawn in its own --fight run")
     if args.dawn and (not args.fight or args.check_seal):
         parser.error("--dawn requires --fight and a separate recording from --check-seal")
+    if args.require_stride and not (args.review and args.fight):
+        parser.error("--require-stride needs --review and --fight")
     if args.require_face and not (args.fight and args.review):
         parser.error("--require-face needs --review and --fight")
     if args.check_sweep and (not args.movie or not args.fight or args.moon or args.height!=720
@@ -470,7 +490,7 @@ if __name__ == "__main__":
         parser.error("--check-sweep requires a 720p Sun fight movie with --sound and --review")
     if args.check_seal and (not args.movie or not args.fight or args.moon or args.height!=720):
         parser.error("--check-seal requires a 720p Sun fight movie")
-    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide)
+    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride)
     if args.check_sweep:
         check_sweep(args.game.resolve()/"Fracture/Saved/Screenshots/Windows")
     if args.check_seal:

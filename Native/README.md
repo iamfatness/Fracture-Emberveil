@@ -371,3 +371,9 @@ Use a single machine with the shared performance counter. Independent clocks fro
 Append --centered to both --split-remainder trials above or to a full --remainder run. The harness verifies activation on the assigned seats. The centered variant removes a 30 ms exponential average of correction velocity before applying the 12 ms visual filter and reduces its added horizontal displacement limit from 5 to 2.5 mm. Both variants leave the capsule and subsequent network prediction untouched. The filter clears on a 60 ms hitch, a large separation or a transition out of eligible movement.
 
 Read meanTrailingCm in each stream's steady section alongside P99 offset. It is the time-weighted projection of capsule minus model position along the previous horizontal velocity over steady intervals. Positive values place the model behind its capsule, negative ahead. medianTrailingCm summarizes the per-stream means across a group. Neither measure estimates the distance to the server's current position.
+
+### Combat locomotion (build 61)
+
+Run `python -B Native/capture.py output/verified61 --review --measure --fight --require-face --require-stride` against the extracted build. Use --moon --height 1080 for the opposite view. The offscreen fight samples the animation proxy after blending the pelvis, hips, knees and feet independently of the upper-body action. The judge requires all seven joints, varying clip sample times and at least ten evaluated poses with a joint rotation change above 0.15 radians from the action-only pose.
+
+The movement clip retains the walk/run phase through consecutive actions. Airborne actors sample jump from vertical velocity. Stationary actions keep the original full-body stance. A separate 85 ms transition blends the lower body on starts, stops and changes of locomotion. This check cannot measure ground contact or rule out skating. Sideways and backward movement still use forward clips.

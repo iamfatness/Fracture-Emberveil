@@ -344,3 +344,13 @@ Two local 31 second listen 5v5 sessions used 40 +/-12 ms delay and 1 percent los
 Median stream P99 step change fell from 1.626 to 1.466 cm and 1.475 to 1.205 cm. Median stream P99 offset increased from 7.891 to 8.452 cm and 7.714 to 8.014 cm. Different packet arrivals and frame timing can produce group differences larger than the per-frame displacement cap. Seat 9 used engine smoothing and recorded a 67.23 ms hitch in the first run, failing client pacing. The repeat peaked at 17.63 ms. Both failed all 72 remote-origin delivery checks.
 
 Reprocessing the two archived build 49 variable trials gave +0.063 and +0.062 cm signed trailing change. That filter lowered P99 step change in 56/56 comparisons. The centered variant showed less average trailing bias across separate runs but won fewer step comparisons. Neither variant has established human preference. Retain engine smoothing for normal play.
+
+### Build 61 - moving combat poses
+
+The verified Windows Development archive matched 44 staged files. SHA256 cfe6246d965fe8a061c227744cbfb36d2f8543a46283f360e1bc54a31ed9d714. The animation proxy now blends the pelvis and six leg joints on an independent timeline during movement. Sweep and Guard keep their upper-body poses. Neither gameplay collision nor replication changed.
+
+The standalone Sun opening passed --require-stride, --require-face, --check-seal and --check-sweep. The 320-frame stereo clip Basalt-native-61.mp4 included 232 evaluated lower-body overrides at 87 distinct sample times rounded to 10 ms. All seven joints resolved. In 227 samples at least one joint differed by more than 0.15 radians from the full-body action. The face check counted 2115 evaluations and 323 blended poses. All 63 Python judge tests passed.
+
+Compared the same camera frames against build 58. Frames 103, 107 and 112 show a changed stance through the approach and arm extension. The shield and neighboring copies of Vael still crowd this angle. Forward locomotion clips cannot accurately represent strafing or backpedaling. No foot-lock or player acceptance claim.
+
+The mixed FPS packaged listen 5v5 check passed all 81 streams at fixed 40 ms per direction. Host 63.997 Hz with 16.29 ms P99. Offscreen client 143.98 FPS with 7.54 ms P99 and 10.19 ms maximum. Eight eligible presses produced a median 7.10 ms wrist response. This test excludes jitter and loss. Moon 1080p sightline comparisons changed 90.23 percent of the central region for a close ally, 0.065 percent for a distant ally and zero for a close rival.

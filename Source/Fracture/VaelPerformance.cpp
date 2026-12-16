@@ -5,7 +5,8 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
-void UVaelPerformance::Drive(UAnimSequence* Clip, VaelMotion::Pose Pose, float Dt, float Health,
+void UVaelPerformance::Drive(UAnimSequence* Clip, VaelMotion::Pose Pose, UAnimSequence* TravelClip,
+               VaelMotion::Pose Travel, float Dt, float Health,
                              float SwingAge, bool Guarding, uint32 Seed)
 {
     if (!Sequence)
@@ -20,6 +21,8 @@ void UVaelPerformance::Drive(UAnimSequence* Clip, VaelMotion::Pose Pose, float D
     if (Reset)
     {
         HitAge = 1;
+        PriorLegs = nullptr;
+        LegBlendAge = 1;
         Previous = nullptr;
         BlendAge = 1;
     }
@@ -40,16 +43,29 @@ void UVaelPerformance::Drive(UAnimSequence* Clip, VaelMotion::Pose Pose, float D
     }
     BlendAge += Dt;
     if (BlendAge>=.085f) Previous = nullptr;
-    const double Length = Clip->GetPlayLength();
-    if (Pose.Phase>=0)
-        Time = Length*Pose.Phase;
-    else
+    // Keep advancing one gait clock even through consecutive combat clips.
+    const double Duration = TravelClip->GetPlayLength();
+    double TravelTime = Duration*Travel.Phase;
+    if (Travel.Phase<0)
     {
-        // A walk/run speed change should not swap the planted foot.
-        double& Cycle = Pose.Action==VaelMotion::Idle ? Idle : Gait;
-        Cycle = FMath::Fmod(Cycle+Dt*Pose.Rate/Length,1.);
-        Time = Length*Cycle;
+        double& Cycle = Travel.Action==VaelMotion::Idle ? Idle : Gait;
+        Cycle = FMath::Fmod(Cycle+Dt*Travel.Rate/Duration,1.);
+        TravelTime = Duration*Cycle;
     }
+    Time = Pose.Phase>=0 ? Clip->GetPlayLength()*Pose.Phase : TravelTime;
+    // A stationary cast keeps its authored planted stance.
+    const bool Moving = Travel.Action!=VaelMotion::Idle;
+    UAnimSequence* Lower = Moving ? TravelClip : Clip;
+    if (Legs!=Lower)
+    {
+        PriorLegs = Reset ? nullptr : Legs;
+        PriorLegTime = LegTime;
+        Legs = Lower;
+        LegBlendAge = 0;
+    }
+    LegTime = Moving ? TravelTime : Time;
+    LegBlendAge += Dt;
+    if (LegBlendAge>=.085f) PriorLegs = nullptr;
 }
 
 // Only PreUpdate reads the instance. Both clips are also retained by the pawn.
@@ -59,6 +75,10 @@ struct FVaelProxy final : FAnimInstanceProxy
     const UAnimSequence* Current = nullptr;
     const UAnimSequence* Prior = nullptr;
     double Time = 0, PriorTime = 0;
+    const UAnimSequence* Legs = nullptr;
+    const UAnimSequence* PriorLegs = nullptr;
+    double LegTime = 0, PriorLegTime = 0;
+    float LegAlpha = 1;
     float Alpha = 1;
     VaelMotion::Expression Face{};
     bool Trace = false;
@@ -72,6 +92,11 @@ struct FVaelProxy final : FAnimInstanceProxy
         Time = Actor->Time;
         PriorTime = Actor->PreviousTime;
         Alpha = VaelMotion::Ease(Actor->BlendAge/.085f);
+        Legs = Actor->Legs.Get();
+        PriorLegs = Actor->PriorLegs.Get();
+        LegTime = Actor->LegTime;
+        PriorLegTime = Actor->PriorLegTime;
+        LegAlpha = VaelMotion::Ease(Actor->LegBlendAge/.085f);
         Face = Actor->Expression;
         static const bool Capture = FParse::Param(FCommandLine::Get(),TEXT("CaptureFight"));
         Trace = Capture;
@@ -98,6 +123,36 @@ struct FVaelProxy final : FAnimInstanceProxy
         {
             return Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Bones.GetPoseBoneIndexForBoneName(Name)));
         };
+        if (Legs && (Legs!=Current || PriorLegs!=Prior || (PriorLegs && PriorLegTime!=PriorTime)))
+        {
+            static const FName Lower[] = {TEXT("pelvis"),TEXT("hip_L"),TEXT("knee_L"),TEXT("foot_L"),
+                                          TEXT("hip_R"),TEXT("knee_R"),TEXT("foot_R")};
+            FPoseContext Base(Output);
+            Base.ResetToRefPose();
+            FAnimationPoseData BaseData(Base);
+            Legs->GetAnimationPose(BaseData,FAnimExtractContext(LegTime));
+            FPoseContext OldBase(Output);
+            if (PriorLegs)
+            {
+                OldBase.ResetToRefPose();
+                FAnimationPoseData OldData(OldBase);
+                PriorLegs->GetAnimationPose(OldData,FAnimExtractContext(PriorLegTime));
+            }
+            double MaxTurn = 0;
+            int32 Applied = 0;
+            for (const FName& Name : Lower)
+            {
+                const auto Index = Find(Name);
+                if (Index.GetInt()==INDEX_NONE) continue;
+                auto& Joint = Base.Pose[Index];
+                if (PriorLegs) Joint.BlendWith(OldBase.Pose[Index],1.f-LegAlpha);
+                if (Trace) MaxTurn = FMath::Max(MaxTurn,Joint.GetRotation().AngularDistance(Pose[Index].GetRotation()));
+                Pose[Index] = Joint;
+                ++Applied;
+            }
+            if (Trace && Legs!=Current)
+                UE_LOG(LogTemp,Display,TEXT("Court stride %d %.5f %.5f"),Applied,LegTime,MaxTurn);
+        }
         static const FName Names[] = {TEXT("lid_L"),TEXT("lower_L"),TEXT("brow_L"),TEXT("smile_L"),
             TEXT("lid_R"),TEXT("lower_R"),TEXT("brow_R"),TEXT("smile_R"),TEXT("jaw"),TEXT("head")};
         TArray<FCompactPoseBoneIndex,TInlineAllocator<10>> Indices;
