@@ -1,4 +1,5 @@
 #include "CourtMode.h"
+#include "CourtViewport.h"
 #include "CourtSynth.h"
 #include "UnrealClient.h"
 #if WITH_EDITOR
@@ -179,6 +180,8 @@ void ACourtHUD::DrawHUD()
 #endif
         static int32 Frames = 0;
         ++Frames;
+        if (FParse::Param(FCommandLine::Get(),TEXT("CaptureControls")))
+            if (auto* View = Cast<UCourtViewport>(GetWorld()->GetGameViewport())) View->Probe(Frames);
         if (Soundscape) Soundscape->CaptureFrame(Frames);
         if (const auto* Viewer = Cast<AVaelPawn>(GetOwningPawn()))
         {
@@ -234,6 +237,11 @@ void ACourtHUD::DrawHUD()
     const FLinearColor Plate(.004f,.009f,.023f,.93f), Sun(.1f,.78f,1.f);
     const float Scale = FMath::Clamp(FMath::Min(X/640.f,Y/360.f),.72f,1.7f);
     State->UpdateSeal(Hero->Team);
+    if (const auto* View = Cast<UCourtViewport>(GetWorld()->GetGameViewport()); View && View->IsMenu())
+    {
+        DrawControls(*View,FMath::Min(Scale,FMath::Min(X/305.f,Y/222.f)));
+        return;
+    }
     DrawObjective(*State,*Hero,Scale);
     if (State->Winner >= 0)
     {

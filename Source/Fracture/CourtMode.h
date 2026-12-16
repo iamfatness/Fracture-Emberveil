@@ -7,6 +7,7 @@
 #include "AbilitySystemInterface.h"
 #include "Abilities/GameplayAbility.h"
 #include "CourtTiming.h"
+#include "CourtAim.h"
 #include "Drill.h"
 #include "VaelHand.h"
 #include "CourtMode.generated.h"
@@ -74,6 +75,9 @@ public:
 
 private:
     friend class UCourtMovement;
+    friend class UCourtViewport;
+    CourtAim::Settings Aim;
+    void SetAim(const CourtAim::Settings& NewAim);
     UPROPERTY() TObjectPtr<class UCameraComponent> Eye;
     FractureRules::LifeDamage DamageHistory;
     UPROPERTY() TObjectPtr<UAbilitySystemComponent> Abilities;
@@ -137,6 +141,7 @@ private:
     bool bShowTiming = false;
     void DrawObjective(const class ACourtState& State,const AVaelPawn& Hero,float Scale);
     void DrawCombat(const AVaelPawn& Hero,float Now,float Scale);
+    void DrawControls(const class UCourtViewport& Controls,float Scale);
     void DrawTiming(const class ACourtState& State);
     UPROPERTY(Transient) TObjectPtr<class UCourtSynth> Soundscape;
 };

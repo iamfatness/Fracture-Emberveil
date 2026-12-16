@@ -134,3 +134,11 @@ The first pass in build 37 moved the eyelids and head, but several impacts resem
 The final capture check found 2,115 evaluated poses, including 28 samples near blink closure, 102 impact samples, 1,132 open samples and 323 partial transition weights after ignoring the first 30 samples for startup. These categories can overlap and count samples across all evaluating pawns. They do not count visible blinks or hits. The stereo fight lasted 320 frames. Objective entry at frame 71, first damage at frame 99 and the Moon control transition on frames 266 through 269 matched build 36.
 
 A 48-second scripted 5v5 loopback test with fixed 40 ms delay each way passed all 81 movement checks. The host averaged 63.995 Hz with 16.21 ms P99. One client rendered at 1080p offscreen with 143.98 game frames/s, 7.47 ms P99 and 7.73 ms maximum. The remaining processes used null RHI. All nine remote players cast Dawn and up to seven fields overlapped. The longest moving delivery gap was 34.88 ms. These results do not resolve previous variable-delay failures.
+
+### Build 39 native camera and pointer controls
+
+All 44 files matched the extraction of Fracture-Win64-Basalt-014-39.zip with SHA-256 6a4a59f80e91520ed1344fb52318b514de37c15bd9a5f8fb0070db5c7f8c6f0f. Six independent native suites and 41 Python checks passed.
+
+The offscreen controls run passed all five checkpoints. The offline panel was visible at launch, settings changed, gameplay resumed, Escape reopened the panel and Home restored the defaults. Capture and locking remained disabled in the unattended process. Physical focus changes, mouse release and saved preferences still need desktop verification. The 720p image showed vertically streaked sky above the eclipse.
+
+A separate 320-frame stereo fight retained the frame 71 objective entry, frame 99 damage and frames 266 through 269 floor transition. It produced 2,115 facial samples, including 28 blink and 102 impact samples.

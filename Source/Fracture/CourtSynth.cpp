@@ -1,6 +1,7 @@
 #include "CourtSynth.h"
 #include "CourtAudio.h"
 #include "CourtMode.h"
+#include "CourtViewport.h"
 #include "CourtState.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -166,6 +167,7 @@ void UCourtSynth::Listen(APlayerController* Viewer,float Delta)
 void ACourtHUD::BeginPlay()
 {
     Super::BeginPlay();
+    if (auto* View = Cast<UCourtViewport>(GetWorld()->GetGameViewport())) View->StartControls(PlayerOwner);
     bShowTiming = FParse::Param(FCommandLine::Get(),TEXT("CourtStats"));
     if (GetNetMode()!=NM_DedicatedServer)
     {

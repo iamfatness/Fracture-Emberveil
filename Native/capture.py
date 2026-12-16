@@ -10,6 +10,16 @@ import subprocess
 import uuid
 
 
+def check_controls(text):
+    rows = [tuple(map(int,row.split())) for row in re.findall(r"Court controls ([^\r\n]+)",text)]
+    expected = [(45,1,1,0,12,96,0,1,1),(75,1,1,2,13,98,1,1,1),
+                (150,0,0,2,13,98,1,1,1),(225,1,1,2,13,98,1,1,1),
+                (300,1,1,2,12,96,0,1,1)]
+    if rows!=expected:
+        raise ValueError(f"Unexpected menu, pause, aim or cursor state {rows}")
+    return len(rows)
+
+
 def check_face(text):
     rows = re.findall(r"Court face ([^\r\n]+)",text)
     blinks = hits = blends = open_eyes = 0
@@ -159,7 +169,7 @@ def check_seal(screens):
         raise ValueError("Missing or mismatched Dominion transitions")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -171,6 +181,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             "-NoScreenMessages", "-abslog=" + str(log)]
     if measure and not movie:
         args.extend(["-BENCHMARK",f"-FPS={hz}"])
+    if controls:
+        args.append("-CaptureControls")
     if stats:
         args.append("-CourtStats")
     if moon:
@@ -195,6 +207,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
     subprocess.run(args, cwd=exe.parent, timeout=180, check=True,
                    creationflags=subprocess.CREATE_NO_WINDOW)
     text = log.read_text(encoding="utf8", errors="replace")
+    if controls:
+        print("Controls checkpoints",check_controls(text))
     if review and ("Basalt court visuals loaded" not in text or
                    "Dominion seal ready at 515.0 cm" not in text or
                    "Vael articulated hand ready. Bones 16" not in text or
@@ -243,6 +257,7 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", type=Path)
+    parser.add_argument("--controls",action="store_true",help="Test the controls overlay without desktop input")
     parser.add_argument("--require-face",action="store_true",help="Verify evaluated expressions in a build 37+ fight")
     parser.add_argument("--check-seal",action="store_true",help="Check timing of the 720p Sun fight floor transition")
     parser.add_argument("--height",type=int,choices=(720,1080),default=720,help="Offscreen 16:9 capture height")
@@ -258,6 +273,8 @@ if __name__ == "__main__":
     parser.add_argument("--measure",action="store_true",help="Run with fixed steps and summarize spacing")
     parser.add_argument("--hz",type=int,choices=(30,45,60),default=30)
     args = parser.parse_args()
+    if args.controls and (args.measure or args.fight or args.advance or args.sound or args.stats):
+        parser.error("Use --controls separately from gameplay and audio tests")
     if args.hz != 30 and (not args.measure or not args.advance or args.movie):
         parser.error("Use 45 or 60 only with --measure --advance without a movie")
     if (args.sound or (args.fight and not args.measure)) and not args.movie:
@@ -272,6 +289,6 @@ if __name__ == "__main__":
         parser.error("--require-face needs --review and --fight")
     if args.check_seal and (not args.movie or not args.fight or args.moon or args.height!=720):
         parser.error("--check-seal requires a 720p Sun fight movie")
-    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face)
+    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls)
     if args.check_seal:
         check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows")

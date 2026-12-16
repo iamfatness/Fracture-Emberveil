@@ -1,4 +1,5 @@
 #include "CourtMode.h"
+#include "CourtViewport.h"
 #include "CourtState.h"
 #include "Engine/Canvas.h"
 #include "GameFramework/PlayerController.h"
@@ -179,4 +180,35 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
     Skill(0,TEXT("E"),TEXT("VEIL"),Hero.VeilUntil,5,2);
     Skill(1,TEXT("R"),TEXT("RALLY"),Hero.RallyUntil,7,2);
     Skill(2,TEXT("X"),TEXT("DAWN"),Hero.DawnUntil,0,FractureRules::DawnProtection);
+}
+
+void ACourtHUD::DrawControls(const UCourtViewport& Controls,float Scale)
+{
+    DrawRect(FLinearColor(.001f,.005f,.012f,.52f),0,0,Canvas->ClipX,Canvas->ClipY);
+    const Panel P{*this,Canvas->ClipX*.5f,Canvas->ClipY*.5f,Scale};
+    const auto& Aim = Controls.Aim();
+    P.Box(-277,-199,554,398,Night);
+    P.Box(-277,-199,554,2,Gold);
+    P.Center(0,-166,TEXT("BASALT COURT    /    VAEL"),Gold,1.16f);
+    P.Center(0,-131,TEXT("Mouse & camera"),White,2.25f);
+    P.Center(0,-99,Controls.PausedHere() ? TEXT("Mouse free     /     Offline match paused") :
+        TEXT("Mouse free     /     Match continues"),Ice,1.13f);
+    const TCHAR* Labels[] = {TEXT("Sensitivity"),TEXT("Field of view"),TEXT("Invert vertical look")};
+    const FString Values[] = {FString::Printf(TEXT("%.2f"),Aim.Sensitivity*.01f),
+        FString::Printf(TEXT("%d degrees"),Aim.Fov),Aim.Invert ? TEXT("On") : TEXT("Off")};
+    for (int I=0; I<3; ++I)
+    {
+        const bool Selected = I==Controls.Selection();
+        const float Top = -72+I*44;
+        P.Box(-246,Top,492,40,Selected ? FLinearColor(.018f,.13f,.19f) : Track);
+        if (Selected) P.Box(-246,Top,3,40,Ice);
+        DrawText(Labels[I],White,P.X-226*Scale,P.Y+(Top+10)*Scale,nullptr,1.3f*Scale);
+        P.Center(144,Top+19,Values[I],Selected ? Ice : White,1.25f);
+        if (Selected) for (int Side : {-1,1})
+            for (int K : {-1,1}) P.Line(144+Side*78,Top+19,144+Side*72,Top+19+K*6,Ice,2);
+    }
+    P.Center(0,80,TEXT("Up / Down   Select      Left / Right   Adjust      Home   Reset"),Quiet,1.08f);
+    P.Box(-246,108,492,44,Ice);
+    P.Center(0,130,TEXT("ENTER     Save & play with mouse look"),Night,1.34f);
+    P.Center(0,174,TEXT("Press Esc during play to release the mouse"),White,1.1f);
 }

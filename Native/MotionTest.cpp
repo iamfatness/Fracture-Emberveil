@@ -1,4 +1,5 @@
 #include "../Source/Fracture/VaelMotion.h"
+#include "../Source/Fracture/CourtAim.h"
 #include "../Source/Fracture/VaelHand.h"
 #include "../Source/Fracture/ViewCorrection.h"
 #include <cassert>
@@ -7,6 +8,19 @@
 int main()
 {
     using namespace VaelMotion;
+    CourtAim::Settings Aim;
+    assert(Aim.Fov==96 && std::abs(Aim.Look(10,true)-1.2f)<.0001f);
+    assert(Aim.Look(10,false)==-Aim.Look(10,true));
+    Aim.Adjust(2,-1);
+    assert(Aim.Look(10,false)==Aim.Look(10,true));
+    for (int Direction : {-1,1})
+    {
+        for (int I=0; I<60; ++I) { Aim.Adjust(0,Direction); Aim.Adjust(1,Direction); }
+        assert(Aim.Fov==(Direction<0 ? 80 : 110));
+        assert(Aim.Sensitivity==(Direction<0 ? 1 : 50));
+    }
+    Aim = {};
+    assert(!Aim.Invert && Aim.Sensitivity==12 && Aim.Fov==96);
     assert(Select(0,-1,-10,false,0,0,Count).Action == Idle);
     assert(Select(9,10,0,false,0,8,Idle).Action == Idle);
     assert(Select(9,-1,0,false,0,8,Walk).Action == Walk);

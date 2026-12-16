@@ -1,5 +1,6 @@
 #include "CourtMode.h"
 #include "CourtMovement.h"
+#include "CourtViewport.h"
 #include "CourtState.h"
 #include "DrillRoutes.h"
 #include "AbilitySystemComponent.h"
@@ -165,6 +166,7 @@ void AVaelPawn::SetupPlayerInputComponent(UInputComponent* Input)
     Bindings->BindAction(Key(EKeys::R),Pressed,this,&AVaelPawn::SendAction,uint8(2));
     Bindings->BindAction(Key(EKeys::X),Pressed,this,&AVaelPawn::SendAction,uint8(3));
     LocalInput->AddMappingContext(Mapping,0);
+    if (auto* View = Cast<UCourtViewport>(GetWorld()->GetGameViewport())) SetAim(View->Aim());
 }
 
 void AVaelPawn::EndPlay(const EEndPlayReason::Type Reason)
@@ -175,10 +177,17 @@ void AVaelPawn::EndPlay(const EEndPlayReason::Type Reason)
 
 void AVaelPawn::Forward(const FInputActionValue& V, float Sign) { AddMovementInput(GetActorForwardVector(),Sign*V.Get<float>()); }
 void AVaelPawn::Strafe(const FInputActionValue& V, float Sign) { AddMovementInput(GetActorRightVector(),Sign*V.Get<float>()); }
+void AVaelPawn::SetAim(const CourtAim::Settings& NewAim)
+{
+    Aim = NewAim;
+    Eye->SetFieldOfView(float(Aim.Fov));
+}
+
 void AVaelPawn::Look(const FInputActionValue& V, bool bHorizontal)
 {
-    if (bHorizontal) AddControllerYawInput(.12f*V.Get<float>());
-    else AddControllerPitchInput(-.12f*V.Get<float>());
+    const float Degrees = Aim.Look(V.Get<float>(),bHorizontal);
+    if (bHorizontal) AddControllerYawInput(Degrees);
+    else AddControllerPitchInput(Degrees);
 }
 void AVaelPawn::SendAction(uint8 Slot) { ServerInput(Slot); }
 void AVaelPawn::Release() { ServerInput(FractureRules::Count); }
