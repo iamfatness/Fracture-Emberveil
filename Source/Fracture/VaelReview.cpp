@@ -1,16 +1,17 @@
 #include "CourtMode.h"
 
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+
 #if UE_BUILD_DEVELOPMENT
 #include "VaelMotion.h"
 #include "Animation/AnimSequence.h"
-#include "Components/SkeletalMeshComponent.h"
-#include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "GameFramework/PlayerController.h"
-#include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -145,4 +146,38 @@ void AVaelPawn::UpdateReview(float Now)
 #else
     (void)Now;
 #endif
+}
+
+void AVaelPawn::UpdateHand(float Now,float Dt)
+{
+#if UE_BUILD_DEVELOPMENT
+    if (!bCheckedGlove && !ReviewClips.IsEmpty())
+    {
+        bCheckedGlove = true;
+        auto* Palm = LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Review/Hand/Palm.Palm"));
+        auto* ReleasePose = LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Review/Hand/Release.Release"));
+        auto* Finish = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Hand/M_Hand.M_Hand"));
+        if (Palm && ReleasePose && Finish && Palm->GetSkeleton()==ReleasePose->GetSkeleton()
+            && FMath::IsNearlyEqual(ReleasePose->GetPlayLength(),1.f,.025f))
+        {
+            Glove = NewObject<USkeletalMeshComponent>(this);
+            Glove->SetupAttachment(Arm);
+            Glove->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Glove->SetOnlyOwnerSee(true);
+            Glove->SetCastShadow(false);
+            Glove->SetSkeletalMesh(Palm);
+            Glove->SetMaterial(0,Finish);
+            Glove->RegisterComponent();
+            Glove->PlayAnimation(ReleasePose,false);
+            Glove->SetPlayRate(0);
+            Arm->SetVisibility(false);
+            UE_LOG(LogTemp,Display,TEXT("Vael articulated hand ready. Bones %d"),Glove->GetNumBones());
+        }
+    }
+#endif
+    const FVector V = GetVelocity();
+    const auto Pose = HandMotion.Update(Dt,Now,float(V.Size2D()),float(V.Dot(GetActorRightVector())),
+        GetCharacterMovement()->IsFalling(),float(V.Z),LastSwing,VeilUntil,RallyUntil,DawnUntil);
+    Arm->SetRelativeLocationAndRotation(FVector(Pose.X,Pose.Y,Pose.Z),FRotator(Pose.Pitch,Pose.Yaw,Pose.Roll));
+    if (Glove) Glove->SetPosition(Pose.Open,false);
 }

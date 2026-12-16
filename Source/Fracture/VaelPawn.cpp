@@ -365,14 +365,14 @@ void AVaelPawn::Tick(float DeltaSeconds)
         SetActorEnableCollision(!bWasDead);
         Body->SetVisibility(!bWasDead && ReviewClips.IsEmpty());
         if (!ReviewClips.IsEmpty()) GetMesh()->SetVisibility(!bWasDead);
-        Arm->SetVisibility(!bWasDead);
+        Arm->SetVisibility(!bWasDead && !Glove);
+        if (Glove) Glove->SetVisibility(!bWasDead);
+        HandMotion = {};
     }
     if (!bWasDead && !ReviewClips.IsEmpty()) UpdateReview(Now);
     GetCharacterMovement()->MaxWalkSpeed = MovementSpeed;
-    const float Phase = FMath::Clamp((Now-LastSwing)/.34f,0.f,1.f);
-    const float Arc = FMath::Sin(Phase*PI);
-    Arm->SetRelativeLocation(FVector(42+8*Arc,22-36*Arc,VeilUntil>Now ? -8 : -18));
-    Arm->SetRelativeRotation(FRotator(0,-60*Arc,0));
+    if (!bWasDead && IsLocallyControlled() && IsPlayerControlled() && GetNetMode()!=NM_DedicatedServer)
+        UpdateHand(Now,DeltaSeconds);
 }
 
 void AVaelPawn::SetDrillBot(bool bEnabled)

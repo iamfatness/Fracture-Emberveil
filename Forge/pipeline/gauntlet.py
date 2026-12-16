@@ -1,4 +1,4 @@
-"""Freeze an original browser grip as a vertex-painted static review mesh."""
+"""Convert the original vertex-painted hand, optionally with articulated fingers."""
 import json
 from pathlib import Path
 import sys
@@ -19,5 +19,9 @@ for loop in mesh.loops:
     layer.data[loop.index].color = data["colors"][loop.vertex_index]
 obj = bpy.data.objects.new("Grip", mesh)
 bpy.context.scene.collection.objects.link(obj)
-bpy.ops.export_scene.fbx(filepath=str(target.resolve()), object_types={"MESH"}, bake_anim=False,
-                         colors_type="SRGB", use_mesh_modifiers=False)
+if "frames" in data:
+    from hand_pose import bake
+    bake(obj,data,target)
+else:
+    bpy.ops.export_scene.fbx(filepath=str(target.resolve()), object_types={"MESH"}, bake_anim=False,
+                             colors_type="SRGB", use_mesh_modifiers=False)

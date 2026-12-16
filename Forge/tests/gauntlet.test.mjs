@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,mkdtempSync,unlinkSync,rmdirSync,existsSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import * as T from 'three'
 
 // Build the actual hand hierarchy without a DOM. Ignore only the atlas material assignment.
@@ -54,4 +57,39 @@ test('grip and release unfold the knuckles and fingertips without moving their s
  const release=pose(1)
  assert.ok(release.every((value,i)=>value>rest[i]+.2))
  assert.deepEqual(pose(0),rest)
+})
+
+test('the Unreal glove bake preserves bind pose, joint length and rigid weights',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'vael-hand-'))
+ const path=join(dir,'hand.json')
+ try{
+  execFileSync(process.execPath,['tools/gauntlet.mjs',path,'--rig'])
+  const {normals,names,parents,weights,vertices,frames,bind}=JSON.parse(readFileSync(path,'utf8'))
+  assert.equal(names.length,15)
+  assert.equal(new Set(names).size,15)
+  assert.deepEqual(parents,[-1,0,1,0,3,4,0,6,7,0,9,10,0,12,13])
+  assert.equal(normals.length,vertices.length)
+  assert.ok(normals.every(n=>Math.abs(Math.hypot(...n)-1)<1e-5))
+  assert.equal(weights.length,vertices.length)
+  assert.deepEqual(new Set(weights),new Set(names.keys()))
+  assert.equal(frames.length,31)
+  const position=m=>new T.Vector3().setFromMatrixPosition(new T.Matrix4().fromArray(m))
+  for(const [index,pose] of frames.entries()){
+   assert.equal(pose.length,names.length)
+   assert.deepEqual(pose[0],bind[0])
+   for(let i=1;i<pose.length;i++){
+    const parent=parents[i]
+    const length=matrices=>position(matrices[i]).distanceTo(position(matrices[parent]))
+    assert.ok(pose[i].every(Number.isFinite))
+    assert.ok(Math.abs(length(pose)-length(bind))<1e-6)
+    if(index===15)assert.ok(pose[i].every((v,k)=>Math.abs(v-bind[i][k])<1e-6))
+   }
+  }
+  for(const tip of [2,5,8,11,14]){
+   assert.ok(position(frames[0][tip]).distanceTo(position(frames[30][tip]))>.015)
+  }
+ }finally{
+  if(existsSync(path))unlinkSync(path)
+  rmdirSync(dir)
+ }
 })

@@ -8,6 +8,7 @@
 #include "Abilities/GameplayAbility.h"
 #include "CourtTiming.h"
 #include "Drill.h"
+#include "VaelHand.h"
 #include "CourtMode.generated.h"
 
 class UInputMappingContext;
@@ -72,6 +73,10 @@ private:
     UPROPERTY() TObjectPtr<class UEnhancedInputLocalPlayerSubsystem> LocalInput;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Arm;
+    UPROPERTY(Transient) TObjectPtr<class USkeletalMeshComponent> Glove;
+    VaelHand::Motion HandMotion;
+    bool bCheckedGlove = false;
+    void UpdateHand(float Now,float Dt);
     UPROPERTY(Transient) TArray<TObjectPtr<class UAnimSequence>> ReviewClips;
     UPROPERTY(Transient) TObjectPtr<class UMaterialInterface> AllySurface;
     UPROPERTY(Transient) TObjectPtr<class UMaterialInterface> RivalSurface;

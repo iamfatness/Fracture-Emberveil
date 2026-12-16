@@ -46,14 +46,17 @@ def finish(project, engine, bpy):
     subprocess.run(["node", ROOT / "Forge/tools/gauntlet.mjs", grip], check=True)
     subprocess.run([bpy, ROOT / "Forge/pipeline/gauntlet.py", grip], check=True)
     editor = engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
-    for name in ("ue_surface.py", "ue_livery.py", "ue_grip.py"):
+    palm = inputs / "Palm.json"
+    subprocess.run(["node", ROOT / "Forge/tools/gauntlet.mjs", palm, "--rig"], check=True)
+    subprocess.run([bpy, ROOT / "Forge/pipeline/gauntlet.py", palm], check=True)
+    for name in ("ue_surface.py", "ue_livery.py", "ue_grip.py", "ue_hand.py"):
         script = project / "Forge/pipeline" / name
         shutil.copyfile(ROOT / "Forge/pipeline" / name, script)
         subprocess.run([editor, project / "Fracture.uproject", "-run=pythonscript", f"-script={script}",
                         "-unattended", "-RenderOffScreen", "-nop4", "-nosplash", "-nullrhi", "-nosound"],
                        cwd=project, check=True)
     for name in ("Finish/M_VaelAtlas", "Finish/M_Horizon", "Grip/Grip", "Grip/M_Grip",
-                 "Livery/M_Ally", "Livery/M_Rival"):
+                 "Hand/Palm", "Hand/Release", "Hand/M_Hand", "Livery/M_Ally", "Livery/M_Rival"):
         if not (project / "Content/Review" / (name+".uasset")).is_file():
             raise ValueError("Missing " + name)
     data = project / "Content/ReviewData"

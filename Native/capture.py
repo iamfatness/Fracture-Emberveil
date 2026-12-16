@@ -100,6 +100,7 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
                    creationflags=subprocess.CREATE_NO_WINDOW)
     text = log.read_text(encoding="utf8", errors="replace")
     if review and ("Basalt court visuals loaded" not in text or
+                   "Vael articulated hand ready. Bones 16" not in text or
                    text.count("Vael review mesh and six clips loaded") < 10 or
                    "missing usage flag SkeletalMesh" in text or "Failed to compile Material" in text):
         raise RuntimeError(f"Check imported review assets in {log}")

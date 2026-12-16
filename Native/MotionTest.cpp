@@ -1,4 +1,5 @@
 #include "../Source/Fracture/VaelMotion.h"
+#include "../Source/Fracture/VaelHand.h"
 #include <cassert>
 #include <cstdio>
 
@@ -23,5 +24,31 @@ int main()
     assert(Select(12,10,12,true,-20,0,Guard).Action == Jump);
     assert(Select(12,10,12,false,0,0,Guard).Action == Idle);
     assert(Select(12,12,12,false,0,0,Sweep).Phase == 0);
+    for (int Hz : {30,60,144,240})
+    {
+        VaelHand::Motion Hand;
+        const float Dt = 1.f/Hz;
+        const auto Rest = Hand.Update(Dt,0,0,0,false,0,-1,-10,-10,0);
+        assert(Rest.Open==.5f && Rest.Y>20);
+        const auto Salute = Hand.Update(Dt,1.2f,0,0,false,0,-1,-10,3,0);
+        assert(Salute.Open>.98f && Salute.Z>Rest.Z+7);
+        const auto Block = Hand.Update(Dt,4.8f,0,0,false,0,-1,6,3,0);
+        assert(Block.Open>.7f && Block.Roll<-18);
+        const auto ImpactHand = Hand.Update(Dt,5.2f,0,0,false,0,5,6,3,0);
+        assert(ImpactHand.Open==0 && ImpactHand.Y<0);
+        const auto Cast = Hand.Update(Dt,8.4f,0,0,false,0,5,6,3,12.5f);
+        assert(Cast.Open>.98f && Cast.Z>Rest.Z+7);
+        for (int I=0; I<Hz; ++I)
+        {
+            auto HandPose = Hand.Update(Dt,14+I*Dt,340,170,false,0,5,6,3,12.5f);
+            assert(HandPose.Open>=0 && HandPose.Open<=1 && HandPose.Z<0);
+        }
+        assert(std::abs(Hand.Step-std::fmod(340.f*.032f,6.2831853f))<.001f);
+        Hand.Update(Dt,15,0,0,true,-420,5,6,3,12.5f);
+        const auto Land = Hand.Update(Dt,15+Dt,0,0,false,0,5,6,3,12.5f);
+        assert(Land.Z<Rest.Z-1);
+        for (int I=0; I<Hz; ++I) Hand.Update(Dt,16+I*Dt,0,0,false,0,5,6,3,12.5f);
+        assert(Hand.Landing<.001f && Hand.Blend<.001f);
+    }
     std::puts("Passed Vael review phase, overlap, landing and speed transitions");
 }
