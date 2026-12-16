@@ -1,6 +1,6 @@
 # Local private browser archive. Run after Build.ps1 from a clean checkout.
 [CmdletBinding()]
-param()
+param([switch]$Software)
 $ErrorActionPreference='Stop'
 Push-Location (Split-Path $PSScriptRoot)
 try {
@@ -31,7 +31,9 @@ try {
     foreach($item in Get-ChildItem $folder -File){
         if((Get-FileHash $item.FullName).Hash -ne (Get-FileHash "$check/$($item.Name)").Hash){throw "Archive mismatch for $item"}
     }
-    & .venv/Scripts/python.exe Tests/roundtrip.py "$check/$html"
+    $options = @()
+    if ($Software) { $options += '--software' }
+    & .venv/Scripts/python.exe Tests/roundtrip.py "$check/$html" @options
     if($LASTEXITCODE){throw 'Offline round or rematch failed'}
     Get-FileHash "$folder.zip" | Format-List Path,Hash
 } finally {

@@ -26,3 +26,34 @@ jobs:
             output/*.png
             output/*.jpg
           retention-days: 7
+  offline-archive:
+    if: github.event.repository.private && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[archive]')))
+    runs-on: windows-latest
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare isolated software renderer
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .venv/Scripts/python.exe -m pip install playwright==1.66.0
+          .venv/Scripts/python.exe -m playwright install --only-shell chromium
+          npm --prefix Forge ci
+          node Tests/pointer.cjs
+      - name: Exercise extracted match, review and rematch
+        run: ./scripts/Archive.ps1 -Software
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Offline-round-${{ github.sha }}
+          path: |
+            output/Fracture-*.zip
+            output/round-end.jpg
+            output/round-review.jpg
+          if-no-files-found: error
+          retention-days: 7
