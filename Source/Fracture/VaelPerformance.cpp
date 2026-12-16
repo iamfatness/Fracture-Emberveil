@@ -37,11 +37,13 @@ void UVaelPerformance::Drive(UAnimSequence* Clip, VaelMotion::Pose Pose, UAnimSe
     {
         Direction = {};
         Balance = {};
+        Shuffle = {};
     }
     Balance.Advance(float(LocalVelocity.X),float(LocalVelocity.Y),Dt,Travel.Action!=VaelMotion::Jump,
                     Pose.Action==VaelMotion::Guard || Pose.Action==VaelMotion::Sweep);
     const bool GroundStride = Travel.Action==VaelMotion::Walk || Travel.Action==VaelMotion::Run;
     GroundedStride = GroundStride && !Reset;
+    Shuffle.Advance(float(LocalVelocity.X),float(LocalVelocity.Y),Dt,GroundedStride);
     Direction.Advance(GroundStride ? float(LocalVelocity.X) : 0.f,
                       GroundStride ? float(LocalVelocity.Y) : 0.f,Dt);
     LastHealth = Health;
@@ -98,6 +100,7 @@ struct FVaelProxy final : FAnimInstanceProxy
     VaelMotion::Expression Face{};
     VaelMotion::Heading Direction;
     VaelMotion::Balance Balance;
+    VaelMotion::SideStep Shuffle;
     bool Trace = false, Steps = false, Plant = false;
     struct FContact
     {
@@ -129,6 +132,7 @@ struct FVaelProxy final : FAnimInstanceProxy
         static const bool Capture = FParse::Param(FCommandLine::Get(),TEXT("CaptureFight"));
         Direction = Actor->Direction;
         Balance = Actor->Balance;
+        Shuffle = Actor->Shuffle;
         static const bool CaptureSteps = FParse::Param(FCommandLine::Get(),TEXT("CaptureSteps"));
         Steps = CaptureSteps && Actor->GetOwningActor() &&
             Actor->GetOwningActor()->ActorHasTag(TEXT("CourtStepSubject"));
@@ -192,8 +196,24 @@ struct FVaelProxy final : FAnimInstanceProxy
         }
         // The review mesh faces +Y in component space. Its right axis is -X.
         const bool Steer = Direction.Forward<.999f || FMath::Abs(Direction.Right)>.002f;
-        if (Steer || Plant)
+        const float Lateral = Shuffle.Blend;
+        if (Steer || Plant || Lateral>0)
         {
+            // Lower the centre of mass to leave room for an extended leg.
+            // Keep ankle targets in mesh space as the pelvis descends.
+            double Drop = 0;
+            static const FName Waist(TEXT("pelvis"));
+            const auto Pelvis=Find(Waist);
+            if (Lateral>0 && Pelvis.GetInt()>=0)
+            {
+                FTransform Ancestor=FTransform::Identity;
+                for (auto I=Pose.GetParentBoneIndex(Pelvis); I.GetInt()>=0; I=Pose.GetParentBoneIndex(I))
+                    Ancestor=Pose[I]*Ancestor;
+                const double Height=(Pose[Pelvis]*Ancestor).GetLocation().Z;
+                const double Low=83.+1.5*FMath::Cos(4.*PI*Shuffle.Phase);
+                Drop=Lateral*(Height-Low);
+                Pose[Pelvis].AddToTranslation(Ancestor.InverseTransformVector(FVector(0,0,-Drop)));
+            }
             static const FName Chain[] = {TEXT("hip_L"),TEXT("knee_L"),TEXT("foot_L"),
                                           TEXT("hip_R"),TEXT("knee_R"),TEXT("foot_R")};
             for (int32 Side : {0,3})
@@ -234,13 +254,34 @@ struct FVaelProxy final : FAnimInstanceProxy
                 Apply(H,Hip.GetRelativeTransform(Parent));
                 Apply(K,Knee.GetRelativeTransform(Hip));
                 Apply(F,Foot.GetRelativeTransform(Knee));
-                const FTransform Result = Pose[F]*(Pose[K]*(Pose[H]*Parent));
+                FTransform Result = Pose[F]*(Pose[K]*(Pose[H]*Parent));
                 if (Steps && Steer)
                 {
                     const FVector End = Result.GetLocation();
                     UE_LOG(LogTemp,Display,TEXT("Court step %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f"),
                         Direction.Forward,Direction.Right,Reach,End.Y-Start.Y,Ankle.X-End.X,
                         Out*(End.X-Parent.GetLocation().X),End.Z-Ankle.Z,Sole.AngularDistance(Result.GetRotation()));
+                }
+                const auto Step=Shuffle.Foot(Out<0.);
+                if (Lateral>0)
+                {
+                    Hip=Pose[H]*Parent;
+                    Knee=Pose[K]*Hip;
+                    Foot=Result;
+                    const FVector Rest=Result.GetLocation()+FVector(0,0,Drop);
+                    const FVector Place(Parent.GetLocation().X+Out*Step.Width,Parent.GetLocation().Y,Step.Height);
+                    const FVector Aim=FMath::Lerp(Rest,Place,double(Lateral));
+                    const FVector Guide=Start+FVector(.4*Out,1,0)*Width;
+                    AnimationCore::SolveTwoBoneIK(Hip,Knee,Foot,Guide,Aim,false,1.,1.);
+                    // Keep the boot flat at contact instead of rolling through a forward toe-off.
+                    FQuat Neutral=FQuat::Identity;
+                    for (auto I=F; I.GetInt()>=0; I=Pose.GetParentBoneIndex(I))
+                        Neutral=Bones.GetRefPoseTransform(I).GetRotation()*Neutral;
+                    Foot.SetRotation(FQuat::Slerp(Result.GetRotation(),Neutral,Lateral));
+                    Pose[H].SetRotation(Hip.GetRelativeTransform(Parent).GetRotation().GetNormalized());
+                    Pose[K].SetRotation(Knee.GetRelativeTransform(Hip).GetRotation().GetNormalized());
+                    Pose[F].SetRotation(Foot.GetRelativeTransform(Knee).GetRotation().GetNormalized());
+                    Result=Pose[F]*(Pose[K]*(Pose[H]*Parent));
                 }
                 if (!Plant) continue;
                 // Preserve a low ankle's world position across adjacent evaluations.
@@ -249,7 +290,11 @@ struct FVaelProxy final : FAnimInstanceProxy
                 const FTransform& MeshWorld = GetComponentTransform();
                 const FVector Base = Result.GetLocation();
                 const FVector World = MeshWorld.TransformPosition(Base);
-                const float Weight = 1.f-VaelMotion::Ease(float((Base.Z-13.)/5.));
+                // Lock only on consecutive stance samples in the lateral cycle.
+                // Holding the last swing sample would pull a grounded boot away
+                // from its intended placement even at constant speed.
+                const float Weight = FMath::Lerp(1.f-VaelMotion::Ease(float((Base.Z-13.)/5.)),
+                    Step.Down ? 1.f : 0.f,Lateral);
                 if (Contact.Frame>0 && Contact.Frame+1==SampleFrame &&
                     FVector::DistSquared(World,Contact.World)<45.*45.)
                 {
@@ -258,9 +303,9 @@ struct FVaelProxy final : FAnimInstanceProxy
                     // absorb forward motion before reaching its correction limit.
                     const float Approach = VaelMotion::Ease(float((Contact.Height-Base.Z)/(90.*SampleDt)))*
                         VaelMotion::Ease(float((29.-Base.Z)/10.));
-                    const FVector Lead = FVector(-Direction.Right,Direction.Forward,0.)*(6.*Approach);
+                    const FVector Lead = FVector(-Direction.Right,Direction.Forward,0.)*(6.*Approach*(1.-Lateral));
                     const FVector Residual = FMath::Lerp(Lead,MeshWorld.InverseTransformVector(Contact.Offset),
-                        FMath::Exp(-SampleDt/.035f));
+                        FMath::Exp(-SampleDt/.035f)*(1.f-Lateral));
                     FVector Delta = FMath::Lerp(Residual,Anchor-Base,FMath::Min(Weight,Contact.Weight));
                     Delta.Z = 0;
                     FVector Target = Base+Delta.GetClampedToMaxSize(9.);
@@ -294,6 +339,9 @@ struct FVaelProxy final : FAnimInstanceProxy
                 Contact.Weight = Weight;
                 if (Steps)
                 {
+                    if (Lateral>.999f)
+                        UE_LOG(LogTemp,Display,TEXT("Court support %u %d %d %.4f %.4f %.4f"),
+                            SampleFrame,Side/3,int32(Step.Down),Contact.World.X,Contact.World.Y,Final.GetLocation().Z);
                     UE_LOG(LogTemp,Display,TEXT("Court plant %u %d %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f"),
                         SampleFrame,Side/3,Base.Z,World.X,World.Y,Contact.World.X,Contact.World.Y,
                         Final.GetLocation().Z-Base.Z,Out*(Final.GetLocation().X-Parent.GetLocation().X),

@@ -27,5 +27,6 @@ private:
     bool GroundedStride = false;
     VaelMotion::Heading Direction;
     VaelMotion::Balance Balance;
+    VaelMotion::SideStep Shuffle;
     VaelMotion::Expression Expression{};
 };

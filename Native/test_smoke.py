@@ -11,6 +11,7 @@ import reversals
 from markers import focused_strip
 from court_load import push_windows, counter_outcomes, incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from shuttle import check_support, support_motion
 from footwork import measure as footwork, contact as ground_contact
 from archive import verify_extraction
 from online_round import check_results
@@ -329,6 +330,27 @@ class SmokeJudge(unittest.TestCase):
         for invalid in (b"",b"ab"):
             with self.assertRaises(ValueError):
                 tones(invalid)
+
+    def test_support_motion(self):
+        rows=[]
+        for frame in range(60):
+            for foot in (0,1):
+                down=int(frame//30==foot)
+                x=frame*.25
+                z=10 if down else 22
+                rows.append(f"Court plant {frame} {foot} {z} 0 0 {x} 2 0 14 0")
+                rows.append(f"Court support {frame} {foot} {down} {x} 2 {z}")
+        text="\n".join(rows)
+        summary=support_motion(text)
+        self.assertEqual(summary["intervals"],[29,29])
+        self.assertEqual(summary["peak"],.25)
+        check_support(summary)
+        with self.assertRaisesRegex(ValueError,"Loaded ankle"):
+            check_support(support_motion(text.replace(" 3.0 2 "," 5.0 2 ")))
+        for bad in ("",text.replace("support 12 0 1 3.0","support 12 0 1 3.1"),
+                    text.replace("support 1 1 0","support 1 1 1"),text+"\n"+rows[-1]):
+            with self.assertRaises(ValueError):
+                support_motion(bad)
 
     def test_steps(self):
         good = "".join(f"Court step {f} {r} {x} {x*f} {x*r} 12 0.1 0.001\n"

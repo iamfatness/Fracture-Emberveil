@@ -953,3 +953,21 @@ The torso now leans into travel and checks against braking using two smoothed lo
 The dedicated mixed-rate local 5v5 with 40 ms lag, 12 ms jitter and 1 percent loss failed all 90 remote delivery checks. Median stream 48.78 Hz, worst p99 66.66 ms, longest gap 91.58 ms. The server held 63.89 Hz with p99 17.23 ms. The view recorded 47 shifts over 10 cm with a peak of 26.79 cm. Neither of two push windows exceeded 1.12 cm. Different conditions and builds preclude a direct performance comparison with 134. No claim of human acceptance.
 
 The front-view shuttle passed its existing bounds over 568 directional samples and 620 ankle samples. Across 288 near-floor intervals at 30 Hz, mean ankle travel fell from 5.65 cm before the existing foot constraint to 4.85 cm after it, with a 9.51 cm p95 after correction. This compares stages of one pose evaluation, not builds. Near-floor samples include moving feet. Sliding remains visible. The next animation comparison should isolate planted frames and evaluate dedicated lateral starts and stops.
+
+## Native 136 to 137 | Lateral stance trials
+
+Used the same isolated 240 cm/s route, 30 Hz, front view. The signed sidestep clock reversed with the pawn. Build 136 combined the new arc with the old forward foot prediction, reaching 3.43 cm movement in a loaded interval. The sun mean across all low ankle intervals dropped to 3.34 cm but peak rose to 15.63. In 137, limiting the lateral hold to consecutive stance samples brought all 75 loaded intervals on each team to zero movement at logged precision. Both runs still showed p95 12.09 cm across the broader low samples, up from 9.51 in Sun 135. These were rejected experiments. The 1 cm loaded-foot check alone misses drift as a foot lifts.
+
+## Native 138 | Sidestep recovery
+
+The lateral arc now ramps world speed over the first and last quarter of each swing. A wider stance leaves room to accelerate and brake. Six C++ suites plus 101 Python cases passed. Windows Development archive SHA256 4c87042ffcaaed5c2f884e159e00188c19f2b9cfc58f983b1413c0a7c13b0b3f verified against 44 staged files.
+
+| 30 Hz route | Low intervals | Mean cm | p95 cm | Peak cm | Raised peak cm |
+| --- | --- | --- | --- | --- | --- |
+| Sun 135 | 288 | 4.85 | 9.51 | 12.50 | 20.07 |
+| Sun 138 | 284 | 2.93 | 9.67 | 14.64 | 20.07 |
+| Moon 138 | 288 | 2.93 | 9.72 | 12.99 | 22.24 |
+
+Each 138 run logged 342 lateral samples, 39 consecutive loaded intervals on one leg and 36 on the other, with no horizontal motion at recorded precision in those intervals. In Sun the mean near-floor movement to the right fell from 5.58 to 2.53 cm and to the left from 5.77 to 1.71 cm. Backpedal rose from 4.00 to 4.62. Forward remained 3.45. The low population changes with the animation. In sampled half-speed footage the stance is wider with less high stepping. Entry into the sidestep, especially after forward travel, still needs attention. No change to the capsule, steering, server tick or browser. No network or human result for this revision.
+
+The separate 60 Hz packaged chase repeated 135 timings including 50 ms stopping, 3.84 cm braking travel, 133.33 ms reversal to 90 percent and 850 ms airborne. The rear view continues to obscure the left leg under the cape.

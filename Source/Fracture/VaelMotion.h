@@ -39,6 +39,46 @@ namespace VaelMotion
         }
     };
 
+    // A signed distance clock retraces the same step on a reversal. Each
+    // ankle travels against the body for 36 cm, then lifts and comes back.
+    struct SideStep
+    {
+        static constexpr float CycleCm = 120.f;
+        static constexpr float Support = 36.f/CycleCm;
+        float Phase=0, Blend=0;
+        struct Target { float Width, Height; bool Down; };
+        void Advance(float Forward,float Right,float Dt,bool Moving)
+        {
+            const float Speed=std::hypot(Forward,Right);
+            const float Side=std::fabs(Right)/std::fmax(1.f,Speed);
+            const float Goal=Moving ? Ease((Side-.72f)/.24f)*Ease((Speed-45.f)/115.f) : 0.f;
+            Blend+=std::fmin(8.f*Dt,std::fmax(-8.f*Dt,Goal-Blend));
+            if (Moving)
+            {
+                Phase+=Right*Dt/CycleCm;
+                Phase-=std::floor(Phase);
+            }
+        }
+        Target Foot(bool Right) const
+        {
+            float T=Phase+(Right ? 0.f : .5f);
+            T-=std::floor(T);
+            const float U=(T-Support)/(1.f-Support);
+            // Ramp world velocity up and down during the first and last
+            // 21 cm of swing travel. The area under this trapezoid is a
+            // complete cycle, with zero world velocity at either landing.
+            constexpr float AirCm = CycleCm*(1.f-Support);
+            constexpr float Ramp = AirCm*.25f;
+            const float D = AirCm*std::fmin(U,1.f-U);
+            const float Distance = CycleCm/(AirCm-Ramp)*
+                (D<Ramp ? D*D/(2.f*Ramp) : D-Ramp*.5f);
+            const float Progress = (Distance-D)/(CycleCm*Support);
+            const float Travel = T<=Support ? T/Support : U<.5f ? 1.f-Progress : Progress;
+            const float Lift=T<=Support ? 0.f : std::sin(3.14159265f*U);
+            return {18.f+36.f*(Right ? 1.f-Travel : Travel),10.f+15.f*Lift*Lift,T<=Support};
+        }
+    };
+
     struct Heading
     {
         float Forward = 1, Right = 0;

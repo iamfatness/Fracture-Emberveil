@@ -247,6 +247,39 @@ int main()
         assert(Visual.X==0 && Visual.Y==0);
         Visual.Advance(.061,1,1,0);
         assert(Visual.X==0 && Visual.Y==0);
+        for (int Sign : {-1,1})
+        {
+            SideStep Steps;
+            int Planted=0;
+            for (int I=0; I<2*Hz; ++I)
+            {
+                const auto PriorStep=Steps;
+                Steps.Advance(0,Sign*240.f,Dt,true);
+                assert(Steps.Phase>=0 && Steps.Phase<1);
+                assert(!(Steps.Foot(true).Down && Steps.Foot(false).Down));
+                for (bool Right : {false,true})
+                {
+                    const auto A=PriorStep.Foot(Right), B=Steps.Foot(Right);
+                    assert(B.Width>=12 && B.Width<=60 && B.Height>=10 && B.Height<=25);
+                    // 240 cm/s travel, peak swing speed 240 * 120/63.
+                    const float WorldStep=Sign*240.f*Dt+(Right ? 1 : -1)*(B.Width-A.Width);
+                    assert(Sign*WorldStep>=-.001f && std::abs(WorldStep)<=458.f*Dt+.001f);
+                    if (A.Down && B.Down)
+                    {
+                        assert(B.Height==10);
+                        assert(std::abs(Sign*240.f*Dt+(Right ? 1 : -1)*(B.Width-A.Width))<.001f);
+                        ++Planted;
+                    }
+                }
+            }
+            assert(Planted>Hz/2 && Steps.Blend==1);
+            const auto Before=Steps;
+            Steps.Advance(0,Sign*240.f,Dt,true);
+            Steps.Advance(0,-Sign*240.f,Dt,true);
+            assert(std::abs(Before.Foot(true).Width-Steps.Foot(true).Width)<.001f);
+            for (int I=0; I<Hz/3; ++I) Steps.Advance(340,0,Dt,true);
+            assert(Steps.Blend==0);
+        }
         VaelMotion::Heading Direction;
         for (int I=0; I<Hz; ++I) Direction.Advance(0,340,Dt);
         assert(Direction.Right>.999 && std::abs(Direction.Forward)<.001);
