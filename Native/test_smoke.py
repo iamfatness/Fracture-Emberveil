@@ -1023,11 +1023,12 @@ class SmokeJudge(unittest.TestCase):
             side = (1 if (frame-96)%48<24 else -1) if 108<=frame<252 else 0
             rows.append(f"Court weave {frame} {side} {yaw} {speed} 320 {pitch}")
             yaw = (yaw-2.88*side+180)%360-180
-            pitch -= .36*side
+            pitch += .36*side
             speed = 350*side
         trace = chr(10).join(rows)
         self.assertEqual(check_weave(trace)["turnFrames"],144)
-        for broken in (trace.replace(" -0.36"," 0.90"),trace.replace("350","0"),trace.replace(" 179 "," nan "),trace.split(chr(10),1)[1],
+        inverted = chr(10).join(r.rsplit(" ",1)[0]+" "+str(-float(r.split()[-1])) for r in rows)
+        for broken in (inverted,trace.replace("350","0"),trace.replace(" 179 "," nan "),trace.split(chr(10),1)[1],
                        chr(10).join(" ".join(r.split()[:4]+["0"]+r.split()[5:]) for r in rows)):
             with self.assertRaises(ValueError):
                 check_weave(broken)

@@ -306,7 +306,7 @@ def check_weave(text):
             pending = frame
         delta = (rows[i+1][2]-yaw+180)%360-180
         vertical = rows[i+1][5]-pitch
-        if rows[i+1][4]>0 and (abs(delta+side*2.88)>.01 or abs(vertical+side*.36)>.01):
+        if rows[i+1][4]>0 and (abs(delta+side*2.88)>.01 or abs(vertical-side*.36)>.01):
             raise ValueError(f"Unexpected default look gain at {frame}: {delta=} {vertical=}")
         turns[int(side)] += 1
         if side*speed>100:

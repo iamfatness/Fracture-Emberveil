@@ -22,7 +22,8 @@ namespace CourtAim
         }
         float Look(float Delta,bool Horizontal) const
         {
-            return Delta*(.01f*Sensitivity)*(Horizontal || Invert ? 1.f : -1.f);
+            // SceneViewport already negates screen Y, so positive MouseY means up.
+            return Delta*(.01f*Sensitivity)*(!Horizontal && Invert ? -1.f : 1.f);
         }
     };
 }

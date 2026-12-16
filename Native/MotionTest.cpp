@@ -79,9 +79,9 @@ int main()
     }
     CourtAim::Settings Aim;
     assert(Aim.Fov==96 && std::abs(Aim.Look(10,true)-1.2f)<.0001f);
-    assert(Aim.Look(10,false)==-Aim.Look(10,true));
-    Aim.Adjust(2,-1);
     assert(Aim.Look(10,false)==Aim.Look(10,true));
+    Aim.Adjust(2,-1);
+    assert(Aim.Look(10,false)==-Aim.Look(10,true));
     for (int Direction : {-1,1})
     {
         for (int I=0; I<60; ++I) { Aim.Adjust(0,Direction); Aim.Adjust(1,Direction); }

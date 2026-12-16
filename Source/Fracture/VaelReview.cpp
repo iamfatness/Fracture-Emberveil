@@ -494,7 +494,12 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
             FVector(-.355812,.822696,-.443361),FVector(.400176,.562837,.723239)).ToQuat();
         // Aim the sleeve toward an elbow below the camera. Allow the hand to
         // turn around the handle instead of flipping the sleeve above the fist.
-        const FVector Elbow=Arm->GetRelativeTransform().InverseTransformPosition(FVector(14,54,-59));
+        // As the wrist rolls, projecting the elbow onto the grip plane can
+        // point the cuff back up into view. Bias the bend guide down only
+        // during the crossing, preserving the idle and extended poses.
+        const float Crossing=4.f*Across*(1.f-Across);
+        const FVector Elbow=Arm->GetRelativeTransform().InverseTransformPosition(
+            FVector(14,54,-59-60*Crossing));
         const FQuat Palm=FRotationMatrix::MakeFromXY(
             Edge.RotateVector(-FVector::UpVector),Pivot-Elbow).ToQuat()*Bind.Inverse();
         const FVector Socket=Bind.RotateVector(FVector(0,7.6,3.25));
