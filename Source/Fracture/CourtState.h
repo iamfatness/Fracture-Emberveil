@@ -20,11 +20,19 @@ class FRACTURE_API ACourtState : public AGameStateBase
  bool bDriveRequested = false;
  TArray<double> RemoteMoveTimes;
  TArray<int32> MoverIds;
+ struct FProxyFrame
+ {
+     int32 Id;
+     double Seconds;
+     FVector Location, Mesh, Velocity;
+ };
+ TArray<FProxyFrame> ProxyFrames;
  bool bFullCourt = false;
  bool bSamplingEnded = false;
 public:
  float DriveTime() const;
  bool WaitingForCourt() const { return bFullCourt && !DriveStart; }
+ void RecordProxyFrame(const class AVaelPawn& Pawn);
  void RecordRemoteMove(bool bMoving,int32 PlayerId);
  void MeasureServerFrame(int32 Humans);
 private:

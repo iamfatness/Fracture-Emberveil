@@ -174,3 +174,9 @@ python -B Native/court_load.py $Game --editor $Editor --lag 40 --jitter 12 --los
 ```
 
 The script seats ten players, verifies five on each team without bots, injects mapped actions for 31 seconds, checks objective progress and tests disconnect replacement. It uses offscreen null RHI with audio disabled. No desktop controls are needed. Lag and requested loss apply in each direction on clients only. The client cap defaults to 144. See the reported local evidence directory for court.json, logs and per-process samples. A failed timing threshold makes the command fail even with correct gameplay. Keep raw evidence private.
+
+For a bandwidth comparison, add `--uncombined` to disable client move combining for this test only. The judge checks console acknowledgements on every client. A client receiving nine streams must supply nine matching model traces. The `steady` section measures horizontal displacement relative to the previous velocity times elapsed wall time. It includes adjacent frames where the initial speed was at least 200 cm/s and velocity changed by at most 10 cm/s. Each stream needs at least 100 qualifying pairs.
+
+The capsule and skeletal mesh are sampled together during pawn ticks. The offset is their horizontal separation. These metrics can show smoothing of position changes and how far the model trails or leads collision. They exclude most turns, starts and stops. They cannot measure animation pose quality, display timing, owner camera movement or agreement with authoritative hit detection. Check `reviewMeshLoads` before interpreting skeletal results on a graybox package.
+
+Use `--variation upload` or `--variation download` with `--jitter` to vary delay in only one direction. The other direction keeps the fixed one-way lag. Loss still applies in both directions.

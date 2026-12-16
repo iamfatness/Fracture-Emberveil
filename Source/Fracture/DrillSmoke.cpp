@@ -4,6 +4,7 @@
 #include "CourtMode.h"
 #include "VaelRules.h"
 #include "EngineUtils.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/NetDriver.h"
 #include "Engine/NetConnection.h"
 #include "GameFramework/PlayerController.h"
@@ -67,6 +68,17 @@ void ACourtState::RecordRemoteMove(bool bMoving,int32 PlayerId)
     }
 }
 
+// Compare the proxy capsule to the smoothed model at the same point in every pawn tick.
+void ACourtState::RecordProxyFrame(const AVaelPawn& Pawn)
+{
+    if (!bFullCourt || !DriveStart || bSamplingEnded || ProxyFrames.Num()>=100000 ||
+        GetNetMode()!=NM_Client || !Pawn.IsPlayerControlled()) return;
+    if (const APlayerState* PS = Pawn.GetPlayerState())
+        ProxyFrames.Add(FProxyFrame{PS->GetPlayerId(), FPlatformTime::Seconds(),
+            Pawn.GetActorLocation(), Pawn.GetMesh()->GetComponentLocation(),
+            Pawn.HP > 0 ? Pawn.GetVelocity() : FVector::ZeroVector});
+}
+
 void ACourtState::SampleDrill()
 {
     const ENetMode Mode = GetNetMode();
@@ -85,6 +97,16 @@ void ACourtState::SampleDrill()
                 Times.Appendf(TEXT("%.9f\n"),Stamps[I]);
             }
             FFileHelper::SaveStringToFile(Times, *(SmokePath+(HasAuthority() ? TEXT(".ticks") : TEXT(".updates"))),
+                FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+        }
+        if (!ProxyFrames.IsEmpty())
+        {
+            FString Rows;
+            Rows.Reserve(ProxyFrames.Num()*96);
+            for (const FProxyFrame& F : ProxyFrames)
+                Rows.Appendf(TEXT("%d,%.9f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n"),
+                    F.Id,F.Seconds,F.Location.X,F.Location.Y,F.Mesh.X,F.Mesh.Y,F.Velocity.X,F.Velocity.Y);
+            FFileHelper::SaveStringToFile(Rows,*(SmokePath+TEXT(".visual")),
                 FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
         }
         FPlatformMisc::RequestExit(false);

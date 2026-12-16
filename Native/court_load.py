@@ -2,6 +2,7 @@
 import argparse
 from collections import defaultdict
 import json
+import math
 from pathlib import Path
 import re
 import time
@@ -50,6 +51,35 @@ def streams(path, ids, own):
     return {key: remote_updates(list(map(float, stamps))) for key, stamps in traces.items()}
 
 
+def displacement(lines):
+    # Compare horizontal displacement against continuing the previous velocity.
+    # Changes in direction and starts/stops are excluded from this diagnostic.
+    previous = None
+    capsule, model, offset = [], [], []
+    for line in lines:
+        row = tuple(map(float,line.split(",")))
+        t,x,y,mx,my,vx,vy = row
+        if not all(map(math.isfinite,row)):
+            raise ValueError("Invalid proxy frame")
+        if previous:
+            last,px,py,pmx,pmy,u,v = previous
+            dt = t-last
+            if dt <= 0:
+                raise ValueError("Invalid frame order")
+            if math.hypot(u,v)>=200 and math.hypot(vx-u,vy-v)<=10:
+                capsule.append(math.hypot(x-px-u*dt,y-py-v*dt))
+                model.append(math.hypot(mx-pmx-u*dt,my-pmy-v*dt))
+                offset.append(math.hypot(mx-x,my-y))
+        previous = row
+    if len(model)<100:
+        raise ValueError("Too few steady proxy frames")
+    def summary(values):
+        values.sort()
+        return dict(p99Cm=values[math.ceil(.99*len(values))-1],maxCm=values[-1],
+                    above5Cm=sum(x>5 for x in values))
+    return dict(frames=len(model),capsule=summary(capsule),mesh=summary(model),offset=summary(offset))
+
+
 def report_court(session):
     report, root = session.report, session.directory
     server_dir = session.server_dir
@@ -89,6 +119,13 @@ def report_court(session):
         stats = clients[name] = motion_metrics(lines, side)
         stats["id"] = own
         log = (root/f"{name}.log").read_text(encoding="utf8", errors="replace")
+        expected = {"t.MaxFPS": session.client_fps, "p.NetShowCorrections": 1}
+        if session.uncombined:
+            expected["p.NetEnableMoveCombining"] = 0
+        for key, value in expected.items():
+            if f']{key} = "{value}"' not in log:
+                raise ValueError(f"Missing console setting for {name} {key}")
+        stats["reviewMeshLoads"] = log.count("Vael review mesh and six clips loaded.")
         for param,value in session.emulation().items():
             if not re.search(rf"LogNet: {param} set to {value}\b",log):
                 raise ValueError(f"Missing network setting for {name} {param}")
@@ -98,7 +135,11 @@ def report_court(session):
         if any(stats.get(k+"BytesPerSec",{}).get("median",0)<=0 for k in ("send","receive")):
             failed.append(f"{name} traffic")
         views = stats["streams"] = streams(evidence(name,"updates"),sides,own)
+        visuals = group(evidence(name,"visual"))
+        if set(visuals)!=set(views):
+            raise ValueError(f"Missing proxy frames for {name}")
         for player, data in views.items():
+            data["steady"] = displacement(visuals[player])
             if data["meanHz"]<55 or data["p99Ms"]>35 or data["movingSeconds"]<5:
                 failed.append(f"{name} sees {player}")
         print(name, "worst Hz / P99 gap ms / ping ms / peak correction cm",
@@ -215,7 +256,10 @@ if __name__ == "__main__":
     parser.add_argument("--client-fps",type=int,choices=(60,120,144,240),default=144)
     parser.add_argument("--lag",type=int,default=40)
     parser.add_argument("--jitter",type=int,default=0,help="Variation either way around one-way delay, ms")
+    parser.add_argument("--variation",choices=("both","upload","download"),default="both",
+                        help="Directions with variable latency. Other directions retain fixed lag.")
     parser.add_argument("--loss",type=int,default=0,help="Requested packet loss percent per direction")
+    parser.add_argument("--uncombined",action="store_true",help="Measure the cost of sending each move separately")
     args = parser.parse_args()
     if not 0<=args.jitter<=args.lag or not 0<=args.loss<=5:
         parser.error("Use jitter between zero and one-way delay and loss of 0 to 5 percent")
@@ -223,5 +267,8 @@ if __name__ == "__main__":
         parser.error("Check executable paths and one-way delay (0-100 ms)")
     session = Court(args.game.resolve(),args.editor.resolve() if args.editor else None,args.lag,args.client_fps)
     session.jitter, session.loss = args.jitter, args.loss
+    session.variation = args.variation
+    session.uncombined = args.uncombined
+    session.report["uncombined"] = args.uncombined
     session.report["emulation"] = session.emulation()
     session.run()

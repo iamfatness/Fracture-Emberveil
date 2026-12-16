@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import seated, streams
+from court_load import displacement, seated, streams
 from capture import audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
@@ -30,6 +30,15 @@ class SmokeJudge(unittest.TestCase):
                          "-MULTIHOME=127.0.0.1"):
                 self.assertIn(flag, args)
             self.assertEqual(launch.call_args.kwargs["creationflags"], 0x08000000)
+
+        session.motion = session.uncombined = session.full_court = True
+        session.lag, session.jitter, session.loss = 40,12,1
+        for name in ("server","seat0"):
+            session.start(name)
+            args = launch.call_args.args[0]
+            self.assertIn("-FullCourt",args)
+            self.assertEqual("-PktLoss=1" in args, name=="seat0")
+            self.assertEqual("p.NetEnableMoveCombining 0" in " ".join(args),name=="seat0")
 
     def test_recorded_audio(self):
         self.assertEqual(audio_stats([.25,-.25]*100, 100), (.25,.25,.5))
@@ -76,6 +85,13 @@ class SmokeJudge(unittest.TestCase):
         self.assertEqual(session.emulation(), dict(PktLag=40, PktLagVariance=12,
                          PktIncomingLagMin=28, PktIncomingLagMax=52, PktLoss=1, PktIncomingLoss=1))
 
+        session.variation = "upload"
+        self.assertEqual(session.emulation(), dict(PktLag=40, PktLagVariance=12,
+                         PktIncomingLagMin=40, PktIncomingLagMax=40, PktLoss=1, PktIncomingLoss=1))
+        session.variation = "download"
+        self.assertEqual(session.emulation(), dict(PktLag=40,
+                         PktIncomingLagMin=28, PktIncomingLagMax=52, PktLoss=1, PktIncomingLoss=1))
+
     def test_full_court(self):
         sides = {f"seat{i}":i%2 for i in range(10)}
         rows = {name:FIRST._replace(players=10, owned=side, sun_bots=0, moon_bots=0)
@@ -88,6 +104,17 @@ class SmokeJudge(unittest.TestCase):
         sides["server"] = 0
         rows["server"] = rows["server"]._replace(owned=0)
         self.assertTrue(seated(rows,sides,True))
+
+    def test_proxy_displacement(self):
+        rows = [f"{i/100},{2*i+6*(i%2)},0,{2*i},0,200,0" for i in range(201)]
+        stats = displacement(rows+["2.01,500,0,500,0,0,0"])
+        self.assertEqual(stats["frames"],200)
+        self.assertEqual(stats["capsule"]["above5Cm"],200)
+        self.assertAlmostEqual(stats["mesh"]["maxCm"],0)
+        self.assertAlmostEqual(stats["offset"]["p99Cm"],6)
+        for invalid in (rows[:100],rows+rows,rows+["3,0,nan,0,0,200,0"]):
+            with self.assertRaises(ValueError):
+                displacement(invalid)
 
     def test_stream_identity(self):
         with tempfile.TemporaryDirectory() as tmp:

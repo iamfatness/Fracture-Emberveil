@@ -308,6 +308,7 @@ void AVaelPawn::Tick(float DeltaSeconds)
     const float Now = State->GetServerWorldTimeSeconds();
 #if !UE_BUILD_SHIPPING
     if (State->WaitingForCourt()) return;
+    if (GetLocalRole()==ROLE_SimulatedProxy) State->RecordProxyFrame(*this);
     // Inject the mapped actions into the local Enhanced Input subsystem. No OS
     // input, synthetic RPCs, teleports, or direct changes to replicated state.
     if (LocalInput && Mapping && IsLocallyControlled() && IsPlayerControlled() && State->DriveTime() >= 0)

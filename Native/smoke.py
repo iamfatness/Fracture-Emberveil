@@ -253,14 +253,17 @@ def pacing_failures(report):
 
 class Session:
     full_court = False
+    uncombined = False
     jitter = loss = 0
+    variation = 'both'
 
     def emulation(self):
         settings = {}
+        incoming = 0 if self.variation == "upload" else self.jitter
         if self.lag:
-            settings.update(PktLag=self.lag, PktIncomingLagMin=self.lag-self.jitter,
-                            PktIncomingLagMax=self.lag+self.jitter)
-        if self.jitter:
+            settings.update(PktLag=self.lag, PktIncomingLagMin=self.lag-incoming,
+                            PktIncomingLagMax=self.lag+incoming)
+        if self.jitter and self.variation != "download":
             settings["PktLagVariance"] = self.jitter
         if self.loss:
             settings.update(PktLoss=self.loss, PktIncomingLoss=self.loss)
@@ -304,7 +307,10 @@ class Session:
         if self.motion:
             command.append("-FractureMotion")
             if name != "server":
-                command[command.index(f"-ExecCmds=t.MaxFPS {self.client_fps}")] += ",p.NetShowCorrections 1"
+                index = command.index(f"-ExecCmds=t.MaxFPS {self.client_fps}")
+                command[index] += ",p.NetShowCorrections 1"
+                if self.uncombined:
+                    command[index] += ",p.NetEnableMoveCombining 0"
                 command.extend(f"-{k}={v}" for k,v in self.emulation().items())
         peer = subprocess.Popen(command, cwd=self.editor.parent if self.packaged else ROOT, creationflags=subprocess.CREATE_NO_WINDOW)
         self.peers[name] = peer
