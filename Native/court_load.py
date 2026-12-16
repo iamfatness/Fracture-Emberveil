@@ -693,16 +693,16 @@ def summarize_delivery(groups):
     return summary
 
 
-def paired_motion(clients):
+def paired_motion(clients, method="remainder"):
     # Compare the same seven remote origins at the same observer cap.
     # Exclude host and the two observers' own movement from each pair.
     origins = {c["id"] for c in clients.values()}
     result = {}
     for seat in (1,3,5,7):
         a,b = (clients[f"seat{i}"] for i in (seat,seat+1))
-        if a["remainder"]:
+        if a[method]:
             a,b = b,a
-        if a["remainder"] or not b["remainder"] or a["fpsCap"]!=b["fpsCap"]:
+        if a[method] or not b[method] or a["fpsCap"]!=b["fpsCap"]:
             raise ValueError("Unmatched visual observers")
         shared = origins-{a["id"],b["id"]}
         if len(shared)!=7:
@@ -712,7 +712,7 @@ def paired_motion(clients):
             pairs = [(a["streams"][i]["steady"][metric]["p99Cm"],
                       b["streams"][i]["steady"][metric]["p99Cm"]) for i in shared]
             row[metric] = dict(engineCm=median(x for x,y in pairs),
-                               remainderCm=median(y for x,y in pairs),
+                               **{method+"Cm":median(y for x,y in pairs)},
                                medianChangeCm=median(y-x for x,y in pairs),
                                lower=sum(y<x for x,y in pairs))
     return result
@@ -852,9 +852,12 @@ def report_court(session):
         frames = list(map(float,frame_file.read_text().splitlines())) if frame_file.exists() else None
         views = stats["streams"] = streams(evidence(name,"updates"),sides,own,frames,movement_traces)
         visuals = group(evidence(name,"visual"))
-        if ("Court proxy continuity active" in log)!=session.continuity:
+        stats["continuity"] = session.uses_continuity(name)
+        if ("Court proxy window 0.042" in log)!=bool(session.split_continuity and stats["continuity"]):
+            raise ValueError(f"Unexpected smoothing window for {name}")
+        if ("Court proxy continuity active" in log)!=stats["continuity"]:
             raise ValueError(f"Unexpected continuity state for {name}")
-        if session.continuity:
+        if stats["continuity"]:
             shifts = group(evidence(name,"shift"))
             if set(shifts)!=set(views):
                 raise ValueError(f"Missing continuity traces for {name}")
@@ -886,7 +889,7 @@ def report_court(session):
                 failed.append(f"{name} client pacing")
         for player, data in views.items():
             data["steady"] = displacement(visuals[player])
-            if session.continuity:
+            if stats["continuity"]:
                 data["reference"],data["continuity"] = continuity_reference(visuals[player],shifts[player])
             if not meets_delivery(data):
                 failed.append(f"{name} sees {player}")
@@ -921,8 +924,8 @@ def report_court(session):
         print("Unadjusted model motion",baseline,flush=True)
     report["modelMotion"] = model_motion(clients)
     print("Remote model motion", report["modelMotion"],flush=True)
-    if session.split_catchup or session.split_remainder:
-        method = "remainder" if session.split_remainder else "catchup"
+    if session.split_catchup or session.split_remainder or session.split_continuity:
+        method = "continuity" if session.split_continuity else "remainder" if session.split_remainder else "catchup"
         # Balance both teams, hold out the rendered observer, retain all remote origins.
         groups = report["observerGroups"] = {}
         for enabled in (False,True):
@@ -934,8 +937,8 @@ def report_court(session):
             key = method if enabled else "engine"
             groups[key] = dict(observers=observers, **model_motion(clients, observers))
             print(key,groups[key],flush=True)
-    if session.split_remainder:
-        report["pairedMotion"] = paired_motion(clients)
+    if session.split_remainder or session.split_continuity:
+        report["pairedMotion"] = paired_motion(clients,method)
     report["delivery"] = delivery_by_origin(clients)
     report["deliveryByFps"] = delivery_by_fps(clients)
     # The listen host bypasses the upload path. Compare remote origins only.
@@ -1149,6 +1152,8 @@ if __name__ == "__main__":
     parser.add_argument("--centered",action="store_true",
                         help="Remove persistent correction rate from --remainder or --split-remainder on build 60+")
     filters = parser.add_mutually_exclusive_group()
+    filters.add_argument("--split-continuity",choices=("first","second"),
+                         help="Compare 42 ms plus bounded smoothing against the default 60 ms")
     filters.add_argument("--continuity",action="store_true",help="Compare bounded remote pose correction to the same frames before adjustment")
     filters.add_argument("--remainder",action="store_true",help="Bound extra mesh displacement to 0.5 cm on build 49+")
     filters.add_argument("--split-remainder",choices=("first","second"),
@@ -1166,6 +1171,8 @@ if __name__ == "__main__":
     parser.add_argument("--loss",type=int,default=0,help="Requested packet loss percent per direction")
     parser.add_argument("--uncombined",action="store_true",help="Measure the cost of sending each move separately")
     args = parser.parse_args()
+    if args.split_continuity and (not args.mixed_fps or args.film or not args.render):
+        parser.error("--split-continuity requires --mixed-fps --render and no film")
     if args.pairs and (args.taps or args.film or args.editor or args.dawn or args.twelve):
         parser.error("--pairs requires a separate packaged 5v5 test")
     if args.taps and (args.film or args.editor or args.dawn or args.twelve):
@@ -1217,6 +1224,7 @@ if __name__ == "__main__":
     session.centered = session.report["centered"] = args.centered
     session.pairs = session.report["pairs"] = args.pairs
     session.taps = session.report["taps"] = args.taps
+    session.split_continuity = session.report["splitContinuity"] = args.split_continuity
     session.continuity = session.report["continuity"] = args.continuity
     session.remainder = session.report["remainder"] = args.remainder
     session.split_remainder = session.report["splitRemainder"] = args.split_remainder

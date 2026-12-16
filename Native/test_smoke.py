@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+import pose_alignment
 from court_load import buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from footwork import measure as footwork
@@ -36,6 +37,19 @@ class SmokeJudge(unittest.TestCase):
                     text.replace("footwork 12 ","footwork 13 ")):
             with self.assertRaises(ValueError):
                 footwork(bad,60)
+
+    def test_pose_alignment(self):
+        ticks = [1.,1.015,1.030,1.130]
+        host = pose_alignment.samples(ticks,["0,0,0,3,4,340","1,0,0,0,0,340","2,0,0,5,5,340"])
+        points = ["0.99,0,0,90,0,340,0", "1.014,1,2,0,0,340,0",
+                  "1.015,1,2,0,2,340,0", "1.021,0,0,100,0,0,0",
+                  "1.101,0,0,100,0,340,0", "1.130,0,0,100,0,340,0"]
+        self.assertEqual(pose_alignment.distance(ticks,host,points),
+                         dict(frames=2,median=3.5,p95=5.,p99=5.))
+        with self.assertRaises(ValueError):
+            pose_alignment.distance(ticks,host,points[:1])
+        with self.assertRaises(ValueError):
+            pose_alignment.samples(ticks,["0,0,0,3,4,340"]*2)
 
     def test_buffered_sweeps(self):
         row = "Court buffered 5 1.000 1.012 1.012"
@@ -485,6 +499,9 @@ class SmokeJudge(unittest.TestCase):
         session.last_seat = "seat9"
         session.mixed_fps = True
         for phase, ids in (("first",[1,4,5,8]),("second",[2,3,6,7])):
+            session.split_continuity = phase
+            self.assertFalse(session.uses_continuity("server"))
+            self.assertEqual([i for i in range(10) if session.uses_continuity(f"seat{i}")],ids+[9])
             session.split_remainder = phase
             self.assertFalse(session.uses_remainder("server"))
             seats = [i for i in range(10) if session.uses_remainder(f"seat{i}")]
@@ -555,6 +572,11 @@ class SmokeJudge(unittest.TestCase):
         self.assertEqual(result["pair1"]["origins"],list(range(3,10)))
         self.assertEqual(result["pair7"]["mesh"]["lower"],7)
         self.assertEqual(result["pair3"]["offset"]["medianChangeCm"],-1)
+        for c in clients.values():
+            c["continuity"] = not c["remainder"]
+        swapped = paired_motion(clients,"continuity")
+        self.assertEqual(swapped["pair3"]["offset"]["medianChangeCm"],1)
+        self.assertIn("continuityCm",swapped["pair3"]["offset"])
         clients["seat2"]["fpsCap"] = 120
         with self.assertRaises(ValueError):
             paired_motion(clients)

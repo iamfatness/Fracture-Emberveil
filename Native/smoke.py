@@ -271,15 +271,27 @@ class Session:
     remainder = False
     centered = False
     continuity = False
+    split_continuity = None
     taps = False
     pairs = False
+
+    def uses_continuity(self, name):
+        if self.split_continuity:
+            if name=="seat9":
+                return True
+            return self.balanced_observer(name,self.split_continuity)
+        return self.continuity and name!="server"
+
+    @staticmethod
+    def balanced_observer(name, phase):
+        group = ("seat1","seat4","seat5","seat8") if phase=="first" else (
+            "seat2","seat3","seat6","seat7")
+        return name in group
 
     def uses_remainder(self, name):
         if self.split_remainder:
             # One seat at each frame cap and two on each team.
-            group = ("seat1","seat4","seat5","seat8") if self.split_remainder=="first" else (
-                "seat2","seat3","seat6","seat7")
-            return name in group
+            return self.balanced_observer(name,self.split_remainder)
         return self.remainder and name!="server"
 
     def uses_catchup(self, name):
@@ -368,8 +380,10 @@ class Session:
                 index = command.index(f"-ExecCmds=t.MaxFPS {self.fps_for(name)}")
                 if not self.film:
                     command[index] += ",p.NetShowCorrections 1"
-                if self.continuity:
+                if self.uses_continuity(name):
                     command.append("-CourtContinuity")
+                    if self.split_continuity:
+                        command.append("-CourtShortWindow")
                 if self.spring:
                     command.append("-CourtSpring")
                 if self.uses_remainder(name):

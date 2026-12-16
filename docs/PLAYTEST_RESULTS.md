@@ -514,3 +514,16 @@ With 40 ms one-way delay, 12 ms variation and 1 percent loss, the host held 64.0
 Separate scripted 720p capture passed stride, facial pose, stereo, sweep and floor warning checks. Sampled frames show cyan on miss and gold on contact. The first-person glove and large shields overlap nearby bodies and all participants still share the same Vael model in this drill. Reviewing the footage cannot establish feel, impact satisfaction or human readability.
 
 A separate --continuity stress run failed 81/81 delivery streams. On the same recorded frames, experimental smoothing lowered median p99 change in movement step from 1.522 cm to 0.695 cm. Median p99 offset from collision rose from 8.31 cm to 9.26 cm. The rendered peer logged and confirmed 33 windups out of 38 scheduled presses. The log does not distinguish all reasons for a missing windup. Keep the adjustment restricted to offscreen tests.
+
+### Build 83 - Matched movement observers
+
+Windows development archive 55f828fbb59c749c7f4ac69c07a0dd9d3e99d97e46fb470774ca2aa597848c30. Compare normal 60 ms smoothing to 42 ms plus the bounded 1.5 cm adjustment. Two offscreen 5v5 pair runs swapped observers within each frame cap under 40 ms delay, 12 ms variation and 1 percent loss. Each observer pair sees seven common remote origins. Across 56 such comparisons, 40 had lower p95 distance to the latest host sample. Step change is the p99 departure in cm from continuing the preceding visible step during steady movement, summarized by the median across the seven origins.
+
+| FPS | First default / adjusted | Swapped default / adjusted | Fixed delay default / adjusted |
+| --- | --- | --- | --- |
+| 60 | 4.253 / 3.899 | 4.169 / 3.733 | 2.198 / 2.006 |
+| 120 | 1.661 / 1.061 | 1.740 / 1.068 | 1.017 / 0.639 |
+| 144 | 1.322 / 0.796 | 1.357 / 0.791 | 0.711 / 0.537 |
+| 240 | 0.725 / 0.460 | 0.706 / 0.461 | 0.446 / 0.392 |
+
+Across the two jitter runs the 32-stream group median p99 distance from the local collision capsule increased 8.18 to 8.80 cm and 8.01 to 8.67 cm. Both rendered observers confirmed 38/38 paired presses. Delivery FAILED on 80 and 78 of 81 streams. The fixed-delay test passed all streams with 24/28 lower p95 distances to the host. Of 342 isolated tap inputs 320 triggered sweeps. Model estimates matched exact target sets on 304, with zero changes between before and after the final visual adjustment. This comparison covers the adjustment alone, since the underlying exponential smoothing window is already shortened on test observers. 74 Python tests passed.

@@ -10,6 +10,28 @@
 void UCourtMovement::SmoothClientPosition(float DeltaSeconds)
 {
 #if !UE_BUILD_SHIPPING
+    // In the paired trial, reserve part of the normal 60 ms smoothing
+    // window for the final mesh adjustment. Keep owner prediction untouched.
+    static const bool ShortWindow=FParse::Param(FCommandLine::Get(),TEXT("CourtShortWindow")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("CourtContinuity")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("FullCourt")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("unattended"));
+    if (ShortWindow && HasValidData() && GetNetMode()==NM_Client &&
+        CharacterOwner->GetLocalRole()==ROLE_SimulatedProxy &&
+        NetworkSmoothingMode==ENetworkSmoothingMode::Exponential)
+    {
+        auto* Data=GetPredictionData_Client_Character();
+        TGuardValue<float> Window(Data->SmoothNetUpdateTime,.042f);
+        Super::SmoothClientPosition(DeltaSeconds);
+        static bool Logged=false;
+        if (!Logged)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Court proxy window %.3f"),Data->SmoothNetUpdateTime);
+            Logged=true;
+        }
+        return;
+    }
     static const bool TestSpring = FParse::Param(FCommandLine::Get(),TEXT("CourtSpring"));
     static const bool TestCatchup = FParse::Param(FCommandLine::Get(),TEXT("CourtCatchup"));
     static const bool TestRemainder = FParse::Param(FCommandLine::Get(),TEXT("CourtRemainder"));
