@@ -9,7 +9,7 @@ import pose_alignment
 from proxy_trial import alternate
 import reversals
 from markers import focused_strip
-from court_load import authority_floor, push_windows, counter_outcomes, incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import camera_groups, authority_floor, push_windows, counter_outcomes, incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from fan_compare import matching_events
 from capture import check_fan_arm, check_play_cass, check_cass, check_support_kit, check_lineup, check_hero_menu, check_weave, interrupted_miss, check_sera, counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from shuttle import check_directions, check_support, support_motion
@@ -882,8 +882,42 @@ class SmokeJudge(unittest.TestCase):
         eyes[1] = "56,0,0,0,-5,0,46,12,0,0"
         self.assertEqual(proximity(eyes,views,5,camera=True),{
             "near":{"intervals":2,"above10Cm":1},"far":{"intervals":0,"above10Cm":0}})
+        sides=set(range(4))
+        own=["0,134,0,0,0,0,0","1,135,0,0,0,0,0",*trace[2:]]
+        other=["0,135,0,0,0,0,0","1,134,0,0,0,0,0",*trace[2:]]
+        grouped={p:own if p in sides else other for p in views}
+        counts=proximity(eyes,grouped,5,camera=True,allies=sides)
+        self.assertEqual(counts["ally"],dict(intervals=1,above10Cm=0))
+        self.assertEqual(counts["rival"],dict(intervals=1,above10Cm=1))
+        self.assertEqual(proximity(eyes,views,5,camera=True,allies=sides)["both"]["intervals"],2)
+        with self.assertRaises(ValueError):
+            proximity(eyes,views,5,camera=True,allies={0,1,2,10})
         self.assertIsNone(proximity(eyes[1:],views,5))
+        late=proximity(eyes[1:],grouped,5,camera=True,allies=sides,frame_ids=list(range(55,60)))
+        self.assertEqual(late["rival"],dict(intervals=1,above10Cm=1))
+        self.assertEqual(late["ally"]["intervals"],0)
+        far={p:["0,135,0,0,0,0,0"]*5 for p in views}
+        self.assertEqual(proximity(eyes,far,5,camera=True,allies=sides)["clear"]["intervals"],2)
+        with self.assertRaises(ValueError):
+            proximity(eyes,{**far,0:["0,nan,0,0,0,0,0"]*5},5,camera=True,allies=sides)
+        for invalid in ([55,56,56,58,59],[55,57,56,58,59],[55,56,58,59,60],[55,56,57,58],[56,57,58,59,60],[54,55,56,57,58]):
+            with self.assertRaises(ValueError):
+                proximity(eyes,views,5,frame_ids=invalid)
         self.assertIsNone(proximity(eyes,{**views,0:trace[:-1]},5))
+
+    def test_camera_groups(self):
+        sample=dict(intervals=10,eye=dict(above10Cm=1))
+        rows={k:dict(intervals=0,above10Cm=0) for k in ("clear","ally","rival","both")}
+        rows["ally"]=dict(intervals=10,above10Cm=1)
+        clients={"a":dict(eyeGroups135=rows,view=sample,explicitFrameIds=True),
+                 "b":dict(eyeGroups135=None,view=sample,explicitFrameIds=False)}
+        stats=camera_groups(clients)
+        self.assertEqual((stats["aligned"],stats["explicit"],stats["clients"]),(1,1,2))
+        self.assertEqual(stats["groups"]["unknown"],rows["ally"])
+        self.assertEqual(stats["groups"]["clear"]["intervals"],0)
+        rows["ally"]["intervals"]=9
+        with self.assertRaises(ValueError):
+            camera_groups(clients)
 
     def test_eye_motion(self):
         base = [f"{i},0,0,100,0,0,146,0,0,0" for i in range(101)]

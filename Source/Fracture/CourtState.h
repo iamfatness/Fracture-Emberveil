@@ -33,6 +33,7 @@ class FRACTURE_API ACourtState : public AGameStateBase
  void SampleDrill();
  TArray<double> DuelTimes;
  TArray<double> ClientFrames;
+ TArray<uint64> ClientFrameIds;
  TUniquePtr<FArchive> Film;
  TArray<double> FilmTimes;
  void SaveFilmFrame(int32 Width, int32 Height, const TArray<FColor>& Pixels);

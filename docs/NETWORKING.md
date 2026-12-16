@@ -500,3 +500,29 @@ The burst experiment holds at most one extra unchanged movement input until the 
 Every trial completed every rolling 60-tick window in one second. All three failed 90 of 90 delivery checks. The first burst trial also failed coverage with two cancellations. It completed 3258 holds across 27228 arrivals, adding 1.66 ms per arrival and 13.87 ms per completed hold with a 34.18 ms peak. Open lanes completed 1285 holds across 27353 arrivals with zero cancellations, adding 0.64 ms per arrival and 13.71 ms per completed hold with a 21.89 ms peak. These times cover movement handling on the server including join time. They do not measure input to display.
 
 The proximity restriction traded away part of the delivery gain. The camera count was lower in that trial, but each setting has only one run and encounters differ. Median steady mesh P99 discrepancy was 0.96, 1.04 and 0.96 cm respectively. Keep normal input processing for play. Neither trial addresses batching on the download leg. Repeat with upload and download variation separated before considering a default change.
+
+## Directional jitter after build 174
+
+Kept the ten build 174 clients and the editor authority containing the proximity restriction. Same taps, frame caps, delay and 1% requested loss each way as above. Used --variation upload or --variation download. Only that direction had 12 ms of variation. The other retained the nominal 40 ms. Tested upload, download, download with --open-burst and upload with --open-burst in that order.
+
+| Variable leg | Hold in open lanes | Server Hz | Median processed Hz | Delivery Hz | Fresh Hz | Worst delivery P99 ms | Batched callbacks | Passing views | Eye steps over 10 cm |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Upload | No | 64.03 | 48.92 | 48.86 | 48.85 | 48.66 | 8 | 0/90 | 50 |
+| Download | No | 64.01 | 63.52 | 62.92 | 55.04 | 41.68 | 17122 | 14/90 | 24 |
+| Download | Yes | 64.09 | 63.45 | 62.93 | 54.64 | 41.69 | 17530 | 12/90 | 20 |
+| Upload | Yes | 64.09 | 49.19 | 50.60 | 50.60 | 48.65 | 0 | 0/90 | 39 |
+
+Every rolling 60-tick window finished within one second. Upload variation reduced the number of server samples with fresh processed movement. Download variation caused multiple callbacks per receiving frame. Open-lane deferral did not resolve either problem. The upload and download trials with deferral both had zero cancellations and added 13.84 and 15.25 ms per completed hold respectively. Keep the override off in play.
+
+Using the previous frame's horizontal positions, large eye shifts occurred in 105 of 74396 intervals with only teammates within 135 cm, 14 of 5820 with both sides, 1 of 4731 with only enemies and 13 of 76543 with neither. One download observer had 3979 unclassified intervals including zero large shifts because the historical eye and proxy spans differed. Pooled teammate exposure had 8.7 times the rate in clear space. Intervals within a run are correlated and these traces do not record proxy height or life status. This is evidence to test following behavior, not a causal estimate. No human or physical network was involved.
+
+## Build 177 frame alignment and move combining
+
+Archive a624a914ab41ebf8a91c822a4ae8ee4da269273094ee38da0acc705b6ba0350e verified 44 staged files. UE 5.9 editor dedicated mode with matching packaged clients. Restored variation in both directions and left movement deferral disabled. Ran --uncombined first, then default combining. All ten clients matched explicit frame IDs in each trial. All 42005 and 39922 eligible eye intervals respectively were classified. Neither run exceeded one second over 60 server intervals. Both failed all 90 views on movement delivery.
+
+| Movement sends | Server Hz | Median callback Hz | Median fresh Hz | Worst delivery P99 ms | Median upload B/s | Eye steps above 10 cm | Of those with nearby ally |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Separate | 63.73 | 48.88 | 44.29 | 55.64 | 8812 | 36 | 30 |
+| Combined | 63.91 | 48.55 | 44.18 | 55.68 | 6209 | 42 | 36 |
+
+Upload increased by 42% with separate sends. The fresh-rate difference was 0.12 Hz before rounding the table entries. Keep combining enabled. The proximity finding warrants a controlled test of following a teammate, including stops and direction reversals. These counts do not justify relaxing collision or increasing camera lag.

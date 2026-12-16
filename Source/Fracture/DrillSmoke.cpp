@@ -117,6 +117,7 @@ void ACourtState::RecordProxyFrame(const AVaelPawn& Pawn)
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_ViewSample);
         ClientFrames.Add(FPlatformTime::Seconds());
+        ClientFrameIds.Add(GFrameCounter);
         if (Film && FilmTimes.Num()<900) FScreenshotRequest::RequestScreenshot(false);
         LastProbeFrame = GFrameCounter;
     }
@@ -188,6 +189,11 @@ void ACourtState::SampleDrill()
         if (!ClientFrames.IsEmpty())
         {
             FString Times;
+            for (uint64 Frame : ClientFrameIds)
+                Times.Appendf(TEXT("%llu\n"),static_cast<unsigned long long>(Frame));
+            FFileHelper::SaveStringToFile(Times, *(SmokePath+TEXT(".frameids")),
+                FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+            Times.Reset();
             for (double Stamp : ClientFrames) Times.Appendf(TEXT("%.9f\n"),Stamp);
             FFileHelper::SaveStringToFile(Times, *(SmokePath+TEXT(".frames")),
                 FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);

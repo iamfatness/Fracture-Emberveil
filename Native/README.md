@@ -708,3 +708,9 @@ On a fresh extraction use python -B Native/capture.py GAME_DIRECTORY --review --
 After installing the mixed roster, set COURT_EQUIPMENT to a new directory. Run python -B Forge/pipeline/cass_fan.py DIRECTORY followed by Forge/pipeline/gauntlet.py with Blender Python once per generated JSON file. Run Forge/pipeline/ue_equipment.py with UnrealEditor-Cmd on the disposable review using -run=pythonscript -unattended -RenderOffScreen -nop4 -nosplash -nullrhi -nosound and the absolute script path. Confirm both FanHub and FanLeaf in /Game/Review/Fan before packaging.
 
 For the scripted Cass test replace --brawl with --play-cass in the mixed capture command. This test supplies 100 charge at frame 127 to exercise Crucible and rejected inputs. It cannot measure time to earn the ability. Use --hero-menu --movie FILE.mp4 on another clean extraction to verify switching.
+
+### Camera corrections by team proximity
+
+From the build 177 timing package onward the client writes a .frameids file next to .frames. Each ID records the engine frame of the corresponding proxy sampling pass. This lets Native/court_load.py align a late first or early last owner sample to the correct proxy positions. Missing, duplicated or reordered IDs within that sequence fail validation. Older captures use the previous full-span check.
+
+Use --require-eye with --render. The cameraSpacing section in court.json counts eligible consecutive owner intervals and jumps above 10 cm after camera compensation. Its clear, ally, rival and both groups use the preceding frame's horizontal capsule centers strictly within 135 cm. An unknown interval has insufficient alignment. Check aligned and explicit counts before combining runs. Compare jumps per observed interval in each group. Raw counts alone depend on frame rate and how often players were near one another. Proxy height and health are unavailable here.

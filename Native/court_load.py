@@ -906,13 +906,25 @@ def crowding(authority):
     return dict(ally=summary(ally),rival=summary(rival))
 
 
-def proximity(eyes, visuals, frame_count, team_size=5, camera=False):
+def proximity(eyes, visuals, frame_count, team_size=5, camera=False, allies=None, frame_ids=None):
     """Compare the previous frame's XY spacing to the next replay displacement."""
     start, end = (int(line.split(",",1)[0]) for line in (eyes[0],eyes[-1]))
-    if end-start+1 != frame_count or len(visuals)!=2*team_size-1 or any(len(v)!=frame_count for v in visuals.values()):
-        # Living traces can legitimately start late or stop early. Never shift them to fit.
+    if frame_ids is not None:
+        if (len(frame_ids)!=frame_count or not frame_ids or
+                any(b!=a+1 for a,b in zip(frame_ids,frame_ids[1:]))):
+            raise ValueError("Incomplete proxy frame identifiers")
+        if start<frame_ids[0] or end>frame_ids[-1]:
+            raise ValueError("Owner sample outside proxy frame span")
+        start=frame_ids[0]
+    elif end-start+1!=frame_count:
+        # Historical captures lack explicit frame IDs. Never shift them to fit.
         return None
-    counts = {k:dict(intervals=0,above10Cm=0) for k in ("near","far")}
+    if len(visuals)!=2*team_size-1 or any(len(v)!=frame_count for v in visuals.values()):
+        return None
+    if allies is not None and (not camera or len(allies)!=team_size-1 or not allies<=visuals.keys()):
+        raise ValueError("Invalid camera team grouping")
+    categories=("near","far") if allies is None else ("clear","ally","rival","both")
+    counts = {k:dict(intervals=0,above10Cm=0) for k in categories}
     previous = None
     for line in eyes:
         frame,x,y,z,ex,ey,ez,dx,dy,dz = map(float,line.split(","))
@@ -920,16 +932,45 @@ def proximity(eyes, visuals, frame_count, team_size=5, camera=False):
         index = int(frame)-start
         size = math.hypot(dx,dy,dz)
         if previous and index==previous[0]+1 and size<=40.001:
-            nearest = min(math.dist(previous[1],tuple(map(float,trace[index-1].split(",")[1:3])))
-                          for trace in visuals.values())
+            mask=0
+            for player,trace in visuals.items():
+                px,py=map(float,trace[index-1].split(",",3)[1:3])
+                distance=math.dist(previous[1],(px,py))
+                if not math.isfinite(distance):
+                    raise ValueError("Invalid proxy spacing")
+                if (distance<135 if camera else distance<=105):
+                    mask |= 1 if allies is None or player in allies else 2
             if camera:
                 size = math.hypot(*(d+b-a for d,a,b in zip((dx,dy,dz),previous[2],offset)))
-            near = nearest<135 if camera else nearest<=105
-            bucket = counts["near" if near else "far"]
+            key=categories[mask] if allies is not None else ("near" if mask else "far")
+            bucket = counts[key]
             bucket["intervals"] += 1
             bucket["above10Cm"] += size>10
         previous = index,(x,y),offset
     return counts
+
+
+def camera_groups(clients):
+    """Count jumps and exposure separately. Never count an unaligned view as clear."""
+    bins={key:dict(above10Cm=0,intervals=0) for key in ("clear","ally","rival","both","unknown")}
+    explicit=aligned=0
+    for c in clients.values():
+        groups=c["eyeGroups135"]
+        expected=dict(above10Cm=c["view"]["eye"]["above10Cm"],intervals=c["view"]["intervals"])
+        if groups is None:
+            groups={"unknown":expected}
+        else:
+            aligned+=1
+            explicit+=int(c["explicitFrameIds"])
+            if set(groups)!=set(bins)-{"unknown"} or any(
+                    sum(g[k] for g in groups.values())!=expected[k] for k in expected):
+                raise ValueError("Unmatched camera correction coverage")
+        for key,row in groups.items():
+            if not 0<=row["above10Cm"]<=row["intervals"]:
+                raise ValueError("Invalid camera counts")
+            for k in expected:
+                bins[key][k]+=row[k]
+    return dict(aligned=aligned,explicit=explicit,clients=len(clients),groups=bins)
 
 
 def rendered_timing(log, stamps, visuals, size=5):
@@ -1188,8 +1229,14 @@ def report_court(session):
             if frames is None:
                 raise ValueError("Missing client frames")
             count = len(frames)
-            stats["previousSpacing"] = proximity(eyes,visuals,count,size)
-            stats["eyeSpacing135"] = proximity(eyes,visuals,count,size,camera=True)
+            id_path=evidence(name,"frameids")
+            frame_ids=list(map(int,id_path.read_text().splitlines())) if id_path.is_file() else None
+            stats["explicitFrameIds"]=frame_ids is not None
+            stats["previousSpacing"] = proximity(eyes,visuals,count,size,frame_ids=frame_ids)
+            friends={p for p in visuals if sides[p]==side}
+            groups=stats["eyeGroups135"]=proximity(eyes,visuals,count,size,camera=True,allies=friends,frame_ids=frame_ids)
+            stats["eyeSpacing135"]=None if groups is None else dict(far=groups["clear"],near={
+                k:sum(groups[label][k] for label in ("ally","rival","both")) for k in groups["clear"]})
         if frames is not None:
             stats["gameLoopHz"] = tick_report(frames,30)["hz"]
         if name == session.rendered_peer:
@@ -1315,6 +1362,8 @@ def report_court(session):
             for k in ("processedHz","positionHz","pawnHz","scheduledHz","passesHz","meanObserverHz")}
         print("Median pawn cadence",report["medianCadence"],flush=True)
     if session.require_eye:
+        report["cameraSpacing"]=camera_groups(clients)
+        print("Previous camera spacing",report["cameraSpacing"],flush=True)
         views = [c["view"] for c in clients.values()]
         def total(key):
             return sum(v[key]["squaredCm"] for v in views)
