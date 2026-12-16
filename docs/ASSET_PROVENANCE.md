@@ -55,3 +55,7 @@ Forge/pipeline/ue_sweep.py generates two original additive materials from a proc
 ### Observer sweep signals
 
 The same generator authors the two additional 42 cm Niagara sprites for the free hand. The broken ring, facets, echo and color gradients are analytic material functions. Both attach to hand_L in the internal 014-06 rig. No new external assets.
+
+## Sun equipment study
+
+Forge/tools/equipment.mjs reuses the project's Web/rig.js relic and Web/vael.js crest geometry with Web/scene.js mesh helpers. A raised radial sun replaces the painted emblem on the review crest. The exporter uses the local Three.js dependency. The Blender pipeline carries linear vertex colors into FBX. Forge/pipeline/ue_equipment.py imports static decorative meshes without collision. Both use the review hand material. No third-party mesh, animation or texture was added. Treat these as procedural scale and silhouette studies.

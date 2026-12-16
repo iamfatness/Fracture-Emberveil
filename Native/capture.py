@@ -370,7 +370,10 @@ def arrow_tilt(image, height):
     return tilt
 
 
-def check_sweep(screens, events):
+def check_sweep(screens, events, equipment=False):
+    # Bright metallic trim biases the centroid. With equipment, isolate the
+    # saturated emissive core while retaining the area, motion and decay gates.
+    red_min = 255 if equipment else 249
     """First miss and first contact in the 30 Hz Sun fight, measured below the reticle."""
     if [hit for _,hit in events[:2]]!=[0,1]:
         raise ValueError("Expected a confirmed miss followed by contact")
@@ -386,7 +389,7 @@ def check_sweep(screens, events):
         for n in range(9):
             pixels = raw[n*size:(n+1)*size]
             xs = [i%940 for i,(r,g,b) in enumerate(zip(pixels[::3],pixels[1::3],pixels[2::3]))
-                  if ((r>248 and g>194 and g-b>55) if hit else (b>235 and g>190 and g-r>50))]
+                  if ((r>=red_min and g>194 and g-b>55) if hit else (b>235 and g>190 and g-r>50))]
             samples.append((len(xs),sum(xs)//len(xs) if xs else -1))
         print("Gold" if hit else "Cyan",samples)
         # The brightest part can cross the right half on either frame.
@@ -397,7 +400,15 @@ def check_sweep(screens, events):
             raise ValueError("Expected a brief right-to-left sweep")
 
 
-def check_seal(screens, pair=False, sun=False, wide=False):
+def capture_status(text):
+    rows = [tuple(map(int,row.split())) for row in re.findall(r"Court capture status ([^\r\n]+)",text)]
+    if len(rows)!=320 or any(len(r)!=4 or r[0]!=i or r[1] not in range(6) or
+                              r[2] not in (0,1) or r[3] not in (0,1) for i,r in enumerate(rows,1)):
+        raise ValueError("Invalid capture status frames")
+    return rows
+
+
+def check_seal(screens, pair=False, sun=False, wide=False, trace=None):
     """Sun fight at 720p. After defeat the camera fixes the eastern diamond in view."""
     def colored_frames(rect,start,count):
         width,height,x,y = rect
@@ -416,6 +427,24 @@ def check_seal(screens, pair=False, sun=False, wide=False):
             if amount>40:
                 colored.append(n+start)
         return colored
+    if sun and trace is not None:
+        # The capture log records the authoritative point state at DrawHUD.
+        # Frames are numbered from one in the log and zero in the movie.
+        rows = capture_status(trace)
+        expected = [n-1 for n,state,_,_ in rows if state in (2,4)]
+        if not expected or expected[0]<1 or expected[0]>=300:
+            raise ValueError("No sustained Sun transition to verify")
+        title = colored_frames((120,18,580,36),0,320)
+        if title!=expected:
+            raise ValueError("HUD disagrees with the Sun state")
+        first = expected[0]-1
+        # Sample the central stripe and its right extension. The glove can
+        # obscure either one when the strike crosses the camera.
+        floor = colored_frames((854,110,424,462),first,320-first)
+        if floor!=expected:
+            raise ValueError("Floor disagrees with the Sun state")
+        print("Sun HUD and seal",len(expected),"frames from",first+1)
+        return
     if sun and wide:
         title = colored_frames((120,18,580,36),201,119)
         expected = [n for n in range(201,320) if 207<=n<222 or 225<=n<243 or n>=247]
@@ -453,7 +482,7 @@ def check_seal(screens, pair=False, sun=False, wide=False):
             raise ValueError("Mismatched Dominion transition")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -540,6 +569,11 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         raise ValueError("Unexpected friendly sightline material")
     if review:
         check_livery(text, moon)
+        if require_equipment:
+            counts = tuple(text.count("Vael "+label+" ready") for label in ("carried edge","first person equipment"))
+            if counts != (10,1):
+                raise ValueError(f"Equipment attachment count mismatch {counts}")
+            print("Carried and first person equipment",counts)
         if require_stride:
             print('Evaluated leg poses',check_stride(text))
         if require_face:
@@ -571,9 +605,9 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         if sound:
             check_mix(raw, text, fight)
         if sweep_pair:
-            check_sweep(screens,sweep_events(text))
+            check_sweep(screens,sweep_events(text),"Vael first person equipment ready" in text)
         encode_fight(screens,inputs,movie)
-        return
+        return text
     expected = 5 if drive_return else 3
     if len(fresh) != expected:
         raise RuntimeError(f"Expected {expected} new captures, check {log}")
@@ -594,6 +628,7 @@ if __name__ == "__main__":
     parser.add_argument("--round",action="store_true",help="Play through the score limit and verify offline replay")
     parser.add_argument("--controls",action="store_true",help="Test the controls overlay without desktop input")
     parser.add_argument("--require-stride",action="store_true",help="Verify evaluated moving combat poses in a build 61+ fight")
+    parser.add_argument("--require-equipment",action="store_true",help="Verify ten carried relics and the local equipment pair")
     parser.add_argument("--require-face",action="store_true",help="Verify evaluated expressions in a build 37+ fight")
     parser.add_argument("--check-sweep",action="store_true",help="Verify the cyan and gold Niagara sweeps on a 720p Sun fight movie")
     parser.add_argument("--check-seal",action="store_true",help="Check timing of the 720p Sun fight floor transition")
@@ -634,6 +669,8 @@ if __name__ == "__main__":
         parser.error("--dawn requires --fight and a separate recording from --check-seal")
     if args.require_stride and not (args.review and args.fight):
         parser.error("--require-stride needs --review and --fight")
+    if args.require_equipment and not (args.fight and args.review):
+        parser.error("--require-equipment needs --review and --fight")
     if args.require_face and not (args.fight and args.review):
         parser.error("--require-face needs --review and --fight")
     if args.check_sweep and (not args.movie or not args.fight or args.moon or args.height!=720
@@ -643,6 +680,6 @@ if __name__ == "__main__":
         parser.error("--check-sun-seal requires --check-sweep with spacing and no Moon check")
     if args.check_seal and (not args.movie or not args.fight or args.moon or args.height!=720):
         parser.error("--check-seal requires a 720p Sun fight movie")
-    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only)
+    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment)
     if args.check_seal or args.check_sun_seal:
-        check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows",args.check_sweep,args.check_sun_seal,wide=True)
+        check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows",args.check_sweep,args.check_sun_seal,wide=True,trace=trace)

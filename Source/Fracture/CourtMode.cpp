@@ -407,6 +407,9 @@ void ACourtHUD::DrawHUD()
                     if (Range<150.) ++Close;
                 }
             }
+            if (const auto* Status = GetWorld()->GetGameState<ACourtState>())
+                UE_LOG(LogTemp,Display,TEXT("Court capture status %d %d %d %d"),Frames,
+                    int32(Status->PointStatus),int32(Viewer->bVeilHit),int32(Viewer->VeilUntil>Status->GetServerWorldTimeSeconds()));
             UE_LOG(LogTemp,Display,TEXT("Court approach %d %d %.2f %.2f %.2f %.2f %.2f %.2f %d"),
                 Frames,Viewer->Team,Origin.X,Origin.Y,Viewer->HP,Ally,Rival,Front,Close);
         }
@@ -541,7 +544,8 @@ void ACourtHUD::DrawMarkers(AVaelPawn* Hero,float Now,float Scale)
         FString Label;
         if (It->DawnUntil > Now) Label = It->DawnUntil > Now+FractureRules::DawnProtection ? TEXT("DAWN INCOMING") : TEXT("DAWN");
         else if (It->ShelterUntil > Now) Label = TEXT("PROTECTED");
-        else if (It->VeilUntil > Now) Label = TEXT("VEIL");
+        else if (It->VeilUntil > Now && (It->Team==Hero->Team || It->FacesSource(Hero->GetActorLocation())))
+            Label = TEXT("VEIL");
         else if (It->RallyUntil > Now) Label = TEXT("RALLY");
         Plates.Add(FPlate{*It,Pos,Distance,MoveTemp(Label),0});
     }

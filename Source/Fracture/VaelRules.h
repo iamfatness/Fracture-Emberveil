@@ -48,6 +48,13 @@ namespace FractureRules
             && std::abs(42.f + Forward * std::tan(PitchRadians) - Height) <= 146.f;
     }
 
+    // Horizontal 140 degree arc. Equality at either edge counts as covered.
+    inline bool VeilFaces(float Forward, float Lateral)
+    {
+        constexpr float Cos70 = .3420201433f;
+        return Forward>0 && Forward>=Cos70*std::hypot(Forward,Lateral);
+    }
+
     inline float SweepDamage(bool Veiled, bool Guarded)
     {
         return 39.f * (Veiled ? .25f : Guarded ? .55f : 1.f);

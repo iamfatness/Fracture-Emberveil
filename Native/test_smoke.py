@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 import pose_alignment
 from markers import focused_strip
 from court_load import gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from footwork import measure as footwork, contact as ground_contact
 from archive import verify_extraction
 from online_round import check_results
@@ -311,6 +311,14 @@ class SmokeJudge(unittest.TestCase):
         read.return_value = bytes(28*28*3)
         with self.assertRaises(ValueError):
             arrow_tilt(Path("probe"),720)
+
+    def test_score_trace(self):
+        text = "".join(f"Court capture status {i} {int(i>100)*4} 1 0\n" for i in range(1,321))
+        self.assertEqual(capture_status(text)[100],(101,4,1,0))
+        for bad in [text[:-10],text.replace("101 4","100 4"),text.replace("101 4","101 6"),
+                    text.replace("1 0\n","2 0\n")]:
+            with self.assertRaises(ValueError):
+                capture_status(bad)
 
     def test_interrupted_contact(self):
         rows = ["Court cue 2 local 1","Court cue 6 local 1","Court approach 221 0 1 2 27.5",

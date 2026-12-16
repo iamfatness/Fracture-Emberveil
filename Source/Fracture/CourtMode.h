@@ -82,6 +82,8 @@ public:
     UPROPERTY(Replicated) float RecapDuration = 0;
     UPROPERTY(Replicated) float HurtAt = -10.f;
     UPROPERTY(Replicated) uint8 HurtSector = 0;
+    bool FacesSource(const FVector& Source) const;
+    UPROPERTY(Replicated) bool bVeilHit = false;
     UPROPERTY(Replicated) float LastLoss = 0.f;
     UPROPERTY(Replicated) float LastRange = 0.f;
     UPROPERTY(Replicated) float LastContact = -1.f;
@@ -117,6 +119,9 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Arm;
     UPROPERTY(Transient) TObjectPtr<class USkeletalMeshComponent> Glove;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> SunEdge;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> SunCrest;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> CarriedEdge;
     VaelHand::Motion HandMotion;
 #if !UE_BUILD_SHIPPING
     int32 ProbeTap = 0, LastTapWindow = -1;

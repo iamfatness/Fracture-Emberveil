@@ -44,6 +44,14 @@ void UVaelAction::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
     EndAbility(Handle, Info, Activation, false, false);
 }
 
+bool AVaelPawn::FacesSource(const FVector& Source) const
+{
+    if (CourtTeamSize()!=FractureRules::TeamSize) return true;
+    const FVector Delta=Source-GetActorLocation();
+    const FVector Local=FRotator(0,GetActorRotation().Yaw,0).UnrotateVector(Delta);
+    return FractureRules::VeilFaces(float(Local.X),float(Local.Y));
+}
+
 AVaelPawn::AVaelPawn(const FObjectInitializer& Initializer)
     : Super(Initializer.SetDefaultSubobjectClass<UCourtMovement>(ACharacter::CharacterMovementComponentName))
 {
@@ -144,6 +152,7 @@ void AVaelPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
     DOREPLIFETIME_CONDITION(AVaelPawn,RecapDuration,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,HurtAt,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,HurtSector,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,bVeilHit,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastLoss,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastRange,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastContact,COND_OwnerOnly);
@@ -395,12 +404,18 @@ void AVaelPawn::ExecuteAction(int32 Slot)
         if (!InsideSweep(D.X,D.Y,D.Z,Pitch) || !VisibleTo(*It)) continue;
         It->bReturning = false;
         const bool Protected = It->HasField(true,Now);
-        It->LastLoss = FMath::Min(It->HP,SweepDamage(It->VeilUntil > Now,Protected));
+        const bool Veiled = It->VeilUntil>Now && It->FacesSource(GetActorLocation());
+        It->bVeilHit = Veiled;
+        It->LastLoss = FMath::Min(It->HP,SweepDamage(Veiled,Protected));
+#if !UE_BUILD_SHIPPING
+        if (It->VeilUntil>Now && ProbeTap)
+            UE_LOG(LogTemp,Display,TEXT("Veil contact front %d field %d loss %.3f"),int32(Veiled),int32(Protected),It->LastLoss);
+#endif
 #if UE_BUILD_DEVELOPMENT
         if (GetNetMode()==NM_Standalone && It->IsPlayerControlled() &&
             FParse::Param(FCommandLine::Get(),TEXT("CaptureDawn")))
             UE_LOG(LogTemp,Display,TEXT("Dawn damage %.4f %d %d %.2f"),It->DawnUntil-Now,
-                int32(Protected),int32(It->VeilUntil>Now),It->LastLoss);
+                int32(Protected),int32(Veiled),It->LastLoss);
 #endif
         It->LastRange = float(D.Size2D())*.01f;
         It->HurtAt = Now;
@@ -577,6 +592,9 @@ void AVaelPawn::Tick(float DeltaSeconds)
         if (!ReviewClips.IsEmpty()) GetMesh()->SetVisibility(!bWasDead);
         Arm->SetVisibility(!bWasDead && !Glove);
         if (Glove) Glove->SetVisibility(!bWasDead);
+        if (SunEdge) SunEdge->SetVisibility(!bWasDead);
+        if (SunCrest) SunCrest->SetVisibility(!bWasDead);
+        if (CarriedEdge) CarriedEdge->SetVisibility(!bWasDead);
         HandMotion = {};
 #if !UE_BUILD_SHIPPING
         SweepPressedAt = 0;

@@ -33,7 +33,7 @@ const build=new Function('T',[
  part(court,' function pierDetail(', ' // Bake the sun'),
  court.slice(court.indexOf(' function lancet(')),
  part(scene,' const levels=', ' // Single legible'),
- 'level(false,5);return {scene,blocks:courtBlocks(false,5),steps:terraces(false)}'
+ 'level(false,5);return {scene,blocks:courtBlocks(false,5),steps:terraces(false,5)}'
 ].join('\n'))
 const {scene:arena,blocks,steps}=build(T)
 arena.updateMatrixWorld(true)

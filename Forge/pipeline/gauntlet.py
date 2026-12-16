@@ -11,13 +11,14 @@ if target.exists():
     raise FileExistsError(target)
 data = json.loads(source.read_text())
 bpy.ops.wm.read_factory_settings(use_empty=True)
-mesh = bpy.data.meshes.new("Grip")
+name = data.get("name","Grip")
+mesh = bpy.data.meshes.new(name)
 mesh.from_pydata(data["vertices"], [], data["faces"])
 mesh.update()
 layer = mesh.color_attributes.new(name="Color", type="FLOAT_COLOR", domain="CORNER")
 for loop in mesh.loops:
     layer.data[loop.index].color = data["colors"][loop.vertex_index]
-obj = bpy.data.objects.new("Grip", mesh)
+obj = bpy.data.objects.new(name, mesh)
 bpy.context.scene.collection.objects.link(obj)
 if "frames" in data:
     from hand_pose import bake

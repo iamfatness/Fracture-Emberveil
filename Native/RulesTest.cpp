@@ -139,6 +139,16 @@ int main()
     assert(!InsideSweep(-100, 0, 0, 0));
     assert(!InsideSweep(50, 140, 0, 0));
     assert(!InsideSweep(50, 0, -110, 0));
+    for (float Sign : {-1.f,1.f})
+    {
+        assert(VeilFaces(100,Sign*274));
+        assert(!VeilFaces(100,Sign*275));
+        assert(!VeilFaces(0,Sign*100));
+    }
+    assert(!VeilFaces(-100,0) && !VeilFaces(0,0));
+    assert(SweepDamage(VeilFaces(-100,0),false)==39.f);
+    assert(SweepDamage(VeilFaces(-100,0),true)==39.f*.55f);
+    assert(SweepDamage(VeilFaces(100,0),true) == 9.75f);
     assert(SweepDamage(true, true) == 9.75f);
     assert(SweepDamage(false, true) == 39.f * .55f);
     assert(WaveWait(0) > 5.9f && WaveWait(2.99f) < 3.f);

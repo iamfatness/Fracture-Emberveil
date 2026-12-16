@@ -485,3 +485,22 @@ The owner's ground movement and authoritative movement account for up to one ste
 For build 92 with its original capture script, test the default Sun fight with `--review --measure --fight --sound --check-sweep --check-sun-seal --movie <unused.mp4>` on Native/capture.py. Check its original frames with `python -B Native/markers.py <extraction>/Fracture/Saved/Screenshots/Windows --spaced`. This follows the bar while the frontal damage arrow is visible. Test the earlier Moon advantage independently on a fresh extraction using `--capsule-only --check-seal` in place of `--check-sun-seal`, then run Native/markers.py without --spaced. Use a different unused movie path. The two scripted fights have different scoring timelines.
 
 For build 93 use the default Sun command above on a fresh extraction and run Native/markers.py with --wide. The capture checks five changes in point advantage and follows the damaged bar during the pass. The audio comparison checks for a confirmed final strike interrupted one frame later by defeat. A vanished arc while still alive remains a failure. The current court art is the output of Forge/tools/court.mjs using the browser sources at 844273b. Do not mix the 6.25 m scoring logic with an older stair mesh.
+
+## Directional Veil equipment review
+
+In an isolated copy of the larger review court with the hand material installed, create a fresh output directory and run the following from the repository root with Forge dependencies installed. Set $python to the Blender Python interpreter with bpy and $editor to UnrealEditor-Cmd.exe. Set $project to the absolute .uproject filename of that copy.
+
+```powershell
+$env:COURT_EQUIPMENT=(New-Item -ItemType Directory output/SunStudy).FullName
+node Forge/tools/equipment.mjs $env:COURT_EQUIPMENT
+foreach($name in 'SunEdge','SunCrest'){
+    & $python Forge/pipeline/gauntlet.py "$env:COURT_EQUIPMENT/$name.json"
+    if($LASTEXITCODE){throw 'Equipment conversion failed'}
+}
+$script=(Resolve-Path Forge/pipeline/ue_equipment.py).Path
+& $editor $project -run=pythonscript "-script=$script" -unattended -nop4 -nosplash -nullrhi -nosound
+```
+
+Import once into an unused /Game/Review/Equipment directory before cooking. Build with the current C++ sources. On a fresh verified extraction run Native/capture.py with --review --measure --fight --sound --require-stride --require-face --require-equipment --check-sweep --check-sun-seal --movie <unused.mp4>. Run Native/markers.py on the resulting screenshots with --wide. Inspect first person occlusion and remote hand placement separately. Attachment counts alone missed a severe inherited skeletal scale issue in build 96.
+
+The court manifest uses terraces(false,5). This corrects the recorded stair positions. Both exports produced identical Basalt.glb bytes (SHA256 18fd0ba0263105e54d31ebc352890c6b21bca00a3553ab79484e099a9deba89a).

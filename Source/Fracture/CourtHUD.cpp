@@ -147,7 +147,7 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
         for (int Pass=0; Pass<2; ++Pass)
         {
             const float Weight = Pass ? 4.f : 7.f;
-            const auto Ink = Pass ? Red : Dark;
+            const auto Ink = Pass ? (Hero.bVeilHit ? FLinearColor(1.f,.68f,.13f,A) : Red) : Dark;
             for (int Side : {-1,1})
             {
                 float X=U*(R+7), Y=V*(R+7);
@@ -178,15 +178,16 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
     Life.Center(231,21,TEXT("/ 320"),Quiet,1.f);
     Life.Box(60,37,184,12,Track);
     if (Hurt>=-.1f && Hurt<.46f)
-        Life.Box(60,37,184*FMath::Min(1.f,HP+Hero.LastLoss/FractureRules::Health),12,Ember);
+        Life.Box(60,37,184*FMath::Min(1.f,HP+Hero.LastLoss/FractureRules::Health),12,Hero.bVeilHit ? Gold : Ember);
     Life.Box(60,37,184*HP,12,Color);
     for (int I=1; I<8; ++I) Life.Box(59+23*I,37,2,12,Night);
 
-    if (Hero.GuardUntil>Now)
+    if (Hero.GuardUntil>Now || Hero.VeilUntil>Now)
     {
         Life.Box(0,-26,165,23,Night);
         Life.Box(0,-26,3,23,Gold);
-        const FString Guard=Hero.VeilUntil>Now ? TEXT("VEIL   /   75%") :
+        const FString Guard=Hero.VeilUntil>Now ?
+            (CourtTeamSize()==FractureRules::TeamSize ? TEXT("FRONT 140  /  75%") : TEXT("VEIL   /   75%")) :
             FString::Printf(TEXT("DAWN   /   45%%   %.1f s"),Hero.GuardUntil-Now);
         Life.Center(82,-15,Guard,Gold,1.08f);
     }

@@ -21,11 +21,39 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Misc/PackageName.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
 namespace VaelReview
 {
+    static UStaticMeshComponent* Attach(AVaelPawn* Pawn,USceneComponent* Parent,FName Socket,
+                                        const TCHAR* Model,bool FirstPerson,float Scale)
+    {
+        if (!FApp::CanEverRender() || FParse::Param(FCommandLine::Get(),TEXT("nullrhi"))) return nullptr;
+        const FString Path=FString::Printf(TEXT("/Game/Review/Equipment/%s"),Model);
+        if (!FPackageName::DoesPackageExist(Path)) return nullptr;
+        auto* Mesh=LoadObject<UStaticMesh>(nullptr,*(Path+TEXT(".")+Model));
+        auto* Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Hand/M_Hand.M_Hand"));
+        if (!Mesh || !Finish) return nullptr;
+        auto* Item=NewObject<UStaticMeshComponent>(Pawn);
+        Item->SetupAttachment(Parent,Socket);
+        Item->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Item->SetGenerateOverlapEvents(false);
+        Item->SetCanEverAffectNavigation(false);
+        Item->SetOnlyOwnerSee(FirstPerson);
+        Item->SetOwnerNoSee(!FirstPerson);
+        Item->SetCastShadow(false);
+        Item->SetLightingChannels(true,true,false);
+        Item->SetStaticMesh(Mesh);
+        Item->SetMaterial(0,Finish);
+        // The imported hand bone carries FBX unit scale. Keep the prop in centimetres.
+        Item->SetAbsolute(false,false,true);
+        Item->SetRelativeScale3D(FVector(Scale));
+        Item->RegisterComponent();
+        return Item;
+    }
+
     // Only accept a single imported revision under the local review mount.
     static USkeletalMesh* ReadKit(TArray<TObjectPtr<UAnimSequence>>& Loaded)
     {
@@ -155,6 +183,15 @@ void AVaelPawn::UpdateReview(float Now)
             if (FApp::CanEverRender() && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) &&
                 GetMesh()->GetBoneIndex(FreeHand)!=INDEX_NONE)
             {
+                if (!CarriedEdge)
+                {
+                    CarriedEdge=VaelReview::Attach(this,GetMesh(),FreeHand,TEXT("SunEdge"),false,.85f);
+                    if (CarriedEdge)
+                    {
+                        CarriedEdge->SetRelativeLocationAndRotation(FVector::ZeroVector,FRotator(0,0,15));
+                        UE_LOG(LogTemp,Display,TEXT("Vael carried edge ready"));
+                    }
+                }
                 if (!CastRing)
                 {
                     CastRing = NewObject<UNiagaraComponent>(this);
@@ -306,6 +343,10 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
             Glove->PlayAnimation(ReleasePose,false);
             Glove->SetPlayRate(0);
             Arm->SetVisibility(false);
+            SunEdge=VaelReview::Attach(this,Arm,NAME_None,TEXT("SunEdge"),true,.35f);
+            SunCrest=VaelReview::Attach(this,Eye,NAME_None,TEXT("SunCrest"),true,.44f);
+            if (SunEdge && SunCrest)
+                UE_LOG(LogTemp,Display,TEXT("Vael first person equipment ready"));
             UE_LOG(LogTemp,Display,TEXT("Vael articulated hand ready. Bones %d"),Glove->GetNumBones());
         }
     }
@@ -315,6 +356,24 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
         GetCharacterMovement()->IsFalling(),float(V.Z),LastSwing,VeilUntil,RallyUntil,DawnUntil,LastCount>0 && LastContact==LastSwing);
     Arm->SetRelativeLocationAndRotation(FVector(Pose.X,Pose.Y,Pose.Z),FRotator(Pose.Pitch,Pose.Yaw,Pose.Roll));
     if (Glove) Glove->SetPosition(Pose.Open,false);
+#if UE_BUILD_DEVELOPMENT
+    if (SunEdge)
+    {
+        // The open palm releases the suspended core slightly during casts.
+        // Lay the relic across the lower arc as the wrist crosses the sightline.
+        const float Across=VaelHand::Ease((22.f-Pose.Y)/23.f);
+        SunEdge->SetRelativeLocationAndRotation(FVector(10+Pose.Open*3,3,4),
+            FRotator(-15,18,8+Pose.Open*5-96*Across));
+    }
+    if (SunCrest)
+    {
+        const float Brace=VaelHand::Pulse(Now-VeilUntil+2,.14f,1.82f,2.f);
+        const float Kick=bVeilHit ? VaelHand::Pulse(Now-HurtAt,.04f,.05f,.21f) : 0.f;
+        SunCrest->SetRelativeLocationAndRotation(
+            FVector(53-3*Kick,-55+9*Brace+.12f*Pose.Y,-31+8*Brace+.16f*Pose.Z),
+            FRotator(-8,-34+6*Brace,8+4*Kick));
+    }
+#endif
 #if !UE_BUILD_SHIPPING
     if (SweepPressedAt > 0)
     {
