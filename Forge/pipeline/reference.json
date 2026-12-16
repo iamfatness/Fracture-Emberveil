@@ -1,0 +1,8 @@
+{
+  "revision": "vael-reference-013",
+  "author": "Emberveil development team, individual credits pending",
+  "source": "c941ace Forge/assets/vael.glb. See Forge/VAEL.md for motion credits",
+  "tools": "Forge procedural rig, AI-assisted atlas, retargeted CMU BVH and authored Guard",
+  "rights": "unverified",
+  "sha256": "c922fc6254629dc4608ec523156dea398b45fae13b4a22da134df463ebe38e5d"
+}
