@@ -30,10 +30,11 @@ bpy.context.scene.frame_set(0)
 bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'Vael.blend'))
 bpy.ops.export_scene.fbx(filepath=str(out/'Vael.fbx'),object_types={'ARMATURE','MESH'},add_leaf_bones=False,bake_anim=False,path_mode='COPY',embed_textures=True)
+# Include the skin so FBX retains the scaled head bind pose. Import clips as animation only in UE.
 for name,act in actions.items():
     rig.animation_data.action=act
     bpy.context.scene.frame_end=round(act.frame_range[1])
-    bpy.ops.export_scene.fbx(filepath=str(out/(name+'.fbx')),object_types={'ARMATURE'},add_leaf_bones=False,bake_anim=True,bake_anim_simplify_factor=0,bake_anim_use_all_actions=False,bake_anim_use_nla_strips=False)
+    bpy.ops.export_scene.fbx(filepath=str(out/(name+'.fbx')),object_types={'ARMATURE','MESH'},add_leaf_bones=False,bake_anim=True,bake_anim_simplify_factor=0,bake_anim_use_all_actions=False,bake_anim_use_nla_strips=False)
 # Separate round-trip to check each interchange file.
 for name in ['Vael',*actions]:
     bpy.ops.wm.read_factory_settings(use_empty=True)

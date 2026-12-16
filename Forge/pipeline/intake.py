@@ -58,6 +58,13 @@ def prepare(record, source, destination, blender=None, bpy_python=None):
                 raise ValueError(f"Empty export {filename}")
             manifest["files"][filename] = sha(path)
     (destination / "review.json").write_text(json.dumps(manifest, indent=2), encoding="utf8")
+    if bpy_python:
+        try:
+            subprocess.run([bpy_python, str(Path(__file__).with_name("pose_check.py").resolve()),
+                            str(destination), str(destination / "pose.json")], check=True)
+        except (OSError, subprocess.CalledProcessError):
+            (destination / "review.json").rename(destination / "failed-review.json")
+            raise
     return destination
 
 

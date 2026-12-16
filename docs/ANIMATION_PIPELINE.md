@@ -30,3 +30,28 @@ Use a disposable project with the Python Editor Script Plugin enabled and the le
 ## Blender verification on Windows
 
 The 2026-12-15 run used Python 3.11 with bpy 4.5.18 and numpy 1.26.4. Use --bpy-python with the absolute path to that interpreter instead of --blender for module mode. The local v0.13 candidate exported a packed blend, a rigged FBX and six individual animation FBXs. Blender imported each FBX into a fresh scene and checked bones plus either skin binding or a nonempty action. Check pose fidelity and root orientation manually. Unreal import remains open. The normal Forge build now writes generated/vael.glb so it preserves the pinned reference.
+
+## Deformation and LOD review
+
+From the repository root, use a new output location for each intake.
+
+~~~powershell
+$py = "D:/FractureTools/bpy/Scripts/python.exe"
+$folder = "output/review-lod/vael-reference-013"
+python Forge/pipeline/intake.py Forge/pipeline/reference.json Forge/assets/vael.glb output/review-lod --bpy-python $py
+& $py Forge/pipeline/lod.py $folder "$folder/tiers" --render
+~~~
+
+Module-mode intake automatically writes pose.json. Standalone Blender users can run pose_check.py with a bpy interpreter, the review folder and a fresh JSON output path. The check reimports each FBX with frame offset zero and compares all 28 world-space bone origins and rotations at 30 Hz. It rejects clip duration or bone mismatches, non-finite transforms, displacement above 1 mm or rotation error above 0.25 degrees. Sample endpoints follow the rounded frame convention of the exporter.
+
+The armature-only v0.13 export lost the scaled head bind transform on Blender reimport. Sweep showed 16.49 mm of facial joint drift. Each animation FBX now includes the skin to retain bind information. All six clips passed across 267 sampled frames with worst displacement below 0.001 mm on bpy 4.5.18. Import Vael.fbx once in Unreal, then leave mesh import off for each animation, as in ue_review.py. The clip files are larger. Only Blender reimport has been measured.
+
+The LOD script decimates each source mesh before armature deformation. It writes two packed Blender files, two mesh FBXs, lod.json and optional Cycles review PNGs. It checks for missing weights, invalid values, more than four influences and weight sum errors above 0.0001. Both directions of vertex-to-nearest-triangle distance are pooled by pose within corresponding mesh objects. Only one midpoint per clip is sampled. This misses material seams, topology defects and unsampled motion.
+
+| Tier | Triangles | Maximum influences | Worst pose p95 | Largest sampled deviation |
+| --- | ---: | ---: | ---: | ---: |
+| LOD0 | 19,964 | 2 | Reference | Reference |
+| LOD1 | 12,375 | 3 | 1.511 mm | 16.602 mm |
+| LOD2 | 7,185 | 3 | 4.939 mm | 46.645 mm |
+
+Worst weight sum error was below 0.00000013. In the rendered stills the shield barely moves between Idle and Guard, the cape extends almost horizontally during Run, and LOD2 shows small dark artifacts on the forearm. Revisit shield coverage, cape weighting and edge preservation before any game integration. The reductions are review candidates with no native import, switching-distance or human acceptance result.
