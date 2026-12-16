@@ -255,6 +255,7 @@ class Session:
     full_court = False
     rendered_peer = None
     uncombined = False
+    host_hz = 64
     jitter = loss = 0
     variation = 'both'
 
@@ -296,7 +297,10 @@ class Session:
         role = (["/Engine/Maps/Entry", "-server", f"-port={self.port}"]
                 if name == "server" else [f"127.0.0.1:{self.port}", "-game"])
         if self.packaged and name == "server":
-            role = ["/Engine/Maps/Entry?listen", f"-port={self.port}", "-ExecCmds=t.MaxFPS 64"]
+            role = ["/Engine/Maps/Entry?listen", f"-port={self.port}", f"-ExecCmds=t.MaxFPS {self.host_hz}"]
+            if self.host_hz != 64:
+                role.extend([f"-ini:Engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:NetServerMaxTickRate={self.host_hz}",
+                             f"-ini:Engine:[/Script/Engine.Engine]:NetClientTicksPerSecond={12*self.host_hz}"])
         project_args = [] if self.packaged else [str(ROOT / "Fracture.uproject")]
         command = [str(self.editor), *project_args, *role,
                    "-MULTIHOME=127.0.0.1", "-RenderOffScreen", "-nullrhi", "-nosound", "-unattended",

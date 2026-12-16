@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
@@ -141,6 +141,34 @@ class SmokeJudge(unittest.TestCase):
             self.assertIn("-FullCourt",args)
             self.assertEqual("-PktLoss=1" in args, name=="seat0")
             self.assertEqual("p.NetEnableMoveCombining 0" in " ".join(args),name=="seat0")
+
+        session.packaged = True
+        session.start("server")
+        args = launch.call_args.args[0]
+        self.assertIn("-ExecCmds=t.MaxFPS 64",args)
+        self.assertFalse(any(a.startswith("-ini:") for a in args))
+        session.host_hz = 96
+        session.start("server")
+        args = launch.call_args.args[0]
+        self.assertIn("-ExecCmds=t.MaxFPS 96",args)
+        self.assertIn("-ini:Engine:[/Script/Engine.Engine]:NetClientTicksPerSecond=1152",args)
+        self.assertIn("-ini:Engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:NetServerMaxTickRate=96",args)
+        session.start("seat9")
+        args = launch.call_args.args[0]
+        self.assertFalse(any(a.startswith("-ini:") for a in args))
+
+    def test_origin(self):
+        good = dict(meanHz=55,p99Ms=35,maxMs=40,above50Ms=0,movingSeconds=5)
+        slow = dict(good,meanHz=54,maxMs=70,above50Ms=2)
+        a = dict(id=7,streams={"8":slow,"9":good})
+        b = dict(id=8,streams={7:good,9:good})
+        views = delivery_by_origin(dict(a=a,b=b))
+        self.assertEqual(views["host"]["passed"],2)
+        self.assertEqual(views["remote"]["passed"],1)
+        self.assertEqual(views["remote"]["above50Ms"],2)
+        self.assertEqual(views["remote"]["medianHz"],54.5)
+        del a["streams"]["9"], b["streams"][9]
+        self.assertNotIn("host",delivery_by_origin(dict(a=a,b=b)))
 
     def test_opening_space(self):
         lines = [f"Court approach {i} 1 900 0 320 105 500 500 0" for i in range(1,321)]

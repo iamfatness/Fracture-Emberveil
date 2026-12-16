@@ -285,3 +285,20 @@ Using same-frame horizontal centers in the two build 26 traces, 303 of 317 corre
 | Probe 27 fixed | 245 / 11,453 | 16 / 22,804 |
 
 Probe 27 kept the default collision response. It counted calls to GetPenetrationAdjustment for a pawn hit by an autonomous client during saved-move replay. Zero were observed across the nine owners despite 261 large shifts. The proposed clamp in that path had no opportunity to act and was discarded. Ordinary blocking hits, sliding and disagreement over positions remain plausible. The probe executable is for internal diagnosis only. Build 26 remains the review package.
+
+### Build 32 listen host timing experiment
+
+The 5v5 test now groups movement by who controls the pawn. A listen host sends its own movement directly to nine observers. Each remote player first uploads movement to the authority, then eight other clients receive the result. The host has no upload leg. Mixing the groups obscures the failure affecting every remote player in these variable-delay runs.
+
+One offscreen 1080p client rendered on the test PC. The remaining processes used null RHI. The client cap was 144 FPS. Fixed delay was 40 ms each way without requested loss. Variable delay was 28-52 ms each way with 1% requested loss in each direction. The connection budget request scaled with the host cap. Pawn replication settings stayed unchanged. Results for the first two recordings cover 48 seconds with Dawn and the other three cover about 31 seconds each. Each row is a single trial.
+
+| Host target and conditions | Host Hz | Worst tick ms | Fresh input Hz | Remote delivery Hz | Worst remote P99 ms | Remote passes | Host passes | Client receive B/s |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 64 fixed | 63.99 | 16.56 | 63.97 | 63.94 | 21.04 | 72/72 | 9/9 | 16839 |
+| 64 variable | 64.00 | 16.90 | 48.77 | 48.79 | 55.56 | 0/72 | 3/9 | 15466 |
+| 96 variable | 95.99 | 11.99 | 54.13 | 54.26 | 55.32 | 0/72 | 9/9 | 21783 |
+| 128 variable | 127.74 | 16.22 | 57.22 | 48.91 | 55.60 | 0/72 | 0/9 | 17062 |
+
+Fresh input is the median rate of server ticks with a new processed movement timestamp per moving remote player. Delivery is the median across remote-origin streams. Receive traffic is the median of client medians. At 128 Hz the host's own movement arrived at a median 63.46 Hz compared with 95.04 Hz at 96 Hz. Unreal's default 100 Hz pawn update frequency could make a 10 ms replication interval span two 7.81 ms ticks. Trace actual replication scheduling before attributing the result to that mechanism.
+
+A separate 31-second 64 Hz variable-delay repeat failed both frame timing checks. The server averaged 62.82 Hz with a 416.87 ms worst tick. The rendered client averaged 137.00 game frames/s with a 316.17 ms maximum interval. Zero of 81 views passed. The longest remote gap reached 525.94 ms. A system CPU sample after shutdown reported 100% utilization. This does not establish the cause of the stall. Repeat on an isolated host before comparing rates. Keep the 64 Hz default pending reliable improvements in remote delivery and gap duration.

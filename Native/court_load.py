@@ -3,6 +3,7 @@ import argparse
 from collections import defaultdict
 import json
 import math
+from statistics import median
 from pathlib import Path
 import re
 import time
@@ -303,6 +304,25 @@ def rendered_timing(log, stamps, visuals):
     return tick_report(list(map(float,stamps)),30)
 
 
+def meets_delivery(data):
+    return data["meanHz"]>=55 and data["p99Ms"]<=35 and data["movingSeconds"]>=5
+
+
+def delivery_by_origin(clients):
+    # Host movement skips the client upload leg. Keep its views separate.
+    remote = {str(c["id"]) for c in clients.values()}
+    groups = defaultdict(list)
+    for client in clients.values():
+        for player, stream in client["streams"].items():
+            groups["remote" if str(player) in remote else "host"].append(stream)
+    return {key: dict(count=len(rows), passed=sum(map(meets_delivery,rows)),
+                      medianHz=median(r["meanHz"] for r in rows),
+                      worstP99Ms=max(r["p99Ms"] for r in rows),
+                      longestMs=max(r["maxMs"] for r in rows),
+                      above50Ms=sum(r["above50Ms"] for r in rows))
+            for key, rows in groups.items()}
+
+
 def report_court(session):
     report, root = session.report, session.directory
     server_dir = session.server_dir
@@ -314,7 +334,7 @@ def report_court(session):
     report["serverPacing"] = ticks
     print("Server pacing", ticks, flush=True)
     failed = []
-    if ticks["hz"] < 60 or ticks["p99Ms"] > 20 or ticks["over50Ms"]:
+    if ticks["hz"] < session.host_hz*60/64 or ticks["p99Ms"] > 20 or ticks["over50Ms"]:
         failed.append("server pacing")
     warnings = movement_warnings(root, names=set(session.full) | {"server"})
     report["movementWarnings"] = warnings
@@ -388,7 +408,7 @@ def report_court(session):
                 failed.append(f"{name} client pacing")
         for player, data in views.items():
             data["steady"] = displacement(visuals[player])
-            if data["meanHz"]<55 or data["p99Ms"]>35 or data["movingSeconds"]<5:
+            if not meets_delivery(data):
                 failed.append(f"{name} sees {player}")
         print(name, "worst Hz / P99 gap ms / ping ms / peak correction cm",
               round(min(v["meanHz"] for v in views.values()),2),
@@ -396,6 +416,8 @@ def report_court(session):
               stats["medianPingMs"], stats["corrections"]["maxCm"],flush=True)
     if session.listen and [sides[k] for k in set(sides)-observed] != [0]:
         raise ValueError("Missing listen host")
+    report["delivery"] = delivery_by_origin(clients)
+    print("Movement by origin",report["delivery"],flush=True)
     source = evidence("server","moves")
     traces = group(source)
     if set(traces) != observed:
@@ -532,6 +554,7 @@ if __name__ == "__main__":
     parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
     parser.add_argument("--render",action="store_true",help="Render the last client offscreen at 1080p D3D11")
     parser.add_argument("--client-fps",type=int,choices=(60,120,144,240),default=144)
+    parser.add_argument("--host-hz",type=int,choices=(64,96,128),default=64,help="Listen host timing experiment")
     parser.add_argument("--lag",type=int,default=40)
     parser.add_argument("--jitter",type=int,default=0,help="Variation either way around one-way delay, ms")
     parser.add_argument("--variation",choices=("both","upload","download"),default="both",
@@ -539,6 +562,10 @@ if __name__ == "__main__":
     parser.add_argument("--loss",type=int,default=0,help="Requested packet loss percent per direction")
     parser.add_argument("--uncombined",action="store_true",help="Measure the cost of sending each move separately")
     args = parser.parse_args()
+    if args.editor and args.host_hz!=64:
+        parser.error("Host timing experiment requires a packaged listen host")
+    if args.dawn and args.host_hz==128:
+        parser.error("48 seconds at 128 Hz exceeds the authority sample buffer")
     if args.dawn and args.client_fps>144:
         parser.error("Use at most 144 FPS for 48 seconds to fit the proxy sample buffer")
     if not 0<=args.jitter<=args.lag or not 0<=args.loss<=5:
@@ -547,6 +574,7 @@ if __name__ == "__main__":
         parser.error("Check executable paths and one-way delay (0-100 ms)")
     session = Court(args.game.resolve(),args.editor.resolve() if args.editor else None,args.lag,args.client_fps)
     session.jitter, session.loss = args.jitter, args.loss
+    session.host_hz = session.report["hostHz"] = args.host_hz
     session.extended = session.report["extended"] = args.dawn
     session.require_hud = args.require_hud
     session.require_eye = args.require_eye
