@@ -307,6 +307,9 @@ class Session:
             self.port = sock.getsockname()[1]
         print("Local runtime evidence", self.directory, flush=True)
 
+    def fps_for(self, name):
+        return self.client_fps
+
     def start(self, name):
         role = (["/Engine/Maps/Entry", "-server", f"-port={self.port}"]
                 if name == "server" else [f"127.0.0.1:{self.port}", "-game"])
@@ -321,7 +324,7 @@ class Session:
         command = [str(self.editor), *project_args, *role,
                    "-MULTIHOME=127.0.0.1", "-RenderOffScreen", "-nullrhi", "-nosound", "-unattended",
                    "-nosplash", "-NoSteam", "-NoCrashDialog", "-NoLiveCoding",
-                   *([] if name == "server" else [f"-ExecCmds=t.MaxFPS {self.client_fps}"]), f"-FractureSmoke={self.token}",
+                   *([] if name == "server" else [f"-ExecCmds=t.MaxFPS {self.fps_for(name)}"]), f"-FractureSmoke={self.token}",
                    f"-abslog={self.directory / (name + '.log')}"]
         if self.full_court:
             command.extend(["-FullCourt", "-corelimit=4"])
@@ -333,7 +336,7 @@ class Session:
         if self.motion:
             command.append("-FractureMotion")
             if name != "server":
-                index = command.index(f"-ExecCmds=t.MaxFPS {self.client_fps}")
+                index = command.index(f"-ExecCmds=t.MaxFPS {self.fps_for(name)}")
                 command[index] += ",p.NetShowCorrections 1"
                 if self.spring:
                     command.append("-CourtSpring")

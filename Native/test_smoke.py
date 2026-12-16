@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import Court, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 from online_round import check_results
@@ -18,6 +18,37 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_frame_delivery(self):
+        frames = [1,1.01,1.02,1.03,1.04,1.05,1.06]
+        stats = frame_delivery([.99,1.001,1.002,1.02,-1.025,1.031,1.059,1.07],frames)
+        self.assertEqual((stats["intervals"],stats["batched"]),(2,1))
+        self.assertAlmostEqual(stats["meanHz"],2/.03)
+        self.assertAlmostEqual(stats["p99Ms"],20)
+        with self.assertRaises(ValueError):
+            frame_delivery([1.001,1.002],frames)
+
+    def test_mixed_frame_caps(self):
+        court = Court.__new__(Court)
+        court.client_fps = 120
+        court.last_seat = "seat9"
+        self.assertEqual(court.fps_for("seat1"),120)
+        court.mixed_fps = True
+        self.assertEqual([court.fps_for(f"seat{i}") for i in range(1,10)],
+                         [60,60,120,120,144,144,240,240,120])
+
+    def test_delivery_by_fps(self):
+        stream = dict(meanHz=60,p99Ms=33,movingSeconds=10,maxMs=34,above50Ms=0,
+                      frameDelivery=dict(meanHz=50,p99Ms=40,batched=2))
+        groups = delivery_by_fps({
+            "a":dict(id=11,fpsCap=60,streams={10:stream,12:stream}),
+            "b":dict(id=12,fpsCap=144,streams={"10":stream,"11":dict(stream,meanHz=51)})})
+        self.assertEqual(set(groups),{"host->60","host->144","144->60","60->144"})
+        self.assertEqual(groups["60->144"]["passed"],0)
+        self.assertEqual(groups["144->60"]["passed"],1)
+        self.assertEqual(groups["144->60"]["medianFreshHz"],50)
+        self.assertEqual(groups["144->60"]["worstFreshP99Ms"],40)
+        self.assertEqual(groups["144->60"]["batched"],2)
+
     def test_network_round(self):
         sun = "Court final 7 0 1 1 0 0 0 0\n"
         moon = "Court final 8 1 1 0 8.5 390 1 2\n"

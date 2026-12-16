@@ -288,3 +288,15 @@ python -B Native/court_load.py $Game --render --require-eye --require-hud --dawn
 ~~~
 
 The 48-second court_load run uses normal charge gain. Scripted players press X once they are alive, fully charged and at least 33 seconds into the moving portion. The 48-second mode supports 60, 120 or 144 FPS caps within the existing proxy sample buffer. The extra log samples record remaining field and guard times, visible components and charge at quarter-second intervals. They can miss brief events. Inspect images separately to check pixel coverage and team tint.
+
+### Mixed client frame rates
+
+Run the packaged listen test with the same executable as the other court tests.
+
+```powershell
+python -B Native/court_load.py $game --render --require-eye --require-hud --mixed-fps
+```
+
+Seats 1-8 form Sun/Moon pairs at 60, 120, 144 and 240 FPS respectively. Seat 9 uses --client-fps (144 by default) and renders offscreen with --render. This mode covers the short 5v5 run because the high frame rates can overflow the longer capture. Compare each client's fpsCap with gameLoopHz in court.json.
+
+deliveryByFps groups streams by source cap then observer cap. Host movement skips the upload path. medianHz counts every movement callback. medianFreshHz counts intervals between distinct game-thread probes that received movement during a continuous moving run. Additional callbacks between the same two probes count toward batched. worstFreshP99Ms is the largest stream P99 between these occupied probes. These diagnostics retain the existing delivery thresholds. A frame can still show predicted movement without receiving a new sample. The probe does not measure monitor presentation.

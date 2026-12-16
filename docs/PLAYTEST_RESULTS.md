@@ -225,3 +225,17 @@ The 48-second 5v5 run on loopback with 40 ms each way and no requested jitter or
 Two host intervals over 20 ms began at 11.940 and 11.980 seconds. Three clients had frames over 30 ms beginning at 11.968 to 11.969 seconds by the same machine clock, including the rendered client. The other two clients with long frames used null RHI. These traces do not identify the cause of the slowdown. The measured rates exclude display presentation and real internet paths.
 
 The separate fixed-step 320-frame recording checked 2,115 evaluated poses, stereo cues and the floor response on frames 266 to 269. First point entry and damage still occurred on frames 71 and 99 respectively.
+
+### Build 48 mixed frame rates and movement batching
+
+Four local packaged 5v5 listen runs used 40 ms delay each way and one offscreen 1080p rendered client. The first used nine clients capped at 60 FPS. All 81 delivery checks passed. Across 72 remote-origin streams the median rate was 60.00 callbacks per second but only 56.07 distinct receiving frames per second. The host streams measured 63.99 and 60.00 respectively. The rendered game thread averaged 60.00 FPS with P99 16.97 ms.
+
+The next three runs used two clients per cap at 60, 120, 144 and 240 FPS plus a rendered 144 FPS client. Each game loop matched its requested cap to one decimal place. The variable runs requested +/-12 ms variance and 1% loss each way. The 96 Hz trial also enabled the 160 Hz pawn scheduling override. These are single observations with different random network draws. Fresh delivery was recomputed from retained callback and frame timestamps for the first two fixed runs.
+
+| Host / delay | Host Hz / P99 ms | Render FPS / P99 ms | Remote passed | Median callbacks / fresh Hz | Worst fresh P99 ms | Median client receive B/s |
+|---|---|---|---|---|---|---|
+| 64 fixed | 64.00 / 16.35 | 143.99 / 7.52 | 72/72 | 60.35 / 59.93 | 35.03 | 16948 |
+| 64 variable | 64.00 / 16.39 | 143.99 / 7.52 | 0/72 | 48.47 / 42.60 | 66.78 | 15752 |
+| 96 variable | 95.99 / 11.05 | 143.98 / 7.54 | 0/72 | 53.27 / 45.00 | 66.68 | 20735 |
+
+The original checks use raw callbacks. Host-origin streams passed 9/9, 1/9 and 9/9 respectively. The faster trial saw 1205 remote gaps above 50 ms compared with 1901 at 64 Hz under variation. Median reported inbound traffic rose 32% for about 6% higher fresh cadence. Retain 64 Hz and standard scheduling. A game-thread frame without a new callback can still display interpolated motion. Internet routes, display timing and perceived responsiveness remain unverified.

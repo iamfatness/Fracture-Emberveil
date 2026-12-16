@@ -1,5 +1,6 @@
 """Ten or twelve offscreen Development players against an editor authority or cooked listen host."""
 import argparse
+from bisect import bisect_left
 from collections import defaultdict
 import json
 import math
@@ -79,6 +80,29 @@ def frame_overlap(stamps, frames):
                 maxOtherGapOver50Ms=longest*1000)
 
 
+def frame_delivery(stamps, frames):
+    """Count distinct receiving game frames within contiguous moving runs."""
+    previous = None
+    gaps = []
+    batched = 0
+    for t in stamps:
+        index = bisect_left(frames,t)
+        if t<=0 or index==0 or index==len(frames):
+            previous = None
+            continue
+        if previous is not None:
+            if index==previous:
+                batched += 1
+            else:
+                gaps.append(1000*(frames[index]-frames[previous]))
+        previous = index
+    if not gaps:
+        raise ValueError("Missing frame delivery intervals")
+    gaps.sort()
+    return dict(intervals=len(gaps),batched=batched,meanHz=1000*len(gaps)/sum(gaps),
+                p99Ms=gaps[math.ceil(.99*len(gaps))-1],maxMs=gaps[-1])
+
+
 def streams(path, ids, own, frames=None):
     traces = group(path)
     if set(traces) != set(ids)-{own}:
@@ -89,6 +113,7 @@ def streams(path, ids, own, frames=None):
         views[key] = remote_updates(stamps)
         if frames is not None:
             views[key]["frameOverlap"] = frame_overlap(stamps,frames)
+            views[key]["frameDelivery"] = frame_delivery(stamps,frames)
     return views
 
 
@@ -404,12 +429,33 @@ def delivery_by_origin(clients):
     for client in clients.values():
         for player, stream in client["streams"].items():
             groups["remote" if str(player) in remote else "host"].append(stream)
-    return {key: dict(count=len(rows), passed=sum(map(meets_delivery,rows)),
+    return summarize_delivery(groups)
+
+
+def delivery_by_fps(clients):
+    caps = {str(c["id"]): c["fpsCap"] for c in clients.values()}
+    groups = defaultdict(list)
+    for client in clients.values():
+        for player, stream in client["streams"].items():
+            source = caps.get(str(player), "host")
+            groups[f"{source}->{client['fpsCap']}"].append(stream)
+    return summarize_delivery(groups)
+
+
+def summarize_delivery(groups):
+    summary = {key: dict(count=len(rows), passed=sum(map(meets_delivery,rows)),
                       medianHz=median(r["meanHz"] for r in rows),
                       worstP99Ms=max(r["p99Ms"] for r in rows),
                       longestMs=max(r["maxMs"] for r in rows),
                       above50Ms=sum(r["above50Ms"] for r in rows))
             for key, rows in groups.items()}
+    for key, rows in groups.items():
+        if all("frameDelivery" in r for r in rows):
+            samples = [r["frameDelivery"] for r in rows]
+            summary[key].update(medianFreshHz=median(r["meanHz"] for r in samples),
+                                worstFreshP99Ms=max(r["p99Ms"] for r in samples),
+                                batched=sum(r["batched"] for r in samples))
+    return summary
 
 
 def model_motion(clients, observers=None):
@@ -481,7 +527,8 @@ def report_court(session):
             stats["hud"] = status_reports(log,len(lines))
             if not any(stats["hud"]["states"]):
                 failed.append(f"{name} static point status")
-        expected = {"t.MaxFPS": session.client_fps, "p.NetShowCorrections": 1}
+        cap = stats["fpsCap"] = session.fps_for(name)
+        expected = {"t.MaxFPS": cap, "p.NetShowCorrections": 1}
         if session.uncombined:
             expected["p.NetEnableMoveCombining"] = 0
         for key, value in expected.items():
@@ -518,13 +565,15 @@ def report_court(session):
                 raise ValueError("Missing client frames")
             count = len(frames)
             stats["previousSpacing"] = proximity(eyes,visuals,count,size)
+        if frames is not None:
+            stats["gameLoopHz"] = tick_report(frames,30)["hz"]
         if name == session.rendered_peer:
             timing = stats["clientFrames"] = rendered_timing(
                 log, evidence(name,"frames").read_text().splitlines(),visuals,size)
-            timing["slowestWindow"] = slowest_window(frames, session.client_fps)
+            timing["slowestWindow"] = slowest_window(frames, cap)
             print(name, "offscreen game frames", timing, flush=True)
-            if (timing["hz"] < session.client_fps*.95 or
-                    timing["p99Ms"] > 1500/session.client_fps or timing["over50Ms"]):
+            if (timing["hz"] < cap*.95 or
+                    timing["p99Ms"] > 1500/cap or timing["over50Ms"]):
                 failed.append(f"{name} client pacing")
         for player, data in views.items():
             data["steady"] = displacement(visuals[player])
@@ -549,6 +598,7 @@ def report_court(session):
             groups[key] = dict(observers=observers, **model_motion(clients, observers))
             print(key,groups[key],flush=True)
     report["delivery"] = delivery_by_origin(clients)
+    report["deliveryByFps"] = delivery_by_fps(clients)
     print("Movement by origin",report["delivery"],flush=True)
     source = evidence("server","moves")
     traces = group(source)
@@ -604,6 +654,14 @@ class Court(Session):
         self.report["authorityMode"] = "packaged listen" if self.listen else "editor dedicated"
         self.report.update(listen=self.listen, clientFpsCap=fps, requestedOneWayMs=lag)
         self.sides = {}
+
+    mixed_fps = False
+
+    def fps_for(self, name):
+        if self.mixed_fps and name != self.last_seat:
+            # Each pair contains one Moon and one Sun player.
+            return (60,120,144,240)[((int(name.removeprefix("seat"))-1)//2)%4]
+        return self.client_fps
 
     def path(self, peer, suffix):
         if peer.pid == self.report.get("server"):
@@ -695,6 +753,7 @@ if __name__ == "__main__":
     parser.add_argument("--require-hud",action="store_true",help="Require Dominion and damage indicator samples")
     parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
     parser.add_argument("--render",action="store_true",help="Render the last client offscreen at 1080p D3D11")
+    parser.add_argument("--mixed-fps",action="store_true",help="5v5 listen test with paired 60/120/144/240 FPS clients and last seat at --client-fps")
     parser.add_argument("--client-fps",type=int,choices=(60,120,144,240),default=144)
     filters = parser.add_mutually_exclusive_group()
     filters.add_argument("--spring",action="store_true",help="Use experimental remote mesh spring on build 34+")
@@ -710,6 +769,8 @@ if __name__ == "__main__":
     parser.add_argument("--loss",type=int,default=0,help="Requested packet loss percent per direction")
     parser.add_argument("--uncombined",action="store_true",help="Measure the cost of sending each move separately")
     args = parser.parse_args()
+    if args.mixed_fps and (args.twelve or args.editor or args.dawn):
+        parser.error("Mixed FPS requires a 31 second 5v5 listen test")
     if args.split_catchup and args.twelve:
         parser.error("Balanced catchup groups require 5v5")
     if args.editor and (args.split_catchup or args.fast_replication or args.host_hz!=64):
@@ -724,6 +785,7 @@ if __name__ == "__main__":
         parser.error("Check executable paths and one-way delay (0-100 ms)")
     session = Court(args.game.resolve(),args.editor.resolve() if args.editor else None,args.lag,args.client_fps)
     session.team_size = session.report["teamSize"] = 6 if args.twelve else 5
+    session.mixed_fps = session.report["mixedFps"] = args.mixed_fps
     session.last_seat = f"seat{2*session.team_size-1}"
     session.jitter, session.loss = args.jitter, args.loss
     session.split_catchup = session.report["splitCatchup"] = args.split_catchup
