@@ -7,6 +7,23 @@
 int main()
 {
     using namespace FractureRules;
+    assert(SweepLookback(0)==0 && SweepLookback(-10)==0 && SweepLookback(19)==0);
+    assert(std::abs(SweepLookback(50)-.03f)<.00001f && SweepLookback(900)==.060f);
+    SweepHistory Track;
+    SweepHistory::Sample Past{};
+    assert(!Track.Earlier(1,.06f,0,0,Past));
+    for (int I=0; I<40; ++I) Track.Record(I*.01f,I*3.f,-4);
+    assert(Track.Earlier(.4f,.055f,120,-4,Past));
+    assert(std::abs(Past.X-103.5f)<.001f && Past.Y==-4);
+    assert(!Track.Earlier(.4f,0,120,-4,Past));
+    assert(!Track.Earlier(.4f,.061f,120,-4,Past));
+    assert(!Track.Earlier(.4f,.06f,130,-4,Past)); // over the distance cap
+    assert(!Track.Earlier(.44f,.06f,120,-4,Past)); // missing frames
+    Track.Record(.4f,220,-4);
+    assert(!Track.Earlier(.41f,.04f,220,-4,Past)); // teleport
+    Track.Record(.41f,223,-4);
+    Track.Record(.39f,217,-4);
+    assert(!Track.Earlier(.4f,.02f,220,-4,Past)); // time reset
     assert(FallSummary(-90,true,true,false)==(12|FallOnPoint|FallBypassed));
     assert(FallSummary(360,false,true,true)==FallBlocked);
     assert(FallSummary(450,false,false,false)==4);

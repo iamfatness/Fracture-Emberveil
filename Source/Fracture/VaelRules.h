@@ -56,6 +56,55 @@ namespace FractureRules
             && std::abs(42.f + Forward * std::tan(PitchRadians) - Height) <= 146.f;
     }
 
+    // Only the server supplies the delay. Ignore local traffic and cap the
+    // allowance even when a connection stalls.
+    inline float SweepLookback(float PingMs)
+    {
+        if (!std::isfinite(PingMs) || PingMs<20.f) return 0.f;
+        return PingMs>=100.f ? .060f : PingMs*.0006f;
+    }
+
+    struct SweepHistory
+    {
+        struct Sample { float Time, X, Y; };
+        Sample Trail[16]{};
+        int Next = 0, CountUsed = 0;
+
+        void Record(float Time,float X,float Y)
+        {
+            if (CountUsed)
+            {
+                const Sample& Prev = Trail[(Next+15)%16];
+                if (Time<=Prev.Time || Time-Prev.Time>.040f ||
+                    std::hypot(X-Prev.X,Y-Prev.Y)>32.f) CountUsed=0;
+            }
+            Trail[Next]={Time,X,Y};
+            Next=(Next+1)%16;
+            if (CountUsed<16) ++CountUsed;
+        }
+
+        bool Earlier(float Now,float Delay,float X,float Y,Sample& Out) const
+        {
+            if (!(Delay>0 && Delay<=.060f)) return false;
+            const float At=Now-Delay;
+            Sample Newer{Now,X,Y};
+            for (int I=0; I<CountUsed; ++I)
+            {
+                const Sample& Older=Trail[(Next+15-I)%16];
+                const float Span=Newer.Time-Older.Time;
+                if (Span<0 || Span>.040f || std::hypot(Newer.X-Older.X,Newer.Y-Older.Y)>32.f) return false;
+                if (Older.Time<=At && Span>0)
+                {
+                    const float T=(At-Older.Time)/Span;
+                    Out={At,Older.X+(Newer.X-Older.X)*T,Older.Y+(Newer.Y-Older.Y)*T};
+                    return std::hypot(Out.X-X,Out.Y-Y)<=24.f;
+                }
+                Newer=Older;
+            }
+            return false;
+        }
+    };
+
     // Horizontal 140 degree arc. Equality at either edge counts as covered.
     inline bool VeilFaces(float Forward, float Lateral)
     {

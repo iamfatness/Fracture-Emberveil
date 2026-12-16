@@ -465,6 +465,15 @@ def sweep_alignment(server, logs, sides, expected=38):
                 len(hits)!=len(targets) or len(hits)!=int(count) or (targets and state!="swing")):
             raise ValueError("Invalid server verdict")
         verdicts[pair] = float(stamp),state,targets
+    recovered = defaultdict(set)
+    for line in re.findall(r"Court recovered ([^\r\n]+)",server):
+        key,seq,target,age,shift = line.split()
+        pair = int(key),int(seq)
+        target = int(target)
+        if (pair not in verdicts or target not in verdicts[pair][2] or target in recovered[pair]
+                or not 0<float(age)<=.060 or not 0<=float(shift)<=24):
+            raise ValueError("Invalid historical sweep contact")
+        recovered[pair].add(target)
     # A buffered swing can resolve after the reliable press has returned.
     # Keep the original receipt time for input latency, then join its actual hit set.
     deferred = []
@@ -484,6 +493,7 @@ def sweep_alignment(server, logs, sides, expected=38):
         raise ValueError("Missing or unexpected server input")
     counts = dict(swing=0,blocked=0,down=0,aliveDisagreement=0,hits=0,poseFlips=0,presses=0)
     paths = {path:dict(matches=0,extra=0,missing=0,exactSwings=0) for path in ("capsule","reference","shown")}
+    history = dict(added=0,shown=0,liveExact=0)
     bit_count = None
     delays = []
     for owner,log in logs.items():
@@ -520,6 +530,11 @@ def sweep_alignment(server, logs, sides, expected=38):
             counts["hits"] += len(hits)
             for index,stats in enumerate(paths.values(),2):
                 predicted = {k for k,b in samples.items() if alive=="1" and b[0] and b[1] and b[index]}
+                if index==4:
+                    added = recovered[owner,i]
+                    history["added"] += len(added)
+                    history["shown"] += len(added & predicted)
+                    history["liveExact"] += predicted==(hits-added)
                 stats["matches"] += len(hits & predicted)
                 stats["extra"] += len(predicted-hits)
                 stats["missing"] += len(hits-predicted)
@@ -530,7 +545,7 @@ def sweep_alignment(server, logs, sides, expected=38):
     if not counts["hits"]:
         raise ValueError("No actual sweep contacts")
     delays.sort()
-    return dict(**counts,paths=paths,deferred=len(deferred),maxDeferredMs=max(deferred,default=0.),medianInputMs=median(delays),maxInputMs=delays[-1],
+    return dict(**counts,paths=paths,history=history,deferred=len(deferred),maxDeferredMs=max(deferred,default=0.),medianInputMs=median(delays),maxInputMs=delays[-1],
                 p95InputMs=delays[math.ceil(.95*len(delays))-1],
                 p99InputMs=delays[math.ceil(.99*len(delays))-1],
                 over100Ms=sum(d>100 for d in delays),over200Ms=sum(d>200 for d in delays))

@@ -341,6 +341,11 @@ void AVaelPawn::ServerInput_Implementation(uint8 Slot)
         }
         bHeld = true;
     }
+    // Only the immediate reliable press qualifies. Scheduled and drill
+    // activations always use live positions.
+    TGuardValue<float> PressScope(PressLookback,
+        Slot==FractureRules::Sweep && !IsLocallyControlled() && !bDrillBot && GetPlayerState()
+            ? FractureRules::SweepLookback(GetPlayerState()->GetPingInMilliseconds()) : 0.f);
     ActivateSlot(Slot);
 #if !UE_BUILD_SHIPPING
     if (Probe)
@@ -416,7 +421,26 @@ void AVaelPawn::ExecuteAction(int32 Slot)
         if (It->Team == Team || It->HP <= 0) continue;
         if (Sheltered(It->Team,float(It->GetActorLocation().X),It->ShelterUntil,Now)) continue;
         const FVector D = GetActorTransform().InverseTransformPosition(It->GetActorLocation());
-        if (!InsideSweep(D.X,D.Y,D.Z,Pitch) || !VisibleTo(*It)) continue;
+        if (!InsideSweep(D.X,D.Y,D.Z,Pitch))
+        {
+            const FVector Live=It->GetActorLocation();
+            SweepHistory::Sample Past;
+            if (!It->SweepTrail.Earlier(Now,PressLookback,Live.X,Live.Y,Past)) continue;
+            const FVector Earlier(Past.X,Past.Y,Live.Z);
+            const FVector Local=GetActorTransform().InverseTransformPosition(Earlier);
+            if (!InsideSweep(Local.X,Local.Y,Local.Z,Pitch) || !VisibleTo(*It)) continue;
+            FCollisionQueryParams Query;
+            Query.AddIgnoredActor(this);
+            Query.AddIgnoredActor(*It);
+            if (GetWorld()->LineTraceTestByChannel(GetActorLocation(),Earlier,ECC_Visibility,Query)) continue;
+#if !UE_BUILD_SHIPPING
+            if (SweepTrial() && GetPlayerState() && It->GetPlayerState())
+                UE_LOG(LogTemp,Display,TEXT("Court recovered %d %d %d %.6f %.6f"),
+                    GetPlayerState()->GetPlayerId(),ProbeTap,It->GetPlayerState()->GetPlayerId(),
+                    PressLookback,FVector::Dist2D(Earlier,Live));
+#endif
+        }
+        else if (!VisibleTo(*It)) continue;
         It->bReturning = false;
         const bool Protected = It->HasField(true,Now);
         const bool Veiled = It->VeilUntil>Now && It->FacesSource(GetActorLocation());
@@ -492,6 +516,7 @@ void AVaelPawn::ResetForRound()
 void AVaelPawn::SpawnAtHome()
 {
     if (!HasAuthority()) return;
+    SweepTrail = {};
     const bool bWave = ReviveAt > 0;
     SetActorEnableCollision(true);
     bool bPlaced = false;
@@ -596,7 +621,11 @@ void AVaelPawn::Tick(float DeltaSeconds)
         else
         {
             if (!FractureRules::Sheltered(Team,float(GetActorLocation().X),ShelterUntil,Now))
+            {
                 ShelterUntil = 0;
+                SweepTrail.Record(Now,GetActorLocation().X,GetActorLocation().Y);
+            }
+            else SweepTrail = {};
             Charge = FMath::Min(100.f,Charge+3*DeltaSeconds);
             if (bDrillBot) RunDrill(Now);
             else if (const auto Action=PendingSweep.Next(Now,NextSwing,bHeld); Action!=VaelHand::SweepBuffer::Wait)

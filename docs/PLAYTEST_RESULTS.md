@@ -757,3 +757,17 @@ UE 5.9 editor server, separate matching cooked clients on loopback. A direct run
 All eight variable delay and loss trials failed movement. See NETWORKING.md for the complete table. Both dedicated 5v5 tap trials joined 380 presses each. At 64/100 the shown target set agreed on 346/360 swings versus 345 for the earlier camera comparison. Observed 49/49 contact reports and 38 rendered confirmations, median 104.54 ms, maximum 125.75 ms. At 96/160 the shown set agreed on 348/357 swings. Observed 51/51 contact reports and 37 rendered confirmations, median 104.27 ms, maximum 236.52 ms, two over 200 ms. Reliable feedback does not establish that the server and the player's view agreed at input time. Separate scripted matches can differ in combat and packet timing.
 
 88 Python tests passed. Test tooling and documentation only. No new client binary, visual review or human validation for this comparison.
+
+## Build 111 bounded Sweep history
+
+Win64 Development SHA-256 6868d8f8a08192aa1e8245bef272b2ed44a75556eec883251753220c5208fdfe. All 44 staged files matched extraction. UE 5.9 editor and packaged builds succeeded. Six C++ suites and 88 Python tests passed. The editor dedicated server and ten packaged clients shared one PC, one offscreen 1080p rendered observer, muted audio and 144 FPS caps. All three local trials joined 380 individual presses each to authoritative decisions.
+
+| Client / delay | Server Hz | Passing movement views | Swing count | Exact sets excluding additions | Exact sets with history | Added contacts shown locally | Owner reports |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 110 / variable | 64.01 | 0/90 | 349 | 331 | 335 | 4/4 | 53/53 |
+| 111 / none | 64.18 | 90/90 | 330 | 330 | 330 | none | 46/46 |
+| 111 / variable | 64.15 | 0/90 | 326 | 310 | 312 | 2/2 | 45/45 |
+
+All three used server 111. The first comparison reprocessed the saved input and verdict logs. Variable requested 28-52 ms and 1% loss per direction. Exact sets are within-match comparisons. The six additions across both stressed runs matched local geometric checks. Small sample and no evidence yet on defender perception. The second variable trial still had seven local-only and nine server-only targets. Worst stream p99 was 55.62 ms. Rendered median confirmation 104.94 ms under stress and 21.07 ms without added delay. No human validation.
+
+The separate scripted Corner111.mp4 passed the six expected losses in order (0, 9.75, 39, 21.45, 39, 0 HP). Inspected frames 40, 93, 143 and 193. The pillar hides the opponent's center while some equipment remains visible. Veil, flank and Dawn confirmations appear near the reticle. This standalone shot does not exercise remote history.

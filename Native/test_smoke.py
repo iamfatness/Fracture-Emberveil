@@ -149,6 +149,14 @@ class SmokeJudge(unittest.TestCase):
                     blocked+later.replace("1 2","2 2")):
             with self.assertRaises(ValueError):
                 compare(bad,log)
+        recovered = "Court recovered 1 1 2 0.060 24\n"
+        self.assertEqual(compare(host+recovered,log)["history"],dict(added=1,shown=0,liveExact=0))
+        shown = log.replace("2,1,1,0,1,0","2,1,1,0,1,1").replace("3,1,1,0,0,1","3,1,1,0,0,0")
+        self.assertEqual(compare(host+recovered,shown)["history"],dict(added=1,shown=1,liveExact=0))
+        for bad in (recovered*2,recovered.replace("24","25"),recovered.replace(".060",".061"),
+                    recovered.replace("1 1 2","1 1 3")):
+            with self.assertRaises(ValueError):
+                compare(host+bad,log)
         r = compare(host,log)
         self.assertEqual(r["paths"]["shown"],dict(matches=0,missing=1,extra=1,exactSwings=0))
         self.assertEqual(r["paths"]["reference"]["matches"],1)

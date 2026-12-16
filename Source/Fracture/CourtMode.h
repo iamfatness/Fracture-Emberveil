@@ -160,6 +160,8 @@ private:
     FVector Steering = FVector::ZeroVector;
     float NextSwing = 0.f;
     VaelHand::SweepBuffer PendingSweep;
+    FractureRules::SweepHistory SweepTrail;
+    float PressLookback = 0.f;
     bool bReturning = false;
     bool bHeld = false;
     bool bWasDead = false;
