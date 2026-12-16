@@ -310,6 +310,18 @@ function deathSummary(q,killer,time){
  recentHits.delete(q)
  return {killer:killer.h,span:time-(log[0]?.t??time),focus:!!q.pressure,rows:Object.values(totals).sort((a,b)=>b.d-a.d)}
 }
+// The final tick uses the dominant incoming path relative to the victim's facing.
+// Evaluate allies after all eliminations to avoid order-dependent sight reports.
+function fallPosition(w,q){
+ const offset=Math.atan2(Math.sin(q.from-q.a),Math.cos(q.from-q.a))
+ const bearing=Math.round(offset*180/Math.PI)
+ const others=w.players.filter(p=>p!==q&&p.team===q.team&&!p.dead&&role(p.h)===2)
+ const seen=others.filter(p=>sight(p,q))
+ const lane=!others.length?'down':!seen.length?'blocked':
+  seen.some(p=>dist(p,q)<=heroes[p.h][8])?'clear':'far'
+ return {bearing,lane,veil:q.active>0&&q.h===0?(q.veilHit?'held':'bypass'):null,
+  onPoint:Math.hypot(q.x,q.y)<w.radius}
+}
 function recovery(q,n){return q.pressure>0?n*.7:n}
 // Symmetric soft capsules. Resolve after movement, before targeting.
 function separate(ready,slice){
@@ -508,7 +520,11 @@ function step(w,inputs,dt,stage=stageReturn){
   }
  }
  for(const {p} of ready)if(p.leech){if(p.hp>0)heal(p,p,p.leech);p.leech=0}
- for(const q of dead){q.weak=1;q.secondary=q.ult=0;q.dead=formats[w.n].wait+(3-w.time%3);q.active=0}
+ for(const q of dead){q.weak=1;q.secondary=q.ult=0;q.dead=formats[w.n].wait+(3-w.time%3)}
+ for(const q of dead){
+  if(slice)q.recap.position=fallPosition(w,q)
+  q.active=0
+ }
  const count=[0,0]
  for(let p of w.players)if(!p.dead&&Math.hypot(p.x,p.y)<w.radius)count[p.team]++
  w.zone=count[0]?(count[1]?3:1):count[1]?2:0

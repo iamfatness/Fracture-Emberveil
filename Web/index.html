@@ -75,7 +75,8 @@ body:has(main:not([hidden])) #worldLayer,body:has(main:not([hidden])) #hud{visib
 </main>
 <dialog id=analysis><header><b id=clock></b><button onclick="this.closest('dialog').close()">Back to lobby</button></header>
 <canvas id=mapView width=900 height=460></canvas><input id=seek type=range min=0 value=0 aria-label="Replay time">
-<div id=roundStats style="font-size:13px;color:#b8e7ee;margin:7px"></div><button id=playback>Play</button> &nbsp; Gold rings show ultimates · R and X count casts &nbsp; <button id=saveTrace>Export JSON</button></dialog>
+<div id=reviewCue style="font-size:14px;color:#ffdc98"></div>
+<div id=roundStats style="font-size:13px;color:#b8e7ee;margin:7px"></div><button id=playback>Play</button> <button id=exchange hidden>First exchange</button> &nbsp; Gold rings show ultimates · R and X count casts &nbsp; <button id=saveTrace>Export JSON</button></dialog>
 <dialog id=portrait aria-label="Vael character viewer">
 <header>VAEL &nbsp; · &nbsp; DAWN KEEPER<button id=leave>Back to match setup</button></header>
 <canvas id=preview width=1280 height=720></canvas>
@@ -468,7 +469,8 @@ function draw(state=w,confirmed=state.players[id],waiting=false){
     box(519,y-10,250,8,'#253249');box(519,y-10,250*row.d/total,8,'#f37861')
     text(Math.round(row.d)+' HP',842,y,15)
    })
-   if(rec.rows.some(q=>q.x))text('✦ Attacker had an ultimate active',640,395,13,gold)
+   if(rec.rows.some(q=>q.x))text('✦ Attacker had an ultimate active',640,389,13,gold)
+   if(rec.position)text(fallLine(rec.position),640,409,14,'#d3d9ea')
   }
   text('RESPAWN WAVE   '+p.dead.toFixed(1)+'s',640,442,27,sky)
   const wave=w.players.filter(q=>q!==p&&q.team===p.team&&q.dead>0&&Math.abs(q.dead-p.dead)<.04)
@@ -477,7 +479,12 @@ function draw(state=w,confirmed=state.players[id],waiting=false){
    const tip=role(p.h)===0?'Lead the wave around the pillar. Guard allies crossing the lane.':
     role(p.h)===2?'Leave beside your tank. Keep the front line in sight from cover.':
     'Take a side angle. Fire from behind your tank before stepping in.'
-   text(tip,640,514,15)
+   const pos=rec?.position
+   const next=pos?.veil==='bypass'?'Turn toward the incoming hit or back into cover before guarding.':
+    pos?.lane==='blocked'?'Round the corner with your healer to keep a clear line.':
+    pos?.lane==='far'?'Close the gap to your healer before the next crossing.':
+    pos?.lane==='down'?'Check the next healer wave before committing to the point.':tip
+   text(next,640,514,15)
   }else text('Unobstructed estimate  ~'+((p.home-w.radius-(p.home-8.5)*.25)/H[5]+.06).toFixed(1)+'s    /    Leave together for cover',640,514,15)
  }
 }

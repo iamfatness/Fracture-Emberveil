@@ -12,17 +12,52 @@ function capture(w,force=false){
  players:w.players.map(p=>({h:p.h,t:p.team,high:floorAt(w.forge,p.x,p.y)>.4,wind:p.wind>0,recap:p.recap||undefined,x:+p.x.toFixed(2),y:+p.y.toFixed(2),hp:Math.ceil(p.hp),dead:!!p.dead,ko:p.kills,heal:Math.floor(p.heal),r:p.alts,xCasts:p.ults,ult:p.ult>0,human:!!p.human}))})
  $('#review').hidden=false
 }
+function fallLine(pos){
+ const a=Math.abs(pos.bearing)
+ const side=a<15?'Front':a>=165?'Behind':a+'° '+(pos.bearing>0?'right':'left')
+ const guard=pos.veil==='bypass'?' · Outside Veil':pos.veil==='held'?' · Veil reduced hit':''
+ const lane={clear:'Healer lane open',blocked:'Cover blocked healer sight',down:'No other healer alive',far:'Beyond healing shot range'}
+ return 'Final hit   '+side+guard+'   /   '+(pos.onPoint?'On point':'Off point')+'   /   '+lane[pos.lane]
+}
+// The first observed exchange can be a trade within one sampling interval.
+function firstExchange(tape){
+ const frames=tape.frames
+ for(let i=1;i<frames.length;i++){
+  const f=frames[i],before=frames[i-1]
+  const fallen=f.players.filter((p,j)=>p.dead&&!before.players[j].dead)
+  if(!fallen.length)continue
+  let end=i
+  while(end+1<frames.length&&frames[end].time<f.time+5)end++
+  const last=frames[end],losses=[0,0]
+  for(let k=i+1;k<=end;k++)frames[k].players.forEach((p,j)=>{
+   if(p.dead&&!frames[k-1].players[j].dead)losses[p.t]++
+  })
+  return {index:i,end,time:f.time,seconds:+(last.time-f.time).toFixed(2),losses,
+   first:fallen.map(p=>({team:p.t,hero:p.h})),gain:last.score.map((n,t)=>n-f.score[t])}
+ }
+ return null
+}
 function showMoment(){
  const i=+$('#seek').value,f=tape.frames[i],g=$('#mapView').getContext('2d')
  g.fillStyle='#0a1627';g.fillRect(0,0,900,460)
  g.save();g.translate(319,230);g.scale(16,16)
  g.fillStyle='#203247';g.fillRect(-18,-13,36,26)
  g.fillStyle='#705335'
- for(const [x,y,w,d] of terraces(tape.forge))g.fillRect(x-w/2,y-d/2,w,d)
+ for(const [x,y,w,d] of terraces(tape.forge,tape.n))g.fillRect(x-w/2,y-d/2,w,d)
  g.fillStyle='#516279'
  for(const [x,y,u,v] of courtBlocks(tape.forge,tape.n))g.fillRect(x,y,u-x,v-y)
  g.beginPath();g.arc(0,0,tape.radius,0,Math.PI*2);g.strokeStyle=['#edd699','#54e5ff','#ff8779','#fff'][f.zone];g.lineWidth=.09;g.stroke()
  g.restore()
+ const local=f.players[tape.localSlot],pos=local.dead&&local.recap?.position
+ const event=tape.localSummary?.exchange
+ const cue=$('#reviewCue')
+ cue.textContent=pos?fallLine(pos):''
+ if(event&&i>=event.index&&i<=event.end){
+  const fallen=event.first.map(p=>(p.team?'East ':'West ')+heroes[p.hero][0]).join(' + ')
+  const gain=f.score.map((score,t)=>score-tape.frames[event.index].score[t])
+  cue.textContent='Fell first   '+fallen+'    /    Point gain   West +'+gain[0]+'   East +'+gain[1]
+   +(pos?'    ·    '+fallLine(pos):'')
+ }
  const colors=['#59e7ff','#ff9586']
  g.font='bold 14px Arial'
  for(let t=0;t<2;t++){
@@ -86,7 +121,7 @@ function analyze(tape){
  const completed=Math.max(...prior.score)>=100
  if(current?.status==='pending')current.status=completed?'round ended':'recording ended'
  const local=prior.players[tape.localSlot]
- return {deaths,completed,team:local.t,hero:local.h,completedReturns:rets.length,
+ return {deaths,completed,exchange:firstExchange(tape),team:local.t,hero:local.h,completedReturns:rets.length,
   missedReturns:deaths.filter(d=>d.status==='eliminated').length,
   censoredReturns:deaths.filter(d=>d.status.endsWith('ended')).length,
   ackSamples:acks.length,ackP90Ms:acks[Math.ceil(.9*acks.length)-1]??null,
@@ -122,6 +157,14 @@ $('#review').onclick=()=>{
   if(s.completedReturns)panel.append(' · '+s.meanDeathToRing+'s mean return')
   if(s.meanDeathToContact!=null)panel.append(' · '+s.meanDeathToContact+'s to contact')
  }
+ const exchange=$('#exchange')
+ exchange.hidden=!s.exchange
+ exchange.onclick=()=>{
+  stopReplay()
+  $('#seek').value=s.exchange.index
+  showMoment()
+  if(s.exchange.end>s.exchange.index)playUntil(s.exchange.end)
+ }
  $('#seek').max=tape.frames.length-1;$('#seek').value=0
  $('#analysis').showModal();showMoment()
 }
@@ -129,13 +172,16 @@ $('#analysis').onclose=stopReplay
 $('#seek').oninput=()=>{stopReplay();showMoment()}
 $('#playback').onclick=()=>{
  if(playing)return stopReplay()
+ playUntil(+$('#seek').max)
+}
+function playUntil(end){
  const seek=$('#seek')
  if(seek.value===seek.max)seek.value=0
  $('#playback').textContent='Pause'
  function advance(){
   showMoment()
   const i=+seek.value
-  if(i>=+seek.max)return stopReplay()
+  if(i>=end)return stopReplay()
   playing=setTimeout(()=>{seek.value=i+1;advance()},(tape.frames[i+1].time-tape.frames[i].time)*1000)
  }
  advance()

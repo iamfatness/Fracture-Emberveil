@@ -75,5 +75,34 @@ with sync_playwright() as pw:
         page.screenshot(path=args.out/(name+'.jpg'),quality=95,timeout=90000)
         assert result[0]>0 and result[1]>10000,result
         print(name,result)
+    # Capture a real authoritative flank elimination and its sampled replay.
+    page.evaluate("""()=>{
+      menu.hidden=true
+      w=match(5,false,[1,2]);id=join(w,0,0);tape=null
+      for(const p of w.players){p.human=true;p.dead=15}
+      const v=w.players[id]
+      Object.assign(v,{dead:0,x:4,y:5,a:Math.PI/2,hp:10})
+      Object.assign(w.players[3],{dead:0,h:1,x:6,y:5,a:Math.PI})
+      Object.assign(w.players[4],{dead:0,h:2,x:9,y:5})
+      angle=Math.PI/2;pitch=0
+      capture(w,true)
+      step(w,w.players.map(p=>({a:p.a,f:0,r:0,skill:p===v,fire:p.uid===3})),1/60)
+      if(v.recap?.position.lane!=='blocked'||v.recap.position.veil!=='bypass')throw Error('Missing flank')
+      capture(w,true)
+      draw();menu.hidden=false
+    }""")
+    page.screenshot(path=args.out/'fallen.jpg',quality=95,timeout=90000)
+    page.evaluate("""()=>{
+      for(let i=0;i<305;i++){
+        step(w,w.players.map(p=>({a:p.a,f:0,r:0})),1/60)
+        capture(w)
+      }
+      document.querySelector('#review').click()
+      document.querySelector('#exchange').click()
+    }""")
+    page.wait_for_function("document.querySelector('#playback').textContent==='Play'")
+    assert page.evaluate("+document.querySelector('#seek').value===tape.localSummary.exchange.end")
+    assert 'Fell first' in page.locator('#reviewCue').inner_text()
+    page.screenshot(path=args.out/'exchange.jpg',quality=95,timeout=90000)
     assert not errors,errors
     browser.close()
