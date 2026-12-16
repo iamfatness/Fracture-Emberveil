@@ -79,3 +79,9 @@ The build 44 first-person view from the center seat's wave spawn faced directly 
 RoutesTest checks a 510 cm forward segment from every slot with 54 cm of map clearance, separation from each stationary teammate's starting capsule, and blocked center-to-spawn sight. These cover the center ray and stationary neighbors. They cannot rule out exposure from other angles or contact between moving teammates. The browser still uses its previous layout.
 
 With 100 ms bot decisions and no Rally the new complete five-person wave reached the objective in 3.47 s vs 3.45 s previously. With a stationary blocker the time was 3.50 s vs 3.83 s. West and east matched. The opening stayed at 3.18 s clear and 3.50 s blocked. A first candidate took 4.12 s for either return and was discarded. The fixture measures a simulated wave, separate from the packaged first-person exit checks.
+
+## Finding the point from a flank
+
+The first directional cue reused the group steering margin. Following it for up to 120 steps of 34 cm failed to reach the scoring ring from 118 of 10,144 sampled floor positions. Some paths alternated between two corners near the overlook. The revised cue checks whether a solo capsule can reach a visible waypoint with a 43 cm margin, then checks the next 46 cm of motion against the 42 cm capsule radius. If the player is too close to a wall, the cue uses the existing escape direction. The arrow uses camera yaw. The distance is horizontal range to the point center.
+
+The native route fixture samples legal floor positions outside the ring on a 25 cm grid. It reached the point from all 10,144 starts at 11.33, 22.6, 34 and 45.2 cm per step, with a limit of 300 steps for each path. This measures static paths. Other players, acceleration, elevated starts and player response time are outside that test.

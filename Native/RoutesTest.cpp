@@ -113,6 +113,45 @@ static void CheckSpacing(float Side)
 
 int main()
 {
+    assert(Guide({0,0}).Length()==0 && Guide({514,0}).Length()==0);
+    assert(Compass({1,0},0).Y==-1 && Compass({-1,0},0).Y==1);
+    assert(Compass({0,1},0).X==1 && Compass({1,0},1.5707963f).X<-.999f);
+    for (int Lane=0; Lane<StressSize; ++Lane)
+    {
+        auto P = Entry(0,Lane,true);
+        Point Here{P.X,P.Y};
+        for (int Tick=0; Tick<60 && Here.Length()>=Radius; ++Tick)
+        {
+            const Point Route = Guide(Here);
+            assert((Route+Guide(Here*(-1.f))).Length()<.001f);
+            const Point Next = Here+Route*34;
+            assert(Clear(Here,Next,42));
+            Here = Next;
+        }
+        assert(Here.Length()<Radius && Guide(Here).Length()==0);
+    }
+    int Starts = 0;
+    for (int X=-1750; X<=1750; X+=25)
+        for (int Y=-1250; Y<=1250; Y+=25)
+        {
+            const Point Spawn{float(X),float(Y)};
+            if (Spawn.Length()<Radius || !Clear(Spawn,Spawn,42)) continue;
+            ++Starts;
+            for (float Stride : {11.33f,22.6f,34.f,45.2f})
+            {
+                Point Here = Spawn;
+                for (int Step=0; Step<300 && Here.Length()>=Radius; ++Step)
+                {
+                    const Point Direction = Guide(Here);
+                    const Point Next = Here+Direction*Stride;
+                    assert(Direction.Length()>.99f && Clear(Here,Next,42));
+                    Here = Next;
+                }
+                assert(Here.Length()<Radius);
+            }
+        }
+    std::printf("Guidance reached point from %d starts at four strides\n",Starts);
+    assert(Starts>10000);
     CheckSpacing(1);
     CheckSpacing(-1);
     assert(Pillars().size() == 14);

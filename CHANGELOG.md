@@ -2,6 +2,9 @@
 
 ## 0.14-dev
 
+- Native offline results wait for Enter to play again or Q to quit. Players can review damage, time on the point, final blows and defeats. Online matches retain the ten-second countdown.
+- Wave spawns now face an open route. A compass below the score indicates the next turn back to the point.
+
 - Native Basalt opens with a free pointer. Enter activates mouse look and Escape opens sensitivity, field of view and inversion controls. The sky now blends above the eclipse.
 - Added short-window timing and matched remote smoothing experiments. The new filter remains off in regular play.
 - Added an offscreen twelve-player Unreal stress test and corrected the drop in movement send frequency above ten players. Normal Basalt games remain 5v5. See the [build 43 measurements](docs/PLAYTEST_RESULTS.md) for the repeat and the earlier frame stall.

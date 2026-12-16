@@ -7,7 +7,7 @@
 #include "ShaderCompiler.h"
 #endif
 #include "CourtState.h"
-#include "Drill.h"
+#include "DrillRoutes.h"
 #include "EngineUtils.h"
 #include "Engine/Canvas.h"
 #include "GameFramework/PlayerController.h"
@@ -233,7 +233,8 @@ void ACourtHUD::ProbeRound(int32 Frame)
             else if (Hero->HP>0)
             {
                 const auto Position = Hero->GetActorLocation();
-                auto Facing = (-Position).Rotation();
+                const auto Guide = FractureRules::Guide({float(Position.X),float(Position.Y)});
+                auto Facing = Guide.Length()>.5f ? FVector(Guide.X,Guide.Y,0).Rotation() : (-Position).Rotation();
                 Facing.Pitch = 0;
                 PlayerOwner->SetControlRotation(Facing);
                 if (Position.Size2D()>175.)
@@ -381,7 +382,7 @@ void ACourtHUD::DrawHUD()
     DrawCombat(*Hero,Now,Scale);
     const float Bottom = 2*Y-88*Scale;
     TArray<FBox2D> Occupied;
-    Occupied.Emplace(FVector2D(X-216*Scale,0),FVector2D(X+216*Scale,82*Scale));
+    Occupied.Emplace(FVector2D(X-216*Scale,0),FVector2D(X+216*Scale,106*Scale));
     Occupied.Emplace(FVector2D(X-40*Scale,Y-40*Scale),FVector2D(X+40*Scale,Y+40*Scale));
     if (Now-Hero->HurtAt>=-.1f && Now-Hero->HurtAt<.68f && PlayerOwner)
     {

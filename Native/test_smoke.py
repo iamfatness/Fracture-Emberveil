@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from court_load import life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 from online_round import check_results
 import zipfile
@@ -28,6 +28,25 @@ class SmokeJudge(unittest.TestCase):
                      own.replace("390","3900")*38,moon*38,own.replace("8.5","nan")*38]:
             with self.assertRaises(ValueError):
                 check_results(server,peer,1)
+
+    @patch("capture.subprocess.check_output")
+    def test_arrow_tilt(self, read):
+        for slope in (0,.75,-.75):
+            read.return_value = b"".join(bytes((65,215,247) if abs(x-14+(y-14)*slope)<2 else (5,10,20))
+                                         for y in range(28) for x in range(28))
+            self.assertAlmostEqual(arrow_tilt(Path("probe"),720),slope,delta=.02)
+        read.return_value = bytes(28*28*3)
+        with self.assertRaises(ValueError):
+            arrow_tilt(Path("probe"),720)
+
+    def test_wave_entries(self):
+        rows = [(0,320),(0,0),(-1500,320),(-520,290),(0,0),(-1400,320),(-514,310)]
+        text = "\n".join(f"Court approach {i} 0 {x} 0 {hp}" for i,(x,hp) in enumerate(rows,1))
+        self.assertEqual(wave_entries(text,False),dict(respawns=2,pointEntryFrames=[1]))
+        with self.assertRaises(ValueError):
+            wave_entries(text.replace("-514","-515"),False)
+        with self.assertRaises(ValueError):
+            wave_entries(text.replace("approach 4","approach 8"),False)
 
     def test_straight_return(self):
         probe = "Court return 0 -1440 320 0\nCourt return 38 -900 320 0"

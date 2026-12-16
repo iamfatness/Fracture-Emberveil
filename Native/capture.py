@@ -10,6 +10,32 @@ import subprocess
 import uuid
 
 
+def wave_entries(text, moon):
+    """Report first living point entry after each individual wave, before the replay."""
+    starts, entries = 0, []
+    last_hp = pending = None
+    count = 0
+    for line in text.split("Court result 1 ",1)[0].splitlines():
+        if "Court approach " not in line:
+            continue
+        frame,team,x,y,hp,*_ = map(float,line.split("Court approach ",1)[1].split())
+        count += 1
+        if (frame!=count or team!=int(moon) or not 0<=hp<=320 or not math.isfinite(math.hypot(x,y))):
+            raise ValueError("Invalid wave samples")
+        if hp<=0:
+            pending = None
+        elif last_hp==0:
+            starts += 1
+            pending = frame
+        if pending and math.hypot(x,y)<515:
+            entries.append(int(frame-pending))
+            pending = None
+        last_hp = hp
+    if not entries:
+        raise ValueError("No living return to the objective")
+    return dict(respawns=starts,pointEntryFrames=entries)
+
+
 def check_return(text, moon):
     rows = [tuple(map(float,line.split())) for line in re.findall(r"Court return ([^\r\n]+)",text)]
     if len(rows)!=2 or any(len(r)!=4 or not all(map(math.isfinite,r)) for r in rows):
@@ -177,6 +203,24 @@ def check_dawn(text):
     return dict(warningFrames=len(windup),activeFrames=len(active),guardedHits=guarded)
 
 
+def arrow_tilt(image, height):
+    """Read cyan arrow geometry at the first return and before the scripted turn."""
+    size = round(28*height/720)
+    x = round(587*height/720)-size//2
+    y = round(84*height/720)-size//2
+    raw = subprocess.check_output(["ffmpeg","-v","error","-i",image,"-frames:v","1",
+            "-vf",f"crop={size}:{size}:{x}:{y}","-pix_fmt","rgb24","-f","rawvideo","-"])
+    if len(raw)!=size*size*3:
+        raise ValueError("Incomplete compass image")
+    pixels = [(i%size,i//size) for i,(r,g,b) in enumerate(zip(raw[::3],raw[1::3],raw[2::3]))
+              if b>190 and g>160 and g-r>80]
+    if len(pixels)<30:
+        raise ValueError("Missing route arrow")
+    cx,cy = [sum(axis)/len(pixels) for axis in zip(*pixels)]
+    tilt = -sum((u-cx)*(v-cy) for u,v in pixels)/max(1,sum((v-cy)**2 for _,v in pixels))
+    return tilt
+
+
 def check_seal(screens):
     """Sun fight at 720p. After defeat the camera fixes the eastern diamond in view."""
     def red_frames(rect):
@@ -202,7 +246,7 @@ def check_seal(screens):
         raise ValueError("Missing or mismatched Dominion transitions")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -246,7 +290,7 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
     text = log.read_text(encoding="utf8", errors="replace")
     if full_round:
         if drive_return:
-            print("Wave travel",check_return(text,moon))
+            print("Wave travel",check_return(text,moon),wave_entries(text,moon))
         print("Round and replay", check_round(text,moon))
     if controls:
         print("Controls checkpoints",check_controls(text))
@@ -293,12 +337,18 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
     expected = 5 if drive_return else 3
     if len(fresh) != expected:
         raise RuntimeError(f"Expected {expected} new captures, check {log}")
+    if check_guide:
+        before, after = [arrow_tilt(frame,height) for frame in fresh[1:3]]
+        print("Route arrow rightward slope",before,after)
+        if abs(before)>.20 or not .28<after<1.1:
+            raise ValueError("Expected an initial forward cue followed by a right turn")
     print(*fresh, sep="\n")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", type=Path)
+    parser.add_argument("--check-guide",action="store_true",help="Verify the first two route arrows in build 48+")
     parser.add_argument("--drive-return",action="store_true",help="Capture a straight run from the first wave spawn")
     parser.add_argument("--round",action="store_true",help="Play through the score limit and verify offline replay")
     parser.add_argument("--controls",action="store_true",help="Test the controls overlay without desktop input")
@@ -317,6 +367,8 @@ if __name__ == "__main__":
     parser.add_argument("--measure",action="store_true",help="Run with fixed steps and summarize spacing")
     parser.add_argument("--hz",type=int,choices=(30,45,60),default=30)
     args = parser.parse_args()
+    if args.check_guide and not args.drive_return:
+        parser.error("--check-guide requires --drive-return")
     if args.drive_return and not args.round:
         parser.error("--drive-return requires --round")
     if args.round and (args.movie or args.measure or args.fight or args.advance or args.controls or args.stats):
@@ -337,6 +389,6 @@ if __name__ == "__main__":
         parser.error("--require-face needs --review and --fight")
     if args.check_seal and (not args.movie or not args.fight or args.moon or args.height!=720):
         parser.error("--check-seal requires a 720p Sun fight movie")
-    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return)
+    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide)
     if args.check_seal:
         check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows")

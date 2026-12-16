@@ -117,16 +117,16 @@ namespace FractureRules
             }
         }
 
-        Point Next(Point Here, Point Goal) const
+        Point Next(Point Here, Point Goal, float Padding=54.f) const
         {
-            if (Clear(Here,Goal)) return Goal;
+            if (Clear(Here,Goal,Padding)) return Goal;
             float Cost = 1.e8f;
             Point Waypoint = Here;
             for (int I = 0; I < CountNodes; ++I)
             {
                 const auto& Node = Nodes[I];
                 const float Distance = (Here-Node.Position).Length();
-                if (Distance > 18 && Distance+Node.Cost < Cost && Clear(Here,Node.Position))
+                if (Distance > 18 && Distance+Node.Cost < Cost && Clear(Here,Node.Position,Padding))
                 {
                     Waypoint = Node.Position;
                     Cost = Distance+Node.Cost;
@@ -241,5 +241,26 @@ namespace FractureRules
             if (Best > .999f) break;
         }
         return Heading*Sign;
+    }
+
+    // Unit heading to the next clear segment. Never consult enemy positions.
+    inline Point Guide(Point Here)
+    {
+        if (Here.Length()<Radius) return {};
+        // A lone capsule can use gaps too narrow for the group steering margin.
+        // Look beyond short corner segments before recommending a heading.
+        static const Routes Graph;
+        const Point Way = Graph.Next(Here,{},43.f)-Here;
+        const Point Direction = Way.Unit();
+        if (Way.Length()>.1f && Clear(Here,Here+Direction*46,42)) return Direction;
+        // A player hugging a wall may need to move away from it first.
+        return Approach(Here,Here.X>0 ? 1 : 0,0,nullptr,0);
+    }
+
+    // Map world heading to HUD right and down, using the view yaw in radians.
+    inline Point Compass(Point Heading,float Yaw)
+    {
+        const float C = std::cos(Yaw), S = std::sin(Yaw);
+        return {Heading.Y*C-Heading.X*S,-Heading.X*C-Heading.Y*S};
     }
 }

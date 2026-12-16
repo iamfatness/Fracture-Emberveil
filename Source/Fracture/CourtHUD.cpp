@@ -1,6 +1,7 @@
 #include "CourtMode.h"
 #include "CourtViewport.h"
 #include "CourtState.h"
+#include "DrillRoutes.h"
 #include "Engine/Canvas.h"
 #include "GameFramework/PlayerController.h"
 
@@ -71,6 +72,22 @@ void ACourtHUD::DrawObjective(const ACourtState& State,const AVaelPawn& Hero,flo
     P.Center(0,31,Status,Tint,1.1f);
     P.Diamond(0,48,5,Night,5);
     P.Diamond(0,48,5,Tint,1.6f);
+    if (Hero.HP<=0 || !PlayerOwner) return;
+    const FVector Position = Hero.GetActorLocation();
+    const Point Here{float(Position.X),float(Position.Y)};
+    const Point Direction = Guide(Here);
+    if (Direction.Length()<.5f) return;
+    // The controller may already have turned since the scene camera was sampled.
+    FVector ViewLocation;
+    FRotator ViewRotation;
+    PlayerOwner->GetPlayerViewPoint(ViewLocation,ViewRotation);
+    const Point D = Compass(Direction,FMath::DegreesToRadians(float(ViewRotation.Yaw)));
+    const Point Tip{-53+10*D.X,70+10*D.Y};
+    P.Box(-75,55,150,31,Night);
+    P.Line(-53-8*D.X,70-8*D.Y,Tip.X,Tip.Y,Ice,2.6f);
+    for (int Wing : {-1,1})
+        P.Line(Tip.X,Tip.Y,Tip.X-8*D.X+Wing*6*D.Y,Tip.Y-8*D.Y-Wing*6*D.X,Ice,2.6f);
+    P.Center(14,70,FString::Printf(TEXT("POINT   %d m"),FMath::RoundToInt(Here.Length()*.01f)),White,1.1f);
 }
 
 void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
