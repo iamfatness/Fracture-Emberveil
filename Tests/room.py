@@ -19,6 +19,7 @@ try:
         errors=[]
         def client(delayed=False):
             p=b.new_page(ignore_https_errors=True,viewport=dict(width=1280,height=720))
+            p.add_init_script("Object.defineProperty(Element.prototype,'requestPointerLock',{value:async()=>{},configurable:false})")
             p.on('pageerror',lambda e: errors.append(str(e).replace(token,'[redacted]')))
             p.route('https://cdn.jsdelivr.net/**',lambda r:r.fulfill(path=root/'Forge/node_modules/three/build'/r.request.url.split('/')[-1], content_type='application/javascript', headers={'access-control-allow-origin':'*'}))
             if delayed:

@@ -3,6 +3,7 @@ from pathlib import Path
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=__import__('os').getenv('CHROMIUM'),args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
  p=b.new_page(viewport={'width':1280,'height':720});errors=[]
+ p.add_init_script("Object.defineProperty(Element.prototype,'requestPointerLock',{value:async()=>{},configurable:false})")
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.route('https://**/*',lambda r:r.abort())
  p.goto(Path(__file__).resolve().parents[1].joinpath('build/Emberveil-Competitive-v014.html').resolve().as_uri())

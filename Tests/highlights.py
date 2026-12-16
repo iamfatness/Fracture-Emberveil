@@ -18,6 +18,7 @@ with sync_playwright() as pw:
     clips=[]
     for hero,duration in ([(0,0)] if args.drill else [(0,8),(3,8),(2,8)] if args.movement else [(0,14),(1,9),(2,9),(6,10),(7,10)]):
         page=browser.new_page(offline=True,viewport={'width':1280,'height':720})
+        page.add_init_script("Object.defineProperty(Element.prototype,'requestPointerLock',{value:async()=>{},configurable:false})")
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.add_init_script("""(()=>{

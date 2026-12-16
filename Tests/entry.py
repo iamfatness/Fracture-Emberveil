@@ -4,6 +4,7 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as pw:
     b=pw.chromium.launch(args=['--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     p=b.new_page()
+    p.add_init_script("Object.defineProperty(Element.prototype,'requestPointerLock',{value:async()=>{},configurable:false})")
     p.goto(Path('Forge/build/Emberveil-Competitive-v014.html').resolve().as_uri())
     p.locator('#sense').press('ArrowRight')
     p.locator('#fov').press('ArrowRight')

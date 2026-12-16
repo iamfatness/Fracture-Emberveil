@@ -6,6 +6,7 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as pw:
     b=pw.chromium.launch(channel="chrome",args=["--use-angle=d3d11","--enable-gpu"])
     p=b.new_page(viewport={"width":1280,"height":720},offline=True)
+    p.add_init_script("Object.defineProperty(Element.prototype,'requestPointerLock',{value:async()=>{},configurable:false})")
     errors=[]
     p.on("pageerror",lambda e:errors.append(str(e)))
     p.goto(Path(sys.argv[1]).resolve().as_uri())

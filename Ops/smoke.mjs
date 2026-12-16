@@ -4,10 +4,18 @@ import {setTimeout as sleep} from 'node:timers/promises'
 import {readFileSync} from 'node:fs'
 const origin='https://test.invalid',room=crypto.randomUUID(),secret=crypto.randomUUID()
 const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:"slice",modules:true,script:readFileSync('../Web/worker.mjs','utf8'),
- compatibilityDate:'2026-12-08',durableObjects:{COURT:{className:'Court',useSQLite:true}},bindings:{INVITE:secret}}]}))
+ compatibilityDate:JSON.parse(readFileSync(new URL('./wrangler.jsonc',import.meta.url),'utf8')).env.production.compatibility_date,durableObjects:{COURT:{className:'Court',useSQLite:true}},bindings:{INVITE:secret}}]}))
 const peers=[],lags=[],intervals=[]
 try{
  assert.equal((await mf.dispatchFetch(origin)).status,403)
+ assert.equal((await mf.dispatchFetch(origin+'/?key=invalid')).status,403)
+ const page=await mf.dispatchFetch(origin+'/?key='+secret)
+ assert.equal(page.status,200)
+ assert.equal(page.headers.get('referrer-policy'),'no-referrer')
+ assert.equal(page.headers.get('cache-control'),'no-store')
+ const html=await page.text()
+ assert.ok(!html.includes(secret))
+ assert.ok(html.replaceAll('\r\n','\n')===readFileSync('../Web/Basalt-Court.html','utf8').replaceAll('\r\n','\n'),'Hosted game drifted from the generated page')
  const heroes=[3,4,5,1,2,0]
  for(let i=0;i<12;i++){
   const q=new URLSearchParams({room,key:secret,n:6,team:i%2,hero:heroes[i>>1],west:0,east:0})

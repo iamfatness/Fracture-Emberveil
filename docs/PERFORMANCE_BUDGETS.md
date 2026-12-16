@@ -48,3 +48,7 @@ Reproduce with .venv/Scripts/python Tests/pacing.py --size 5 --seconds 60 --outp
 | 6v6 | 60.68 | 22,938 | 4.1 / 4.9 / 14.4 | 1,097 | 2.0 / 0.247 | 276 / 93,290 | 35.1 |
 
 The first round ended 1.96 to 100. The second was still running at cutoff. Neither sample exceeded 16.67 ms. Preparation took 553 and 643 ms respectively. The higher 5v5 CPU and P95 values than the previous run warrant repeated tests with the same recorded fight and controlled background load. These callback intervals exclude startup and monitor presentation. GPU queries cover only the instrumented passes. Network, low-end hardware and native frame budgets remain open.
+
+## Preview 6 measurement
+
+At 63506ac, 5v5 headless Chrome with ANGLE D3D11 on RTX 4090 recorded 28,419 callbacks over 50.58 s after warmup. Competitive at 1280 × 720 had 3.10 ms P95, 3.58 ms P99 and 14.9 ms maximum. Median render CPU time was 1.2 ms and the median GPU query was 0.120 ms. Peak calls, submitted triangles and JS heap were 206, 113,820 and 50.4 MB. There were 82 intervals over 4.167 ms. Preparation took 1,069.5 ms. Background activity was uncontrolled. The 6v6 test was stopped after a desktop cursor confinement report. Its data is excluded. High and Epic now use 1920 × 1080 and 2560 × 1440 respectively and have no frame pacing result here.

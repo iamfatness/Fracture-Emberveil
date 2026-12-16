@@ -13,6 +13,7 @@ with sync_playwright() as pw:
     browser=(pw.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
              if args.software else pw.chromium.launch(channel='chrome',args=['--enable-gpu','--use-angle=d3d11']))
     page=browser.new_page(offline=True,viewport=dict(width=960,height=540))
+    page.add_init_script("Object.defineProperty(Element.prototype,'requestPointerLock',{value:async()=>{},configurable:false})")
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto((root/'Forge/build/Emberveil-Competitive-v014.html').as_uri())

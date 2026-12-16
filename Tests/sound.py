@@ -8,6 +8,7 @@ out.mkdir(exist_ok=True)
 with sync_playwright() as pw:
     browser=pw.chromium.launch()
     page=browser.new_page(offline=True)
+    page.add_init_script("Object.defineProperty(Element.prototype,'requestPointerLock',{value:async()=>{},configurable:false})")
     page.goto((root/'Forge/build/Emberveil-Competitive-v014.html').as_uri())
     def render(ids,pan=0,quiet=False):
         encoded=page.evaluate("""async ([ids,pan,quiet])=>{

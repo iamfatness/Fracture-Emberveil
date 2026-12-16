@@ -5,6 +5,7 @@ import base64
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/tmp/chromium',args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
  p=b.new_page(viewport={'width':1366,'height':768});p.on('pageerror',lambda e:print(str(e)[:140]))
+ p.add_init_script("Object.defineProperty(Element.prototype,'requestPointerLock',{value:async()=>{},configurable:false})")
  p.goto(Path(sys.argv[1]).resolve().as_uri())
  for n in [6,3,5]:
   for t in [0,1]:

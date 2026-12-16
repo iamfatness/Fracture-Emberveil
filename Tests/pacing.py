@@ -15,6 +15,7 @@ args.output.mkdir(exist_ok=True,parents=True)
 build=root/'Forge/build/Emberveil-Competitive-v014.html'
 def run(b,mode):
     p=b.new_page(viewport={'width':1280,'height':720},offline=True)
+    p.add_init_script("Object.defineProperty(Element.prototype,'requestPointerLock',{value:async()=>{},configurable:false})")
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.goto(build.as_uri()+f'?n={args.size}&west=1&east=2'+('&copyFrame' if mode=='copy' else ''))

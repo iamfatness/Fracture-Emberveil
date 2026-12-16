@@ -4,6 +4,7 @@ import os,json
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
  p=b.new_page(viewport={'width':1366,'height':768})
+ p.add_init_script("Object.defineProperty(Element.prototype,'requestPointerLock',{value:async()=>{},configurable:false})")
  errors=[]
  p.on('pageerror',lambda e:print(str(e)[:130]) or errors.append(str(e)[:140]))
  p.goto(Path('Forge/build/Emberveil-Competitive-v014.html').resolve().as_uri())

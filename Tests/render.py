@@ -6,6 +6,7 @@ root=Path(__file__).resolve().parents[1]
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
  page=browser.new_page(viewport={'width':1280,'height':720})
+ page.add_init_script("Object.defineProperty(Element.prototype,'requestPointerLock',{value:async()=>{},configurable:false})")
  errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.route('https://cdn.jsdelivr.net/**',lambda route:route.fulfill(path=root/'Forge/node_modules/three/build'/route.request.url.split('/')[-1],content_type='application/javascript',headers={'access-control-allow-origin':'*'}))

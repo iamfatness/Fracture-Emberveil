@@ -5,6 +5,7 @@ import os
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
  page=browser.new_page(viewport={'width':1366,'height':768})
+ page.add_init_script("Object.defineProperty(Element.prototype,'requestPointerLock',{value:async()=>{},configurable:false})")
  errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.goto((Path(__file__).resolve().parents[2]/'Emberveil-Scrim-Lab.html').as_uri())

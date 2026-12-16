@@ -13,6 +13,7 @@ with sync_playwright() as pw:
   label=['Vael','Tala','Sera'][h]+str(n)
   size=dict(width=1280,height=720)
   p=b.new_page(viewport=size,**(dict(record_video_dir=dest,record_video_size=size) if '--video' in sys.argv else {}))
+  p.add_init_script("Object.defineProperty(Element.prototype,'requestPointerLock',{value:async()=>{},configurable:false})")
   errors=[]
   p.on('pageerror',lambda e:errors.append(str(e)))
   p.goto((root/f'Forge/build/Emberveil-Competitive-{version}.html').as_uri()+f'?n={n}&west=1')

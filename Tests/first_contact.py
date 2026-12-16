@@ -13,6 +13,7 @@ with sync_playwright() as pw:
     for i in range(3):
         browser=pw.chromium.launch(channel='chrome',args=['--use-angle=d3d11','--enable-gpu','--disable-frame-rate-limit','--disable-gpu-vsync'])
         page=browser.new_page(offline=True,viewport={'width':1280,'height':720})
+        page.add_init_script("Object.defineProperty(Element.prototype,'requestPointerLock',{value:async()=>{},configurable:false})")
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto(args.build.resolve().as_uri()+'?n=6&west=1&east=2')

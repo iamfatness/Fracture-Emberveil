@@ -15,7 +15,7 @@
     },
     "production":{
       "name":"emberveil-fracture",
-      "keep_vars":true,
+      "compatibility_date":"2026-01-01",
       "migrations":[],
       "durable_objects":{"bindings":[{"name":"COURT","class_name":"Court"}]}
     }

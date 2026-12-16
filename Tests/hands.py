@@ -11,6 +11,7 @@ out.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='chrome',args=['--enable-gpu','--use-angle=d3d11'])
     page=browser.new_page(offline=True,viewport=dict(width=1280,height=720))
+    page.add_init_script("Object.defineProperty(Element.prototype,'requestPointerLock',{value:async()=>{},configurable:false})")
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto((root/'Forge/build/Emberveil-Competitive-v014.html').as_uri())

@@ -206,7 +206,6 @@ function start(i){
  if(!menu.hidden){id=data.id;angle=entryAngle(w,w.players[id]);menu.hidden=true}capture(w);if(w.win>=0)end()}
  sock.onclose=e=>{if(current!==sock)return;sock=null;document.exitPointerLock();if(!w||w.win<0){menu.hidden=false;msg.textContent=e.reason||'Disconnected. Select a hero to retry.'}}
  }else{w=initial;id=slot;angle=entryAngle(w,w.players[id]);menu.hidden=true}
- c.requestPointerLock()?.catch(()=>{})
 }
 function end(){menu.hidden=false;msg.textContent=(w.win===w.players[id].team?'Victory':'Defeat')+'  ·  '+Math.floor(w.score[w.players[id].team])+'–'+Math.floor(w.score[1-w.players[id].team])+'  ·  '+Math.round(w.time)+'s  ·  '+w.players[id].kills+' KO  ·  '+Math.round(w.players[id].heal)+' healed';document.exitPointerLock();sock?.close()}
 let sensitivity=1,wasDead=false,verticalFov=73
@@ -240,8 +239,26 @@ onkeydown=e=>{
  }
  keys[e.code]=1
 }
-onkeyup=e=>keys[e.code]=0;onblur=()=>{keys={};altTap=ultTap=false;fireTap=jumpTap=abilityTap=false}
-c.onmousedown=e=>{if(!document.pointerLockElement){c.requestPointerLock()?.catch(()=>{});return}if(e.button===0){keys.Mouse=1;fireTap=true}}
+onkeyup=e=>keys[e.code]=0
+function clearInput(){
+ keys={};altTap=ultTap=false;fireTap=jumpTap=abilityTap=false
+}
+onblur=()=>{
+ clearInput()
+ if(document.pointerLockElement===c)document.exitPointerLock()
+}
+document.onpointerlockchange=()=>{
+ if(document.pointerLockElement!==c)clearInput()
+ else if(!menu.hidden||!document.hasFocus())document.exitPointerLock()
+}
+c.onmousedown=e=>{
+ if(e.button!==0||!menu.hidden||!w||!e.isTrusted||navigator.webdriver||!document.hasFocus())return
+ if(document.pointerLockElement!==c){
+  c.requestPointerLock?.()?.catch(()=>{})
+  return
+ }
+ keys.Mouse=1;fireTap=true
+}
 onmouseup=()=>keys.Mouse=0
 onmousemove=e=>{
  if(document.pointerLockElement&&Math.abs(e.movementX)<300&&Math.abs(e.movementY)<300){
@@ -389,7 +406,7 @@ function draw(state=w,confirmed=state.players[id],waiting=false){
  if(p.h===8&&soloSupport(w,p))text('SOLO HEALING +50%',1028,603,14,sky)
  g.restore()
  if(performance.now()-feedback.sensAt<1500)text('Aim sensitivity   '+Math.round(sensitivity*100)+'%',640,533,16,gold)
- if(!document.pointerLockElement&&!p.dead&&!keys.Tab)text('Click to capture mouse',640,601,16,gold)
+ if(!navigator.webdriver&&!document.pointerLockElement&&!p.dead&&!keys.Tab)text('Click to aim   ·   Esc releases the mouse',640,601,16,gold)
  blocks=courtBlocks(w.forge,w.n)
  const threats=w.players.filter(q=>!q.dead&&q.team!==p.team&&(q.wind||q.ult)&&dist(p,q)<14&&sight(p,q))
  if(threats.length&&!p.dead&&!keys.Tab){
