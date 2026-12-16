@@ -22,6 +22,16 @@ Use Drill after Editor for an offline standalone session. For multiplayer use se
 4. Confirm tied occupancy stalls, a contested majority earns 1.25 per second and uncontested control earns 3. At 100 verify scoring and combat stop. After ten seconds verify a fresh round starts with the same connected teams, reset charge and empty scores.
 5. Capture server and client traces separately, including corrections during Rally, death and respawn. Inspect frame times and replication cost before tuning.
 
+## Optional local Vael review
+
+After the editor import via `Forge/pipeline/ue_review.py`, use `./Native/Build.ps1 Drill -VaelReview` or add `-VaelReview` to Join for each client under review. Both actions open an interactive game window. The local Development client reads `Saved/VaelReview.json` only with this flag. Dedicated servers skip the review. Keep the manifest and imported assets local.
+
+The JSON `mesh` path must point to `/Game/Review/vael_<revision>/Vael.Vael`. The `clips` object maps Idle, Walk, Run, Jump, Guard and Sweep to sibling objects such as `Idle.Idle`. All six must have positive duration and share the mesh skeleton. A missing or invalid kit or a mesh outside 150-235 cm keeps the cube. The capsule and first-person arm remain unchanged.
+
+Check the log for a successful kit load. Observe a second pawn starting, running, slowing, jumping and landing. Sweep takes priority over Veil guard, then airborne poses, then locomotion. Check defeat and revival for a body swap or visible cube. Compare facing against movement and foot height against the floor. The mesh starts at the capsule base with -90 degrees of yaw. Override with `-VaelReviewYaw 0` in the script if the import already faces forward. Repeat without the review switch to verify the cube fallback.
+
+The standalone tests cover pose choice and timing. The engine path still needs compilation and visual review. Clips switch directly without blending. Material quality, foot sliding and network smoothing remain unverified.
+
 ## Scope and known gaps
 
 The authority fills each side to five Vaels after the first human enters. Human counts determine which side receives the next join, with Sun winning ties. At ten human players the mode assigns no further pawn. If a disconnect destroys the player pawn a fresh bot is created. Otherwise the unpossessed pawn switches to bot control. The last disconnect clears the drill. There is no reconnect identity or reservation.
