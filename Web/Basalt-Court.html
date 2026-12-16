@@ -333,7 +333,36 @@ function stageKael(w,p,cmd,ray){
  const dx=cmd.f*c-cmd.r*s
  if(dx*sign>0){cmd.f-=dx*c;cmd.r+=dx*s}
 }
-function decide(w,plans,seed,tick,ray,heroes,spread=1,crash=crashWindow,crossing=stageKael){
+// Cass follows Vael's shoulder on the first approach. Preserve targeting
+// and firing decisions. Human inputs always override these bot orders.
+function escortOpening(w,orders,team,ray){
+ if(w.n!==5||w.forge||w.time>5)return
+ const i=w.players.findIndex(p=>p.team===team&&p.h===0&&!p.dead)
+ const j=w.players.findIndex(p=>p.team===team&&p.h===7&&!p.dead)
+ if(i<0||j<0)return
+ const tank=w.players[i],cass=w.players[j],sign=team?-1:1
+ const lead=sign*tank.x,dx=cass.x-tank.x,dy=cass.y-tank.y
+ const u=Math.cos(tank.a),v=Math.sin(tank.a)
+ if(lead> -1.5||u*sign<.5||Math.hypot(dx,dy)>4.5||ray(tank.x,tank.y,dx,dy)<1)return
+ const cmd=orders[j]
+ const x=-dx-u*1.35+v*.7,y=-dy-v*1.35-u*.7
+ if(ray(cass.x,cass.y,x,y)>=1){
+  const delta=Math.atan2(y,x)-cmd.a,pace=Math.min(.88,Math.hypot(x,y)*1.8)
+  cmd.f=pace*Math.cos(delta);cmd.r=pace*Math.sin(delta)
+ }
+ if(lead< -10||Math.hypot(dx,dy)>=2.5)return
+ let trigger=0
+ for(const q of w.players){
+  const x=q.x-tank.x,y=q.y-tank.y
+  if(q.dead||q.team===team||!veilFaces(tank,x,y)||ray(tank.x,tank.y,x,y)<1)continue
+  // Save the end of Veil for the exposed rim against Iven. A visible
+  // Korr can close much earlier. Otherwise keep the regular close guard.
+  if(q.h===3)trigger=10
+  if(q.h===6)trigger=Math.max(trigger,7)
+ }
+ if(lead>=-trigger)orders[i].skill=true
+}
+function decide(w,plans,seed,tick,ray,heroes,spread=1,crash=crashWindow,crossing=stageKael,escort=escortOpening){
  const orders=[]
  for(const [i,p] of w.players.entries()){
   if(p.dead){orders.push(null);continue}
@@ -406,6 +435,7 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1,crash=crashWindow,crossing
   orders.push({a,pitch:q?Math.atan2(q.lift-p.lift,Math.max(1,d)):0,f:move*Math.cos(delta),r:move*Math.sin(delta),fire:!!q&&(ally!==null||d<=heroes[p.h][8]),skill,alt:[d<6,d<5,!!ally||p.hp<125,d<4,d<5,!!ally||d<5,d<7&&p.hp<250,d<4&&p.hp<180,d<5||!!ally][p.h],ultimate:d<[5,13,6,5,9,6,6,4,7][p.h]})
   if(p.h===4&&crossing)crossing(w,p,orders[i],ray)
  }
+ if(escort)for(let team=0;team<2;team++)if(plans[team]===1)escort(w,orders,team,ray)
  return orders
 }
 const cpuOrders=new WeakMap(),recentHits=new WeakMap()

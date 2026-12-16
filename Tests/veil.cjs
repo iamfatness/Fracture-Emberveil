@@ -1,6 +1,6 @@
 'use strict'
 const assert=require('node:assert/strict')
-const {match,heroes,step}=require('../Web/world')
+const {match,heroes,step,decide,ray}=require('../Web/world')
 const dt=1/60
 const aim=(a=0,fire=false)=>({a,f:0,r:0,fire})
 function duel(n=5,forge=false){
@@ -89,5 +89,16 @@ for(const h of [1,4,6]){
  rival.x=-6
  for(let i=0;i<14;i++)step(w,[aim(),aim(),aim()],dt)
  assert.equal(heroes[7][4]-ally.hp,heroes[h][6]*.25)
+}
+for(const [enemy,lead,expected] of [[3,9,true],[6,9,false],[6,6.9,true],[0,6,false]]){
+ const w=match(5,false,[1,1])
+ for(const p of w.players)p.dead=10
+ Object.assign(w.players[0],{x:-lead,dead:0})
+ Object.assign(w.players[2],{x:-lead-1.35,y:-.7,dead:0})
+ Object.assign(w.players[1],{h:enemy,x:5,y:0,dead:0})
+ const command=()=>decide(w,w.plans,12,0,ray,heroes)
+ assert.equal(command()[0].skill,expected)
+ w.players[2].dead=5
+ assert.equal(command()[0].skill,false)
 }
 console.log('PASS Veil edges, other courts, crossfire, assists, projectile travel, expiry')

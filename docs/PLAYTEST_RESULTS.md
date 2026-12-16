@@ -857,3 +857,25 @@ The scripted 118 and 122 openings matched on point entry frame 62, first damage 
 One dedicated editor loopback test with ten packaged clients capped at 144, 60, 60, 120, 120, 144, 144, 240, 240 and 144 FPS in seat order. Nine clients used null RHI. Seat 9 rendered offscreen at 1080p, averaging 143.85 FPS, p99 7.61 ms and worst 15.00 ms. Server average 63.92 Hz. Variable 28-52 ms requested delay and 1 percent loss each way failed all 90 stream delivery checks. Worst stream p99 gap 66.72 ms, longest 116.32 ms.
 
 Steady mesh error in cm, displayed / trial, by observer cap. At 60 FPS 3.327 / 2.988, 120 FPS 1.235 / 1.113, 144 FPS 1.043 / .903, 240 FPS .672 / .594. Overall median stream p99 separation grew from 8.436 to 8.643 cm and steps exceeding 5 cm error dropped from 23 to 18. Both calculations resolved all 1056 qualifying reversals with no backslide over half a cm. The trial remains a diagnostic.
+
+## Native 123 and private browser preview 12 - team cover
+
+Build 123 archive 46491f12beb2a1ab690b8491bff70862be3de53570145d29849574da94fd5a8a verified against 44 staged files. Six native programs and 97 Python tests passed. Both standalone escort movies used the same six scripted sweeps. Rear losses in order were 39 unguarded, 9.75 screened, 39 outside the lane, 39 with guard turned, 39 from the flank and 9.75 on the swing that defeated the guard. Inspected front and rear views at frames 90 and 140. Both received the expected HUD result. Simulated attack and position overrides isolate the interaction. No real network session or human acceptance for this change.
+
+The close carried dial test changed 83.36 percent of the central square at 720p Sun, 84.30 percent at 1080p Moon, under 0.06 percent at distance and zero on close rivals. The two full Vael mirror rounds were unchanged from 118 on score and point returns. Browser coverage includes a moving projectile source, hitscan, personal and field overlap and reversed player array. Private preview 12 at 891edac passed invite checks. The browser now draws the original Dawn Arc geometry in both views.
+
+## Browser preview 13 - Brawl crossing
+
+Run node Balance/slice/screening.cjs and repeat with --holdout. Each run compares the old formation and the new positioning and guard timing together. Ten seeds, both spawns, 20 seconds per opening, first 5 seconds for the bot order changes. Both teams use each setting, so mirror opponents change too. The script counts the first Brawl team's teammates receiving at least one covered hit per tick. It counts first entries on which cover had already occurred, including the entry tick. No inference about human wins.
+
+Development seeds 1-10 produced cover in 0 / 60 openings with previous orders and 28 / 60 with adjusted orders. The guard initially fired at 10 m against every visible opponent. In a shorter timing study Vael averaged 125 health after five seconds against Poke. Waiting until 7 m against a visible Iven left about 202. The final rule still uses 10 m against a visible Korr. Without either threat Vael retains the usual reactive guard. Only bot commands change.
+
+Held-out seeds 101-110. Each pair shows old / new. Health is the mean at five seconds. Entry is mean first point entry time in seconds across 80 non-tank allies per row. All 80 entered under both settings in all matchups.
+
+| Opponent | Openings with cover of 20 | Entries preceded by cover | Cass HP | Vael HP | Allies' entry |
+| --- | --- | --- | --- | --- | --- |
+| Dive | 2 / 11 | 0 / 11 | 185 / 213 | 309 / 313 | 2.85 / 2.88 |
+| Brawl | 0 / 4 | 0 / 0 | 177 / 214 | 292 / 270 | 3.15 / 3.24 |
+| Poke | 1 / 17 | 0 / 9 | 96 / 186 | 243 / 206 | 3.38 / 3.50 |
+
+Only 20 of 240 non-tank entries followed a screened hit under the new orders. The position change can alter incoming fire even without a screened hit. Brawl mirrors received no protection before entry. The AI comparison runs in the browser simulation only.
