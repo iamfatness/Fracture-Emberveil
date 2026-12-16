@@ -25,8 +25,29 @@ int main()
     assert(Select(12,10,12,true,-20,0,Guard).Action == Jump);
     assert(Select(12,10,12,false,0,0,Guard).Action == Idle);
     assert(Select(12,12,12,false,0,0,Sweep).Phase == 0);
+    for (unsigned int I=0; I<10; ++I)
+    {
+        assert(Stagger(I)>=0 && Stagger(I)<1);
+        for (unsigned int J=0; J<I; ++J)
+            assert(std::abs(Stagger(I+7)-Stagger(J+7))>.05f);
+    }
     for (int Hz : {30,60,144,240})
     {
+        int Blinks = 0;
+        bool Closed = false;
+        for (int I=0; I<8*Hz; ++I)
+        {
+            const float Clock = static_cast<float>(I)/Hz;
+            const auto Expression = Face(Clock,1.f,1.f,std::fmod(Clock,.56f),false);
+            assert(Expression.Flinch==0 && Expression.Blink>=0 && Expression.Blink<=1);
+            if (Expression.Blink>.8f && !Closed) ++Blinks;
+            Closed = Expression.Blink>.8f;
+        }
+        assert(Blinks==2);
+        assert(Face(0,.05f,.5f,-1,false).Flinch==.5f);
+        assert(Face(0,.25f,1,0,true).Flinch==0);
+        assert(Face(0,.25f,1,0,true).Tension==.5f);
+        assert(Face(0,.25f,1,.20f,false).Tension==1);
         VaelHand::Motion Hand;
         const float Dt = 1.f/Hz;
         CourtView::ProxySpring Spring;

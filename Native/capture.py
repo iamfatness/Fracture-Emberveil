@@ -10,6 +10,30 @@ import subprocess
 import uuid
 
 
+def check_face(text):
+    rows = re.findall(r"Court face ([^\r\n]+)",text)
+    blinks = hits = blends = open_eyes = 0
+    for index,row in enumerate(rows):
+        blink,hit,rest,gap,alpha = map(float,row.split())
+        if not (0<=blink<=1 and 0<=hit<=1 and 0<=alpha<=1 and math.isfinite(rest) and rest>0 and 0<=gap<=rest*1.001):
+            raise ValueError("Invalid evaluated facial pose")
+        ratio = gap/rest
+        # The trace is rounded to four decimal places. Tension varies from
+        # zero to one. Its contribution to closing the lids is at most .14.
+        minimum = 1-.91*max(blink,.62*hit+.14)
+        maximum = 1-.91*max(blink,.62*hit)
+        if not minimum-.015 <= ratio <= maximum+.015:
+            raise ValueError("Lid positions do not match expression")
+        blinks += blink>.9 and ratio<.2
+        hits += hit>.65 and blink==0 and ratio<.65
+        # Exclude the initial clip assignment for all ten pawns at 30 FPS.
+        blends += index>=30 and 0<alpha<1
+        open_eyes += blink==0 and hit==0 and ratio>.98
+    if len(rows)<320 or min(blinks,hits,blends,open_eyes)<1:
+        raise ValueError("Missing blink, impact, transition or rest expression")
+    return dict(samples=len(rows),blink=blinks,impact=hits,transition=blends,open=open_eyes)
+
+
 def check_livery(text, moon):
     for side in (0, 1):
         viewer = int(moon)
@@ -135,7 +159,7 @@ def check_seal(screens):
         raise ValueError("Missing or mismatched Dominion transitions")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -179,6 +203,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         raise RuntimeError(f"Check imported review assets in {log}")
     if review:
         check_livery(text, moon)
+        if require_face:
+            print('Evaluated facial poses',check_face(text))
     if measure:
         print("Approach trace",log,flush=True)
         print(approach_stats(text,moon),flush=True)
@@ -217,6 +243,7 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game", type=Path)
+    parser.add_argument("--require-face",action="store_true",help="Verify evaluated expressions in a build 37+ fight")
     parser.add_argument("--check-seal",action="store_true",help="Check timing of the 720p Sun fight floor transition")
     parser.add_argument("--height",type=int,choices=(720,1080),default=720,help="Offscreen 16:9 capture height")
     parser.add_argument("--stats", action="store_true", help="Show the F6 timing panel")
@@ -241,8 +268,10 @@ if __name__ == "__main__":
         parser.error("Record the opposing Dawn in its own --fight run")
     if args.dawn and (not args.fight or args.check_seal):
         parser.error("--dawn requires --fight and a separate recording from --check-seal")
+    if args.require_face and not (args.fight and args.review):
+        parser.error("--require-face needs --review and --fight")
     if args.check_seal and (not args.movie or not args.fight or args.moon or args.height!=720):
         parser.error("--check-seal requires a 720p Sun fight movie")
-    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn)
+    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face)
     if args.check_seal:
         check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows")

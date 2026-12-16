@@ -5,6 +5,32 @@ namespace VaelMotion
 {
     enum Clip { Idle, Walk, Run, Jump, Guard, Sweep, Count };
 
+    inline float Ease(float T)
+    {
+        T = std::fmax(0.f,std::fmin(1.f,T));
+        return T*T*(3.f-2.f*T);
+    }
+
+    inline float Stagger(unsigned int Seed)
+    {
+        return float((Seed*2654435761u)>>16)/65536.f;
+    }
+
+    struct Expression
+    {
+        float Blink, Flinch, Tension;
+    };
+
+    inline Expression Face(float Clock, float HitAge, float Strength, float SwingAge, bool Guarding)
+    {
+        // Two different intervals per cycle. Never restart a blink on a clip change.
+        const float T = std::fmod(Clock,7.9f);
+        auto Blink = [](float Age) { return Ease(Age/.064f)*(1-Ease((Age-.088f)/.105f)); };
+        const float Flinch = Strength*Ease(HitAge/.048f)*(1-Ease((HitAge-.052f)/.19f));
+        const float Effort = Ease(SwingAge/.17f)*(1-Ease((SwingAge-.22f)/.30f));
+        return {Blink(T-1.14f)+Blink(T-4.38f),Flinch,std::fmax(Effort,Guarding?.5f:0.f)};
+    }
+
     struct Pose
     {
         Clip Action;

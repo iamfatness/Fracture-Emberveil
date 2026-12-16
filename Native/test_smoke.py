@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from court_load import model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
 from smoke import pacing_failures, remote_updates, wave_returns, correction_stats, motion_metrics, movement_warnings, tick_report, Sample, Session, progressed, replicated
@@ -29,6 +29,17 @@ class SmokeJudge(unittest.TestCase):
             read.side_effect = [title,bad]
             with self.assertRaises(ValueError):
                 check_seal(Path("test"))
+
+    def test_face_trace(self):
+        rows = ["Court face 0 0 1 1 1"]*320
+        rows += ["Court face 1 0 1 .09 1","Court face 0 1 1 .43 .2"]
+        self.assertEqual(check_face("\n".join(rows))["impact"],1)
+        for bad in (rows[:-1],rows[:320],rows+["Court face 0 1 0 0 1"],
+                    [rows[-1]]+rows[:-1],
+                    rows+["Court face 1 0 1 1 1"],
+                    rows+["Court face 0 0 1 nan 1"],[]):
+            with self.assertRaises(ValueError):
+                check_face("\n".join(bad))
 
     def test_dawn_window(self):
         frames = []

@@ -6,6 +6,7 @@
 
 #if UE_BUILD_DEVELOPMENT
 #include "VaelMotion.h"
+#include "VaelPerformance.h"
 #include "Animation/AnimSequence.h"
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
@@ -98,6 +99,7 @@ void AVaelPawn::LoadReview()
     Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Visual->SetOwnerNoSee(true);
     Visual->SetSkeletalMesh(Model);
+    Visual->SetAnimInstanceClass(UVaelPerformance::StaticClass());
     if (UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr,
         TEXT("/Game/Review/Finish/M_VaelAtlas.M_VaelAtlas")))
         for (int32 Slot=0; Slot<Visual->GetNumMaterials(); ++Slot) Visual->SetMaterial(Slot,Surface);
@@ -143,6 +145,13 @@ void AVaelPawn::UpdateReview(float Now)
     const auto Pose = VaelMotion::Select(Now,LastSwing,VeilUntil,GetCharacterMovement()->IsFalling(),
                                          float(MotionVelocity.Z),float(MotionVelocity.Size2D()),Previous);
     UAnimSequence* Sequence = ReviewClips[Pose.Action].Get();
+    if (auto* Performance = Cast<UVaelPerformance>(GetMesh()->GetAnimInstance()))
+    {
+        ReviewClip = Pose.Action;
+        Performance->Drive(Sequence,Pose,GetWorld()->GetDeltaSeconds(),HP,
+            LastSwing>=0 ? Now-LastSwing : 1.f,VeilUntil>Now,HasAuthority() ? uint32(Lane+5*Team) : GetUniqueID());
+        return;
+    }
     if (ReviewClip != Pose.Action)
     {
         ReviewClip = Pose.Action;

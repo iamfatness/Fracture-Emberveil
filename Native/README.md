@@ -223,6 +223,20 @@ Add --require-hud to court_load.py with a build 29 or newer executable. The test
 
 The current --review check requires both the animated hand and the Dominion seal. Use a fresh extraction of the latest native review for --check-seal. This test inspects the score label and one fixed patch of floor during a recorded transition in the 720p Sun fight. It checks the red tint over frames 265 through 275. Changes to camera framing, HUD layout, combat timing or the material may require inspection of both regions and a revised test.
 
+### Vael expression checks
+
+Run on a fresh extraction of the native review.
+
+```powershell
+python -B Native/capture.py $LocalFolder --review --fight --require-face --measure --check-seal --sound --movie output/Vael-fight.mp4
+```
+
+The review mesh uses a native Unreal animation instance to sample the original six clips. An 85 ms transition blends from the last sample of the previous clip. Idle and gait clocks advance separately. Walk and run share normalized phase. Combat and airborne poses still use the phase selected from gameplay. The first cycle phase varies by team and lane on the authority and by local object ID on clients. These cosmetic offsets can differ between observers.
+
+The facial pass replaces baked eyelid translations with two staggered blinks per 7.9 seconds. It adds brow, jaw, mouth and head movement in response to visible health reductions. Damage is inferred from consecutive health observations. Several changes between updates can produce one reaction. No extra RPC or authoritative hit data is sent.
+
+The offscreen fight records evaluated left eyelid spacing after the local pose changes. The capture check compares it to the rest gap and allowable closure for that expression. At least one open, blink, flinch and partial blend sample is required across the fight. The counts span all evaluated pawns, including any evaluated outside the frame. They do not count distinct events or prove that eyelids fully occlude the painted eyes. Check close shots separately.
+
 ### Dawn checks
 
 Use fresh extracted directories for the two standalone movies. Both are offscreen Development probes. The first fills the player's charge once before pressing X via Enhanced Input on frame 77. The second fills a visible enemy bot's charge and asks its normal ability system to cast on frame 60. Both shortcuts run only through the standalone capture path. They do not test natural charge accumulation.
