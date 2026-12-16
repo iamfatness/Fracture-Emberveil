@@ -688,3 +688,9 @@ Run python -B Native/capture.py GAME_DIRECTORY --hero-menu --movie FILE.mp4 on a
 ### Compare hero proportions
 
 Run python -B Native/sightline.py GAME_DIRECTORY --lineup in a textured Windows review with Sera installed. The unattended fixture holds two opponents at matching depth, turning the same pose to show front, side and rear views. The check uses mesh-relative joint heights in world centimetres. Inspect all three frames for skin distortion and equipment overlap. The head socket is below the crown. Repeat with --steps --diagonal --require-plant in place of --lineup to check moving Vael. Neither test measures visible geometry against the collision capsule.
+
+### Sera's support abilities
+
+In the standalone textured review, press R for Grace. It immediately restores up to 38 HP to the caster and visible living teammates within 4 m. The one-second indicator is cast feedback. Grace is ready again eight seconds after use. X at full charge starts Daybreak. Its 0.5 s warning gives opponents time to respond before three seconds of recovery at 30 HP per second. Daybreak moves with Sera. Teammates must stay visible within 6 m. The field removes healing pressure before applying its own healing. The native roster still lacks a damage hero to apply that debuff during play. Mercy increases direct Mend from 32 to 36.8 below 40 percent health.
+
+For the packaged regression run python -B Native/capture.py GAME_DIRECTORY --review --fight --support-kit --sound --require-stride --require-equipment --require-face --movie FILE.mp4 on a fresh extraction and repeat with --moon. This uses the normal Sera player bindings. It attempts X before charge, supplies a full meter at frame 174, injects 1.25 seconds of healing pressure on the caster at frame 187 and retries each cooldown. Keep --play-sera for the unassisted charge and basic pulse test. The fixture changes apply only in the unattended offscreen recording.

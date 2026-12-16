@@ -10,7 +10,7 @@
 // Independent of Unreal so signal generation and panning can be tested offline.
 namespace CourtAudio
 {
-    enum class Cue { Step, Land, Sweep, Veil, Rally, Dawn, Hit, Hurt, Down, Return, Win, Loss, Finish, VeilImpact, Mend, Pulse, Sanctuary, Count };
+    enum class Cue { Step, Land, Sweep, Veil, Rally, Dawn, Hit, Hurt, Down, Return, Win, Loss, Finish, VeilImpact, Mend, Pulse, Sanctuary, Grace, Daybreak, Count };
     struct Event
     {
         Cue Kind;
@@ -22,7 +22,7 @@ namespace CourtAudio
     {
         if (Local) return {Kind,0,1,1,true};
         const float Range = std::hypot(Ahead,Right);
-        const float Radius = Kind == Cue::Dawn ? 2800.f : Kind == Cue::Step ? 850.f : 1550.f;
+        const float Radius = (Kind == Cue::Dawn || Kind == Cue::Daybreak) ? 2800.f : Kind == Cue::Step ? 850.f : 1550.f;
         const float Falloff = std::clamp(1.f-Range/Radius,0.f,1.f);
         const float Level = Falloff*Falloff*(Covered ? .28f : 1.f)*(Ahead < 0 ? .78f : 1.f);
         return {Kind,.92f*Right/std::max(80.f,Range),Level*(Friend ? .44f : .82f),Friend ? 1.06f : .91f,false};
@@ -77,7 +77,9 @@ namespace CourtAudio
         {.34f,.24f,.002f,.025f,.25f, {0,321,116,.046f,.44f},{.003f,930,874,.115f,.33f},{.012f,1410,1397,.083f,.19f}},
         {.32f,.07f,.009f,.052f,.105f, {0,392,523,.067f,.34f},{.018f,784,784,.105f,.29f},{.055f,1175,1175,.071f,.18f}},
         {.23f,.28f,.004f,.046f,.14f, {0,645,392,.061f,.48f},{.009f,1175,784,.046f,.32f},{.014f,1568,1175,.051f,.12f}},
-        {.85f,.12f,.034f,.14f,.19f, {0,261,262,.28f,.48f},{.082f,392,392,.30f,.3f},{.16f,785,784,.17f,.2f}}
+        {.85f,.12f,.034f,.14f,.19f, {0,261,262,.28f,.48f},{.082f,392,392,.30f,.3f},{.16f,785,784,.17f,.2f}},
+        {.55f,.09f,.012f,.11f,.18f, {0,349,440,.13f,.46f},{.055f,523,659,.14f,.32f},{.11f,880,880,.15f,.26f}},
+        {1.21f,.28f,.07f,.24f,.29f, {0,220,330,.32f,.42f},{.22f,440,659,.32f,.26f},{.50f,988,988,.31f,.33f}}
     };
     static_assert(sizeof(Score)/sizeof(Score[0])==static_cast<unsigned>(Cue::Count));
 

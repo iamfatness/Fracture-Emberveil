@@ -23,3 +23,11 @@ Web/sound.js creates original noise bursts and pitched envelopes for nine primar
 Facing pressure with Silver Veil earns one push when it absorbs damage for Vael or a teammate. For 2.4 seconds, hold E and land a centered primary hit to spend it. Release E to keep dealing ordinary sweep damage. The sweep still hits multiple opponents. The push selects one by horizontal alignment, then distance and stable player ID. A facing Veil absorbs the push. Flank hits do not earn a charge for the defender.
 
 The push travels up to 1.6 m over 240 ms with ordinary collision and steering. It adds no damage or stun. Aim across the rim to take control or away from an exposed teammate to buy time. Pushing a vulnerable opponent toward safety can cost the next elimination. Check the timing with people, especially whether continuing to hold E after casting causes unintended pushes.
+
+### Sera | Basalt 5v5 standalone review
+
+Sera can aim through a gap in the frontline to hit an opponent for 17 or heal the first wounded ally in her line of fire for 32. An intervening full-health teammate still intercepts the cast. Mercy boosts direct healing to 36.8 below 40 percent. Her 22 m reach lets her stay behind cover between casts. Moving within 4 m enables Sanctuary and Grace. Sanctuary sustains the group at 23 HP per second for three seconds. Grace restores up to 38 HP immediately. Both include Sera, need line of sight and have separate eight-second cooldowns.
+
+Daybreak spends a full meter, warns for half a second, then clears healing pressure and restores 30 HP per second to visible teammates within 6 m for three seconds. The field follows Sera. Breaking sight or pulling a target away from the group prevents subsequent ticks. Pressure reduces healing by 30 percent in the browser after damage from the DPS role. The native roster currently lacks that role. The private test harness can simulate pressure to exercise Daybreak.
+
+Playtest whether waiting for Grace to save a low ally rewards judgment more than stacking it immediately with Sanctuary, and whether opponents distinguish the mint Daybreak field from Vael's protection.

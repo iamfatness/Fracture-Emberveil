@@ -98,14 +98,26 @@ namespace FractureRules
     namespace Sera
     {
         constexpr float MaxHealth=180.f, Range=2200.f, Period=.24f, Radius=400.f;
-        inline float Recovery(float Current,float Maximum,float Amount)
+        constexpr float DayRadius=600.f, DayActive=3.f, DayDuration=DayActive+DawnWarning;
+        inline float DaySeconds(float Until,float Now,float Dt)
+        {
+            // Pay only for the part of this tick inside the active window.
+            const float Overlap=std::fmin(Now,Until)-std::fmax(Now-Dt,Until-DayActive);
+            // Suppress sub-frame rounding residue at the two boundaries.
+            return Overlap>1.e-5f ? std::fmin(Overlap,Dt) : 0.f;
+        }
+        inline bool Within(float Distance,bool Visible,bool Day)
+        {
+            return Visible && Distance<=(Day ? DayRadius : Radius);
+        }
+        inline float Recovery(float Current,float Maximum,float Amount,bool Pressured=false)
         {
             if (Current<=0 || Current>=Maximum || Amount<=0) return 0;
-            return std::fmin(Maximum-Current,Amount);
+            return std::fmin(Maximum-Current,Pressured ? .7f*Amount : Amount);
         }
-        inline float Mend(float Current,float Maximum)
+        inline float Mend(float Current,float Maximum,bool Pressured=false)
         {
-            return Recovery(Current,Maximum,Current<.4f*Maximum ? 36.8f : 32.f);
+            return Recovery(Current,Maximum,Current<.4f*Maximum ? 36.8f : 32.f,Pressured);
         }
         inline float PulseDamage(bool Guard,bool Field)
         {

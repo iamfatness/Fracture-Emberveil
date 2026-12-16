@@ -374,8 +374,8 @@ void AVaelPawn::UpdateDawn(float Now)
 {
 #if UE_BUILD_DEVELOPMENT
     if (!DawnSurface) return;
-    const float Remaining = DawnUntil-Now;
-    bool Show = HP>0 && DawnUntil>0 && Remaining>0 && ReviewRelation!=INDEX_NONE;
+    const float Remaining = (bSera ? DaybreakUntil : DawnUntil)-Now;
+    bool Show = HP>0 && Remaining>0 && ReviewRelation!=INDEX_NONE;
     if (Show && !IsLocallyControlled())
     {
         auto* Observer = GetWorld()->GetFirstPlayerController();
@@ -383,9 +383,11 @@ void AVaelPawn::UpdateDawn(float Now)
     }
     if (Show)
     {
-        DawnSurface->SetVectorParameterValue(TEXT("DawnTint"),
+        if (bSera) Corona->SetRelativeScale3D(FVector(FractureRules::Sera::DayRadius/50.f));
+        DawnSurface->SetVectorParameterValue(TEXT("DawnTint"),bSera ?
+            (ReviewRelation ? FLinearColor(1.f,.03f,.28f) : FLinearColor(.01f,1.f,.6f)) :
             ReviewRelation ? FLinearColor(1.f,.035f,.006f) : FLinearColor(.005f,.42f,1.f));
-        DawnSurface->SetScalarParameterValue(TEXT("Elapsed"),FractureRules::DawnDuration-Remaining);
+        DawnSurface->SetScalarParameterValue(TEXT("Elapsed"),(bSera ? FractureRules::Sera::DayDuration : FractureRules::DawnDuration)-Remaining);
     }
     if (Corona->IsVisible()!=Show) Corona->SetVisibility(Show);
 #else
@@ -490,9 +492,11 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
     if (bSera && Prism && Glove)
     {
         const float Flare=VaelHand::Pulse(Now-PulseAt,.045f,.08f,.23f);
-        const float Field=VaelHand::Pulse(Now-SanctuaryUntil+3,.18f,2.8f,3.f);
+        const float Grace=VaelHand::Pulse(Now-GraceUntil+1,.06f,.17f,.55f);
+        const float Day=VaelHand::Pulse(Now-DaybreakUntil+3.5f,.45f,.6f,1.1f);
+        const float Field=FMath::Max(VaelHand::Pulse(Now-SanctuaryUntil+3,.18f,2.8f,3.f),1.4f*Day);
         Arm->SetRelativeLocationAndRotation(
-            FVector(49+7*Flare,29+.104*Pose.Roll,-24+4*Field+.6*FMath::Sin(Now*3)),
+            FVector(49+7*Flare+8*Grace,29+.104*Pose.Roll,-24+4*Field+.6*FMath::Sin(Now*3)),
             FRotator(8+12*Flare,-16,-12));
         const FQuat Rest=FRotationMatrix::MakeFromXY(
             FVector(-.355812,.822696,-.443361),FVector(.400176,.562837,.723239)).ToQuat();
@@ -503,7 +507,7 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
         Glove->SetPosition(.30f-.25f*Flare,false);
         Prism->SetRelativeLocationAndRotation(FVector(11,0,12+FMath::Sin(Now*4)),
             FRotator(45,Now*64,35));
-        Prism->SetRelativeScale3D(FVector(.092+.018*Flare));
+        Prism->SetRelativeScale3D(FVector(.092+.018*Flare+.03*Grace+.05*Day));
         Prism->SetVisibility(HP>0);
         if (auto* Tint=Cast<UMaterialInstanceDynamic>(Prism->GetMaterial(0)))
             Tint->SetVectorParameterValue(TEXT("Color"),Flare>0 && !bMending ?

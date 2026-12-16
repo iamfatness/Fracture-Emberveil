@@ -875,7 +875,9 @@ void ACourtHUD::DrawMarkers(AVaelPawn* Hero,float Now,float Scale)
             }
         }
         FString Label;
-        if (It->DawnUntil > Now) Label = It->DawnUntil > Now+FractureRules::DawnProtection ? TEXT("DAWN INCOMING") : TEXT("DAWN");
+        if (It->DaybreakUntil>Now) Label=It->DaybreakUntil-Now>FractureRules::Sera::DayActive ? TEXT("DAYBREAK SOON") : TEXT("DAYBREAK");
+        else if (It->GraceUntil>Now) Label=TEXT("GRACE");
+        else if (It->DawnUntil > Now) Label = It->DawnUntil > Now+FractureRules::DawnProtection ? TEXT("DAWN INCOMING") : TEXT("DAWN");
         else if (It->ShelterUntil > Now) Label = TEXT("PROTECTED");
         else if (It->VeilUntil > Now && (It->Team==Hero->Team || It->FacesSource(Hero->GetActorLocation())))
             Label = TEXT("VEIL");

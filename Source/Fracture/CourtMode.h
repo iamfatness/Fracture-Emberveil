@@ -145,7 +145,8 @@ public:
     bool bSera = false, bPulseFinal = false;
     float PulseAt=-10;
     bool bMending=false;
-    float SanctuaryUntil = -10.f;
+    float SanctuaryUntil = -10.f, GraceUntil=-10.f, DaybreakUntil=-10.f;
+    float PressureUntil=0.f;
     float MaxHealth() const { return bSera ? FractureRules::Sera::MaxHealth : FractureRules::Health; }
     void SetDrillBot(bool bEnabled);
     void ExecuteAction(int32 Slot);
@@ -205,6 +206,7 @@ private:
     void UpdateReview(float Now);
     void RunDrill(float Now);
     void RunSera(float Now,float Dt);
+    void CastSupport(int32 Slot,float Now);
     void CastPulse(AVaelPawn* Target,float Now);
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Prism;
     TWeakObjectPtr<AVaelPawn> PulseTarget;

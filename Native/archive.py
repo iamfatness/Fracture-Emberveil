@@ -51,7 +51,7 @@ def build(target, project=ROOT, extract=None):
         if review and (project/"Content/Review/Sera/Sera.uasset").is_file():
             support="Run Fracture.exe -CourtSupport for the offline Sera bot drill. You play Vael.\n"
             if (project/"Content/Review/Sera/M_Pulse.uasset").is_file():
-                support="Press 1 for Vael or 2 for Sera, then Enter to play. Esc releases the mouse. Changing heroes starts a new round.\nSera controls apply when you select her or start with -PlaySera. Aim and hold left click to heal or damage. E casts Sanctuary.\n"
+                support="Press 1 for Vael or 2 for Sera, then Enter to play. Esc releases the mouse. Changing heroes starts a new round.\nSera controls apply when you select her or start with -PlaySera. Aim and hold left click to heal or damage. E casts Sanctuary. R heals nearby allies with Grace. X casts Daybreak at full charge.\n"
         archive.writestr("PLAY.txt", f"""Emberveil Fracture | Windows development | Private internal testing
 Extract the entire folder. Run Fracture.exe manually for the {title} drill.
 The game can capture your mouse. Alt+F4 exits. WASD moves. Space jumps.

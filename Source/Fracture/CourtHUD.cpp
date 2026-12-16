@@ -237,11 +237,11 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
     {
         const Panel Card{*this,Canvas->ClipX-(378-120*Index)*Scale,Life.Y,Scale};
         const bool Ultimate=Index==2;
-        const bool Winding=Ultimate && Until-Now>FractureRules::DawnProtection;
+        const bool Winding=Ultimate && Until-Now>Duration;
         const bool Active=Until>Now;
         const float Left=FMath::Max(0.f,Until+Delay-Now);
         const bool Ready=Ultimate ? Hero.Charge>=100 : Left<=0;
-        const float Fill=Winding ? (FractureRules::DawnDuration-(Until-Now))/FractureRules::DawnWarning :
+        const float Fill=Winding ? (Duration+FractureRules::DawnWarning-(Until-Now))/FractureRules::DawnWarning :
             Active ? (Until-Now)/Duration : Ultimate ? Hero.Charge*.01f : 1-Left/(Duration+Delay);
         const FLinearColor Accent=Active ? Gold : Ready ? Ice : Quiet;
         Card.Box(0,0,114,66,Night);
@@ -249,7 +249,7 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
         Card.Box(0,62,114*FMath::Clamp(Fill,0.f,1.f),4,Accent);
         Card.Diamond(21,29,15,Accent,1.4f);
         Card.Center(21,29,Key,White,1.18f);
-        Card.Center(73,17,Label,White,1.23f);
+        Card.Center(73,17,Label,White,Hero.bSera ? .96f : 1.23f);
         const FString Value=Winding ? FString(TEXT("CASTING")) : Active ? FString::Printf(TEXT("UP  %.1f s"),Until-Now) :
             Ready ? FString(TEXT("READY")) : Ultimate ? FString::Printf(TEXT("%d%%"),FMath::FloorToInt(Hero.Charge)) :
             FString::Printf(TEXT("%.1f s"),Left);
@@ -257,18 +257,18 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
     };
     if (Hero.bSera)
     {
-        const Panel Pulse{*this,Canvas->ClipX-378*Scale,Life.Y,Scale};
-        Pulse.Box(0,0,230,66,Night);
-        Pulse.Center(115,16,TEXT("LMB    /    MEND OR PULSE"),White,1.15f);
-        Pulse.Center(115,40,TEXT("Aim at an ally or rival"),Ice,1.05f);
-        Pulse.Box(0,62,230*FMath::Clamp((Now-Hero.PulseAt)/FractureRules::Sera::Period,0.f,1.f),4,
-            Hero.bMending ? Ice : Gold);
-        const Panel Field{*this,Canvas->ClipX-138*Scale,Life.Y,Scale};
-        const float Left=Hero.SanctuaryUntil-Now;
-        Field.Box(0,0,114,66,Night);
-        Field.Center(57,17,TEXT("E   SANCTUARY"),White,1.f);
-        Field.Center(57,40,Left>0 ? FString::Printf(TEXT("UP %.1f s"),Left) :
-            Left>-5 ? FString::Printf(TEXT("%.1f s"),Left+5) : FString(TEXT("READY")),Left>0 ? Gold : Ice,1.1f);
+        Skill(0,TEXT("E"),TEXT("SANCTUARY"),Hero.SanctuaryUntil,5,3);
+        Skill(1,TEXT("R"),TEXT("GRACE"),Hero.GraceUntil,7,1);
+        Skill(2,TEXT("X"),TEXT("DAYBREAK"),Hero.DaybreakUntil,0,FractureRules::Sera::DayActive);
+        if (Now-Hero.PushedAt>=.54f)
+        {
+            const Panel Pulse{*this,Canvas->ClipX-378*Scale,Life.Y-33*Scale,Scale};
+            Pulse.Box(0,0,354,28,Night);
+            Pulse.Center(177,12,Hero.DaybreakUntil>Now ? TEXT("DAYBREAK   /   6 m   /   Stay in sight") :
+                TEXT("LMB   Mend or pulse      Mercy below 40% HP"),White,1.05f);
+            Pulse.Box(0,25,354*FMath::Clamp((Now-Hero.PulseAt)/FractureRules::Sera::Period,0.f,1.f),3,
+                Hero.bMending ? Ice : Gold);
+        }
         return;
     }
     Skill(0,TEXT("E"),TEXT("VEIL"),Hero.VeilUntil,5,2);
@@ -359,7 +359,7 @@ void ACourtHUD::DrawControls(const UCourtViewport& Controls,float Scale)
             P.Center(Left+165,-212,I ? TEXT("2    SERA") : TEXT("1    VAEL"),Picked ? White : Quiet,1.6f);
             P.Center(Left+165,-179,I ? TEXT("Healer    180 HP") : TEXT("Tank    320 HP"),Accent,1.15f);
         }
-        P.Center(0,-122,Controls.WantsSera() ? TEXT("LMB   Mend or pulse       E   Sanctuary") :
+        P.Center(0,-122,Controls.WantsSera() ? TEXT("LMB   Mend or pulse     E   Sanctuary     R   Grace     X   Daybreak") :
             TEXT("LMB   Sweep      E   Veil      R   Rally      X   Dawn"),White,1.18f);
     }
     else

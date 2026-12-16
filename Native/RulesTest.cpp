@@ -9,6 +9,20 @@ int main()
     using namespace FractureRules;
     assert(Sera::Mend(0,320)==0 && Sera::Mend(310,320)==10 && Sera::Mend(320,320)==0);
     assert(Sera::Mend(128,320)==32 && Sera::Mend(127,320)==36.8f);
+    assert(Sera::Within(400,true,false) && !Sera::Within(400.1f,true,false));
+    assert(Sera::Within(600,true,true) && !Sera::Within(601,true,true));
+    assert(!Sera::Within(200,false,true) && !Sera::Within(200,false,false));
+    assert(Sera::Recovery(314,320,38)==6 && Sera::Recovery(0,320,38)==0);
+    assert(std::abs(Sera::Mend(150,320,true)-22.4f)<.001f);
+    assert(Sera::DaySeconds(3.5f,.5f,.03f)==0);
+    assert(Sera::DaySeconds(9.333334f,9.366666f,1.f/30)==0);
+    for (int Hz : {30,60,144,240})
+    {
+        float Total=0;
+        for (int I=1; I<=Hz*4; ++I)
+            Total+=30*Sera::DaySeconds(3.5f,float(I)/Hz,1.f/Hz);
+        assert(std::abs(Total-90)<.01f);
+    }
     assert(Sera::PulseDamage(true,true)==4.25f && Sera::PulseDamage(false,false)==17);
     assert(std::abs(Sera::PulseDamage(false,true)-9.35f)<.001f);
     for (float Sign : {-1.f,1.f})

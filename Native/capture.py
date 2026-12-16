@@ -232,6 +232,38 @@ def check_livery(text, moon):
                 raise ValueError(f"Unexpected livery count for {viewer=} {side=} {rival=} {count=}")
 
 
+def check_support_kit(text,player):
+    def events(name):
+        return [tuple(map(float,r.split())) for r in re.findall(rf"Court {name} {player} ([^\r\n]+)",text)]
+    casts=events("support cast")
+    if [r[0] for r in casts]!=[1,2,3] or casts[-1][2]!=0 or not 5.7<casts[-1][1]<6.1:
+        raise ValueError(f"Unexpected Sera cast order, charge or timing {casts}")
+    if any(text.count(f"Court cue {cue} local 1")!=1 for cue in (17,18)):
+        raise ValueError("Missing or duplicate Grace or Daybreak cue")
+    grace=events("grace")
+    if len({r[0] for r in grace})!=len(grace) or any(
+            lane not in range(5) or not 0<=gain<=38 or not 0<=distance<=400 for lane,gain,distance in grace):
+        raise ValueError("Bad Grace burst")
+    start=casts[-1][1]+.5
+    cleanse=events("cleanse")
+    if (len(cleanse)!=1 or cleanse[0][0]!=4 or cleanse[0][2]!=0 or
+            not start<=cleanse[0][1]<=start+.034):
+        raise ValueError(f"Expected a cleanse after the warning {cleanse}")
+    totals=Counter()
+    elapsed=Counter()
+    for lane,now,gain,distance,dt in events("daybreak"):
+        if (lane not in range(5) or not start-.0001<=now<=start+3.034 or
+                not 0<dt<=.03334 or not 0<=distance<=600 or not 0<=gain<=30*dt+.001):
+            raise ValueError("Bad Daybreak tick")
+        totals[lane]+=gain
+        elapsed[lane]+=dt
+    burst=sum(g for lane,g,_ in grace if lane!=4)
+    if (burst<=0 or sum(v for lane,v in totals.items() if lane!=4)<=0 or
+            abs(elapsed[4]-3)>.002 or max(elapsed.values())>3.002):
+        raise ValueError(f"Incomplete allied recovery {burst=} {totals=} {elapsed=}")
+    return dict(graceAllies=burst,daybreak=dict(totals),duration=elapsed[4])
+
+
 def check_sera(text,player=None):
     if sorted(re.findall(r"Court Sera seat (\d+) (\d+)",text))!=[("0","4"),("1","4")]:
         raise ValueError("Missing Sera seats")
@@ -834,7 +866,7 @@ def check_seal(screens, pair=False, sun=False, wide=False, trace=None):
             raise ValueError("Mismatched Dominion transition")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False, crossfire=False, straight_guard=False, sliding_clock=False, escort=None, counter=False, support=False, weave=False, play_sera=False, hero_menu=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False, crossfire=False, straight_guard=False, sliding_clock=False, escort=None, counter=False, support=False, weave=False, play_sera=False, hero_menu=False, support_kit=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -904,6 +936,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         args.extend(["-CaptureFight",f"-FightRate={hz}"])
         if play_sera:
             args.append("-PlaySera")
+            if support_kit:
+                args.append("-CaptureSupportKit")
         if weave:
             args.append("-CaptureFightWeave")
         if support:
@@ -1021,6 +1055,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         encode_fight(screens,inputs,movie)
         if support:
             print("Sera",check_sera(text,int(moon) if play_sera else None))
+            if support_kit:
+                print("Support kit",check_support_kit(text,int(moon)))
             if sound and not play_sera and not all(f"Court cue {i} local 0" in text for i in (14,15,16)):
                 raise ValueError("Missing Sera audio")
         return text
@@ -1082,6 +1118,7 @@ if __name__ == "__main__":
     parser.add_argument("--sliding-clock",action="store_true",help="Compare the build 117 bot decision timer")
     parser.add_argument("--straight-guard",action="store_true",help="Baseline without outer lane guard footwork")
     parser.add_argument("--weave",action="store_true",help="Alternate strafes and countersteer through player input")
+    parser.add_argument("--support-kit",action="store_true",help="Check Grace and Daybreak with scripted ultimate charge")
     parser.add_argument("--play-sera",action="store_true",help="Exercise the player support seat and local cues")
     parser.add_argument("--support",action="store_true",help="Check Sera on both teams in the offline opening")
     parser.add_argument("--fight", action="store_true", help="Run a fixed-step opening fight")
@@ -1092,6 +1129,8 @@ if __name__ == "__main__":
     parser.add_argument("--hz",type=int,choices=(30,45,60,64,144),default=30)
     parser.add_argument("--hero-menu",action="store_true",help="Exercise both offline hero choices in a textured package")
     args = parser.parse_args()
+    if args.support_kit:
+        args.play_sera=True
     if args.hero_menu:
         if args.review or args.play_sera:
             parser.error("Hero switching replaces the roster. Run separately from --review and --play-sera")
@@ -1165,6 +1204,6 @@ if __name__ == "__main__":
         raise SystemExit(0)
     if args.close_pass and not args.check_sun_seal:
         parser.error("--close-pass requires --check-sun-seal")
-    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment,fall=args.fall,close_pass=args.close_pass,straight_guard=args.straight_guard,sliding_clock=args.sliding_clock,support=args.support,weave=args.weave,play_sera=args.play_sera,hero_menu=args.hero_menu)
+    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment,fall=args.fall,close_pass=args.close_pass,straight_guard=args.straight_guard,sliding_clock=args.sliding_clock,support=args.support,weave=args.weave,play_sera=args.play_sera,hero_menu=args.hero_menu,support_kit=args.support_kit)
     if args.check_seal or args.check_sun_seal:
         check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows",args.check_sweep,args.check_sun_seal,wide=True,trace=trace)

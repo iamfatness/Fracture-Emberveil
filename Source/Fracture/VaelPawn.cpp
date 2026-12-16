@@ -364,12 +364,7 @@ void AVaelPawn::ServerInput_Implementation(uint8 Slot)
         if (!Match || Match->Winner>=0 || GetNetMode()!=NM_Standalone) return;
         const float Time=Match->GetServerWorldTimeSeconds();
         if (Slot==FractureRules::Sweep) bHeld=true;
-        if (Slot==FractureRules::Veil && Time>=SanctuaryUntil+5.f)
-        {
-            SanctuaryUntil=Time+3.f;
-            ShelterUntil=0;
-            bReturning=false;
-        }
+        else CastSupport(Slot,Time);
         return;
     }
     if (Slot == FractureRules::Veil) bVeilHeld=true;
@@ -633,6 +628,7 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             It->PendingSweep = {};
             It->ReviveAt = Now+WaveWait(Now);
             It->VeilUntil = It->RallyUntil = -10.f;
+            It->DaybreakUntil=It->GraceUntil=It->SanctuaryUntil=-10.f;
             It->GuardUntil = It->DawnUntil = 0;
             It->Abilities->SetLooseGameplayTagCount(TAG_Defeated,1);
             It->GetCharacterMovement()->DisableMovement();
@@ -730,7 +726,8 @@ void AVaelPawn::SpawnAtHome()
     bPulseFinal=bMending=false;
     PulseTarget.Reset();
     NextPulse=0;
-    SanctuaryUntil=PulseAt=-10.f;
+    DaybreakUntil=GraceUntil=SanctuaryUntil=PulseAt=-10.f;
+    PressureUntil=0;
     Abilities->SetLooseGameplayTagCount(TAG_Defeated,0);
     ForceNetUpdate();
 }
@@ -933,6 +930,36 @@ void AVaelPawn::SetDrillBot(bool bEnabled)
     ForceNetUpdate();
 }
 
+void AVaelPawn::CastSupport(int32 Slot,float Now)
+{
+    using namespace FractureRules;
+    if (!HasAuthority() || !bSera || HP<=0 || GetNetMode()!=NM_Standalone) return;
+    const bool Trace=FParse::Param(FCommandLine::Get(),TEXT("FractureCapture"));
+    if (Slot==Veil && Now>=SanctuaryUntil+5.f) SanctuaryUntil=Now+3.f;
+    else if (Slot==Rally && Now>=GraceUntil+7.f)
+    {
+        GraceUntil=Now+1.f;
+        for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+        {
+            if (It->Team!=Team || It->HP<=0) continue;
+            const float Distance=GetDistanceTo(*It);
+            if (!Sera::Within(Distance,*It==this || VisibleTo(*It),false)) continue;
+            const float Gain=Sera::Recovery(It->HP,It->MaxHealth(),38.f,It->PressureUntil>Now);
+            It->HP+=Gain;
+            if (Trace) UE_LOG(LogTemp,Display,TEXT("Court grace %d %d %.3f %.3f"),Team,It->Lane,Gain,Distance);
+        }
+    }
+    else if (Slot==Dawn && Charge>=100 && Now>=DaybreakUntil)
+    {
+        Charge=0;
+        DaybreakUntil=Now+Sera::DayDuration;
+    }
+    else return;
+    ShelterUntil=0;
+    bReturning=false;
+    if (Trace) UE_LOG(LogTemp,Display,TEXT("Court support cast %d %d %.5f %.2f"),Team,Slot,Now,Charge);
+}
+
 void AVaelPawn::RunSera(float Now,float Dt)
 {
     using namespace FractureRules;
@@ -946,7 +973,8 @@ void AVaelPawn::RunSera(float Now,float Dt)
     float Lowest=1.f, Range=Sera::Range;
     const bool Trace=FParse::Param(FCommandLine::Get(),TEXT("FractureCapture"));
     const bool PulseReady=Now>=NextPulse;
-    if (DecideNow || (bDrillBot && PulseReady) || Now<SanctuaryUntil)
+    const float DayTime=Sera::DaySeconds(DaybreakUntil,Now,Dt);
+    if (DecideNow || (bDrillBot && PulseReady) || Now<SanctuaryUntil || DayTime>0)
     {
         for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
         {
@@ -959,9 +987,20 @@ void AVaelPawn::RunSera(float Now,float Dt)
                 { Rival=*It; Range=Distance; }
                 continue;
             }
+            if (DayTime>0 && Sera::Within(Distance,true,true))
+            {
+                const bool Cleanse=It->PressureUntil>Now;
+                It->PressureUntil=0;
+                if (Trace && Cleanse)
+                    UE_LOG(LogTemp,Display,TEXT("Court cleanse %d %d %.5f %.2f"),Team,It->Lane,Now,It->PressureUntil);
+                const float Gain=Sera::Recovery(It->HP,It->MaxHealth(),30.f*DayTime);
+                It->HP+=Gain;
+                if (Trace) UE_LOG(LogTemp,Display,TEXT("Court daybreak %d %d %.5f %.4f %.3f %.5f"),
+                    Team,It->Lane,Now,Gain,Distance,DayTime);
+            }
             if (Distance<Sera::Radius && SanctuaryUntil>Now)
             {
-                const float Gain=Sera::Recovery(It->HP,It->MaxHealth(),23.f*Dt);
+                const float Gain=Sera::Recovery(It->HP,It->MaxHealth(),23.f*Dt,It->PressureUntil>Now);
                 It->HP+=Gain;
                 if (Trace && Gain>0) UE_LOG(LogTemp,Display,TEXT("Court sanctuary %d %d %.3f %.3f"),Team,It->Lane,Gain,Distance);
             }
@@ -1004,10 +1043,12 @@ void AVaelPawn::RunSera(float Now,float Dt)
         if (ThroughGate && Now>=SanctuaryUntil+5.f &&
             (HP<.7f*MaxHealth() || (Patient && Lowest<.8f && GetDistanceTo(Patient)<Sera::Radius)))
         {
-            SanctuaryUntil=Now+3.f;
-            bReturning=false;
-            ShelterUntil=0;
+            CastSupport(Veil,Now);
         }
+        if (ThroughGate && (HP<.48f*MaxHealth() || (Patient && Lowest<.55f && GetDistanceTo(Patient)<=Sera::Radius)))
+            CastSupport(Rally,Now);
+        if (ThroughGate && Charge>=100 && Patient && Lowest<.65f && GetDistanceTo(Patient)<=Sera::DayRadius)
+            CastSupport(Dawn,Now);
     }
     if (PulseReady && (Patient || (ThroughGate && Rival)))
     {
@@ -1028,7 +1069,7 @@ void AVaelPawn::CastPulse(AVaelPawn* Target,float Now)
     bReturning=false;
     ShelterUntil=0;
     const float Before=Target->HP;
-    if (bMending) Target->HP+=Sera::Mend(Before,Target->MaxHealth());
+    if (bMending) Target->HP+=Sera::Mend(Before,Target->MaxHealth(),Target->PressureUntil>Now);
     else ActivateSlot(Sweep);
     if (FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")))
         UE_LOG(LogTemp,Display,TEXT("Court pulse %.4f %d %d %d %.3f %.3f %.3f %.3f"),
@@ -1206,6 +1247,10 @@ void AVaelPawn::CaptureFight(int32 Frame)
         FParse::Param(FCommandLine::Get(),TEXT("unattended")) &&
         FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")))
     {
+        const bool Kit=FParse::Param(FCommandLine::Get(),TEXT("CaptureSupportKit"));
+        if (Kit && Frame==174) Charge=100;
+        // Simulate the browser damage-role debuff during the warning.
+        if (Kit && Frame==187) PressureUntil=GetWorld()->GetTimeSeconds()+1.25f;
         FRotator Turn=FRotator::ZeroRotator;
         if (Frame>=85 && HP>0)
         {
@@ -1226,6 +1271,8 @@ void AVaelPawn::CaptureFight(int32 Frame)
         {
             const FKey& Key=Binding.Key;
             if ((Key==EKeys::W && Frame<61) || (Key==EKeys::E && (Frame==119 || Frame==145)) ||
+                (Kit && Key==EKeys::R && (Frame==133 || Frame==153)) ||
+                (Kit && Key==EKeys::X && (Frame==91 || Frame==175 || Frame==201)) ||
                 (Key==EKeys::LeftMouseButton && Frame>=87 && Frame<290))
                 LocalInput->InjectInputForAction(Binding.Action,FInputActionValue(1.f),{},{});
             if (Key==EKeys::MouseX || Key==EKeys::MouseY)

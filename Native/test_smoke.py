@@ -10,7 +10,7 @@ from proxy_trial import alternate
 import reversals
 from markers import focused_strip
 from court_load import authority_floor, push_windows, counter_outcomes, incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import check_lineup, check_hero_menu, check_weave, interrupted_miss, check_sera, counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import check_support_kit, check_lineup, check_hero_menu, check_weave, interrupted_miss, check_sera, counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from shuttle import check_directions, check_support, support_motion
 from footwork import cloth_motion, measure as footwork, contact as ground_contact
 from archive import verify_extraction
@@ -713,6 +713,18 @@ class SmokeJudge(unittest.TestCase):
                 read.side_effect = bad
                 with self.assertRaises(ValueError):
                     check_seal(Path("test"),pair)
+
+    def test_support_kit(self):
+        rows=["Court support cast 0 1 4 12","Court support cast 0 2 4.6 14","Court support cast 0 3 5.9 0",
+              "Court cue 17 local 1","Court cue 18 local 1","Court grace 0 1 38 400",
+              "Court cleanse 0 4 6.43 0","Court daybreak 0 1 6.45 1 600 .03333"]
+        rows.extend(f"Court daybreak 0 4 {6.4+i/30} 0 0 .03333" for i in range(1,91))
+        log="\n".join(rows)
+        self.assertEqual(check_support_kit(log,0)["graceAllies"],38)
+        for old,new in [("38 400","38 401"),("6.45","6.2"),("6.43","6.5"),("600","601"),("5.9 0","5.9 100"),
+                        ("cue 17","cue 18"),("38 400","39 400"),("1 600","2 600")]:
+            with self.assertRaises(ValueError):
+                check_support_kit(log.replace(old,new),0)
 
     def test_lineup(self):
         log = "\n".join(f"Court lineup {frame} {side} {170-10*side} 92 10 11 48 49"
