@@ -55,3 +55,11 @@ The LOD script decimates each source mesh before armature deformation. It writes
 | LOD2 | 7,185 | 3 | 4.939 mm | 46.645 mm |
 
 Worst weight sum error was below 0.00000013. In the rendered stills the shield barely moves between Idle and Guard, the cape extends almost horizontally during Run, and LOD2 shows small dark artifacts on the forearm. Revisit shield coverage, cape weighting and edge preservation before any game integration. The reductions are review candidates with no native import, switching-distance or human acceptance result.
+
+## Vael brace study
+
+The vael-brace-014 development fixture uses the same rig, six clips and 19,964 base triangles as vael-reference-013. The new guard rolls the shield across the chest, reduces cape lift while running and increases clearance between the sleeve and cuff. Gameplay timing and collision remain unchanged.
+
+Compare the two tiers directories using the identical Cycles camera and lights in lod.py. Blender measurements at Guard frame 24 place the shield bone 14.6 cm from the centerline, down from 48.6 cm, and 117.8 cm above the floor, up from 101.2 cm. At Run frame 11 the vertical drop from cape origin to the lowest evaluated vertex with tip influence above 0.9 increased from 62.2 to 111.6 cm. In LOD2-Idle the dark speck on the ivory forearm is gone. Small edge artifacts remain on the knee and shoulder. The cape still needs collision and contact review through complete clips.
+
+The regenerated fixture passed 13 Forge tests and the six-clip pose check. LOD2 used 7,183 triangles with maximum sampled deviation of 46.645 mm. This comparison is local and has no human readability rating or native validation.

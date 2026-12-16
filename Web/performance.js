@@ -47,19 +47,22 @@ function performVael(rig,state){
   hip.rotation.x=thigh;knee.rotation.x=flex
   foot.rotation.x=-(thigh+flex)*.78
   base=Math.max(base,.425*Math.cos(thigh)+.408*Math.cos(thigh+flex))
-  shoulder.rotation.z=s*(.194+.06*movement+(j?0:.255*(1-guard)))
-  shoulder.rotation.y=j?.08+.24*load-.46*reach-.24*follow:-.05+.17*guard-.09*brace
+  shoulder.rotation.z=s*(.194+.06*movement+(j?0:.255-.72*guard))
+  shoulder.rotation.y=j?.08+.24*load-.46*reach-.24*follow:-.05+.87*guard-.09*brace
   if(j){
    shoulder.rotation.x=mix(-.34+.69*v[k+3]-.46*pitch+.31*load-.19*follow,Math.min(-.41,strike[8]-.21)-.56*pitch,reach)
    elbow.rotation.x=-mix(.58+.57*v[k+4]+.36*load,.69*strike[9],reach)
   }else{
-   shoulder.rotation.x=-.19+.14*v[k+3]-.47*guard+.17*brace+.08*load
-   elbow.rotation.x=-1.04+.24*guard-.115*v[k+3]
+   shoulder.rotation.x=-.19+.14*v[k+3]-1.01*guard+.17*brace+.08*load
+   elbow.rotation.x=-1.04+.07*guard-.115*v[k+3]
   }
-  hand.rotation.x=j?.21*reach-.18*follow:.06+.06*brace
+  hand.rotation.x=j?.21*reach-.18*follow:.06+.36*guard+.06*brace
  }
+ // Roll the shield across the chest while keeping the boss aimed down the lane.
+ arms[0].hand.rotation.y=-.42*guard
+ arms[0].hand.rotation.z=-.52*guard
  pelvis.position.y=mix(.112+base+Math.max(0,v[0])*.58,.916,air)-.014*settle
- cape.rotation.x=.19+movement*.53+.07*Math.sin(clock*Math.PI)+.17*follow+.17*settle
- tip.rotation.x=.14*Math.sin(clock*1.5*Math.PI)+.18*movement;tip.rotation.z=-.25*side+.053*Math.sin(2*Math.PI*clock)+.27*follow
+ cape.rotation.x=.16+movement*.19+.055*Math.sin(clock*Math.PI)+.1*follow+.1*settle
+ tip.rotation.x=.09*Math.sin(clock*1.5*Math.PI)+.07*movement;tip.rotation.z=-.25*side+.053*Math.sin(2*Math.PI*clock)+.27*follow
  locks.rotation.x=.32*movement+v[3]*.24;locks.rotation.z=.082*Math.sin(clock*1.5*Math.PI)*movement-.09*follow
 }
