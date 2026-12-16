@@ -12,7 +12,7 @@ from markers import focused_strip
 from court_load import authority_floor, push_windows, counter_outcomes, incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import check_lineup, check_hero_menu, check_weave, interrupted_miss, check_sera, counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from shuttle import check_directions, check_support, support_motion
-from footwork import measure as footwork, contact as ground_contact
+from footwork import cloth_motion, measure as footwork, contact as ground_contact
 from archive import verify_extraction
 from online_round import check_results
 from insights import peak_scopes, summarize
@@ -150,6 +150,18 @@ class SmokeJudge(unittest.TestCase):
         for bad in (record(84,4),record(135,0),record(135,4).replace("blocker 0","blocker 1")):
             with self.assertRaises(ValueError):
                 ground_contact(bad,60,False,True)
+
+    def test_cloth_motion(self):
+        trace=[]
+        for n in range(301):
+            y=-8 if 24<=n<36 else 9 if 48<=n<60 else 0
+            x=-21 if 138<=n<149 else -9
+            trace.append(f"Court cloth {n+1} {x} {y} -37")
+        text="\n".join(trace)
+        self.assertEqual(cloth_motion(text,60)["rightY"],-8)
+        for old,new in [("-21","-9"),("-8","8"),("-37","-80"),("cloth 3 ","cloth 4 ")]:
+            with self.assertRaises(ValueError):
+                cloth_motion(text.replace(old,new),60)
 
     def test_footwork(self):
         trace = []

@@ -1166,6 +1166,8 @@ void AVaelPawn::CaptureFootwork(int32 Frame)
         FParse::Param(FCommandLine::Get(),TEXT("unattended"));
     if (Chase)
     {
+        const FVector Cloth=GetMesh()->GetSocketLocation(TEXT("tip"))-GetMesh()->GetSocketLocation(TEXT("cape"));
+        UE_LOG(LogTemp,Display,TEXT("Court cloth %d %.3f %.3f %.3f"),Frame,Cloth.X,Cloth.Y,Cloth.Z);
         Eye->bUsePawnControlRotation=false;
         Eye->SetRelativeLocationAndRotation(FVector(-350,46,106),FRotator(-13,0,0));
         Eye->SetFieldOfView(82);

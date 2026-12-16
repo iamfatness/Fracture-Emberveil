@@ -16,6 +16,42 @@ namespace VaelMotion
         return float((Seed*2654435761u)>>16)/65536.f;
     }
 
+    inline bool ResetMotion(float PreviousHealth,float Health)
+    {
+        return PreviousHealth<=0 || Health<=0;
+    }
+
+    // Critically damped angular response in radians. The hem follows the
+    // shoulder with a longer time constant, including after a full stop.
+    struct Drape
+    {
+        struct Spring
+        {
+            float Angle=0, Rate=0;
+            void Follow(float Target,float Omega,float Dt)
+            {
+                const float Offset=Angle-Target;
+                const float Slope=Rate+Omega*Offset;
+                const float Decay=std::exp(-Omega*Dt);
+                Angle=Target+(Offset+Slope*Dt)*Decay;
+                Rate=(Rate-Omega*Slope*Dt)*Decay;
+            }
+        };
+        Spring Lift, Swing, HemLift, HemSwing;
+        void Advance(float Forward,float Right,float Vertical,float Turn,float Dt)
+        {
+            if (Dt<=0) return;
+            const float Run=Ease(Forward/340.f);
+            const float Side=std::fmin(1.f,std::fmax(-1.f,Right/340.f));
+            const float Fall=Ease(-Vertical/380.f);
+            const float Trail=std::fmin(1.f,std::fmax(-1.f,Side-Turn/360.f));
+            Lift.Follow(.14f*Run+.08f*std::fabs(Side)+.18f*Fall,23.f,Dt);
+            Swing.Follow(.18f*Trail,22.f,Dt);
+            HemLift.Follow(.19f*Run+.12f*std::fabs(Side)+.24f*Fall,11.f,Dt);
+            HemSwing.Follow(.29f*Trail,12.f,Dt);
+        }
+    };
+
     // Compare short and long velocity averages to track a change of weight
     // without amplifying single-frame velocity spikes from simulated proxies.
     struct Balance

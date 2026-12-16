@@ -10,6 +10,23 @@
 int main()
 {
     using namespace VaelMotion;
+    assert(ResetMotion(-1,320) && ResetMotion(120,0) && ResetMotion(0,180));
+    assert(!ResetMotion(130,180) && !ResetMotion(180,130));
+    for (int Hz : {30,60,144,240})
+    {
+        Drape Cloth;
+        float Dt=1.f/Hz;
+        for (int I=0; I<Hz/2; ++I) Cloth.Advance(0,340,0,0,Dt);
+        assert(Cloth.Swing.Angle>.17f && Cloth.HemSwing.Angle>.28f);
+        Cloth.Advance(0,-340,0,0,Dt);
+        assert(Cloth.Swing.Angle>0 && Cloth.HemSwing.Angle>0);
+        for (int I=0; I<Hz; ++I) Cloth.Advance(340,0,-400,360,Dt);
+        assert(std::fabs(Cloth.Lift.Angle-.32f)<.001f);
+        assert(std::fabs(Cloth.HemLift.Angle-.43f)<.001f);
+        assert(Cloth.Swing.Angle<-.17f && Cloth.HemSwing.Angle<-.28f);
+        for (int I=0; I<Hz; ++I) Cloth.Advance(0,0,0,0,Dt);
+        assert(std::fabs(Cloth.HemLift.Angle)<.001f && std::fabs(Cloth.HemSwing.Angle)<.001f);
+    }
     assert(Cadence(1,0)==1.30f);
     assert(Cadence(1,1)==Cadence(1,-1) && Cadence(1,1)>Cadence(1,0));
     assert(Cadence(1.6f,1)==1.8f);

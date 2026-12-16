@@ -20,7 +20,7 @@ void UVaelPerformance::Drive(UAnimSequence* Clip, VaelMotion::Pose Pose, UAnimSe
     }
     Clock = FMath::Fmod(Clock+Dt,7.9f);
     HitAge += Dt;
-    const bool Reset = Health>LastHealth || Health<=0;
+    const bool Reset = VaelMotion::ResetMotion(LastHealth,Health);
     if (Reset)
     {
         HitAge = 1;
@@ -39,7 +39,12 @@ void UVaelPerformance::Drive(UAnimSequence* Clip, VaelMotion::Pose Pose, UAnimSe
         Direction = {};
         Balance = {};
         Stride = {};
+        Cape = {};
     }
+    const float Yaw=float(GetOwningActor()->GetActorRotation().Yaw);
+    const float Turn=Reset || Dt<=0 ? 0.f : FMath::FindDeltaAngleDegrees(LastYaw,Yaw)/Dt;
+    LastYaw=Yaw;
+    Cape.Advance(float(LocalVelocity.X),float(LocalVelocity.Y),float(LocalVelocity.Z),Turn,Dt);
     Balance.Advance(float(LocalVelocity.X),float(LocalVelocity.Y),Dt,Travel.Action!=VaelMotion::Jump,
                     Pose.Action==VaelMotion::Guard || Pose.Action==VaelMotion::Sweep);
     const bool GroundStride = Travel.Action==VaelMotion::Walk || Travel.Action==VaelMotion::Run;
@@ -101,6 +106,7 @@ struct FVaelProxy final : FAnimInstanceProxy
     VaelMotion::Expression Face{};
     VaelMotion::Heading Direction;
     VaelMotion::Balance Balance;
+    VaelMotion::Drape Cape;
     VaelMotion::GroundStep Stride;
     bool Trace = false, Steps = false, Plant = false;
     struct FContact
@@ -136,6 +142,7 @@ struct FVaelProxy final : FAnimInstanceProxy
         static const bool Capture = FParse::Param(FCommandLine::Get(),TEXT("CaptureFight"));
         Direction = Actor->Direction;
         Balance = Actor->Balance;
+        Cape = Actor->Cape;
         Stride = Actor->Stride;
         static const bool CaptureSteps = FParse::Param(FCommandLine::Get(),TEXT("CaptureSteps"));
         Steps = CaptureSteps && Actor->GetOwningActor() &&
@@ -432,24 +439,38 @@ struct FVaelProxy final : FAnimInstanceProxy
                 }
             }
         }
+        auto Turn = [&](FName Name, const FQuat& Rotation)
+        {
+            const auto Joint=Find(Name);
+            if (Joint.GetInt()<0) return;
+            FQuat Parent=FQuat::Identity;
+            for (auto I=Pose.GetParentBoneIndex(Joint); I.GetInt()>=0; I=Pose.GetParentBoneIndex(I))
+                Parent=Pose[I].GetRotation()*Parent;
+            Pose[Joint].SetRotation((Parent.Inverse()*Rotation*Parent*Pose[Joint].GetRotation()).GetNormalized());
+        };
         // Apply in component axes after leg IK. The torso faces +Y, right
         // is -X. Counter-rotate the head to keep the gaze on the play.
         if (FMath::Abs(Balance.Bank)+FMath::Abs(Balance.Pitch)>.0001f)
         {
             const FQuat Lean=FQuat(FVector::ForwardVector,-Balance.Pitch)*
                              FQuat(FVector::RightVector,-Balance.Bank);
-            auto Turn = [&](FName Name, const FQuat& Rotation)
-            {
-                const auto Joint=Find(Name);
-                if (Joint.GetInt()<0) return;
-                FQuat Parent=FQuat::Identity;
-                for (auto I=Pose.GetParentBoneIndex(Joint); I.GetInt()>=0; I=Pose.GetParentBoneIndex(I))
-                    Parent=Pose[I].GetRotation()*Parent;
-                Pose[Joint].SetRotation((Parent.Inverse()*Rotation*Parent*Pose[Joint].GetRotation()).GetNormalized());
-            };
             static const FName Torso(TEXT("torso")), Gaze(TEXT("head"));
             Turn(Torso,Lean);
             Turn(Gaze,FQuat::Slerp(FQuat::Identity,Lean.Inverse(),.72));
+        }
+        // Layer movement over the authored cloth without moving its anchor.
+        // In component space -X is right and -Y points behind the shoulders.
+        static const FName Mantle(TEXT("cape")), Hem(TEXT("tip"));
+        const auto Edge=Find(Hem);
+        if (Edge.GetInt()>=0 && Pose.GetParentBoneIndex(Edge)==Find(Mantle))
+        {
+            auto Deflect=[&](FName Name,float Lift,float Swing)
+            {
+                Turn(Name,FQuat(FVector::ForwardVector,-Lift)*FQuat(FVector::RightVector,-Swing));
+            };
+            Deflect(Mantle,Cape.Lift.Angle,Cape.Swing.Angle);
+            Deflect(Hem,Cape.HemLift.Angle,Cape.HemSwing.Angle);
+            Pose[Edge].SetScale3D(Pose[Edge].GetScale3D()*.86);
         }
         // The neck pivot remains attached. Scale its children as a unit so
         // the jaw, hair and expression joints follow the revised proportions.

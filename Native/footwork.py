@@ -7,6 +7,24 @@ import subprocess
 import uuid
 
 
+def cloth_motion(text,hz):
+    """Track cape anchor to lower joint in the fixed-facing Sun chase."""
+    rows = [tuple(map(float,s.split())) for s in re.findall(r"Court cloth ([^\r\n]+)",text)]
+    if not 5*hz+1<=len(rows)<=5*hz+2:
+        raise ValueError("Incomplete cape trace")
+    for index,(frame,x,y,z) in enumerate(rows,1):
+        if index!=frame or not 36<math.hypot(x,y,z)<45:
+            raise ValueError("Detached or missing cape joint")
+    def mean(start,end,axis):
+        samples = [r[axis] for r in rows if start<=(r[0]-1)/hz<end]
+        return sum(samples)/len(samples)
+    right,left=mean(.42,.58,2),mean(.84,1.,2)
+    apex,fall,settle=mean(1.93,2.07,1),mean(2.32,2.45,1),mean(4.8,5.,1)
+    if right>=-3 or left<=3 or fall>=apex-3 or settle<=fall+3:
+        raise ValueError(f"Unexpected cape response {right=} {left=} {apex=} {fall=} {settle=}")
+    return dict(rightY=right,leftY=left,apexX=apex,fallX=fall,settledX=settle)
+
+
 def measure(text, hz, chase=False):
     frames = []
     for line in re.findall(r"Court footwork ([^\r\n]+)",text):
@@ -114,7 +132,10 @@ def run(game, hz, baseline, blocker=None, spacing=False, movie=None, chase=False
         print(hz,blocker,"default" if spacing else "capsule control",result,log,flush=True)
         return result
     print(hz,"baseline" if baseline else "current",log,flush=True)
-    result=measure(log.read_text(encoding="utf8",errors="replace"),hz,chase)
+    text=log.read_text(encoding="utf8",errors="replace")
+    result=measure(text,hz,chase)
+    if chase and "Court cloth " in text:
+        result["capeCm"]=cloth_motion(text,hz)
     if movie:
         if len(list(screens.glob("MovieFrame*.png")))<seconds*hz:
             raise ValueError("Missing footwork frames")

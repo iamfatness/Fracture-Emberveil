@@ -27,6 +27,8 @@ private:
     bool GroundedStride = false;
     VaelMotion::Heading Direction;
     VaelMotion::Balance Balance;
+    VaelMotion::Drape Cape;
+    float LastYaw=0;
     VaelMotion::GroundStep Stride;
     VaelMotion::Expression Expression{};
 };
