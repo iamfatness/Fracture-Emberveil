@@ -300,7 +300,9 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1){
   }else if(p.h===6){x=-sign*(rr-.75);y=wave*.75}
   else if(p.h===4){x=target?target.x-sign*(w.n===3?3.25:1.85):sign*.9;y=flank*(rr-.55)+.4*wave}
   else{
-   const behind=style===2?(w.n===6?-.92:1.5):style===0?-1.6:-.85
+   // Basalt Poke supports should contest from the inner rim. The DPS keeps its extra setback.
+   const setback=w.n===5&&!w.forge?(w.pokeOffset??-.85):1.5
+   const behind=style===2?(w.n===6?-.92:setback):style===0?-1.6:-.85
    x=-sign*(rr+behind+(role(p.h)===1?1.15:0)+drift)
    y=flank*(rr*.55+.6*wave)
   }

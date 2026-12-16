@@ -54,3 +54,13 @@ python Balance/slice/report.py "$env:TEMP/reserve.jsonl"
 ## Human evidence
 
 With consent, export a local replay and run python -B Balance/slice/replay.py followed by one or more local file paths. The tool prints only aggregate local-slot data, rejects controller and hero changes and labels partial rounds. Sample spacing and late joins affect durations. Check that the local slot belonged to a real participant. Keep raw files out of Git. Record map, build, team, input device, latency, confusion at first death, preferred route and willingness to replay separately. No human results were supplied for this pilot.
+
+## December 15 major pass and formation experiment
+
+The first development preview at 652707c used engine SHA-256 21d58c8f7cdab7614447ca2d4444c67acc7a61def0a3a569a4f02b41c103dc7c. Six workers completed all 8,640 training and 1,728 reserve games with no timeouts. See train.json, reserve.json and matchups.json. The 10,368 total includes interventions across both maps. It does not represent 10,368 independent baseline games. The training seeds include pilot phases.
+
+On Basalt the original Poke roster won 60/240 training and 10/48 reserve games. Against Brawl alone it won 20/120 and 2/24. Shared tactics gained 39 wins while losing 14 previously won Poke games among 120 matched training interventions. Reserve gained seven and lost three among 24. Both teams changed tactics in that diagnostic.
+
+Run node Balance/slice/formation.cjs to isolate the Poke setback using new phases 3100001 + 37j for j from 0 through 23. The default 1.5 m offset outside the radius yielded 18/96 wins. Zero yielded 35/96. A 0.85 m inward offset yielded 46/96. These are formation targets along the approach axis, subject to lateral spacing, drift and other behavior. Damage and healing were unchanged. See formation.json.
+
+The second preview uses the inward offset for Basalt 5v5 alone. The confirm split starts at 5100001. Run node Balance/slice/run.cjs output/fresh.jsonl 24 pilot confirm then python Balance/slice/report.py output/fresh.jsonl. The resulting 288 games include 144 per map. Basalt wins were Dive 47/96, Brawl 52/96 and Poke 45/96. Foundry retained its own behavior and Poke won 36/96. No timeouts. See confirm.json. Retire all observed seeds when making further decisions. Another major pass should use new seed blocks. The major.ps1 script currently reproduces the historical seed schedule in a new output folder.

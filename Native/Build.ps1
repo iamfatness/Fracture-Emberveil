@@ -27,6 +27,18 @@ try {
         }
         return
     }
+    if (!$EngineRoot) {
+        # Only use complete Launcher installs. Prefer an explicit path when multiple engines coexist.
+        $manifests = "$env:ProgramData/Epic/EpicGamesLauncher/Data/Manifests"
+        $engines = @(Get-ChildItem "$manifests/*.item" -ErrorAction SilentlyContinue | ForEach-Object {
+            $entry = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
+            if ($entry.AppName -like 'UE_5.*' -and !$entry.bIsIncompleteInstall -and
+                (Test-Path "$($entry.InstallLocation)/Engine/Binaries/Win64/UnrealEditor.exe")) {
+                $entry.InstallLocation
+            }
+        } | Sort-Object -Unique)
+        if ($engines.Count -eq 1) { $EngineRoot = $engines[0] }
+    }
     if (!$EngineRoot -or !(Test-Path "$EngineRoot/Engine/Build/BatchFiles/Build.bat")) {
         throw "Set UE_ROOT to your UE5 install (parent of Engine). Dedicated Server requires a source build."
     }

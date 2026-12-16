@@ -1,0 +1,339 @@
+{
+  "revision": "39dd335619b4ed5945ed378bde33727c9cf0492494ff07882de978f2f0130e18",
+  "split": "confirm",
+  "games": 288,
+  "maps": {
+    "Basalt": {
+      "reference": {
+        "games": 144,
+        "timeouts": 0,
+        "westWins": 77,
+        "firstWins": 77,
+        "firstKnown": 143,
+        "duration": {
+          "n": 144,
+          "mean": 98.302,
+          "p90": 140.383
+        },
+        "firstKO": {
+          "n": 144,
+          "mean": 4.537,
+          "p90": 5.2
+        },
+        "opening": {
+          "n": 1438,
+          "mean": 3.402,
+          "p90": 4.267
+        },
+        "contact": {
+          "n": 1440,
+          "mean": 1.643,
+          "p90": 2.8
+        },
+        "deaths": 7815,
+        "breaks": 859,
+        "regroup": {
+          "n": 736,
+          "mean": 10.849,
+          "p90": 21.933
+        },
+        "wait": {
+          "n": 7408,
+          "mean": 4.454,
+          "p90": 5.65
+        },
+        "back": {
+          "n": 7322,
+          "mean": 5.52,
+          "p90": 7.267
+        },
+        "ring": {
+          "n": 6608,
+          "mean": 7.435,
+          "p90": 9.05
+        },
+        "comps": {
+          "Dive": {
+            "wins": 47,
+            "games": 96
+          },
+          "Brawl": {
+            "wins": 52,
+            "games": 96
+          },
+          "Poke": {
+            "wins": 45,
+            "games": 96
+          }
+        },
+        "heroes": {
+          "Cass": {
+            "samples": 192,
+            "contactsPerShot": 1.082,
+            "healingPerAliveMinute": 286.44,
+            "pointFraction": 0.561,
+            "elevatedFraction": 0.004,
+            "casts": 1775,
+            "alts": 1970,
+            "ults": 312,
+            "overlaps": 132
+          },
+          "Iskar": {
+            "samples": 96,
+            "contactsPerShot": 0.736,
+            "healingPerAliveMinute": 2627.02,
+            "pointFraction": 0.409,
+            "elevatedFraction": 0.0,
+            "casts": 800,
+            "alts": 1095,
+            "ults": 175,
+            "overlaps": 91
+          },
+          "Iven": {
+            "samples": 96,
+            "contactsPerShot": 0.584,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.869,
+            "elevatedFraction": 0.0,
+            "casts": 635,
+            "alts": 536,
+            "ults": 198,
+            "overlaps": 90
+          },
+          "Kael": {
+            "samples": 192,
+            "contactsPerShot": 0.683,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.403,
+            "elevatedFraction": 0.0,
+            "casts": 2004,
+            "alts": 1917,
+            "ults": 251,
+            "overlaps": 105
+          },
+          "Korr": {
+            "samples": 96,
+            "contactsPerShot": 1.176,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.685,
+            "elevatedFraction": 0.0,
+            "casts": 929,
+            "alts": 952,
+            "ults": 98,
+            "overlaps": 18
+          },
+          "Nyra": {
+            "samples": 192,
+            "contactsPerShot": 0.68,
+            "healingPerAliveMinute": 2242.04,
+            "pointFraction": 0.545,
+            "elevatedFraction": 0.0,
+            "casts": 1494,
+            "alts": 2001,
+            "ults": 214,
+            "overlaps": 86
+          },
+          "Sera": {
+            "samples": 288,
+            "contactsPerShot": 0.687,
+            "healingPerAliveMinute": 3152.63,
+            "pointFraction": 0.501,
+            "elevatedFraction": 0.0,
+            "casts": 2153,
+            "alts": 3304,
+            "ults": 374,
+            "overlaps": 141
+          },
+          "Tala": {
+            "samples": 192,
+            "contactsPerShot": 0.626,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.295,
+            "elevatedFraction": 0.178,
+            "casts": 1005,
+            "alts": 1591,
+            "ults": 339,
+            "overlaps": 86
+          },
+          "Vael": {
+            "samples": 96,
+            "contactsPerShot": 1.108,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.751,
+            "elevatedFraction": 0.0,
+            "casts": 750,
+            "alts": 914,
+            "ults": 156,
+            "overlaps": 31
+          }
+        }
+      }
+    },
+    "Foundry": {
+      "reference": {
+        "games": 144,
+        "timeouts": 0,
+        "westWins": 75,
+        "firstWins": 66,
+        "firstKnown": 144,
+        "duration": {
+          "n": 144,
+          "mean": 102.684,
+          "p90": 145.633
+        },
+        "firstKO": {
+          "n": 144,
+          "mean": 5.195,
+          "p90": 6.5
+        },
+        "opening": {
+          "n": 1433,
+          "mean": 4.764,
+          "p90": 5.55
+        },
+        "contact": {
+          "n": 1440,
+          "mean": 1.973,
+          "p90": 3.05
+        },
+        "deaths": 7634,
+        "breaks": 687,
+        "regroup": {
+          "n": 562,
+          "mean": 14.14,
+          "p90": 26.983
+        },
+        "wait": {
+          "n": 7247,
+          "mean": 4.444,
+          "p90": 5.633
+        },
+        "back": {
+          "n": 7153,
+          "mean": 5.608,
+          "p90": 7.55
+        },
+        "ring": {
+          "n": 6403,
+          "mean": 8.144,
+          "p90": 9.683
+        },
+        "comps": {
+          "Dive": {
+            "wins": 50,
+            "games": 96
+          },
+          "Brawl": {
+            "wins": 58,
+            "games": 96
+          },
+          "Poke": {
+            "wins": 36,
+            "games": 96
+          }
+        },
+        "heroes": {
+          "Cass": {
+            "samples": 192,
+            "contactsPerShot": 1.074,
+            "healingPerAliveMinute": 270.72,
+            "pointFraction": 0.505,
+            "elevatedFraction": 0.0,
+            "casts": 1720,
+            "alts": 1980,
+            "ults": 332,
+            "overlaps": 109
+          },
+          "Iskar": {
+            "samples": 96,
+            "contactsPerShot": 0.722,
+            "healingPerAliveMinute": 2140.33,
+            "pointFraction": 0.14,
+            "elevatedFraction": 0.0,
+            "casts": 839,
+            "alts": 1169,
+            "ults": 213,
+            "overlaps": 110
+          },
+          "Iven": {
+            "samples": 96,
+            "contactsPerShot": 0.625,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.895,
+            "elevatedFraction": 0.0,
+            "casts": 751,
+            "alts": 750,
+            "ults": 236,
+            "overlaps": 157
+          },
+          "Kael": {
+            "samples": 192,
+            "contactsPerShot": 0.685,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.355,
+            "elevatedFraction": 0.002,
+            "casts": 1966,
+            "alts": 1865,
+            "ults": 250,
+            "overlaps": 84
+          },
+          "Korr": {
+            "samples": 96,
+            "contactsPerShot": 1.186,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.625,
+            "elevatedFraction": 0.0,
+            "casts": 921,
+            "alts": 947,
+            "ults": 98,
+            "overlaps": 20
+          },
+          "Nyra": {
+            "samples": 192,
+            "contactsPerShot": 0.697,
+            "healingPerAliveMinute": 2210.68,
+            "pointFraction": 0.522,
+            "elevatedFraction": 0.0,
+            "casts": 1592,
+            "alts": 2018,
+            "ults": 248,
+            "overlaps": 91
+          },
+          "Sera": {
+            "samples": 288,
+            "contactsPerShot": 0.702,
+            "healingPerAliveMinute": 3189.13,
+            "pointFraction": 0.347,
+            "elevatedFraction": 0.0,
+            "casts": 2071,
+            "alts": 3433,
+            "ults": 436,
+            "overlaps": 186
+          },
+          "Tala": {
+            "samples": 192,
+            "contactsPerShot": 0.573,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.147,
+            "elevatedFraction": 0.255,
+            "casts": 948,
+            "alts": 1319,
+            "ults": 399,
+            "overlaps": 119
+          },
+          "Vael": {
+            "samples": 96,
+            "contactsPerShot": 1.1,
+            "healingPerAliveMinute": 0.0,
+            "pointFraction": 0.709,
+            "elevatedFraction": 0.0,
+            "casts": 757,
+            "alts": 902,
+            "ults": 153,
+            "overlaps": 40
+          }
+        }
+      }
+    }
+  }
+}

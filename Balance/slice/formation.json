@@ -1,0 +1,44 @@
+{
+  "0": {
+    "Brawl": {
+      "wins": 14,
+      "games": 48,
+      "gained": 9,
+      "lost": 1
+    },
+    "Dive": {
+      "wins": 21,
+      "games": 48,
+      "gained": 16,
+      "lost": 7
+    }
+  },
+  "1.5": {
+    "Brawl": {
+      "wins": 6,
+      "games": 48,
+      "gained": 0,
+      "lost": 0
+    },
+    "Dive": {
+      "wins": 12,
+      "games": 48,
+      "gained": 0,
+      "lost": 0
+    }
+  },
+  "-0.85": {
+    "Brawl": {
+      "wins": 21,
+      "games": 48,
+      "gained": 19,
+      "lost": 4
+    },
+    "Dive": {
+      "wins": 25,
+      "games": 48,
+      "gained": 20,
+      "lost": 7
+    }
+  }
+}

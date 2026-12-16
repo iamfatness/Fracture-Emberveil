@@ -10,9 +10,10 @@ const variants = ['reference','sharedTactics','noisyDps','slowDps','delaySkills'
 const round = x => +x.toFixed(3)
 
 // Treat one roster, preserving the intervention when it changes spawns.
-function game({seed,map,a,b,variant,split}, side) {
+function game({seed,map,a,b,variant,split}, side, formationOffset) {
   const plans = side ? [b,a] : [a,b]
   const w = match(5, Boolean(map), plans)
+  if (formationOffset !== undefined) w.pokeOffset=formationOffset
   const strategies = variant === 'sharedTactics' ? [1,1] : plans
   const slot = variants.indexOf(variant)-6
   if (slot >= 0 && slot < 5) {
@@ -96,10 +97,10 @@ function game({seed,map,a,b,variant,split}, side) {
 }
 
 function jobs(n,mode,split) {
-  if(!Number.isInteger(n)||n<1||n>10000||!['pilot','full'].includes(mode)||!['train','holdout','reserve'].includes(split)) throw Error('Expected 1..10000 seeds, pilot|full, train|holdout|reserve')
+  if(!Number.isInteger(n)||n<1||n>10000||!['pilot','full'].includes(mode)||!['train','holdout','reserve','confirm'].includes(split)) throw Error('Expected 1..10000 seeds, pilot|full, train|holdout|reserve|confirm')
   const out=[]
   for(let j=0;j<n;j++) {
-    const seed=(split==='train'?10101:split==='holdout'?900001:1900001)+j*37
+    const seed=(split==='train'?10101:split==='holdout'?900001:split==='reserve'?1900001:5100001)+j*37
     for(const map of [0,1]) for(const [x,y] of [[0,1],[1,2],[2,0]]) {
       const [a,b]=j%2?[y,x]:[x,y]
       for(const variant of mode==='full'?variants:['reference']) out.push({seed,map,a,b,variant,split})
@@ -107,7 +108,7 @@ function jobs(n,mode,split) {
   }
   return out
 }
-if(!isMainThread) {
+if(!isMainThread && require.main===module) {
   for(const job of workerData) parentPort.postMessage([game(job,0),game(job,1)])
 } else if(require.main===module) {
   const [file,n='1',mode='pilot',split='train']=process.argv.slice(2)

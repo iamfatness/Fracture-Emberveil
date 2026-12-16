@@ -12,3 +12,5 @@ Targets are 60, 144 and 240 FPS by tier, with at least 60 simulation steps per s
 | Vael 6v6 | 241.3 | 5.8 | 3.4 | 0.26 | 262 | 89238 | 42.1 |
 
 CPU measures display preparation through HUD drawing. GPU uses delayed WebGL timer queries around scene and hands, excluding canvas copy and display. Heap is a browser estimate. Calls and triangles count submissions. The v0.13 Vael 6v6 sample was 260.9 FPS and 5.8 ms P95 with different instrumentation. Repeat full rounds on each hardware tier, sample process memory and profile hitches before declaring a target met. See NETWORKING.md for Worker timings.
+
+The table records preview 1, commit 652707c. The subsequent formation change affects visible encounters. Repeat the sample before comparing preview 2.

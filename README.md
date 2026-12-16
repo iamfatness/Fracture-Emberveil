@@ -1,4 +1,19 @@
-Current browser build is v0.13. See [playtest notes](Balance/tempo/README.md) for current rules. Older milestones below are historical.
+# Emberveil Fracture
+
+Private v0.14 development candidate for Basalt Court 5v5. Human acceptance is outstanding. The v0.13 baseline ends at c941ace. The browser is playable offline. Native Unreal gameplay is pending an engine build.
+
+## Play
+
+Run ./scripts/Build.ps1 -Setup from PowerShell 7, then open Forge/build/Emberveil-Competitive-v014.html in desktop Chrome. Choose West Brawl, East Poke and Vael for the reference run. Use WASD, mouse, Space, left click, E, R and X. Tab shows abilities, P shows performance, M mutes audio and Q leaves. Use Review round to export a local replay. Keep invitation URLs private.
+
+## Develop
+
+- [Setup](docs/DEVELOPMENT_SETUP.md) and [native launch instructions](Native/README.md)
+- [Roadmap](ROADMAP.md), [game design](docs/GAME_DESIGN.md) and [map](docs/MAP_DESIGN.md)
+- [Playability findings](docs/PLAYTEST_RESULTS.md) and [balance method](docs/BALANCE_METHODOLOGY.md)
+- [Measured performance](docs/PERFORMANCE_BUDGETS.md) and [asset register](docs/ASSET_PROVENANCE.md)
+
+## Historical notes
 
 # Emberveil • Fracture
 Friends playtest 0.09. The browser experiment is playable. Unreal is a separate early source project.
