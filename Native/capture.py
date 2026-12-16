@@ -305,7 +305,23 @@ def approach_stats(text, moon, samples=320):
         raise ValueError('No live frames')
     def first(test):
         return next((r[0] for r in alive if test(r)),None)
-    return dict(alive=len(alive),pointFrame=first(lambda r: math.hypot(r[2],r[3])<POINT_RADIUS_CM),
+    # Front counts both teams. An empty sector proves no close pawn ahead,
+    # but an occupied one cannot establish an enemy is in the attack cone.
+    close_frames = empty_front = longest = streak = 0
+    anchor = None
+    for row in rows:
+        if row[4]<=0 or row[6]>310:
+            anchor = None
+            continue
+        close_frames += 1
+        empty_front += row[7]>310
+        if anchor is None or abs(anchor-row[6])>1:
+            anchor, streak = row[6], 0
+        streak += 1
+        longest = max(longest, streak)
+    return dict(rivalInReachFrames=close_frames, emptyFrontWithRivalFrames=empty_front,
+                longestStableRivalRangeFrames=longest,
+                alive=len(alive),pointFrame=first(lambda r: math.hypot(r[2],r[3])<POINT_RADIUS_CM),
                 reachFrame=first(lambda r: r[6]<=310),damageFrame=first(lambda r:r[4]<320),
                 nearestRivalCm=min(r[6] for r in alive),nearestFrontCm=min(r[7] for r in alive),
                 frontUnder150=sum(bool(r[8]) for r in alive),frontUnder120=sum(r[7]<120 for r in alive),

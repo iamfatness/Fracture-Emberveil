@@ -1075,6 +1075,12 @@ void AVaelPawn::RunDrill(float Now)
                 if (Baseline) Tangent={};
             }
 #endif
+            if (CourtTeamSize()==TeamSize && Tangent.Length()<.01f && Target->VeilUntil<=Now &&
+                VeilUntil<=Now && Incoming.SizeSquared2D()<180.*180.)
+            {
+                const FVector Axis=Target->GetActorForwardVector();
+                Tangent=RecoveryStep(Here,There,{float(Axis.X),float(Axis.Y)},Lane,NextSwing-Now);
+            }
             const auto Step = Engage(Here,There,Neighbors,NeighborCount,
                                      {float(Incoming.X),float(Incoming.Y)},Tangent);
             Steering = FVector(Step.X,Step.Y,0);

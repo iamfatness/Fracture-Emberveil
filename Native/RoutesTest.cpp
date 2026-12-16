@@ -161,6 +161,20 @@ static void DecisionTiming()
 
 int main()
 {
+    for (float Sign : {-1.f,1.f})
+    {
+        const Point Here{220*Sign,0}, Axis{Sign,0};
+        const auto Left=RecoveryStep(Here,{},Axis,1,.4f);
+        const auto Right=RecoveryStep(Here,{},Axis,2,.4f);
+        assert(Left.Y*Sign<0 && Right.Y*Sign>0);
+        assert(Engage(Here,{},nullptr,0,{},Right).Y*Sign>.9f);
+        assert(RecoveryStep(Here,{},Axis,0,.4f).Length()==0);
+        assert(RecoveryStep(Here,{},Axis,1,.1f).Length()==0);
+        assert(RecoveryStep(Here,{},Axis,1,.6f).Length()==0);
+        assert(RecoveryStep(Here,{},Point{0,1},1,.4f).Length()==0);
+        assert(RecoveryStep(Here*1.3f,{},Axis,1,.4f).Length()==0);
+        assert(RecoveryStep(Here*.6f,{},Axis,1,.4f).Length()==0);
+    }
     DecisionTiming();
     for (float Sign : {-1.f,1.f}) for (int Lane : {3,4})
     {

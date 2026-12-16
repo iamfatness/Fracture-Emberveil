@@ -1016,6 +1016,16 @@ class SmokeJudge(unittest.TestCase):
         del a["streams"]["9"], b["streams"][9]
         self.assertNotIn("host",delivery_by_origin(dict(a=a,b=b)))
 
+    def test_close_range_streaks(self):
+        rows = [(320,210,400),(320,211,400),(320,212,150),(0,212,400),
+                (320,212,400),(320,311,400),(320,212,180)]
+        lines = [f"Court approach {i} 0 0 0 {hp} 200 {gap} {front} 0"
+                 for i,(hp,gap,front) in enumerate(rows,1)]
+        stats = approach_stats(chr(10).join(lines),False,len(lines))
+        self.assertEqual(stats["rivalInReachFrames"],5)
+        self.assertEqual(stats["emptyFrontWithRivalFrames"],3)
+        self.assertEqual(stats["longestStableRivalRangeFrames"],2)
+
     def test_opening_space(self):
         lines = [f"Court approach {i} 1 900 0 320 105 500 500 0" for i in range(1,321)]
         lines[99] = "Court approach 100 1 430 0 281 120 110 110 2"

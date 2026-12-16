@@ -148,6 +148,19 @@ namespace FractureRules
         return Point{-Offset.Y,Offset.X}.Unit()*Sign;
     }
 
+    // Wings leave the front during recovery, then plant for the next swing.
+    // Stop at the shoulder instead of orbiting an opponent indefinitely.
+    inline Point RecoveryStep(Point Here, Point Target, Point Facing, int Lane, float Remaining)
+    {
+        const Point Offset=Here-Target;
+        const float Range=Offset.Length();
+        if (Lane<1 || Lane>4 || Remaining<.22f || Remaining>.55f ||
+            Range<170.f || Range>265.f || Facing.Dot(Offset)<.40f*Range) return {};
+        const float Side=Facing.X*Offset.Y-Facing.Y*Offset.X;
+        const float Sign=std::abs(Side)>22.f ? std::copysign(1.f,Side) : (Lane%2 ? -1.f : 1.f);
+        return Point{-Offset.Y,Offset.X}.Unit()*(Sign*.55f);
+    }
+
     // On the point, keep space for the sweep animation. Preserve facing
     // independently of footwork so a sidestep never changes the aim cone.
     inline Point Engage(Point Here, Point Target, const Point* Neighbors, int N, Point TargetSpeed = {}, Point Tangent = {})
