@@ -186,10 +186,16 @@ Run from the repository root after compiling the editor target and packaging the
 
 ```powershell
 python -B Native/court_load.py $Game --editor $Editor --lag 40
+# For a separately compiled project, use its matching editor build and cooked client.
+python -B Native/court_load.py $Game --editor $Editor --server-project $Project --render --require-eye --require-hud --require-windup --lag 0 --taps
 python -B Native/court_load.py $Game --editor $Editor --lag 40 --jitter 12 --loss 1
 python -B Native/court_load.py $Game --render
 python -B Native/court_load.py $Game --render --jitter 12 --loss 1
 ```
+
+Set `$Project` to the full path of Fracture.uproject when using a separate compiled editor project. Only the server uses that project. Client logs and court.json stay with the cooked game. The default project is the repository copy. Use matching sources for both binaries. To compare local delay profiles, repeat the same command with `--lag 40 --jitter 12 --loss 1` in place of `--lag 0`. Keep `--taps` for individual presses in 5v5 or replace it with `--twelve` for 6v6 held input.
+
+In court.json, `delivery.remote.freshExcess35Pct` measures the share of observed moving time beyond a 35 ms wait between fresh client game frames. For example, a 60 ms gap adds 25 ms to the numerator and 60 ms to the denominator. Multiple movement callbacks in a frame count once. A break in movement resets the interval. Durations are pooled across views. This diagnostic leaves the existing per-stream pass thresholds unchanged.
 
 The script seats ten players, verifies five on each team without bots, injects mapped actions for 31 seconds, checks objective progress and tests disconnect replacement. It defaults to offscreen null RHI with audio disabled. No desktop controls are needed. Lag and requested loss apply in each direction on clients only. The client cap defaults to 144. See the reported local evidence directory for court.json, logs and per-process samples. A failed timing threshold makes the command fail even with correct gameplay. Keep raw evidence private.
 
@@ -210,7 +216,7 @@ This launches a packaged listen host and eleven local clients. The last client r
 
 Each authority record now includes lives sampled roughly every 250 ms. Times are seconds since the drive signal. Start is the first living sample, point is the first living sample inside the 625 cm scoring radius, damage is the first observed health loss and defeat is the first zero-health sample. Null means the event was not observed within that life. For a return, subtract the prior defeat from the next start, point or damage time. Report missing events separately. Damage received does not establish when a player first saw an opponent or dealt damage. The scripted strafe sequence intentionally interrupts forward travel.
 
-The packaged listen host accepts `--host-hz 64` (default), `--host-hz 96` or `--host-hz 128` in court_load.py. Higher settings request a matching driver cap and a per-second connection budget of twelve times the target through process-local overrides. Check the measured serverPacing in court.json. Pawn update frequency stays unchanged. Use the standard duration at 128 Hz. The extended twelve-player run at this rate would exceed the authority trace buffer. Higher rates raise the mean server requirement in proportion to the target. All per-stream thresholds stay fixed.
+Both editor dedicated and packaged listen hosts accept `--host-hz 64` (default), `--host-hz 96` or `--host-hz 128` in court_load.py. Higher settings request a matching driver cap and a per-second connection budget of twelve times the target through process-local overrides. Check the measured serverPacing in court.json. Pawn update frequency stays unchanged. Use the standard duration at 128 Hz. The extended twelve-player run at this rate would exceed the authority trace buffer. Higher rates raise the mean server requirement in proportion to the target. All per-stream thresholds stay fixed.
 
 Build 33 adds two columns to each server .moves row. The first counts calls to PreReplication on that pawn. The second records its configured update frequency. For adjacent moving samples, scheduledHz counts intervals with one or more new calls per second and passesHz counts all new calls per second. The judge retains support for older traces. An actor considered for replication may have no changes for some or all connections. Only the receiving clients' movement callbacks count toward the delivery thresholds.
 

@@ -13,7 +13,7 @@ import subprocess
 
 import reversals
 from capture import POINT_RADIUS_CM, verify_movie
-from smoke import (ROOT, Session, motion_metrics, movement_warnings, tick_report,
+from smoke import (Session, motion_metrics, movement_warnings, tick_report,
                    wave_returns, correction_stats, remote_updates)
 
 
@@ -118,7 +118,11 @@ def frame_delivery(stamps, frames):
     if not gaps:
         raise ValueError("Missing frame delivery intervals")
     gaps.sort()
-    return dict(intervals=len(gaps),batched=batched,meanHz=1000*len(gaps)/sum(gaps),
+    # Time beyond the delivery budget between fresh receiving frames.
+    # A 60 ms interval contributes 25 ms. Ignore breaks in continuous motion.
+    span = sum(gaps)
+    return dict(intervals=len(gaps),batched=batched,meanHz=1000*len(gaps)/span,
+                spanMs=span,excess35Ms=sum(max(0.0,g-35) for g in gaps),
                 p99Ms=gaps[math.ceil(.99*len(gaps))-1],maxMs=gaps[-1])
 
 
@@ -835,6 +839,8 @@ def summarize_delivery(groups):
             summary[key].update(medianFreshHz=median(r["meanHz"] for r in samples),
                                 worstFreshP99Ms=max(r["p99Ms"] for r in samples),
                                 batched=sum(r["batched"] for r in samples))
+            summary[key]["freshExcess35Pct"] = (100*sum(r["excess35Ms"] for r in samples)
+                                                /sum(r["spanMs"] for r in samples))
     return summary
 
 
@@ -1176,11 +1182,13 @@ class Court(Session):
     full_court = True
     motion = True
 
-    def __init__(self, game, editor, lag, fps):
+    def __init__(self, game, editor, lag, fps, project=None):
         super().__init__(game, 90, True)
         self.authority = editor
         self.listen = editor is None
-        self.server_dir = self.directory if self.listen else ROOT/"Saved"/"Smoke"/self.token
+        if project is not None:
+            self.project = project
+        self.server_dir = self.directory if self.listen else self.project.parent/"Saved"/"Smoke"/self.token
         self.server_dir.mkdir(parents=True,exist_ok=True)
         self.lag, self.client_fps = lag, fps
         self.report["authorityMode"] = "packaged listen" if self.listen else "editor dedicated"
@@ -1317,6 +1325,7 @@ class Court(Session):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game",type=Path)
+    parser.add_argument("--server-project",type=Path,help="Compiled Fracture.uproject for the dedicated editor host")
     parser.add_argument("--editor",type=Path,help="UE editor dedicated mode, otherwise use a listen host")
     parser.add_argument("--twelve",action="store_true",help="Stress six players per team on Development build 42+")
     parser.add_argument("--dawn",action="store_true",help="Drive for 48 seconds and use naturally charged ultimates")
@@ -1352,7 +1361,7 @@ if __name__ == "__main__":
     filters.add_argument("--split-catchup",choices=("first","second"),
                          help="Apply catchup to four balanced observers on a listen host")
     parser.add_argument("--fast-replication",action="store_true",help="Request 160 Hz pawn scheduling on build 33+")
-    parser.add_argument("--host-hz",type=int,choices=(64,96,128),default=64,help="Listen host timing experiment")
+    parser.add_argument("--host-hz",type=int,choices=(64,96,128),default=64,help="Server tick target for the local dedicated or listen trial")
     parser.add_argument("--lag",type=int,default=40)
     parser.add_argument("--jitter",type=int,default=0,help="Variation either way around one-way delay, ms")
     parser.add_argument("--variation",choices=("both","upload","download"),default="both",
@@ -1364,8 +1373,8 @@ if __name__ == "__main__":
         parser.error("--split-continuity requires --mixed-fps --render and no film")
     if args.pairs and (args.taps or args.film or args.editor or args.dawn or args.twelve):
         parser.error("--pairs requires a separate packaged 5v5 test")
-    if args.taps and (args.film or args.editor or args.dawn or args.twelve):
-        parser.error("--taps requires the 31 second 5v5 listen test")
+    if args.taps and (args.film or args.dawn or args.twelve):
+        parser.error("--taps requires the 31 second 5v5 test")
     if args.burst and (args.film or args.editor):
         parser.error("--burst requires packaged listen timing")
     if args.insights and (args.film or args.editor or not args.render):
@@ -1393,8 +1402,8 @@ if __name__ == "__main__":
         parser.error("Catchup groups require uniform observer frame caps")
     if args.split_catchup and args.twelve:
         parser.error("Balanced catchup groups require 5v5")
-    if args.editor and (args.split_catchup or args.fast_replication or args.host_hz!=64):
-        parser.error("Host timing experiment requires a packaged listen host")
+    if args.editor and args.split_catchup:
+        parser.error("--split-catchup requires a packaged listen host")
     if args.dawn and args.host_hz==128:
         parser.error("48 seconds at 128 Hz exceeds the authority sample buffer")
     if args.dawn and args.client_fps>144:
@@ -1403,7 +1412,11 @@ if __name__ == "__main__":
         parser.error("Use jitter between zero and one-way delay and loss of 0 to 5 percent")
     if not args.game.is_file() or (args.editor and not args.editor.is_file()) or not 0<=args.lag<=100:
         parser.error("Check executable paths and one-way delay (0-100 ms)")
-    session = Court(args.game.resolve(),args.editor.resolve() if args.editor else None,args.lag,args.client_fps)
+    project = args.server_project
+    if project and (not args.editor or project.name.lower() != "fracture.uproject" or not project.is_file()):
+        parser.error("--server-project requires --editor and an existing Fracture.uproject")
+    session = Court(args.game.resolve(),args.editor.resolve() if args.editor else None,args.lag,args.client_fps,
+                    project.resolve() if project else None)
     if args.film:
         session.film = args.film.resolve()
     session.team_size = session.report["teamSize"] = 6 if args.twelve else 5

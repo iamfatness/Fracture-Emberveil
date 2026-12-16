@@ -331,6 +331,7 @@ class Session:
     client_fps = 60
     motion = False
     lag = 0
+    project = ROOT / "Fracture.uproject"
 
     def __init__(self, editor, timeout, packaged=False):
         self.packaged = packaged
@@ -359,12 +360,13 @@ class Session:
             role = ["/Engine/Maps/Entry?listen", f"-port={self.port}", f"-ExecCmds=t.MaxFPS {self.host_hz}"]
             if self.burst:
                 role.append("-CourtBurst")
+        if name == "server" and self.full_court:
             if self.fast_replication:
                 role.append("-CourtFastReplication")
             if self.host_hz != 64:
                 role.extend([f"-ini:Engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:NetServerMaxTickRate={self.host_hz}",
                              f"-ini:Engine:[/Script/Engine.Engine]:NetClientTicksPerSecond={12*self.host_hz}"])
-        project_args = [] if self.packaged else [str(ROOT / "Fracture.uproject")]
+        project_args = [] if self.packaged else [str(self.project)]
         command = [str(self.editor), *project_args, *role,
                    "-MULTIHOME=127.0.0.1", "-RenderOffScreen", "-nullrhi", "-nosound", "-unattended",
                    "-nosplash", "-NoSteam", "-NoCrashDialog", "-NoLiveCoding",
@@ -411,7 +413,7 @@ class Session:
                 if self.uncombined:
                     command[index] += ",p.NetEnableMoveCombining 0"
                 command.extend(f"-{k}={v}" for k,v in self.emulation().items())
-        peer = subprocess.Popen(command, cwd=self.editor.parent if self.packaged else ROOT, creationflags=subprocess.CREATE_NO_WINDOW)
+        peer = subprocess.Popen(command, cwd=self.editor.parent if self.packaged else self.project.parent, creationflags=subprocess.CREATE_NO_WINDOW)
         self.peers[name] = peer
         self.report[name] = peer.pid
 

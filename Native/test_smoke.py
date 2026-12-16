@@ -309,6 +309,18 @@ class SmokeJudge(unittest.TestCase):
         with self.assertRaises(ValueError):
             frame_delivery([1.001,1.002],frames)
 
+    def test_time_waiting_for_fresh_movement(self):
+        frames = [1,1.01,1.07,1.2,1.22,1.23,1.25]
+        slow = frame_delivery([1.005,1.006,1.06,-1.19,1.21,1.225],frames)
+        self.assertAlmostEqual(slow["spanMs"],70)
+        self.assertAlmostEqual(slow["excess35Ms"],25)
+        fast = frame_delivery([1.21,1.225,1.24],frames)
+        def seat(own,other,sample):
+            stream = dict(meanHz=50,p99Ms=60,maxMs=60,above50Ms=1,movingSeconds=5,frameDelivery=sample)
+            return dict(id=own,streams={other:stream})
+        views = delivery_by_origin(dict(a=seat(1,2,slow),b=seat(2,1,fast)))
+        self.assertAlmostEqual(views["remote"]["freshExcess35Pct"],25)
+
     def test_mixed_frame_caps(self):
         court = Court.__new__(Court)
         court.client_fps = 120
@@ -320,7 +332,7 @@ class SmokeJudge(unittest.TestCase):
 
     def test_delivery_by_fps(self):
         stream = dict(meanHz=60,p99Ms=33,movingSeconds=10,maxMs=34,above50Ms=0,
-                      frameDelivery=dict(meanHz=50,p99Ms=40,batched=2))
+                      frameDelivery=dict(meanHz=50,p99Ms=40,batched=2,spanMs=5000,excess35Ms=5))
         groups = delivery_by_fps({
             "a":dict(id=11,fpsCap=60,streams={10:stream,12:stream}),
             "b":dict(id=12,fpsCap=144,streams={"10":stream,"11":dict(stream,meanHz=51)})})
@@ -580,6 +592,19 @@ class SmokeJudge(unittest.TestCase):
         with self.assertRaises(ValueError):
             rendered_timing(log,frames[:-1],traces)
 
+    def test_dedicated_project_paths(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            project = root/"editor copy"/"Fracture.uproject"
+            game = root/"cooked"/"Binaries"/"Win64"/"Fracture.exe"
+            (root/"cooked"/"Content"/"Paks").mkdir(parents=True)
+            session = Court(game,Path("editor"),0,144,project)
+            session.report["server"] = 7
+            self.assertEqual(session.path(Mock(pid=7),"drive"),
+                             project.parent/"Saved"/"Smoke"/session.token/"7.drive")
+            self.assertEqual(session.path(Mock(pid=8),"drive"),
+                             root/"cooked"/"Saved"/"Smoke"/session.token/"8.drive")
+
     @patch("smoke.subprocess.CREATE_NO_WINDOW", 0x08000000, create=True)
     @patch("smoke.subprocess.Popen")
     def test_no_desktop_windows(self, launch):
@@ -642,6 +667,19 @@ class SmokeJudge(unittest.TestCase):
         self.assertNotIn("-CourtSpring",args)
         self.assertIn("-CourtFastReplication",args)
         self.assertIn("-ExecCmds=t.MaxFPS 96",args)
+        session.packaged = False
+        session.project = Path("separate project/Fracture.uproject")
+        session.start("server")
+        dedicated = launch.call_args.args[0]
+        self.assertEqual(dedicated[1],str(session.project))
+        self.assertEqual(launch.call_args.kwargs["cwd"],session.project.parent)
+        self.assertIn("-server",dedicated)
+        self.assertIn("-MULTIHOME=127.0.0.1",dedicated)
+        self.assertIn("-CourtFastReplication",dedicated)
+        self.assertIn("-ini:Engine:[/Script/Engine.Engine]:NetClientTicksPerSecond=1152",dedicated)
+        self.assertIn("-ini:Engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:NetServerMaxTickRate=96",dedicated)
+        self.assertNotIn("-ExecCmds=t.MaxFPS 96",dedicated)
+        session.packaged = True
         self.assertIn("-ini:Engine:[/Script/Engine.Engine]:NetClientTicksPerSecond=1152",args)
         self.assertIn("-ini:Engine:[/Script/OnlineSubsystemUtils.IpNetDriver]:NetServerMaxTickRate=96",args)
         session.start("seat9")

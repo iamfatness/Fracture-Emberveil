@@ -392,4 +392,23 @@ Native 109 ran the UE 5.9 editor in dedicated mode with ten packaged clients on 
 
 The no-delay run failed the separate prep check. One of eight confirmations arrived after 7.625 ms before the glove crossed its local windup threshold. All eight were confirmed. Fixed delay passed the complete check. Variable delay and loss failed movement even when no client hosted. This does not measure the developer's Wi-Fi. Editor initialization, scheduling and contention on a shared machine remain confounders.
 
-Run Native/court_load.py against the matching inner executable with --editor pointing at UnrealEditor-Cmd.exe, --render --require-eye --require-hud --require-windup and either --lag 0, --lag 40 or --lag 40 --jitter 12 --loss 1. When the compiled editor project is a separate local review copy, run court_load.py and its imports smoke.py, capture.py and reversals.py from that project's Native folder. Keep network runs sequential.
+Run Native/court_load.py against the matching inner executable with --editor pointing at UnrealEditor-Cmd.exe, --render --require-eye --require-hud --require-windup and either --lag 0, --lag 40 or --lag 40 --jitter 12 --loss 1. When the compiled editor project is a separate local review copy, supply --server-project with the path to its Fracture.uproject. Keep network runs sequential.
+
+## Native 110 dedicated tick comparison
+
+One UE 5.9 editor dedicated server and ten or twelve packaged Development clients on the same PC, bound to 127.0.0.1. Each trial used a 31 second drive, one offscreen 1080p D3D11 client, remaining processes on null RHI, muted audio and 144 FPS client caps. Each direction requested 28-52 ms delay and 1% loss. Each row is a separate trial. Run the Native README command with --lag 40 --jitter 12 --loss 1 and the indicated --host-hz. Add --fast-replication for a 160 Hz pawn target. Omit --taps for held input and add --twelve for 6v6.
+
+| Input | Server/pawn targets Hz | Server Hz | Server p99 ms | Scheduled Hz | Delivery Hz | Fresh Hz | Worst delivery p99 ms | Gaps >50 ms/min | Excess % | Received kB/s |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 5v5 held | 64/100 | 64.23 | 16.99 | 64.16 | 48.84 | 44.29 | 55.61 | 29.85 | 4.62 | 15.46 |
+| 5v5 held | 96/100 | 95.71 | 11.74 | 78.92 | 50.43 | 44.75 | 55.60 | 30.99 | 4.53 | 18.35 |
+| 5v5 held | 96/160 | 96.40 | 11.70 | 96.28 | 54.64 | 47.30 | 55.20 | 17.10 | 3.26 | 20.68 |
+| 5v5 held | 128/160 | 127.64 | 9.14 | 127.67 | 57.71 | 44.84 | 55.54 | 29.13 | 4.44 | 25.16 |
+| 5v5 taps | 64/100 | 63.90 | 17.11 | 63.87 | 48.92 | 44.43 | 55.63 | 31.64 | 4.64 | 16.79 |
+| 5v5 taps | 96/160 | 95.85 | 11.89 | 95.80 | 54.65 | 47.30 | 55.48 | 16.21 | 3.17 | 21.19 |
+| 6v6 held | 64/100 | 63.52 | 17.49 | 63.52 | 48.55 | 44.10 | 55.61 | 30.23 | 4.69 | 17.91 |
+| 6v6 held | 96/160 | 94.90 | 12.13 | 94.87 | 54.13 | 47.12 | 55.26 | 17.74 | 3.29 | 24.43 |
+
+Scheduled is median pawn scheduling. Delivery counts callbacks and Fresh counts distinct receiving game frames with new movement, both medians across moving views. Gaps are normalized by moving time. Excess is freshExcess35Pct recomputed from the saved frame and movement timestamps, with median Fresh checked against each original result. Received is the median of per-client median receive rates in decimal kB/s.
+
+All eight trials failed delivery in every moving view. Each requires at least 55 Hz, p99 at most 35 ms and five seconds of motion. Higher server cadence alone did little for long gaps. At 128/160 the median callback rate cleared 55 Hz while fresh frames stayed below 45 Hz. The 96/160 combination reduced long gaps across all three comparisons at 26-36% more received traffic. Keep 64/100 as the default. Check sensitivity to frame cap and fixed delay before interpreting the 96/160 improvement as transferable to another PC or a real connection. No Wi-Fi traffic was needed for the match.
