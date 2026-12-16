@@ -1,4 +1,6 @@
 #include "CourtMovement.h"
+#include "CourtSpacing.h"
+#include "EngineUtils.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "CourtMode.h"
 #include "CourtState.h"
@@ -6,6 +8,45 @@
 
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+
+void UCourtMovement::MoveAlongFloor(const FVector& InVelocity,float Dt,FStepDownResult* Down)
+{
+#if !UE_BUILD_SHIPPING
+    static const bool Trial=FParse::Param(FCommandLine::Get(),TEXT("CourtSpacing")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("unattended"));
+    static const bool Allies=FParse::Param(FCommandLine::Get(),TEXT("CourtAllySpacing"));
+    const auto* Walker=Cast<AVaelPawn>(CharacterOwner);
+    if (Trial && Walker && Walker->HP>0 && Walker->GetLocalRole()!=ROLE_SimulatedProxy &&
+        Dt>SMALL_NUMBER && InVelocity.SizeSquared2D()>0.)
+    {
+        CourtSpacing::Limits Limits;
+        const FVector Here=Walker->GetActorLocation();
+        const double Travel=InVelocity.Size2D()*Dt;
+        for (TActorIterator<AVaelPawn> It(GetWorld());It;++It)
+        {
+            const bool Ally=It->Team==Walker->Team;
+            if (*It==Walker || (Ally && !Allies) || It->HP<=0 || !It->GetActorEnableCollision()) continue;
+            const FVector Gap=It->GetActorLocation()-Here;
+            Limits.Add({Gap.X,Gap.Y},Gap.Z,Travel,Ally);
+        }
+        const CourtSpacing::Step Wanted{InVelocity.X*Dt,InVelocity.Y*Dt};
+        if (!Limits.Allowed(Wanted))
+        {
+            const auto S=Limits.Slide(Wanted);
+            static bool Logged=false;
+            if (!Logged)
+            {
+                UE_LOG(LogTemp,Display,TEXT("Court opposing slide active allies %d"),int32(Allies));
+                Logged=true;
+            }
+            Super::MoveAlongFloor(FVector(S.X/Dt,S.Y/Dt,InVelocity.Z),Dt,Down);
+            return;
+        }
+    }
+#endif
+    Super::MoveAlongFloor(InVelocity,Dt,Down);
+}
 
 bool UCourtMovement::UsesContinuity()
 {

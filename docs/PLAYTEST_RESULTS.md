@@ -546,3 +546,37 @@ The previous fixed-width overhead bars could overlap a nearer head, and the firs
 Build 86 Windows archive e5e5ac0ad77c7c1c8cbb501ad5c50a43867a9d8331a5731b62870c13e290a37f. Verified 44 extracted files. Six native rules suites and 76 Python tests passed. Native/markers.py rejected build 82 and found a single segmented marker at (640,299), (640,296), (587,205) in original build 86 Sun frames 71, 83 and 97. Six sampled frames show reduced full-health bars and the active status text. Stereo, stride, facial poses, opposing sweep colors and seal warning checks passed. This fixture does not exercise every camera angle, user setting or crowded ability overlap.
 
 Separate 5v5 multiplayer recording with jitter and loss, output/Basalt-network-86.mp4, 718 silent frames. The approaching group in frame 504 has one segmented bar and small chevrons. At point-blank range bodies and shields still overlap. Separate fixed-delay mixed FPS run held 64.00 Hz host, p99 16.33 ms, 143.98 FPS rendered peer and passed all 81 movement streams. Rendered peer submitted and confirmed 33 windups out of 38 scheduled presses. The nearest quarter-second HP samples for five scheduled presses were zero during the defeat from approximately 18.25 to 22.25 s. These samples cannot prove the exact input-time life state. No new delivery fix in build 86.
+
+### Builds 87 and 88 - Ground contact trials
+
+Added a server and predicted owner trial to constrain the step toward a nearby player. The nearest feasible step is selected from edges and intersections. Simulated proxies and airborne movement keep their usual paths. Existing wall and capsule collision remain in effect. There is no forced displacement when the gap starts below the requested limit. The floor constraint cannot guarantee a minimum after a jump, correction, wall slide or network delay.
+
+The host samples each live player's nearest living teammate and rival roughly every 250 ms, excluding height differences over 100 cm. Denominators exclude frames with no eligible neighbor on that side. Within 310 cm measures horizontal proximity and does not imply an eligible sweep, sightline or hit. The runs below shared the mixed FPS paired input script and fixed 40 ms delay, with different timing and match outcomes.
+
+| Build and requested interval | Ally under 105 cm | Rival under 105 cm | Rival within 310 cm | Remote corrections over 10 cm |
+| --- | --- | --- | --- | --- |
+| 86 default | 364/1077 | 37/1076 | 235/1076 | 109 |
+| 87 rival 150 cm | 292/1133 | 17/1144 | 271/1144 | 88 |
+| 88 ally 116 cm and rival 150 cm | 83/1210 | 26/1210 | 165/1210 | 157 |
+| 88 rival 150 cm | 470/1250 | 16/1250 | 142/1250 | 126 |
+
+All four runs passed 81 movement delivery checks each. The last run FAILED the separate final blow coverage check with no remote final blows. The wide teammate trial improved short distances but incurred more large corrections in this sample. Do not infer a causal effect from these individual sessions.
+
+### Build 89 - Narrower intervals and a fixed blocker
+
+Windows development archive 2fb4c31ee88bc2409980ea660bca7de85c4cf55badf2b0525642f4a2bd4752c3, all 44 staged files verified. Six C++ suites and 78 Python tests passed. For the controlled comparison, the moving character starts 290 cm from one stationary player and advances, presses diagonally, strafes then backs away. The original check started testing rest at 1.0 s. The 144 Hz baseline had 2.26 cm left to travel at that point. The judge now reports arrival within 1 cm of the expected separation and checks the final 200 ms before diagonal input at 1.30 s for a stable stop. All distances below are in cm.
+
+| Sim Hz | Mode | Minimum separation | Diagonal lateral travel | Retreat |
+| --- | --- | --- | --- | --- |
+| 60 | Default | 84.07 | 56.76 | 219.42 |
+| 60 | Rival trial | 135.00 | 58.97 | 219.42 |
+| 60 | Ally trial | 108.00 | 58.25 | 219.42 |
+| 144 | Default | 84.01 | 55.32 | 220.27 |
+| 144 | Rival trial | 135.00 | 57.42 | 220.27 |
+| 144 | Ally trial | 108.00 | 56.71 | 220.27 |
+
+The default controls produced the same results against either team. These are controlled standalone measurements. They do not establish feel under network prediction.
+
+The first 5v5 combined spacing trial FAILED a motion trace check. On the rendered seat the sampling interval from 14.247 to 14.804 s was followed by a duplicate timestamp. A 387.68 ms client frame overlapped that interval. No other peer had a frame over 18 ms in the 14 to 15 s window. Cause unconfirmed. The repeat with unchanged timing checks passed 81/81 delivery streams, 38/38 paired windups and confirmations, and a 64.00 Hz host. Ally under 105 cm 100/1102, rival under 105 cm 26/1107, rival within 310 cm 233/1107. Remote corrections over 10 cm numbered 146. All nine remote seats and the host exercised the trial.
+
+Same-build control with spacing off passed 81/81 streams. Ally under 105 cm 350/1058, rival under 105 cm 49/1055, rival within 310 cm 236/1055. Remote corrections over 10 cm numbered 135. The spacing trial did reduce crowding but its greater correction count and the isolated hitch mean the fixed blocker result is insufficient to change defaults.

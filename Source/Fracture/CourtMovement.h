@@ -18,6 +18,7 @@ public:
 #endif
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction) override;
 protected:
+    virtual void MoveAlongFloor(const FVector& InVelocity,float DeltaSeconds,FStepDownResult* OutStepDownResult) override;
     virtual void SmoothClientPosition(float DeltaSeconds) override;
     virtual void OnClientCorrectionReceived(FNetworkPredictionData_Client_Character& Data, float TimeStamp,
         FVector NewLocation, FVector NewVelocity, FMovementBaseInterfaceData* Base, FName Bone,

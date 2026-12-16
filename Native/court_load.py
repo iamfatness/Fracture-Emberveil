@@ -615,6 +615,34 @@ def eye_motion(lines):
                 changed=sum(v>.01 for v in raw),capsule=summary(raw),eye=summary(shown))
 
 
+def crowding(authority):
+    """Horizontal nearest-neighbor distances at each live host motion sample."""
+    rows = list(authority.values())
+    if not rows or not rows[0] or len({len(r) for r in rows})!=1:
+        raise ValueError("Incomplete court spacing traces")
+    ally, rival = [], []
+    for frame in zip(*rows):
+        points = [list(map(float,row.split(",")[:9])) for row in frame]
+        if any(len(p)!=9 or not all(map(math.isfinite,p)) or p[1] not in (0,1) for p in points):
+            raise ValueError("Invalid court point")
+        if max(p[0] for p in points)-min(p[0] for p in points)>.01:
+            raise ValueError("Misaligned motion samples")
+        live = [p for p in points if p[8]>0]
+        for p in live:
+            for same,distances in ((True,ally),(False,rival)):
+                near = min((math.dist(p[2:4],q[2:4]) for q in live if q is not p and
+                            (q[1]==p[1])==same and abs(p[4]-q[4])<=100),default=None)
+                if near is not None:
+                    distances.append(near)
+    def summary(values):
+        if not values:
+            raise ValueError("No shared live samples")
+        return dict(samples=len(values),minCm=min(values),under105=sum(d<105 for d in values),
+                    under130=sum(d<130 for d in values),under150=sum(d<150 for d in values),
+                    within310=sum(d<=310 for d in values))
+    return dict(ally=summary(ally),rival=summary(rival))
+
+
 def proximity(eyes, visuals, frame_count, team_size=5):
     """Compare the previous frame's XY spacing to the next replay displacement."""
     start, end = (int(line.split(",",1)[0]) for line in (eyes[0],eyes[-1]))
@@ -773,6 +801,10 @@ def report_court(session):
     failed = []
     server_log = (root/"server.log").read_text(encoding="utf8",errors="replace")
     finishes = finish_events(server_log) if session.require_finishes else {}
+    if ("Court opposing slide active" in server_log)!=session.spacing:
+        raise ValueError("Unexpected server spacing mode")
+    if ("Court opposing slide active allies 1" in server_log)!=session.ally_spacing:
+        raise ValueError("Unexpected ally spacing mode")
     if "Court sample write failed" in server_log:
         failed.append("server sample write")
     if ticks["hz"] < session.host_hz*60/64 or ticks["p99Ms"] > 20 or ticks["over50Ms"]:
@@ -788,6 +820,7 @@ def report_court(session):
     sides = {k:int(v[0].split(",")[1]) for k,v in authority.items()}
     if sorted(sides.values()) != [0]*size+[1]*size:
         raise ValueError("Unbalanced teams")
+    report["crowding"] = crowding(authority)
     report["authority"] = {}
     for k, lines in authority.items():
         if any(int(line.split(",")[1]) != sides[k] for line in lines):
@@ -826,6 +859,9 @@ def report_court(session):
         for key, value in expected.items():
             if f']{key} = "{value}"' not in log:
                 raise ValueError(f"Missing console setting for {name} {key}")
+        stats["spacingActive"] = "Court opposing slide active" in log
+        if stats["spacingActive"] and not session.spacing:
+            raise ValueError(f"Unexpected spacing for {name}")
         stats["remainder"] = session.uses_remainder(name)
         if ("Court proxy remainder active" in log)!=stats["remainder"]:
             raise ValueError(f"Unexpected remainder state for {name}")
@@ -1143,6 +1179,8 @@ if __name__ == "__main__":
     parser.add_argument("--require-hud",action="store_true",help="Require Dominion and damage indicator samples")
     parser.add_argument("--require-windup",action="store_true",
                         help="Require local glove response within two frame budgets on a delayed rendered peer")
+    parser.add_argument("--ally-spacing",action="store_true",help="Also preserve teammate spacing during the trial")
+    parser.add_argument("--spacing",action="store_true",help="Offscreen opposing movement trial")
     parser.add_argument("--pairs",action="store_true",help="Test tap pairs 580 ms apart")
     parser.add_argument("--taps",action="store_true",help="Match individual client sweep attempts against server damage")
     parser.add_argument("--require-finishes",action="store_true",help="Match each remote final blow to its owner and server time")
@@ -1227,6 +1265,8 @@ if __name__ == "__main__":
     session.last_seat = f"seat{2*session.team_size-1}"
     session.jitter, session.loss = args.jitter, args.loss
     session.centered = session.report["centered"] = args.centered
+    session.spacing = session.report["spacing"] = args.spacing or args.ally_spacing
+    session.ally_spacing = session.report["allySpacing"] = args.ally_spacing
     session.pairs = session.report["pairs"] = args.pairs
     session.taps = session.report["taps"] = args.taps
     session.split_continuity = session.report["splitContinuity"] = args.split_continuity

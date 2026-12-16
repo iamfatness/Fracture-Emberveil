@@ -297,6 +297,9 @@ void ACourtHUD::DrawHUD()
         {
             if (auto* Subject=Cast<AVaelPawn>(GetOwningPawn()))
             {
+                static const bool Contact=FParse::Param(FCommandLine::Get(),TEXT("CaptureContact"));
+                static const bool Friend=FParse::Param(FCommandLine::Get(),TEXT("ContactAlly"));
+                static TWeakObjectPtr<AVaelPawn> Blocker;
                 for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
                     if (*It!=Subject)
                     {
@@ -304,8 +307,15 @@ void ACourtHUD::DrawHUD()
                         It->RallyUntil=-10.f;
                         It->SetActorTickEnabled(false);
                         It->GetCharacterMovement()->DisableMovement();
-                        It->SetActorEnableCollision(false);
-                        It->SetActorHiddenInGame(true);
+                        if (Contact && !Blocker.IsValid() && (It->Team==Subject->Team)==Friend)
+                        {
+                            Blocker=*It;
+                            const FVector P=Subject->GetActorLocation()+Subject->GetActorForwardVector()*290.;
+                            It->SetActorLocation(P,false,nullptr,ETeleportType::TeleportPhysics);
+                            UE_LOG(LogTemp,Display,TEXT("Court blocker %d %.4f %.4f"),int32(Friend),P.X,P.Y);
+                        }
+                        It->SetActorEnableCollision(Blocker.Get()==*It);
+                        It->SetActorHiddenInGame(Blocker.Get()!=*It);
                     }
                 Subject->CaptureFootwork(Frames);
             }

@@ -673,10 +673,12 @@ void AVaelPawn::CaptureFootwork(int32 Frame)
     if (!LocalInput || !Mapping || GetNetMode()!=NM_Standalone || !IsLocallyControlled()) return;
     const float Dt=GetWorld()->GetDeltaSeconds();
     const float T=(Frame-1)*Dt;
-    const bool Right=T>=.2f && T<.6f;
-    const bool Left=T>=.6f && T<1.f;
-    const bool Run=T>=1.3f && T<2.65f;
-    const bool Leap=T>=1.6f && T<1.68f;
+    static const bool Contact=FParse::Param(FCommandLine::Get(),TEXT("CaptureContact"));
+    const bool Right=Contact ? T>=1.3f && T<2.f : T>=.2f && T<.6f;
+    const bool Left=!Contact && T>=.6f && T<1.f;
+    const bool Run=Contact ? T>=.35f && T<1.55f : T>=1.3f && T<2.65f;
+    const bool Leap=!Contact && T>=1.6f && T<1.68f;
+    const bool Retreat=Contact && T>=2.f && T<2.65f;
     const FVector P=GetActorLocation(), V=GetVelocity();
     UE_LOG(LogTemp,Display,TEXT("Court footwork %d %.7f %d %d %d %.4f %.4f %.4f %.4f %.4f %.4f %d"),
         Frame,Dt,int32(Right)-int32(Left),int32(Run),int32(Leap),P.X,P.Y,P.Z,V.X,V.Y,V.Z,
@@ -685,7 +687,7 @@ void AVaelPawn::CaptureFootwork(int32 Frame)
     {
         const auto& K=Binding.Key;
         if ((Right && K==EKeys::D) || (Left && K==EKeys::A) || (Run && K==EKeys::W) ||
-            (Leap && K==EKeys::SpaceBar))
+            (Retreat && K==EKeys::S) || (Leap && K==EKeys::SpaceBar))
             LocalInput->InjectInputForAction(Binding.Action,FInputActionValue(1.f),{},{});
     }
     if (T>=3.f) FPlatformMisc::RequestExit(false);

@@ -1,6 +1,7 @@
 #include "../Source/Fracture/VaelMotion.h"
 #include "../Source/Fracture/CourtAim.h"
 #include "../Source/Fracture/CourtMarkers.h"
+#include "../Source/Fracture/CourtSpacing.h"
 #include "../Source/Fracture/VaelHand.h"
 #include "../Source/Fracture/ViewCorrection.h"
 #include <cassert>
@@ -26,6 +27,38 @@ int main()
         assert(HealthBar(true,1,false).Divisions==4);
         assert(Priority(true,false,false,true)>Priority(false,true,true,true));
         assert(Priority(false,true,false,false)>Priority(false,false,true,true));
+    }
+    {
+        using namespace CourtSpacing;
+        Limits L;
+        L.Add({136,0},0,9);
+        Step S=L.Slide({5,4});
+        assert(std::abs(S.X-1)<1e-6 && S.Y==4);
+        L.Add({0,137},0,9);
+        S=L.Slide({5,4});
+        assert(std::abs(S.X-1)<1e-6 && std::abs(S.Y-2)<1e-6);
+        Limits Corner;
+        Corner.Add({0,137},0,9);
+        Corner.Add({136,0},0,9);
+        for (int X=-8;X<=8;X++) for (int Y=-8;Y<=8;Y++)
+        {
+            Step W{double(X),double(Y)};
+            S=L.Slide(W);
+            const auto Diff=S-Corner.Slide(W);
+            assert(Diff.Dot(Diff)<1e-9 && L.Allowed(S) && S.Dot(S)<=W.Dot(W)+1e-8);
+        }
+        Limits Party;
+        Party.Add({108,0},0,9,true);
+        Party.Add({0,112},0,9,true);
+        Step Along=Party.Slide({3,6});
+        assert(Along.X==0 && std::abs(Along.Y-4)<1e-6);
+        assert(Party.Slide({-5,0}).X==-5);
+        Limits Inside;
+        Inside.Add({95,0},0,9);
+        assert(Inside.Slide({4,5}).X==0 && Inside.Slide({4,5}).Y==5);
+        assert(Inside.Slide({-4,5}).X==-4);
+        Inside.Add({0,87},120,9);
+        assert(Inside.Slide({0,4}).Y==4);
     }
     CourtAim::Settings Aim;
     assert(Aim.Fov==96 && std::abs(Aim.Look(10,true)-1.2f)<.0001f);

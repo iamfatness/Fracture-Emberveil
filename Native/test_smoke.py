@@ -7,9 +7,9 @@ from unittest.mock import Mock, patch
 
 import pose_alignment
 from markers import focused_strip
-from court_load import buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
-from footwork import measure as footwork
+from footwork import measure as footwork, contact as ground_contact
 from archive import verify_extraction
 from online_round import check_results
 from insights import peak_scopes, summarize
@@ -24,6 +24,21 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_contact_route(self):
+        def record(gap,side):
+            rows=["Court blocker 0 290 0"]
+            for i in range(181):
+                x=min(i*4,290-gap)-max(0,i-120)*3.2
+                y=min(max(i-78,0),36)*side
+                rows.append(f"Court footwork {i+1} {1/60} {int(78<=i<120)} {int(21<=i<93)} "
+                            f"0 {x} {y} 98 0 0 0 0")
+            return "\n".join(rows)
+        self.assertEqual(ground_contact(record(135,4),60,False,True)["slideCm"],60)
+        self.assertEqual(ground_contact(record(84,4),60,False,False)["closestCm"],84)
+        for bad in (record(84,4),record(135,0),record(135,4).replace("blocker 0","blocker 1")):
+            with self.assertRaises(ValueError):
+                ground_contact(bad,60,False,True)
+
     def test_footwork(self):
         trace = []
         for n in range(181):
@@ -38,6 +53,18 @@ class SmokeJudge(unittest.TestCase):
                     text.replace("footwork 12 ","footwork 13 ")):
             with self.assertRaises(ValueError):
                 footwork(bad,60)
+
+    def test_crowding(self):
+        def point(side,x,hp=320,t=1):
+            return [f"{t},{side},{x},0,96,0,0,0,{hp}"]
+        data={1:point(0,0),2:point(0,-110),3:point(1,92),4:point(1,100,0)}
+        result=crowding(data)
+        self.assertEqual(result["rival"]["under105"],2)
+        self.assertEqual(result["rival"]["within310"],3)
+        self.assertEqual(result["ally"]["under130"],2)
+        data[2]=point(0,-110,t=2)
+        with self.assertRaises(ValueError):
+            crowding(data)
 
     def test_focus_bar(self):
         color, gap = bytes([255,121,89]),bytes(3)

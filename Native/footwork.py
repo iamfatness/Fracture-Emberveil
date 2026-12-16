@@ -48,15 +48,56 @@ def measure(text, hz):
                 airtimeMs=1000*(land-lift)/hz,apexCm=max(r[7] for r in frames)-frames[jump][7])
 
 
-def run(game, hz, baseline):
+def contact(text,hz,ally,spacing):
+    rows = re.findall(r"Court blocker ([01]) ([\d.-]+) ([\d.-]+)",text)
+    if len(rows)!=1 or int(rows[0][0])!=ally:
+        raise ValueError("Missing or wrong blocker")
+    x,y = map(float,rows[0][1:])
+    frames = [tuple(map(float,r.split())) for r in re.findall(r"Court footwork ([^\r\n]+)",text)]
+    if not 3*hz+1<=len(frames)<=3*hz+2 or any(
+            len(row)!=12 or not all(map(math.isfinite,row)) or row[0]!=i+1 or
+            (i and abs(row[1]*hz-1)>.0001) or row[4] or row[11]
+            for i,row in enumerate(frames)):
+        raise ValueError("Invalid ground contact trace")
+    if abs(frames[0][5]+290-x)>1 or abs(frames[0][6]-y)>1:
+        raise ValueError("Blocker must start 290 cm directly ahead")
+    distance = min(math.hypot(r[5]-x,r[6]-y) for r in frames)
+    first = next((i for i,r in enumerate(frames) if r[2]==1),-1)
+    end = next((i for i,r in enumerate(frames) if r[2]==1 and not r[3]),-1)
+    if not hz<first<end<2*hz or not all(r[3] for r in frames[first:end]):
+        raise ValueError("Missing diagonal contact input")
+    # The 206 cm approach from rest is still ending at 1.0 s at 144 Hz.
+    # Measure the final 200 ms of the held forward input before strafing.
+    stop = [x-r[5] for r in frames[first-math.ceil(.2*hz):first]]
+    side = frames[end][6]-frames[first][6]
+    retreat = frames[2*hz][5]-frames[-1][5]
+    expected = (108 if ally else 135) if spacing else 84
+    if (not stop or max(stop)-min(stop)>1 or abs(distance-expected)>1 or
+            abs(stop[-1]-expected)>1 or side<44 or retreat<180):
+        raise ValueError(f"Blocker regression {distance=} {stop=} {side=} {retreat=}")
+    arrived = next(i for i in range(first) if abs(x-frames[i][5]-expected)<=1)
+    return dict(closestCm=distance,atSeconds=arrived/hz,slideCm=side,retreatCm=retreat)
+
+
+def run(game, hz, baseline, blocker=None, spacing=False):
     exe=game/"Fracture/Binaries/Win64/Fracture.exe"
     log=game/"Fracture/Saved"/(uuid.uuid4().hex+".log")
     args=[exe,"-RenderOffScreen","-FractureCapture","-CaptureFootwork","-unattended",
           "-nosound","-nop4","-NoLiveCoding","-NoCrashDialog","-NoSteam","-nosplash",
           "-ResX=640","-ResY=360","-d3d11","-BENCHMARK",f"-FPS={hz}","-abslog="+str(log)]
-    if baseline:
+    if blocker:
+        args.append("-CaptureContact")
+        if blocker=="ally":
+            args.append("-ContactAlly")
+        if spacing:
+            args.extend(["-CourtSpacing","-CourtAllySpacing"])
+    elif baseline:
         args.append("-BaselineFootwork")
     subprocess.run(args,cwd=exe.parent,check=True,timeout=150,creationflags=subprocess.CREATE_NO_WINDOW)
+    if blocker:
+        result = contact(log.read_text(encoding="utf8",errors="replace"),hz,blocker=="ally",spacing)
+        print(hz,blocker,"spaced" if spacing else "normal",result,log,flush=True)
+        return result
     print(hz,"baseline" if baseline else "current",log,flush=True)
     result=measure(log.read_text(encoding="utf8",errors="replace"),hz)
     print(result,flush=True)
@@ -67,8 +108,13 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game",type=Path)
     parser.add_argument("--hz",nargs="+",type=int,choices=(30,60,120,144,240),default=[60,144,240])
+    parser.add_argument("--contact", choices=("rival","ally"))
     args=parser.parse_args()
     for rate in args.hz:
+        if args.contact:
+            for spaced in (False,True):
+                run(args.game.resolve(),rate,False,args.contact,spaced)
+            continue
         old,new=(run(args.game.resolve(),rate,b) for b in (True,False))
         if (any(new[k]>=old[k] for k in ("start90Ms","reverse90Ms","overrunCm")) or
                 new["brakingCm"]>old["brakingCm"] or abs(new["apexCm"]-old["apexCm"])>1 or

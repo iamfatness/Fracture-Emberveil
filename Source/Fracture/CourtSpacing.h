@@ -1,0 +1,64 @@
+#pragma once
+#include <cmath>
+
+namespace CourtSpacing
+{
+    struct Step
+    {
+        double X=0, Y=0;
+        double Dot(Step B) const { return X*B.X+Y*B.Y; }
+        Step operator-(Step B) const { return {X-B.X,Y-B.Y}; }
+        Step operator*(double S) const { return {X*S,Y*S}; }
+    };
+
+    // Each nearby player limits only the part of the step toward them.
+    // Already inside the interval? Allow any step that opens the gap.
+    struct Limits
+    {
+        struct Plane { Step N; double Room; };
+        Plane Faces[12];
+        int Count=0;
+        void Add(Step Delta,double Z,double Travel,bool Ally=false)
+        {
+            const double Gap=Ally ? 108. : 135.;
+            const double D2=Delta.Dot(Delta);
+            if (std::abs(Z)>100. || D2<.0001 || D2>=(Gap+Travel)*(Gap+Travel) || Count>=12) return;
+            const double D=std::sqrt(D2);
+            Faces[Count++]={Delta*(1./D),std::fmax(0.,D-Gap)};
+        }
+        bool Allowed(Step S) const
+        {
+            for (int I=0;I<Count;++I)
+                if (Faces[I].N.Dot(S)>Faces[I].Room+1.e-7) return false;
+            return true;
+        }
+        Step Slide(Step Wanted) const
+        {
+            if (Allowed(Wanted)) return Wanted;
+            // The closest legal point is on an edge or at an intersection.
+            // Check both in the original coordinates so iteration order is immaterial.
+            Step Best;
+            double Error=Wanted.Dot(Wanted);
+            auto Consider=[&](Step S)
+            {
+                const Step Diff=Wanted-S;
+                const double E=Diff.Dot(Diff);
+                if (E<Error && Allowed(S)) { Error=E; Best=S; }
+            };
+            for (int I=0;I<Count;++I)
+            {
+                const auto& A=Faces[I];
+                Consider(Wanted-A.N*(Wanted.Dot(A.N)-A.Room));
+                for (int J=0;J<I;++J)
+                {
+                    const auto& B=Faces[J];
+                    const double Det=A.N.X*B.N.Y-A.N.Y*B.N.X;
+                    if (std::abs(Det)>1.e-7)
+                        Consider({(A.Room*B.N.Y-B.Room*A.N.Y)/Det,
+                                  (B.Room*A.N.X-A.Room*B.N.X)/Det});
+                }
+            }
+            return Best;
+        }
+    };
+}
