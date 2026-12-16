@@ -12,6 +12,7 @@ void UCourtMovement::SmoothClientPosition(float DeltaSeconds)
     static const bool TestSpring = FParse::Param(FCommandLine::Get(),TEXT("CourtSpring"));
     static const bool TestCatchup = FParse::Param(FCommandLine::Get(),TEXT("CourtCatchup"));
     static const bool TestRemainder = FParse::Param(FCommandLine::Get(),TEXT("CourtRemainder"));
+    static const bool Centered = FParse::Param(FCommandLine::Get(),TEXT("CourtCentered"));
     static const bool TestFilter = (int(TestCatchup)+int(TestSpring)+int(TestRemainder)==1) &&
         FParse::Param(FCommandLine::Get(),TEXT("FullCourt")) &&
         FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen"));
@@ -28,7 +29,7 @@ void UCourtMovement::SmoothClientPosition(float DeltaSeconds)
             const FVector EngineOffset = Data->MeshTranslationOffset;
             if (bNetworkSmoothingComplete || Next.SizeSquared2D()>1600.) Remainder = {};
             else Remainder.Advance(DeltaSeconds,Next.X-EngineOffset.X,Next.Y-EngineOffset.Y,
-                                   EngineOffset.Size2D());
+                                   EngineOffset.Size2D(),Centered);
             Data->MeshTranslationOffset += FVector(Remainder.X,Remainder.Y,0.);
             SmoothClientPosition_UpdateVisuals();
             Data->MeshTranslationOffset = EngineOffset;
@@ -36,6 +37,10 @@ void UCourtMovement::SmoothClientPosition(float DeltaSeconds)
             if (!Logged)
             {
                 UE_LOG(LogTemp,Display,TEXT("Court proxy remainder active"));
+                if (Centered)
+                {
+                    UE_LOG(LogTemp,Display,TEXT("Court centered correction active"));
+                }
                 Logged = true;
             }
             return;

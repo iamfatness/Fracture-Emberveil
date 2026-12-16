@@ -326,7 +326,13 @@ class SmokeJudge(unittest.TestCase):
         self.assertNotIn("-nullrhi",args)
         self.assertFalse(any("p.NetShowCorrections" in flag for flag in args))
         self.assertIn("-CourtRemainder",launch.call_args.args[0])
+        self.assertNotIn("-CourtCentered",args)
+        session.centered = True
+        session.start("seat8")
+        self.assertIn("-CourtCentered",launch.call_args.args[0])
         self.assertNotIn("-CourtCatchup",launch.call_args.args[0])
+        session.start("server")
+        self.assertNotIn("-CourtCentered",launch.call_args.args[0])
 
     def test_mixed_observers(self):
         session = Court.__new__(Court)
@@ -648,6 +654,12 @@ class SmokeJudge(unittest.TestCase):
         self.assertEqual(stats["capsule"]["above5Cm"],200)
         self.assertAlmostEqual(stats["mesh"]["maxCm"],0)
         self.assertAlmostEqual(stats["offset"]["p99Cm"],6)
+        self.assertAlmostEqual(stats["meanTrailingCm"],3)
+        self.assertAlmostEqual(summary["medianTrailingCm"],3)
+        # Motion to the left. Leading 2 cm for 0.75s, trailing 1 cm for 0.25s.
+        uneven = [f"{i//2*.02+(i%2)*.015},0,0,{1 if i%2==0 else -2},7,-200,0"
+                  for i in range(101)]
+        self.assertAlmostEqual(displacement(uneven)["meanTrailingCm"],-1.25)
         self.assertEqual(stats["movingAbove20cmMs"],0)
         separated = [f"{i/100},0,0,21,0,200,0" for i in range(201)]
         separated[100] = "1,0,0,21,0,0,0"

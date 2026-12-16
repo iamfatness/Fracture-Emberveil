@@ -9,17 +9,29 @@ namespace CourtView
     {
         double X = 0, Y = 0;
 
-        void Advance(double Dt, double DX, double DY, double Distance)
+        double RateX = 0, RateY = 0;
+
+        void Advance(double Dt, double DX, double DY, double Distance, bool Centered=false)
         {
             if (!(Dt>0 && Dt<.060 && Distance>=0 && Distance<20.))
             {
-                X = Y = 0;
+                *this = {};
                 return;
+            }
+            if (Centered)
+            {
+                // Follow sustained correction without a persistent positional bias.
+                // Only the difference from the recent rate needs smoothing.
+                const double Weight = -std::expm1(-Dt/.030);
+                RateX += Weight*(DX/Dt-RateX);
+                RateY += Weight*(DY/Dt-RateY);
+                DX -= RateX*Dt;
+                DY -= RateY*Dt;
             }
             const double Memory = std::exp(-Dt/.012);
             X = (X+DX)*Memory;
             Y = (Y+DY)*Memory;
-            const double Limit = Distance>19.5 ? 20.-Distance : .5;
+            const double Limit = std::fmin(20.-Distance,Centered ? .25 : .5);
             const double Length = std::sqrt(X*X+Y*Y);
             if (Length>Limit)
             {

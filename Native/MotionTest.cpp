@@ -104,6 +104,18 @@ int main()
         assert(Visual.X==0 && Visual.Y==0);
         Visual.Advance(.061,1,1,0);
         assert(Visual.X==0 && Visual.Y==0);
+        CourtView::VisualRemainder Center;
+        for (int I=0; I<Hz; ++I)
+        {
+            Center.Advance(Dt,80.*Dt,-60.*Dt,5,true);
+            assert(std::hypot(Center.X,Center.Y)<=.250001);
+            if (I==0) assert(Center.X>0 && Center.Y<0);
+        }
+        assert(std::hypot(Center.X,Center.Y)<1e-8);
+        Center.Advance(Dt,-5,3,19.94,true);
+        assert(std::hypot(Center.X,Center.Y)<=.060001 && Center.X<0);
+        Center.Advance(.061,1,2,1,true);
+        assert(Center.X==0 && Center.Y==0 && Center.RateX==0 && Center.RateY==0);
         CourtView::ProxySpring Spring;
         double X = 6., Y = -8.;
         for (int I=0; I<Hz; ++I)

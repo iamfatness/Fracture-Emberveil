@@ -176,6 +176,7 @@ def displacement(lines):
     # Changes in direction and starts/stops are excluded from this diagnostic.
     previous = None
     capsule, model, offset, changes = [], [], [], []
+    signed_distance_time = moving_time = 0.
     prior_step = None
     large_seconds = longest = run = 0.
     for line in lines:
@@ -200,6 +201,10 @@ def displacement(lines):
                 capsule.append(math.hypot(x-px-u*dt,y-py-v*dt))
                 model.append(math.hypot(mx-pmx-u*dt,my-pmy-v*dt))
                 offset.append(math.hypot(mx-x,my-y))
+                # Positive behind, negative ahead. Weight by duration so a
+                # burst of short frames cannot dominate the estimate.
+                signed_distance_time += dt*((x-mx)*u+(y-my)*v)/math.hypot(u,v)
+                moving_time += dt
                 # Compare actual mesh displacement to continuation of its
                 # own previous step, accounting for different frame lengths.
                 if prior_step is not None:
@@ -214,7 +219,8 @@ def displacement(lines):
         values.sort()
         return dict(p99Cm=values[math.ceil(.99*len(values))-1],maxCm=values[-1],
                     above5Cm=sum(x>5 for x in values))
-    return dict(frames=len(model),capsule=summary(capsule),mesh=summary(model),offset=summary(offset),
+    return dict(meanTrailingCm=signed_distance_time/moving_time,
+                frames=len(model),capsule=summary(capsule),mesh=summary(model),offset=summary(offset),
                 triples=len(changes),stepChange=summary(changes) if changes else None,
                 movingAbove20cmMs=large_seconds*1000,longestAbove20cmMs=longest*1000)
 
@@ -568,6 +574,7 @@ def model_motion(clients, observers=None):
                 triples=sum(r["triples"] for r in rows),
                 medianP99Cm={k:median(r[k]["p99Cm"] for r in rows)
                              for k in ("capsule","mesh","stepChange","offset")},
+                medianTrailingCm=median(r["meanTrailingCm"] for r in rows),
                 meshAbove5Cm=sum(r["mesh"]["above5Cm"] for r in rows),
                 maxOffsetCm=max(r["offset"]["maxCm"] for r in rows),
                 longestAbove20cmMs=max(r["longestAbove20cmMs"] for r in rows))
@@ -635,6 +642,9 @@ def report_court(session):
         stats["remainder"] = session.uses_remainder(name)
         if ("Court proxy remainder active" in log)!=stats["remainder"]:
             raise ValueError(f"Unexpected remainder state for {name}")
+        stats["centered"] = session.centered and stats["remainder"]
+        if ("Court centered correction active" in log)!=stats["centered"]:
+            raise ValueError(f"Unexpected centered correction for {name}")
         stats["catchup"] = session.uses_catchup(name)
         if ("Court proxy catchup active" in log)!=stats["catchup"]:
             raise ValueError(f"Unexpected catchup state for {name}")
@@ -808,6 +818,8 @@ class Court(Session):
         log = (self.directory/f"{self.rendered_peer}.log").read_text(encoding="utf8", errors="replace")
         if self.uses_remainder(self.rendered_peer)!=("Court proxy remainder active" in log):
             raise ValueError("Unexpected visual filter in capture")
+        if ("Court centered correction active" in log)!=self.centered:
+            raise ValueError("Unexpected centered correction in capture")
         self.report["film"] = dict(source=tick_report(stamps,10),frames=sum(counts),
                                    repeated=sum(max(0,c-1) for c in counts),skipped=counts.count(0))
         command = ["ffmpeg","-loglevel","error","-n","-f","rawvideo","-pixel_format","bgra",
@@ -907,6 +919,8 @@ if __name__ == "__main__":
     parser.add_argument("--render",action="store_true",help="Render the last client offscreen at 1080p D3D11")
     parser.add_argument("--mixed-fps",action="store_true",help="5v5 listen test with paired 60/120/144/240 FPS clients and last seat at --client-fps")
     parser.add_argument("--client-fps",type=int,choices=(60,120,144,240),default=144)
+    parser.add_argument("--centered",action="store_true",
+                        help="Remove persistent correction rate from --remainder or --split-remainder on build 60+")
     filters = parser.add_mutually_exclusive_group()
     filters.add_argument("--remainder",action="store_true",help="Bound extra mesh displacement to 0.5 cm on build 49+")
     filters.add_argument("--split-remainder",choices=("first","second"),
@@ -937,6 +951,8 @@ if __name__ == "__main__":
         args.render = True
     if args.mixed_fps and (args.twelve or args.editor or args.dawn):
         parser.error("Mixed FPS requires a 31 second 5v5 listen test")
+    if args.centered and not (args.remainder or args.split_remainder):
+        parser.error("--centered requires --remainder or --split-remainder")
     if args.split_remainder and (args.twelve or args.editor):
         parser.error("Balanced remainder groups require a 5v5 listen host")
     if args.split_catchup and args.mixed_fps:
@@ -960,6 +976,7 @@ if __name__ == "__main__":
     session.mixed_fps = session.report["mixedFps"] = args.mixed_fps
     session.last_seat = f"seat{2*session.team_size-1}"
     session.jitter, session.loss = args.jitter, args.loss
+    session.centered = session.report["centered"] = args.centered
     session.remainder = session.report["remainder"] = args.remainder
     session.split_remainder = session.report["splitRemainder"] = args.split_remainder
     session.split_catchup = session.report["splitCatchup"] = args.split_catchup

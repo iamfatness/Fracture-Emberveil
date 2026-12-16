@@ -267,6 +267,7 @@ class Session:
     split_catchup = None
     split_remainder = None
     remainder = False
+    centered = False
 
     def uses_remainder(self, name):
         if self.split_remainder:
@@ -358,6 +359,8 @@ class Session:
                     command.append("-CourtSpring")
                 if self.uses_remainder(name):
                     command.append("-CourtRemainder")
+                    if self.centered:
+                        command.append("-CourtCentered")
                 if self.uses_catchup(name):
                     command.append("-CourtCatchup")
                 if self.uncombined:

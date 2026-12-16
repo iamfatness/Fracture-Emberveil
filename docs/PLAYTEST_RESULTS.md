@@ -329,3 +329,18 @@ The same packaged mixed FPS test kept 40 ms base latency each way. Variable legs
 Rates for fresh server moves, received movement and upload are medians across remote players, remote-origin streams and per-client medians respectively. At the midpoint of each long moving interval, percentages measure the fraction of other concurrent moving intervals also exceeding 50 ms. Only remote origins count. Comparisons can share an incident. See Native/README.md for the sampling method.
 
 Upload variation coincided with fewer fresh moves at the server and more concurrent gaps across viewers of one player. Download variation more often grouped gaps on one screen. Separate moves cost 41 percent more upload than the both-directions baseline. All four variable trials failed all 72 remote-origin delivery checks. Keep the existing move combining setting. Gameplay, loss, timing and contacts vary across matches. This experiment cannot isolate every gap or demonstrate a smooth internet match.
+
+### Build 60 - centered remote character correction
+
+Windows Development extraction matched all 44 files. SHA256 120168cd2d9a7130fce08a5c866cb65c0d52710e857b69aa463603584fca6efb. Six native suites and 62 Python judge tests passed. The centered option subtracts the recent correction rate and halves the additional displacement limit to 2.5 mm. It is available only in the offscreen experiment. Reproduce with both mixed FPS --split-remainder commands in Native/README.md plus --centered --require-windup.
+
+Two local 31 second listen 5v5 sessions used 40 +/-12 ms delay and 1 percent loss per direction. Each pair of observers shared seven remote origins and the same FPS cap. The second trial swapped assignments. Lower counts compare filtered versus standard P99 in 28 comparisons per run. Signed trailing change is the median of the 28 differences in time-weighted mean trailing distance. It is a separate measurement from total horizontal separation.
+
+| Filtered seats | Host Hz | Rendered FPS | Lower step change | Lower step error | Lower offset | Signed trailing change cm |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,4,5,8 | 63.60 | 141.72 | 21 | 15 | 6 | +0.012 |
+| 2,3,6,7 | 63.93 | 143.65 | 27 | 22 | 8 | +0.008 |
+
+Median stream P99 step change fell from 1.626 to 1.466 cm and 1.475 to 1.205 cm. Median stream P99 offset increased from 7.891 to 8.452 cm and 7.714 to 8.014 cm. Different packet arrivals and frame timing can produce group differences larger than the per-frame displacement cap. Seat 9 used engine smoothing and recorded a 67.23 ms hitch in the first run, failing client pacing. The repeat peaked at 17.63 ms. Both failed all 72 remote-origin delivery checks.
+
+Reprocessing the two archived build 49 variable trials gave +0.063 and +0.062 cm signed trailing change. That filter lowered P99 step change in 56/56 comparisons. The centered variant showed less average trailing bias across separate runs but won fewer step comparisons. Neither variant has established human preference. Retain engine smoothing for normal play.
