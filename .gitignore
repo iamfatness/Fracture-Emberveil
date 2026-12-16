@@ -9,3 +9,10 @@ Emberveil.exe
 Forge/node_modules/
 Forge/build/
 Forge/generated/
+.venv/
+output/
+.env*
+.dev.vars*
+.wrangler/
+node_modules/
+__pycache__/
