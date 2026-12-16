@@ -362,6 +362,7 @@ void AVaelPawn::Tick(float DeltaSeconds)
     if (State->Winner >= 0)
     {
         if (Corona) Corona->SetVisibility(false);
+        UpdateSweep(0,false);
         if (HasAuthority()) GetCharacterMovement()->DisableMovement();
         return;
     }
@@ -423,7 +424,11 @@ void AVaelPawn::Tick(float DeltaSeconds)
     if (Corona) UpdateDawn(Now);
     GetCharacterMovement()->MaxWalkSpeed = MovementSpeed;
     if (!bWasDead && IsLocallyControlled() && IsPlayerControlled() && GetNetMode()!=NM_DedicatedServer)
+    {
         UpdateHand(Now,DeltaSeconds);
+        UpdateSweep(Now,true);
+    }
+    else if (SweepArc) UpdateSweep(Now,false);
 }
 
 void AVaelPawn::SetDrillBot(bool bEnabled)

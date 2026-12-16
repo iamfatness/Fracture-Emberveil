@@ -150,6 +150,17 @@ def audio_stats(samples, frames):
     return peak, rms, side
 
 
+def sweep_events(text):
+    events = []
+    for line in re.findall(r"Sweep arc ([^\r\n]+)",text):
+        now,swing,hit,count = map(float,line.split())
+        if (not .0349<=now-swing<=.2401 or swing<0 or
+                (events and swing<=events[-1][0]) or count not in range(7) or hit!=int(count>0)):
+            raise ValueError("Invalid sweep timing or confirmation")
+        events.append((swing,int(hit)))
+    return events
+
+
 def check_mix(raw, text, fight):
     if "Court stereo mix complete" not in text:
         raise ValueError("Missing audio capture marker")
@@ -158,6 +169,11 @@ def check_mix(raw, text, fight):
     print("Local cues", local, "remote cues", remote)
     if not remote[2] or (fight and not all(local[k] for k in (0,2,3,4))):
         raise ValueError("Missing remote sweep or local fight cues")
+    if fight and "Sweep arc " in text:
+        events = sweep_events(text)
+        if len(events)!=local[2] or sum(hit for _,hit in events)!=local[6]:
+            raise ValueError("Local arc and audio totals disagree")
+        print("Sweep visual triggers",events)
     samples = array.array("f", raw.read_bytes())
     print("Stereo peak, RMS, difference RMS", *audio_stats(samples, 320*1600))
 
@@ -219,6 +235,28 @@ def arrow_tilt(image, height):
     cx,cy = [sum(axis)/len(pixels) for axis in zip(*pixels)]
     tilt = -sum((u-cx)*(v-cy) for u,v in pixels)/max(1,sum((v-cy)**2 for _,v in pixels))
     return tilt
+
+
+def check_sweep(screens):
+    """First miss and first contact in the 30 Hz Sun fight, measured below the reticle."""
+    for start,hit in ((97,False),(116,True)):
+        size = 940*215*3
+        raw = subprocess.check_output([
+            "ffmpeg","-v","error","-start_number",str(start),"-i",screens/"MovieFrame%05d.png",
+            "-frames:v","9","-vf","crop=940:215:170:385","-pix_fmt","rgb24","-f","rawvideo","-"])
+        if len(raw)!=size*9:
+            raise ValueError("Missing arc frames")
+        samples = []
+        for n in range(9):
+            pixels = raw[n*size:(n+1)*size]
+            xs = [i%940 for i,(r,g,b) in enumerate(zip(pixels[::3],pixels[1::3],pixels[2::3]))
+                  if ((r>248 and g>194 and g-b>55) if hit else (b>235 and g>190 and g-r>50))]
+            samples.append((len(xs),sum(xs)//len(xs) if xs else -1))
+        print("Gold" if hit else "Cyan",samples)
+        right,left = samples[2],samples[5]
+        if (min(right[0],left[0])<550 or right[1]-left[1]<350 or
+                max(samples[0][0],samples[-1][0])>.5*max(right[0],left[0])):
+            raise ValueError("Expected a brief right-to-left sweep")
 
 
 def check_seal(screens):
@@ -360,6 +398,7 @@ if __name__ == "__main__":
     parser.add_argument("--round",action="store_true",help="Play through the score limit and verify offline replay")
     parser.add_argument("--controls",action="store_true",help="Test the controls overlay without desktop input")
     parser.add_argument("--require-face",action="store_true",help="Verify evaluated expressions in a build 37+ fight")
+    parser.add_argument("--check-sweep",action="store_true",help="Verify the cyan and gold Niagara sweeps on a 720p Sun fight movie")
     parser.add_argument("--check-seal",action="store_true",help="Check timing of the 720p Sun fight floor transition")
     parser.add_argument("--height",type=int,choices=(720,1080),default=720,help="Offscreen 16:9 capture height")
     parser.add_argument("--stats", action="store_true", help="Show the F6 timing panel")
@@ -394,8 +433,13 @@ if __name__ == "__main__":
         parser.error("--dawn requires --fight and a separate recording from --check-seal")
     if args.require_face and not (args.fight and args.review):
         parser.error("--require-face needs --review and --fight")
+    if args.check_sweep and (not args.movie or not args.fight or args.moon or args.height!=720
+                             or not args.sound or not args.review or args.dawn or args.rival_dawn):
+        parser.error("--check-sweep requires a 720p Sun fight movie with --sound and --review")
     if args.check_seal and (not args.movie or not args.fight or args.moon or args.height!=720):
         parser.error("--check-seal requires a 720p Sun fight movie")
     capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide)
+    if args.check_sweep:
+        check_sweep(args.game.resolve()/"Fracture/Saved/Screenshots/Windows")
     if args.check_seal:
         check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows")

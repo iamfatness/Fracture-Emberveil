@@ -64,7 +64,7 @@ Bots use a 10 Hz decision loop, five mirrored lanes, cover-aware steering and th
 
 The authority validates inputs, resolves contact from the current pawn pose, advances cooldowns and scores occupancy. GAS grants four server abilities with a defeat tag blocking activation. Character Movement handles normal movement prediction. Combat uses ordered server execution without rollback or simultaneous hit grouping. Speed changes replicate without custom saved moves, so corrections are possible. Steadfast has a tested slow multiplier but there is no slow caster in this mirror match.
 
-The runtime graybox mirrors the browser Basalt 5v5 cover, stepped flanks and 515 cm point radius. Compare with the latest browser map before promoting it. Cubes, HUD labels and an arm arc are development aids. Missing work includes production character art, team materials, animation graphs, Control Rig, Niagara and MetaSound content, role selection, alternate spawn routing, session security and deployment. Plugin declarations only enable the content tools.
+The runtime graybox mirrors the browser Basalt 5v5 cover, stepped flanks and 515 cm point radius. Compare with the latest browser map before promoting it. Cubes, HUD labels and an arm arc are development aids. The textured review adds team materials, animation blending and Niagara. Production character art, Control Rig, MetaSound content, native role selection, session security and deployment remain open.
 
 The build script now looks for a single complete UE5 Epic Launcher installation when UE_ROOT is unset. The standalone MSVC checks cover wave boundaries, sweep geometry, mitigation, point scoring, score reset and both teams’ shelter boundaries. Native ten-second restart, replication, HUD and spawn control remain source-only until Editor tests run.
 
@@ -332,3 +332,15 @@ python -B Native/sightline.py output/verified51 --moon --height 1080
 Each command starts two standalone offscreen runs with the same fixed 30 Hz poses. The first uses solid allies. The second uses the default review material settings. The three views show an ally at 120 cm with an opponent behind, an ally at 410 cm and an opponent alone at 120 cm. This fixture disables bot movement and collision for composition. It cannot test hit registration. The center square spans one sixth of the screen height. A pixel counts as changed if any RGB channel differs by more than 24. Inspect the resulting images too, since a changed pixel alone cannot identify the subject it reveals.
 
 The close ally mask uses camera depth in centimeters. In the central 10.5% radius of screen height, friendly pixels within 170 cm are removed. The opening tapers out at 310 cm depth or a radius of 28.5% of the screen height. All layers share screen-space dithering. Enemy materials and world geometry stay opaque.
+
+### First-person Close Sweep
+
+Build the disposable review editor before running finish_review.py. SweepAuthoring uses UE 5.9 Niagara and NiagaraShader internal headers in the editor target to create the lightweight emitters. Recheck these includes and the emitter template on engine upgrades. The packaged game uses the cooked systems. The editor factory does not run during gameplay.
+
+```powershell
+python -B Native/capture.py $GameFolder --review --fight --sound --measure --require-face --check-seal --check-sweep --movie output/Sweep.mp4
+```
+
+Use a fresh extraction. The 720p Sun opening checks the cyan miss and gold contact in frames 97-105 and 116-124 respectively. It measures the horizontal motion of bright colored pixels below the reticle. The audio check compares local cue counts with the logged arc activations when available. Both tests are specific to this scripted opening. Review the original frames when changing the scene, the animation or its timing.
+
+The effect uses the replicated LastSwing and owner-only LastContact and LastCount. A single 240 ms sprite plays after the server confirms a swing. Activations older than 240 ms are skipped. Only the controlled player's view creates components. The first-person arc does not indicate the reach or the exact intersection of a target. The server still checks the sweep volume and line of sight.

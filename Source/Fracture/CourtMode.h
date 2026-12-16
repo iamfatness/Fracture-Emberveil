@@ -104,6 +104,10 @@ private:
     UPROPERTY(Transient) TObjectPtr<class USkeletalMeshComponent> Glove;
     VaelHand::Motion HandMotion;
     bool bCheckedGlove = false;
+    UPROPERTY(Transient) TObjectPtr<class UNiagaraComponent> SweepArc;
+    UPROPERTY(Transient) TObjectPtr<class UNiagaraComponent> ContactArc;
+    float ShownSwing = -1.f;
+    void UpdateSweep(float Now, bool Viewer);
     void UpdateHand(float Now,float Dt);
     UPROPERTY(Transient) TArray<TObjectPtr<class UAnimSequence>> ReviewClips;
     UPROPERTY(Transient) TObjectPtr<class UMaterialInterface> AllySurface;

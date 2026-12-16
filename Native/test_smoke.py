@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from court_load import Court, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 from online_round import check_results
 from sightline import difference
@@ -321,6 +321,14 @@ class SmokeJudge(unittest.TestCase):
             session.split_catchup = phase
             self.assertFalse(session.uses_catchup("server"))
             self.assertEqual([i for i in range(10) if session.uses_catchup(f"seat{i}")],ids)
+
+    def test_sweep_events(self):
+        miss = "Sweep arc 1.05 1 0 0\n"
+        hit = "Sweep arc 2.06 2 1 2\n"
+        self.assertEqual(sweep_events(miss+hit),[(1,0),(2,1)])
+        for data in (hit+hit,hit+miss,hit.replace("2.06","2.3"),hit.replace("1 2","0 2")):
+            with self.assertRaises(ValueError):
+                sweep_events(data)
 
     def test_sightline_difference(self):
         self.assertEqual(difference(bytes(6),bytes([24,0,0,0,25,0])),.5)

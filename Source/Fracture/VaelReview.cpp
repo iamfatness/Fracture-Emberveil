@@ -6,6 +6,9 @@
 
 #if UE_BUILD_DEVELOPMENT
 #include "VaelMotion.h"
+#include "Camera/CameraComponent.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 #include "VaelPerformance.h"
 #include "Animation/AnimSequence.h"
 #include "Dom/JsonObject.h"
@@ -198,12 +201,53 @@ void AVaelPawn::UpdateDawn(float Now)
 #endif
 }
 
+void AVaelPawn::UpdateSweep(float Now, bool Viewer)
+{
+#if UE_BUILD_DEVELOPMENT
+    if (!SweepArc || !ContactArc) return;
+    if (!Viewer || HP<=0 || LastSwing<0 || Now-LastSwing>.34f)
+    {
+        if (SweepArc->IsActive()) SweepArc->DeactivateImmediate();
+        if (ContactArc->IsActive()) ContactArc->DeactivateImmediate();
+        return;
+    }
+    if (LastSwing<=ShownSwing || Now-LastSwing<.035f || Now-LastSwing>.24f) return;
+    ShownSwing = LastSwing;
+    const bool Hit = LastCount>0 && LastContact==LastSwing;
+    UNiagaraComponent* Arc = Hit ? ContactArc.Get() : SweepArc.Get();
+    Arc->Activate(true);
+    if (FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("CourtRenderTest")))
+    {
+        UE_LOG(LogTemp,Display,TEXT("Sweep arc %.5f %.5f %d %d"),Now,LastSwing,int32(Hit),LastCount);
+    }
+#endif
+}
+
 void AVaelPawn::UpdateHand(float Now,float Dt)
 {
 #if UE_BUILD_DEVELOPMENT
     if (!bCheckedGlove && !ReviewClips.IsEmpty())
     {
         bCheckedGlove = true;
+        if (FApp::CanEverRender() && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi")))
+        {
+            auto MakeArc = [this](const TCHAR* Path) -> UNiagaraComponent*
+            {
+                UNiagaraSystem* FX = LoadObject<UNiagaraSystem>(nullptr,Path);
+                if (!FX) return nullptr;
+                auto* Arc = NewObject<UNiagaraComponent>(this);
+                Arc->SetupAttachment(Eye);
+                Arc->SetRelativeLocation(FVector(54,0,-15.5));
+                Arc->SetOnlyOwnerSee(true);
+                Arc->SetAutoActivate(false);
+                Arc->SetAsset(FX);
+                Arc->RegisterComponent();
+                return Arc;
+            };
+            SweepArc = MakeArc(TEXT("/Game/Review/Sweep/NS_Sweep.NS_Sweep"));
+            ContactArc = MakeArc(TEXT("/Game/Review/Sweep/NS_Contact.NS_Contact"));
+        }
         auto* Palm = LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Review/Hand/Palm.Palm"));
         auto* ReleasePose = LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Review/Hand/Release.Release"));
         auto* Finish = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Hand/M_Hand.M_Hand"));
