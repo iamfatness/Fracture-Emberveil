@@ -258,6 +258,24 @@ def move_cadence(lines, times):
                 unchangedTicks=intervals-processed,longestUnchangedMs=longest*1000)
 
 
+def sweep_response(log):
+    rows = re.findall(r"Sweep response prep_ms ([\d.-]+) observed_ms ([\d.]+) confirmed ([01]) glove ([01])\b",log)
+    if not rows or len(rows)!=log.count("Sweep response "):
+        raise ValueError("Missing or malformed sweep response")
+    prep, observed = [], []
+    for first, update, confirmed, glove in rows:
+        a,b = float(first),float(update)
+        if glove!="1" or not (a==-1 or 0<=a<=b) or not 0<=b<math.inf:
+            raise ValueError("Invalid glove or sweep timing")
+        if a>=0:
+            prep.append(a)
+        if confirmed=="1":
+            observed.append(b)
+    return dict(presses=len(rows), windups=len(prep), confirmed=len(observed),
+                medianPrepMs=median(prep) if prep else None, maxPrepMs=max(prep,default=None),
+                medianObservedMs=median(observed) if observed else None)
+
+
 def pacing_reports(log):
     samples = re.findall(r"Court pacing (\d+) (\S+) (\S+)",log)
     if len(samples)<25:
@@ -614,6 +632,12 @@ def report_court(session):
         if frames is not None:
             stats["gameLoopHz"] = tick_report(frames,30)["hz"]
         if name == session.rendered_peer:
+            if "Sweep response " in log or session.require_windup:
+                response = stats["sweepResponse"] = sweep_response(log)
+                print(name, "sweep feedback", response, flush=True)
+                if session.require_windup and (response["windups"] != response["presses"] or
+                        response["confirmed"] < 1 or response["maxPrepMs"] > 2000/cap):
+                    failed.append(f"{name} sweep windup")
             timing = stats["clientFrames"] = rendered_timing(
                 log, evidence(name,"frames").read_text().splitlines(),visuals,size)
             timing["slowestWindow"] = slowest_window(frames, cap)
@@ -833,6 +857,8 @@ if __name__ == "__main__":
     parser.add_argument("--twelve",action="store_true",help="Stress six players per team on Development build 42+")
     parser.add_argument("--dawn",action="store_true",help="Drive for 48 seconds and use naturally charged ultimates")
     parser.add_argument("--require-hud",action="store_true",help="Require Dominion and damage indicator samples")
+    parser.add_argument("--require-windup",action="store_true",
+                        help="Require local glove response within two frame budgets on a delayed rendered peer")
     parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
     parser.add_argument("--film",type=Path,help="Separate 720p visual run only, no timing verdict")
     parser.add_argument("--render",action="store_true",help="Render the last client offscreen at 1080p D3D11")
@@ -858,8 +884,8 @@ if __name__ == "__main__":
     if args.film:
         if args.film.exists() or args.film.suffix.lower()!=".mp4" or not args.film.parent.is_dir():
             parser.error("Choose an unused .mp4 in an existing folder")
-        if args.require_hud or args.require_eye:
-            parser.error("Use a separate performance run for HUD and camera checks")
+        if args.require_hud or args.require_eye or args.require_windup:
+            parser.error("Use a separate performance run for HUD, camera and windup checks")
         if args.dawn or args.editor or args.twelve or args.split_catchup or args.split_remainder:
             parser.error("Film requires a short 5v5 listen run without split filters")
         if not shutil.which("ffmpeg") or shutil.disk_usage(args.game.resolve().parent).free<4_000_000_000:
@@ -899,6 +925,9 @@ if __name__ == "__main__":
     session.fast_replication = session.report["fastReplication"] = args.fast_replication
     session.host_hz = session.report["hostHz"] = args.host_hz
     session.extended = session.report["extended"] = args.dawn
+    if args.require_windup and not args.render:
+        parser.error("--require-windup needs --render")
+    session.require_windup = args.require_windup
     session.require_hud = args.require_hud
     session.require_eye = args.require_eye
     session.rendered_peer = session.report["renderedPeer"] = session.last_seat if args.render else None

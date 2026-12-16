@@ -353,3 +353,9 @@ python -B Native/sightline.py output/verified57 --signals --moon --height 1080
 ```
 
 The standalone fixture checks for one allied and one rival cue. It poses the same unshielded hand at three distances and relations. Look for no ring on the 120 cm ally and cyan and ember rings respectively on the 370 cm ally and rival. These screenshots test presentation. Use the separate normal fight and network runs for actual simulation. The package script also checks the cook log for project shader fallback. Treat any resulting archive as invalid when this check fails.
+
+### Remote owner's first sweep
+
+Run `python -B Native/court_load.py $game --render --mixed-fps --require-eye --require-hud --require-windup` on a packaged development build at the default 40 ms one-way delay. The rendered seat reports eligible presses, local windups and observations of a newer LastSwing in court.json under sweepResponse. Require a loaded glove, a windup within two frame budgets for every completed sample and at least one observed swing. Use a separate run for film. Omit the windup requirement for zero-delay experiments where an authoritative swing can arrive before the windup.
+
+Timing starts in the Enhanced Input Started callback. Prep time ends on the first game-thread arm update with at least 2.5 mm of local wrist displacement (the length of the load vector times the prep weight). A newer replicated swing ends the observation, with a 300 ms timeout. These are independent timestamps from the same press. Death clears pending measurements. Repeated swings during a hold and presses during known cooldown do not start measurements. There is no input sequence echoed by the server, so a newer swing is a timing proxy. This test excludes hardware sampling, render queue and monitor latency.

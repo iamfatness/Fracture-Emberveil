@@ -110,6 +110,10 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Arm;
     UPROPERTY(Transient) TObjectPtr<class USkeletalMeshComponent> Glove;
     VaelHand::Motion HandMotion;
+#if !UE_BUILD_SHIPPING
+    double SweepPressedAt = 0;
+    float PrepMillis = -1;
+#endif
     bool bCheckedGlove = false;
     UPROPERTY(Transient) TObjectPtr<class UNiagaraComponent> SweepArc;
     UPROPERTY(Transient) TObjectPtr<class UNiagaraComponent> ContactArc;

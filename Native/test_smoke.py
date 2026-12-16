@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import Court, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import Court, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 from online_round import check_results
@@ -19,6 +19,16 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_sweep_response(self):
+        first = "Sweep response prep_ms 6.1 observed_ms 95.0 confirmed 1 glove 1\n"
+        late = "Sweep response prep_ms -1.000 observed_ms 301.0 confirmed 0 glove 1\n"
+        stats = sweep_response(first+late)
+        self.assertEqual((stats["presses"],stats["windups"],stats["confirmed"]),(2,1,1))
+        self.assertEqual((stats["medianPrepMs"],stats["medianObservedMs"]),(6.1,95))
+        for bad in ("",first+"Sweep response ?",first.replace("6.1","96.1"),first.replace("glove 1","glove 0")):
+            with self.assertRaises(ValueError):
+                sweep_response(bad)
+
     def test_frame_delivery(self):
         frames = [1,1.01,1.02,1.03,1.04,1.05,1.06]
         stats = frame_delivery([.99,1.001,1.002,1.02,-1.025,1.031,1.059,1.07],frames)

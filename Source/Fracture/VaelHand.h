@@ -24,6 +24,15 @@ namespace VaelHand
     struct Motion
     {
         float Step = 0, Blend = 0, Landing = 0, Fall = 0, Lean = 0;
+        // The owner can wind up locally. Only replicated swings drive the strike.
+        float PressAge = 1.f, PriorSwing = -1.f, Prep = 0.f;
+        bool Begin(float Now, float LastSwing)
+        {
+            if (PressAge < .32f || (LastSwing >= 0 && Now-LastSwing < .56f/.9f)) return false;
+            PriorSwing = LastSwing;
+            PressAge = 0;
+            return true;
+        }
         Pose Update(float Dt, float Now, float Speed, float Side, bool Air, float Vertical,
                     float LastSwing, float VeilUntil, float RallyUntil, float DawnUntil)
         {
@@ -44,9 +53,14 @@ namespace VaelHand
             const float Breath = std::sin(Now*2.6f)*(1.f-Blend);
             const float Lift = Air ? std::clamp(Vertical/420.f,-1.f,1.f) : 0.f;
             const float Age = LastSwing<0 ? 10.f : Now-LastSwing;
-            const float Load = Pulse(Age,.052f,.056f,.14f);
+            PressAge = std::fmin(1.f,PressAge+Dt);
+            if (LastSwing > PriorSwing || PressAge >= .32f)
+                Prep = std::fmax(0.f,Prep-Dt/.07f);
+            else
+                Prep = .65f*Pulse(PressAge,.047f,.16f,.30f);
+            const float Load = std::fmax(Prep,Pulse(Age,.052f,.056f,.14f));
             const float Sweep = Pulse(Age-.045f,.145f,.214f,.505f);
-            const float Fist = Pulse(Age,.07f,.27f,.53f);
+            const float Fist = std::fmax(Prep,Pulse(Age,.07f,.27f,.53f));
             const float Guard = Pulse(Now-VeilUntil+2,.14f,1.82f,2.f);
             const float Rally = Pulse(Now-RallyUntil+2,.18f,.25f,.62f);
             const float Dawn = DawnUntil>0 ? Pulse(Now-DawnUntil+4.5f,.32f,.5f,.98f) : 0;

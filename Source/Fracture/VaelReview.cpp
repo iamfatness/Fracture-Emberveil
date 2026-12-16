@@ -308,4 +308,19 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
         GetCharacterMovement()->IsFalling(),float(V.Z),LastSwing,VeilUntil,RallyUntil,DawnUntil);
     Arm->SetRelativeLocationAndRotation(FVector(Pose.X,Pose.Y,Pose.Z),FRotator(Pose.Pitch,Pose.Yaw,Pose.Roll));
     if (Glove) Glove->SetPosition(Pose.Open,false);
+#if !UE_BUILD_SHIPPING
+    if (SweepPressedAt > 0)
+    {
+        // Compare the submitted wrist position with the same frame without prep.
+        const float Millis = float((FPlatformTime::Seconds()-SweepPressedAt)*1000.);
+        if (LastSwing > HandMotion.PriorSwing || Millis >= 300)
+        {
+            UE_LOG(LogTemp,Display,TEXT("Sweep response prep_ms %.3f observed_ms %.3f confirmed %d glove %d"),
+                PrepMillis,Millis,int32(LastSwing > HandMotion.PriorSwing),int32(Glove!=nullptr));
+            SweepPressedAt = 0;
+        }
+        else if (PrepMillis < 0 && HandMotion.Prep*FMath::Sqrt(22.f) >= .25f)
+            PrepMillis = Millis;
+    }
+#endif
 }

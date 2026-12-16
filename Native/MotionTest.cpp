@@ -68,6 +68,29 @@ int main()
         assert(Face(0,.25f,1,.20f,false).Tension==1);
         VaelHand::Motion Hand;
         const float Dt = 1.f/Hz;
+        VaelHand::Motion Preview, ReferenceHand;
+        assert(!Preview.Begin(1.60f,1.f));
+        assert(Preview.Begin(1.7f,1.f));
+        assert(!Preview.Begin(1.71f,1.f));
+        for (int I=0; I<Hz; ++I)
+        {
+            const float Time = 1.7f+Dt*I;
+            auto P = Preview.Update(Dt,Time,0,0,false,0,1,0,0,0);
+            auto R = ReferenceHand.Update(Dt,Time,0,0,false,0,1,0,0,0);
+            assert(P.X<=R.X && P.Y>=R.Y && P.Open<=R.Open);
+            if (I==1) assert(std::hypot(P.X-R.X,P.Y-R.Y,P.Z-R.Z)>.25f);
+            if (Dt*I>.32f) assert(P.X==R.X && P.Y==R.Y && P.Open==R.Open);
+        }
+        assert(Preview.Begin(3,1));
+        Preview.Update(.06f,3,0,0,false,0,1,0,0,0);
+        assert(Preview.Prep>.6f);
+        for (int I=0; I<Hz; ++I)
+        {
+            const float Time = 3.1f+Dt*I;
+            auto P = Preview.Update(Dt,Time,0,0,false,0,3.05f,0,0,0);
+            auto R = ReferenceHand.Update(Dt,Time,0,0,false,0,3.05f,0,0,0);
+            assert(P.X==R.X && P.Y==R.Y && P.Open==R.Open);
+        }
         CourtView::VisualRemainder Visual;
         Visual.Advance(Dt,3,-4,8);
         assert(std::hypot(Visual.X,Visual.Y)<=.500001);

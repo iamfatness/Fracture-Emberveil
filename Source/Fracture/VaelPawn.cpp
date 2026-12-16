@@ -190,7 +190,24 @@ void AVaelPawn::Look(const FInputActionValue& V, bool bHorizontal)
     if (bHorizontal) AddControllerYawInput(Degrees);
     else AddControllerPitchInput(Degrees);
 }
-void AVaelPawn::SendAction(uint8 Slot) { ServerInput(Slot); }
+void AVaelPawn::SendAction(uint8 Slot)
+{
+    if (Slot == FractureRules::Sweep && !HasAuthority() && HP > 0)
+    {
+        const ACourtState* State = GetWorld()->GetGameState<ACourtState>();
+        if (State && State->Winner < 0 && HandMotion.Begin(State->GetServerWorldTimeSeconds(),LastSwing))
+        {
+#if !UE_BUILD_SHIPPING
+            if (FParse::Param(FCommandLine::Get(),TEXT("CourtRenderTest")))
+            {
+                SweepPressedAt = FPlatformTime::Seconds();
+                PrepMillis = -1;
+            }
+#endif
+        }
+    }
+    ServerInput(Slot);
+}
 void AVaelPawn::Release() { ServerInput(FractureRules::Count); }
 
 void AVaelPawn::ServerInput_Implementation(uint8 Slot)
@@ -419,6 +436,9 @@ void AVaelPawn::Tick(float DeltaSeconds)
         Arm->SetVisibility(!bWasDead && !Glove);
         if (Glove) Glove->SetVisibility(!bWasDead);
         HandMotion = {};
+#if !UE_BUILD_SHIPPING
+        SweepPressedAt = 0;
+#endif
     }
     if (!bWasDead && !ReviewClips.IsEmpty()) UpdateReview(Now);
     if (Corona) UpdateDawn(Now);

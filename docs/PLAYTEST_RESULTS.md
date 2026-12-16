@@ -300,3 +300,16 @@ The 5v5 network recording used scripted mixed frame caps, requested 40 ms delay 
 A separate twelve-player 31 second listen test used fixed 40 ms lag per direction with one 1080p offscreen client. The 463 recorded sweeps and seven defeat recaps occurred during a round with score progress. All 121 movement checks passed. Server 63.90 Hz, P99 16.57 ms, maximum 24.50 ms, slowest 16 ticks 59.80 Hz. Client 143.51 FPS, P99 7.70 ms, maximum 23.37 ms, slowest 36 frames 128.27 FPS. The worst remote gap was 48.72 ms and worst remote P99 was 23.27 ms. This machine did not sustain 60 Hz and 144 FPS in every short window. Human response and real network routes remain untested.
 
 The separate 720p Sun fight passed first-person sweep, stereo, face and objective checks, with nine ally and forty rival cues. The initial FFmpeg export returned success after a PNG decoder error and contained 319 of 320 frames. The revised encoder uses a single thread for PNG decoding and fails on decoding errors. The final count check rejected the first clip and verified all 320 frames of Basalt-Vael-58.mp4 after re-encoding the retained source frames. The two-channel audio track runs 10.666 seconds. The same check verified the 717-frame network recording.
+
+### Build 59 - first-person sweep preparation
+
+Verified 44 files in the extracted Windows Development archive, SHA256 cb2e6eb7c8ef016fdabdfe257922b4e3f9b4d515859a6847c26f7dfa52fb50eb. All six native suites and 61 Python judge tests passed. Local windup, suppression during cooldown, confirmed blending and unconfirmed recovery were exercised at 30, 60, 144 and 240 FPS.
+
+Two 31 second packaged listen 5v5 runs used paired 60/120/144/240 FPS clients and a 144 FPS offscreen rendered observer. All ten players were scripted on one PC. The figures below measure game-thread updates from mapped input, with 40 ms of simulated delay per direction.
+
+| Added conditions | Host Hz | Host P99 ms | Observer FPS | Completed eligible presses | Wrist median / max ms | New swing median ms | Movement checks passed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fixed | 63.996 | 16.33 | 143.97 | 8 | 7.04 / 7.24 | 90.62 | 81/81 |
+| +/-12 ms and 1 percent loss each way | 63.998 | 16.38 | 143.98 | 6 | 7.24 / 7.38 | 118.55 | 1/81 |
+
+All sampled presses crossed the local 2.5 mm threshold before a newer swing arrived. The variable run failed the movement gate. All 72 remote-origin streams failed with median delivery 48.97 Hz and longest gap 100.07 ms. Only one of nine host-origin streams passed. The fixed run had a longest remote gap of 35.20 ms. The sample is small, excludes hardware and display latency, and cannot establish player preference or exact input-to-hit time. No human signoff.
