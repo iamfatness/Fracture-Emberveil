@@ -8,7 +8,7 @@ def matrix(values):
 
 
 def bake(obj, data, target):
-    clip = target.with_name("Release.fbx")
+    clip = target.with_name("Hold.fbx" if target.stem=="Clasp" else "Release.fbx")
     if clip.exists():
         raise FileExistsError(clip)
     names, parents = data["names"], data["parents"]

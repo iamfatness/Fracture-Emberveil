@@ -164,3 +164,11 @@ The probe samples at 120 Hz. The table reports median horizontal speed in cm/s o
 | Right | 1.35 | 176.62 | 118.20 |
 
 A separate speed-only fit using the first half predicted 1.8x playback for both side steps. That increased second-half drift to 284.2 and 288.5 cm/s. Both pivots changed direction, with roughly 48 and 49 cm ankle jumps across their endpoints. They need transition logic and must not loop. Check hip sway and transitions visually before accepting any of these results. Run python -B Forge/pipeline/test_stance.py independently of Unreal for the numerical checks.
+
+### Equipped first-person hand
+
+Vael uses a fixed grip in palm space. The web wrist carries the axe and the thumb and fingertips oppose each other. The equipped pose in Web/focus.js also supplies the angles used by Forge/tools/gauntlet.mjs --rig --hold. The original release library remains available for open-hand animation.
+
+The fresh review pipeline exports Clasp.json to Clasp.fbx and Hold.fbx and imports only the clip onto the existing Palm skeleton. In an existing private review with Palm but no Hold, generate Input/Clasp.json with the two options, run Forge/pipeline/gauntlet.py with the Blender Python interpreter and run Forge/pipeline/ue_hold.py with the same unattended offscreen commandlet settings as finish_review.py. Rebuild the Windows package. Keep generated review assets outside Git.
+
+Tests/grip.cjs checks all 31 frames for thumb and finger position and the shared browser and Unreal grasp point. It cannot guarantee surface clearance across every pose. Inspect --counter footage at rest, with Veil active, and through the swing. Check the knuckle plates against the handle, the sleeve against the bottom edge, and the opponent under the crosshair.

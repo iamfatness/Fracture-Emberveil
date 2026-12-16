@@ -109,7 +109,7 @@ function animateDevice(p,t,pulse,cycle){
  solarEdge.visible=h===0;emberFork.visible=h===1;iceWard.visible=h===6
  if(h===0){
   // The handle runs across the palm. Mirror its local axis with the fist.
-  solarEdge.position.set(0,.083,-.056)
+  solarEdge.position.set(0,.076,-.0325)
   solarEdge.rotation.set(0,-.25,pi/2)
  }
  if(h===1){

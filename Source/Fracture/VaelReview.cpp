@@ -406,10 +406,10 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
             ContactArc = MakeArc(TEXT("/Game/Review/Sweep/NS_Contact.NS_Contact"));
         }
         auto* Palm = LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Review/Hand/Palm.Palm"));
-        auto* ReleasePose = LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Review/Hand/Release.Release"));
+        auto* HoldPose = LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Review/Hand/Hold.Hold"));
         auto* Finish = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Hand/M_Hand.M_Hand"));
-        if (Palm && ReleasePose && Finish && Palm->GetSkeleton()==ReleasePose->GetSkeleton()
-            && FMath::IsNearlyEqual(ReleasePose->GetPlayLength(),1.f,.025f))
+        if (Palm && HoldPose && Finish && Palm->GetSkeleton()==HoldPose->GetSkeleton()
+            && FMath::IsNearlyEqual(HoldPose->GetPlayLength(),1.f,.025f))
         {
             Glove = NewObject<USkeletalMeshComponent>(this);
             Glove->SetupAttachment(Arm);
@@ -420,7 +420,7 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
             Glove->SetSkeletalMesh(Palm);
             Glove->SetMaterial(0,Finish);
             Glove->RegisterComponent();
-            Glove->PlayAnimation(ReleasePose,false);
+            Glove->PlayAnimation(HoldPose,false);
             Glove->SetPlayRate(0);
             Arm->SetVisibility(false);
             SunEdge=VaelReview::Attach(this,Arm,NAME_None,TEXT("DawnArc"),true,.48f);
@@ -445,14 +445,26 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
     }
 #endif
     Arm->SetRelativeLocationAndRotation(FVector(Pose.X,Pose.Y,Pose.Z-Lower),FRotator(Pose.Pitch,Pose.Yaw,Pose.Roll));
-    if (Glove) Glove->SetPosition(Pose.Open,false);
+    // The equipped hand keeps the fingers wrapped even during a shield cast.
+    if (Glove) Glove->SetPosition(1.f-Pose.Open,false);
 #if UE_BUILD_DEVELOPMENT
     if (SunEdge)
     {
-        // The open palm releases the suspended core slightly during casts.
         // Lay the relic across the lower arc as the wrist crosses the sightline.
-        SunEdge->SetRelativeLocationAndRotation(FVector(8+Pose.Open*3,3,1-3*Across),
-            FRotator(-24-8*Across,22,14+Pose.Open*5-131*Across));
+        const FVector Pivot(8,3,1-3*Across);
+        const FQuat Edge=FRotator(-24-8*Across,22,14-103*Across).Quaternion();
+        SunEdge->SetRelativeLocationAndRotation(Pivot,Edge);
+        // The imported hand has a tilted bind pose. Place the row of knuckles
+        // along the handle and rotate the entire hand around its grasp point.
+        const FQuat Bind=FRotationMatrix::MakeFromXY(
+            FVector(-.355812,.822696,-.443361),FVector(.400176,.562837,.723239)).ToQuat();
+        // Aim the sleeve toward an elbow below the camera. Allow the hand to
+        // turn around the handle instead of flipping the sleeve above the fist.
+        const FVector Elbow=Arm->GetRelativeTransform().InverseTransformPosition(FVector(14,54,-59));
+        const FQuat Palm=FRotationMatrix::MakeFromXY(
+            Edge.RotateVector(-FVector::UpVector),Pivot-Elbow).ToQuat()*Bind.Inverse();
+        const FVector Socket=Bind.RotateVector(FVector(0,7.6,3.25));
+        Glove->SetRelativeLocationAndRotation(Pivot-Palm.RotateVector(Socket),Palm);
     }
     if (SunCrest)
     {

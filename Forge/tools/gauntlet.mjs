@@ -7,7 +7,11 @@ function part(a,b){
  if(i<0||j<=i)throw Error('Missing gauntlet boundary '+a)
  return s.slice(i,j)
 }
-const {wrist:grip,digits,articulate}=new Function('T',[
+// Use the same joint angles as the browser for the equipped hand.
+const device=fs.readFileSync(new URL('../../Web/focus.js',import.meta.url),'utf8')
+const closed=device.match(/^  digits\.forEach\(\(\[base,middle,tip\],i\)=>\{[\s\S]*?^  \}\)/m)?.[0]
+if(!closed)throw Error('Missing equipped pose')
+const {wrist:grip,digits,articulate,hold}=new Function('T',[
  part(' let lod=', ' function texture('),
  'const hands=new T.Scene()',
  part(' const wrist=group(hands)',' const sleeves='),
@@ -22,7 +26,8 @@ const {wrist:grip,digits,articulate}=new Function('T',[
   cyl(sleeve,0,-.284-.051*j,0,r,r+.003,.042,enamelBlue,24)
  }
  forgeSection(sleeve)` : '',
- 'wrist.rotation.set(-.71,.28,-.48);fingers.forEach(j=>j.rotation.x=-.63);articulate(0);wrist.position.set(0,0,0);return {wrist,digits,articulate}'
+ 'function hold(){'+closed+'}',
+ 'wrist.rotation.set(-.71,.28,-.48);fingers.forEach(j=>j.rotation.x=-.63);articulate(0);wrist.position.set(0,0,0);return {wrist,digits,articulate,hold}'
 ].join('\n'))(T)
 grip.updateMatrixWorld()
 const vertices=[],faces=[],colors=[],weights=[],normals=[]
@@ -60,6 +65,11 @@ if(process.argv.includes('--rig')){
   const curl=frame<=15?1.35-.72*frame/15:.63-.53*release
   digits.forEach(chain=>chain[1].rotation.x=-curl)
   articulate(release)
+  if(process.argv.includes('--hold')){
+   hold()
+   // Tighten the middle joints slightly under load.
+   digits.slice(1).forEach(chain=>chain[1].rotation.x-=.08*frame/30)
+  }
   grip.rotation.copy(angles)
   grip.position.set(0,0,0)
   grip.updateMatrixWorld(true)
