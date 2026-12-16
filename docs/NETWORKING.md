@@ -33,3 +33,9 @@ Local tests with the production compatibility date served the exact generated HT
 On 2026-12-16 UTC the 6727f30 Web bundle replaced 63506ac on the private playtest. The script and bindings were checked again after deployment. The previous version 6a3a54a4-da4a-4e3c-aea0-ee8203f6a8d3 can capture the pointer on hero selection. Prefer the patched version 2eacd01c-7ec1-4eb9-a900-744dba00b715 for rollback. Reload the invite, select a hero and click the focused game to aim. Esc releases the pointer.
 
 A 60-second local run with 12 clients measured 59.98 Hz, at least 1,165 snapshots per client, 13,932 echoes, median 20 ms and P95 36 ms. The first Windows regression run passed. A repeat timed out leaving the software-rendered pose inspector. No local browser test was repeated after the pointer confinement report.
+
+## Temporary invite
+
+The private Worker version e8143571-131f-4441-b777-64a8cf8ba5a3 adds a single optional GUEST_DIGEST binding. Its SHA-256 input includes the expiration in milliseconds and 32 random bytes encoded as hex. Expiration applies to each new page request and WebSocket upgrade. Existing sessions can finish. The original INVITE remains required for the service. Removing GUEST_DIGEST or rolling back to the input patch revokes new guest connections. Preserve existing bindings during later code uploads. Never put a live link in version control.
+
+The initial guest URL returned 200 with no-store and the expected pointer guard. Missing and altered codes returned 403. Twelve local clients using a mix of both invite types joined one room. Local checks also rejected expired keys, overlong validity and missing configuration. No production match was opened during this check.

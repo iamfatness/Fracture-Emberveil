@@ -7,6 +7,7 @@ from pathlib import Path
 
 import intake
 import ue_review
+import review_project
 
 
 class Pipeline(unittest.TestCase):
@@ -37,6 +38,35 @@ class Pipeline(unittest.TestCase):
                 file.write_bytes(name.encode())
                 info["files"][file.name] = intake.sha(file)
             (root / "review.json").write_text(json.dumps(info))
+            self.assertEqual(ue_review.verify(root), "/Game/Review/vael_test")
+            reviewed = Path(tmp) / "record.json"
+            reviewed.write_text(json.dumps(record))
+            project = Path(tmp) / "test project"
+            with self.assertRaises(ValueError):
+                review_project.prepare(root, reviewed, project)
+            self.assertFalse(project.exists())
+            record["rights"] = "internal-review"
+            (root / "provenance.json").write_text(json.dumps(record))
+            info["provenance"] = intake.sha(root / "provenance.json")
+            (root / "review.json").write_text(json.dumps(info))
+            with self.assertRaises(ValueError):
+                review_project.prepare(root, reviewed, project)
+            reviewed.write_text(json.dumps(record))
+            (root / "untrusted.py").write_text("raise Exception")
+            copied = review_project.prepare(root, reviewed, project)
+            self.assertFalse((copied / "untrusted.py").exists())
+            self.assertEqual(ue_review.verify(copied), "/Game/Review/vael_test")
+            self.assertEqual(list((project / "Content").iterdir()), [])
+            plugins = json.loads((project / "Fracture.uproject").read_text())["Plugins"]
+            self.assertTrue(any(p["Name"] == "PythonScriptPlugin" and p["TargetAllowList"] == ["Editor"]
+                                for p in plugins))
+            with self.assertRaises(FileExistsError):
+                review_project.prepare(root, reviewed, project)
+            with self.assertRaises(FileNotFoundError):
+                review_project.run_editor(Path(tmp) / "missing", project, copied)
+            (copied / "build/Vael.fbx").write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                ue_review.verify(copied)
             self.assertEqual(ue_review.verify(root), "/Game/Review/vael_test")
             for path in (file, root / "candidate.glb", root / "provenance.json"):
                 original = path.read_bytes()

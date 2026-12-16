@@ -116,3 +116,18 @@ The script writes transitions.json, then fails for tested intersections, ground 
 ### Follow-up armor review
 
 The Forward-90 view motivated a dark knee lining, overlapping gilt cap with an ivory inset and a glove with opposing thumb, curled fingers and separate knuckle plates. After the change the 543 blended frames again passed the cape and shield checks in Blender 4.5.18. The cap covers the visible gap at that camera angle. The test does not check knee self-intersection. The development mesh has 21,724 triangles at full detail. The original GLB remains pinned.
+
+### Disposable Unreal review project
+
+Run from the repository root in PowerShell. Use a fresh output folder for each run. The first command requires the generated fixture from npm --prefix Forge run build and a Python environment with bpy. Substitute the installed Python path as needed.
+
+```powershell
+python -B Forge/pipeline/intake.py Forge/pipeline/basalt-014-06.json Forge/generated/vael.glb output/native6 --bpy-python D:/FractureTools/bpy/Scripts/python.exe
+python -B Forge/pipeline/review_project.py output/native6/vael-basalt-014-06 output/UE6
+```
+
+The second command prepares an isolated project without launching anything. It checks the candidate against the reviewed record, copies only the input files used for import and checks them again. Python and Editor scripting plugins are enabled only for the Editor target in the copy. The original project, evidence and pinned v0.13 asset stay untouched.
+
+With a licensed UE5 installation and legacy FBX import available, use a fresh destination and append `--engine "$env:UE_ROOT"` to the preparation command. This requests an Editor build and unattended Python import, then checks the playback manifest. See [Epic's Python commandlet guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/scripting-the-unreal-editor-using-python). The import process writes to the copied Input and Saved directories. If import fails, keep the logs and use a new destination. For a manual session with the engine configured, run the copied Native/Build.ps1 with Drill -VaelReview. Inspect the other pawns for orientation, contact, ability timing and abrupt clip transitions.
+
+The Preview 6 candidate produced identical GLBs on repeated local exports. All six clips and 28 bones passed Blender reimport across 267 sampled frames with peak displacement below 0.001 mm. Project preparation passed with this candidate. No Unreal build or playback was performed.
