@@ -921,3 +921,21 @@ Build 131 included an 85 ms lead, smoothstep travel and a center opening scripte
 The center check is promising. It has only one control and two treatment samples. The later incident at frame 2798 involved a 15.13 cm engine error at the older acknowledged move at 22.802 s and an 86.93 cm capsule jump after replay. Several players were nearby. Causality remains open. The repeat included one 39.99 ms tick, 13 remote gaps over 50 ms and a slowest 16-tick window at 57.89 Hz. All three passed existing aggregate gates. Those gates cannot certify camera comfort, consistent minimum tick rate or internet delivery.
 
 The extracted 131 package passed the separate 320-frame three-phase duel. The unguarded target moved 160.00 cm. Sun held the point and gained 2.8 during the sampled interval, down from 3.1 with immediate displacement. This small timing difference is an intentional cost of the experiment. Verified the closed grip and control label in frame 284. Archive SHA-256 7dacaa7cb5885bc97c3af90db9b4ce82e342b63493e36bff8afb41c0e9871f16.
+
+### Native movement replay | 16 December 2026 | builds 132 and 133
+
+The new character movement implementation keeps the gameplay timing and separates sweep displacement from steering. Six native suites passed, including motion subdivision at 30/60/64/120/144/240 Hz and a clock rollover case. The 100 Python evidence tests passed. Build 132 moved a stationary opponent 160 cm for a gain of 2.8 in the isolated duel. Two dedicated attempts with the old scripted input had no server push. One pair drifted outside the required alignment and the other stopped roughly five meters apart. Build 133 changed the counter drill to brake by position and correct side drift without changing the gameplay angle or range.
+
+The dedicated editor server hosted ten packaged clients with mixed frame caps, one rendered offscreen and 40 ms added each way. Each run recorded one center push received by the 60 FPS seat. The table includes all camera corrections in each push window.
+
+| Condition | Server Hz | Tick p99 ms | Camera peak cm | Net travel cm | Remote streams passed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Steady | 63.82 | 17.34 | 0.84 | 232.40 | 90/90 |
+| Jitter 12 ms, loss 1% | 63.88 | 17.38 | 5.60 | 156.08 | 0/90 |
+| Steady repeat | 63.94 | 17.22 | 0.84 | 224.48 | 90/90 |
+
+Net travel includes the player's own strafe. The jitter run failed with median movement delivery 48.71 Hz, worst p99 gap 66.61 ms and maximum gap 111.13 ms. Even steady runs showed other camera steps over 20 cm outside the opening. No later crowded push occurred. The varying scripted approach and fight outcomes prevent a causal comparison with build 131. Keep the crowded incident and loss failure open.
+
+Win64 build 133 verified all 44 staged files. SHA-256 5a50f242bfdfe1b8195902ede3445e17c178a20963bde291b45b5e437cc4c02a.
+
+Build 133 repeated the 320-frame standalone capture. The unguarded opponent moved 160.00 cm and Sun gained 2.8 points. Inspected the Sun control label, hand and opponent in frame 285. No human playtest was performed.

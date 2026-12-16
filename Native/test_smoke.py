@@ -35,6 +35,7 @@ class SmokeJudge(unittest.TestCase):
         rows[17] = "17,0,0,0,0,0,46,1500,0,0"
         del rows[22]
         window, = push_windows(predicted,7,rows,60)
+        self.assertEqual(window["planarTravelCm"],0.)
         self.assertEqual((window["peakCm"],window["rawPeakCm"],window["over10"]),(1500,1500,3))
         self.assertEqual((window["missing"],window["discontinuities"],window["age"]),(2,1,.02))
         self.assertIsNone(push_windows(observed,7,rows,60,True)[0]["age"])

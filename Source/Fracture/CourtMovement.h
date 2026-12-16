@@ -10,6 +10,10 @@ class FRACTURE_API UCourtMovement : public UCharacterMovementComponent
     GENERATED_BODY()
 public:
     static bool UsesContinuity();
+    float StartPush(const FVector& Travel);
+    float ReceivePush(const FVector& Travel,float Stamp);
+    void ClearPush();
+    virtual void OnMovementUpdated(float DeltaSeconds,const FVector& OldLocation,const FVector& OldVelocity) override;
 #if !UE_BUILD_SHIPPING
     FVector ReferenceOffset() const { return FVector(PriorEye.X,PriorEye.Y,PriorEye.Z); }
     FVector2D VisualShift() const { return FVector2D(Continuity.DX,Continuity.DY); }
@@ -27,6 +31,14 @@ protected:
         bool HasBase, bool Relative, uint8 Mode, FVector Gravity) override;
     virtual bool ClientUpdatePositionAfterServerUpdate() override;
 private:
+    struct FPush
+    {
+        FVector Travel=FVector::ZeroVector;
+        float Start=0,Elapsed=0;
+        bool RemoteClock=false;
+    };
+    FPush ActivePush,PreviousPush;
+    void ApplyPush(FPush& Push,float Seconds);
     CourtView::ProxyContinuity Continuity;
 #if !UE_BUILD_SHIPPING
     CourtView::ProxyContinuity ProxyTrial;

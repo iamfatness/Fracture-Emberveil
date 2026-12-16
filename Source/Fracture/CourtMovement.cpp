@@ -9,6 +9,71 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
+void UCourtMovement::ClearPush()
+{
+    PreviousPush=ActivePush={};
+}
+
+float UCourtMovement::StartPush(const FVector& Travel)
+{
+    const bool Remote=CharacterOwner->GetRemoteRole()==ROLE_AutonomousProxy && !CharacterOwner->IsLocallyControlled();
+    const float Start=Remote ? GetPredictionData_Server_Character()->CurrentClientTimeStamp : 0.f;
+    PreviousPush=ActivePush;
+    ActivePush={Travel,Start,0,Remote};
+    return Start;
+}
+
+float UCourtMovement::ReceivePush(const FVector& Travel,float Stamp)
+{
+    const float Age=FractureTiming::MoveAge(GetPredictionData_Client_Character()->CurrentTimeStamp,
+        Stamp,MinTimeBetweenTimeStampResets);
+    if (Age>=0 && Age<FractureTiming::PushDuration)
+    {
+        PreviousPush=ActivePush;
+        ActivePush={Travel,Stamp,0,true};
+    }
+    return Age;
+}
+
+void UCourtMovement::ApplyPush(FPush& Push,float Seconds)
+{
+    if (Push.Travel.IsZero()) return;
+    float Age=Push.Elapsed+Seconds;
+    if (Push.RemoteClock)
+    {
+        const auto* Saved=GetCurrentReplayedSavedMove();
+        const float Stamp=Saved ? Saved->TimeStamp : CharacterOwner->HasAuthority()
+            ? GetPredictionData_Server_Character()->CurrentClientTimeStamp
+            : GetPredictionData_Client_Character()->CurrentTimeStamp;
+        Age=FractureTiming::MoveAge(Stamp,Push.Start,MinTimeBetweenTimeStampResets);
+    }
+    else Push.Elapsed=Age;
+    // Keep the previous interval available for late saved moves only.
+    if (Age>1.f) { Push={}; return; }
+    const double Part=FractureTiming::PushStep(Age,Seconds);
+    if (Part<=0.) return;
+    const FVector Delta=Push.Travel*Part;
+    if (IsMovingOnGround())
+        MoveAlongFloor(Delta/Seconds,Seconds,nullptr);
+    else
+    {
+        FHitResult Hit;
+        SafeMoveUpdatedComponent(Delta,UpdatedComponent->GetComponentQuat(),true,Hit);
+        if (Hit.IsValidBlockingHit()) SlideAlongSurface(Delta,1.f-Hit.Time,Hit.Normal,Hit,true);
+    }
+}
+
+void UCourtMovement::OnMovementUpdated(float Seconds,const FVector& OldLocation,const FVector& OldVelocity)
+{
+    Super::OnMovementUpdated(Seconds,OldLocation,OldVelocity);
+    if (!HasValidData() || Seconds<=SMALL_NUMBER || MovementMode==MOVE_None ||
+        CharacterOwner->GetLocalRole()==ROLE_SimulatedProxy) return;
+    // Preserve the ordinary steering velocity. The push is a separate swept
+    // movement inside the same prediction scope, never input for the next move.
+    ApplyPush(PreviousPush,Seconds);
+    ApplyPush(ActivePush,Seconds);
+}
+
 void UCourtMovement::MoveAlongFloor(const FVector& InVelocity,float Dt,FStepDownResult* Down)
 {
 #if !UE_BUILD_SHIPPING

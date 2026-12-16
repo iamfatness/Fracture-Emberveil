@@ -572,12 +572,14 @@ def push_windows(log, owner, lines, cap, baseline=False):
     # Include corrections just before the replicated HUD update. Count
     # discontinuities separately and never interpolate across a missed sample.
     steps = {}
+    locations = {}
     previous = None
     for line in lines:
         frame,*values = line.split(",")
         frame = int(frame)
         x,y,z,ex,ey,ez,*shift = map(float,values)
         offset = (ex-x,ey-y,ez-z-46)
+        locations[frame] = (x,y)
         if previous and frame==previous[0]+1:
             steps[frame] = (math.hypot(*shift),math.hypot(*(d+b-a for d,a,b in zip(shift,previous[1],offset))))
         previous = (frame,offset)
@@ -586,7 +588,10 @@ def push_windows(log, owner, lines, cap, baseline=False):
         first,age = motions.get(stamp,(frame,None))
         lo,hi = min(first,frame)-math.ceil(cap*.05),max(first,frame)+math.ceil(cap*.45)
         samples = [steps[k] for k in range(lo,hi+1) if k in steps]
-        results.append(dict(owner=owner,stamp=float(stamp),age=age,cap=cap,samples=len(samples),
+        # A flat camera trace is ambiguous without actual movement. This
+        # includes steering and contacts. It is not a free-space distance.
+        net = math.dist(locations[lo],locations[hi]) if lo in locations and hi in locations else None
+        results.append(dict(planarTravelCm=net,owner=owner,stamp=float(stamp),age=age,cap=cap,samples=len(samples),
                             missing=hi-lo+1-len(samples),discontinuities=sum(a>40.001 for a,b in samples),
                             peakCm=max((b for a,b in samples),default=None),
                             rawPeakCm=max((a for a,b in samples),default=None),

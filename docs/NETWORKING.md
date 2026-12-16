@@ -434,3 +434,11 @@ Only the authority picks the target and direction. A reliable notification to th
 The native motion begins 85 ms after contact to allow the event to arrive. Travel is 160 cm in free space over the next 240 ms. Each move integrates the difference between two samples of the cubic smoothstep curve. This keeps the distance independent of frame subdivision and leaves ordinary steering active. Server contact does not wait for the client. The timing differs from the browser, where displacement starts immediately.
 
 The usual eye comparison excludes discontinuities above 40 cm to omit respawns. That number alone can be misleading in a fight. The separate pushWindows measurement includes them. When checking a jump, compare the eye file before and after replay to the server move rows at the client's move timestamp. The movement error reported for an older acknowledged move and the visible change after replay need not have the same magnitude.
+
+### Replaying displacement | builds 132 and 133
+
+The movement component now sweeps the displacement after ordinary movement, inside the same Unreal movement update. It uses the server's accepted move timestamp, the autonomous client's current timestamp or the individual saved move's timestamp during a replay. Local players and bots without a remote owner accumulate ordinary simulated time. Each interval contributes only the portion of the 160 cm curve within its timestamps. The last two intervals remain available for replay for up to a second. Death, respawn and a change of bot control clear them.
+
+Grounded motion uses the same player spacing and floor slide as ordinary input. Airborne motion uses capsule collision with a surface slide. The forced displacement does not add horizontal speed to the following movement tick. The receiving client cannot request a push through this path.
+
+Build 133 changes the unattended counter drill's center approach. Clients brake on reaching their side of the ring center and correct lateral drift using movement input. The push report also records planarTravelCm, the net change of horizontal capsule position over the sample window. It includes voluntary movement. Missing endpoints produce a null value.

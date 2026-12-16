@@ -2,6 +2,26 @@
 
 namespace FractureTiming
 {
+    // Integrate a fixed displacement over movement timestamps. Replaying
+    // an old move must yield the same fraction, independent of render time.
+    constexpr float PushDuration=.325f;
+    inline double PushProgress(double Age)
+    {
+        if (Age<=.085) return 0.;
+        if (Age>=.325) return 1.;
+        const double T=(Age-.085)/.240;
+        return T*T*(3.-2.*T);
+    }
+    inline double PushStep(double Age,double Seconds)
+    {
+        return Seconds>0 ? PushProgress(Age)-PushProgress(Age-Seconds) : 0.;
+    }
+    inline float MoveAge(float Stamp,float Start,float Period)
+    {
+        const float Age=Stamp-Start;
+        return Period>0 && Age<-.5f*Period ? Age+Period : Age;
+    }
+
     // Hold a completed gap for a second unless a larger one arrives.
     struct MoveGaps
     {

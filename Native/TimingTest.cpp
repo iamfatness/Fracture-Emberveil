@@ -1,8 +1,33 @@
 #include "../Source/Fracture/CourtTiming.h"
 #include <cassert>
+#include <cmath>
+#include <initializer_list>
 
 int main()
 {
+    using FractureTiming::PushStep;
+    using FractureTiming::MoveAge;
+    assert(PushStep(.085,.02)==0 && PushStep(.400,.02)==0);
+    assert(PushStep(.35,.35)==1 && PushStep(.2,0)==0);
+    assert(std::abs(MoveAge(.075f,239.95f,240.f)-.125f)<.0001f);
+    assert(MoveAge(5,6,240)==-1);
+    for (int Rate : {30,60,64,120,144,240})
+    {
+        double Sum=0;
+        const double Dt=1./Rate;
+        for (int I=1; I<=Rate; ++I)
+        {
+            const double T=Dt*I;
+            const double Step=PushStep(T,Dt);
+            assert(Step>=0 && Step<=1);
+            assert(std::abs(Step-PushStep(T,Dt*.5)-PushStep(T-Dt*.5,Dt*.5))<1e-10);
+            Sum+=Step;
+        }
+        assert(std::abs(Sum-1)<1e-10);
+        double Replayed=FractureTiming::PushProgress(10*Dt);
+        for (int I=11; I<=Rate; ++I) Replayed+=PushStep(I*Dt,Dt);
+        assert(std::abs(Replayed-Sum)<1e-10);
+    }
     FractureTiming::MoveGaps Gaps;
     Gaps.Receive(10.,true);
     assert(Gaps.RecentMs(10.)==0);
