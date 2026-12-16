@@ -18,3 +18,14 @@ For each replacement copy Forge/pipeline/reference.json and assign a unique revi
 Forge/assets/vael-study-014.png was generated on 2026-12-15 using OpenAI image generation from Forge/assets/reference.jpg. The brief requested neutral, rally and pain expressions plus an orb cast and inner shield grip, in the existing silver, ivory and gold palette. The tool did not expose a seed or exact model revision. SHA-256 42b811e3a04fb2f51a686ef3065621fdb4d697af11a0caaedc8e1240206acc28. Internal concept review only. Verify finger count, handedness, grip and straps before modeling.
 
 The first-person spell ornaments in Web/focus.js use generated geometry and the existing game palette. Web/sound.js synthesizes cast buffers at runtime from numeric parameters and deterministic noise with no external samples. Browser speech uses system synthesis with original short lines. It is excluded from the recorded game mix.
+
+## Court and regalia studies
+
+Generated on 2026-12-15 with the built-in OpenAI image generator. The two original prompts are in Forge/art/court-014.txt and Forge/art/regalia-014.txt. No third-party image inputs. Both outputs are original development textures for internal review. Model revision, seed and external distribution clearance are unverified. The PNG sources remain local. FFmpeg encoded the full square images as WebP at quality 91 and 88 respectively.
+
+| Usage | PNG SHA-256 | WebP SHA-256 |
+| --- | --- | --- |
+| Web/court.webp, paving, stone, two reliefs | daae400cfd0e23cd232682aea852c2247ed3f140fd0eea99dd7eee8fb6f7bebf | 988dbbc1281460e2b5167cef0bb92c2699a0dd8cea1a827a4e7f56358b93c170 |
+| Web/regalia.webp, six armor sets | 306609436e6d4632d0f3d28b5cc07b21a6c56f4d5f576e17f1eafb9e036a9981 | f726d7e2570ff5a358ef048198f6b7f81f1e3f7f0b3d76147bc5869e31278a05 |
+
+The color maps contain painted shading. The renderer reuses their luminance for shallow surface variation. They remain review assets pending authored normal, roughness and metallic channels.

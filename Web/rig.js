@@ -79,7 +79,7 @@
     pos.setXYZ(j,x,-v*(length-.21*Math.abs(u-.5)),-.045-.19*v+sin(u*11+side)*(.012+.034*v))
    }
    geo.computeVertexNormals()
-   let fabric=mesh(parent,geo,cloth,0,0,0);fabric.userData.cloth=tip
+   let fabric=mesh(parent,geo,brocade(cloth),0,0,0);fabric.userData.cloth=tip
   }
   return tip
  }
@@ -89,7 +89,7 @@
   const paint=(m,k,row)=>extra?championSurface(m,code,row):h===0?sunSurface(m,row===0?0:1):dress(m,k,row)
   const wide=extra?[1.39,.93,1.02,1.36,1.12,.98][code-3]:[1.42,.89,1][h],skin=[0xd4875e,0xcb855e,0x75432b][h],hair=extra?[0x241722,0x47206f,ivory,ivory,coal,0x281843][code-3]:[0xece8fa,0x891a0c,0x4e4442][h],armor=[0xd7dcf6,0x562326,0x294456][h],light=extra?tones[code]:palettes[h]
   let body=group(root),pelvis=joint(body,0,.942,0),torso=joint(pelvis,0,.075,0),hips=[],arms=[]
-  let cape=joint(torso,0,.423,-.135),tip=h===0?cloak(cape):mantle(cape,h,extra?tones[code]:null)
+  let cape=joint(torso,0,.423,-.135),tip=h===0?cloak(cape):mantle(cape,h,extra?[0x812718,0x55249a,0x0b815c,0x355cb8,0xa11b32,0x633691][code-3]:null)
   for(let s of [-1,1]){
    let hip=joint(pelvis,s*.108*wide,-.017,0),knee=joint(hip,0,-.424,0),foot=joint(knee,0,-.408,0)
    hips.push({hip,knee,foot})
@@ -99,9 +99,19 @@
    paint(loft(knee,[[-.429,.053,.06],[-.361,.06,.069],[-.175,.077,.095,-.018],[-.09,.095,.11,-.023],[.024,.082,.078]] ,armor),h,2)
    oval(knee,0,.005,.075,.084,.094,.052,metal)
    oval(knee,0,.007,.1,.063,.062,.043,armor)
+   mesh(knee,new T.OctahedronGeometry(.071),metal,0,.004,.119).scale.set(.87,1.23,.42)
    for(let y of [-.091,-.319])cyl(knee,0,y,0,y<-.2?.067:.093,y<-.2?.069:.095,.024,metal).scale.z=1.26
    loft(foot,[[-.09,.078,.153,.062],[-.047,.084,.16,.063],[-.011,.079,.118,.029],[.063,.056,.062]],coal)
-   oval(foot,0,-.044,.163,.075,.039,.068,armor)
+   oval(foot,0,-.044,.145,.08,.042,.093,h===2?0x23465d:0x242442)
+   oval(foot,0,-.073,.073,.089,.021,.16,coal)
+   cyl(foot,0,-.029,.128,.071,.079,.014,metal,10).scale.z=1.29
+   if(!lod)box(foot,0,.004,.124,.027,.008,.104,metal).rotation.x=.25
+   if(extra){
+    const plate=paint(loft(hip,[[-.264,.099,.115,.016],[-.178,.109,.12,.01],[-.111,.115,.123]],armor),h,3)
+    plate.rotation.z=.047*s
+    cyl(hip,0,-.261,.015,.102,.1,.016,metal).scale.z=1.16
+    oval(knee,0,.007,.131,.041,.05,.019,metal)
+   }
    }
    let shoulder=joint(torso,.243*wide*s,.397,0),elbow=joint(shoulder,0,-.312,0),hand=joint(elbow,0,-.257,0)
    arms.push({shoulder,elbow,hand})
@@ -113,7 +123,7 @@
     let y=.037-j*.052,b=.117+j*.009
     let plate=loft(shoulder,[[y-.038,b,.128],[y,b*.91,.127],[y+.051,b*.54,.099]],armor)
     plate.rotation.z=s*.25
-    if(j!==1)paint(plate,h,1)
+    if(j!==1)paint(plate,h,extra?3:1)
     cyl(shoulder,s*.012,y-.035,0,b,b+.004,.014,metal).rotation.z=s*.25
    }
    paint(loft(elbow,[[-.27,.052,.052],[-.198,.064,.068],[-.091,.082,.09],[-.04,.081,.085],[.019,.063,.069]],armor),h,1)
@@ -122,7 +132,7 @@
    if(!h)dawnGlove(hand,s)
    else{
     oval(hand,0,-.046,0,.056,.072,.045,coal)
-   for(let j=-1;j<3;j++)oval(hand,(j-.5)*.025,-.093,.015,.013,.046,.019,armor)
+    for(let j=-1;j<3;j++)oval(hand,(j-.5)*.025,-.093,.015,.013,.046,.019,armor)
     oval(hand,-s*.042,-.048,.037,.019,.04,.021,skin)
    }
   }
@@ -140,7 +150,7 @@
   }
   const belt=loft(pelvis,[[h?-.187:-.123,.223,.156],[-.105,.21,.147],[-.032,.19,.137],[.076,.162,.114]],armor)
   belt.scale.x=h?wide:1.14
-  if(h)paint(belt,h,2);else belt.material=material(0x152447)
+  if(h)paint(belt,h,extra?4:2);else belt.material=material(0x152447)
   cyl(pelvis,0,.051,0,.179*wide,.181*wide,.022,metal).scale.z=.69
   if(!h){
    for(let s of [-1,1]){

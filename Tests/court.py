@@ -1,0 +1,55 @@
+"""Comparable gameplay views. Fixed simulation poses, animated secondary movement."""
+import argparse
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+root=Path(__file__).resolve().parents[1]
+parser=argparse.ArgumentParser()
+parser.add_argument('out',type=Path)
+parser.add_argument('--build',type=Path,default=root/'Forge/build/Emberveil-Competitive-v014.html')
+parser.add_argument('--quality',default='competitive')
+args=parser.parse_args()
+args.out.mkdir(exist_ok=True,parents=True)
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(channel='chrome',args=['--enable-gpu','--use-angle=d3d11'])
+    page=browser.new_page(offline=True,viewport=dict(width=1280,height=720))
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.goto(args.build.resolve().as_uri())
+    page.add_style_tag(content='main{display:none!important} #hud,#worldLayer{visibility:visible!important}')
+    page.evaluate("""qualityName=>{
+        menu.hidden=true;w=match(5,false,[1,2]);id=join(w,0,0);angle=pitch=0
+        quality.value=qualityName
+        court3.prepare(w,id);feedback={};menu.hidden=false
+    }""",args.quality)
+    page.wait_for_timeout(700)
+    for name in ['approach','flank','rivals','lineup','point']:
+        result=page.evaluate("""name=>{
+          menu.hidden=true
+          for(const q of w.players)if(q.uid!==id)q.dead=15
+          const p=w.players[id]
+          Object.assign(p,{x:-7,y:0})
+          const put=(i,h,x,y,a=Math.PI)=>Object.assign(w.players[i],{h,x,y,a,dead:0,hp:heroes[h][4]})
+          pitch=angle=0
+          if(name==='flank'){p.x=-10;p.y=1.2;angle=.96}
+          if(name==='rivals'||name==='lineup'){
+            const base=name==='rivals'?3:6
+            put(1,base,-3.65,-1.63,2.8)
+            put(3,base+1,-3.88,0)
+            put(5,base+2,-3.55,1.7,-2.8)
+          }
+          if(name==='point'){
+            p.x=-3.8
+            put(1,3,1.7,-.8);put(3,6,4.7,1.8);put(5,5,5.7,-2.4)
+            put(2,2,-1.2,1.96,.12);put(4,7,-.87,-2.19,.23)
+          }
+          w.count=[0,0]
+          for(const q of w.players)if(!q.dead&&Math.hypot(q.x,q.y)<w.radius)w.count[q.team]++
+          w.zone=w.count[0]?(w.count[1]?3:1):w.count[1]?2:0
+          draw();menu.hidden=false;return [renderStats.calls,renderStats.triangles]
+        }""",name)
+        page.wait_for_timeout(180)
+        page.evaluate('()=>{menu.hidden=true;draw();menu.hidden=false}')
+        page.screenshot(path=args.out/(name+'.jpg'),quality=95)
+        print(name,result)
+    assert not errors,errors
+    browser.close()

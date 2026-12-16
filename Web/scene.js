@@ -2,7 +2,7 @@
 /*CARRY*/
 const renderStats={}
 // Internal raster width, shadow size, decorative motes per skill, LOD thresholds in court units.
-const presets={low:[960,0,2,3,7],competitive:[1280,0,3,4,9],medium:[1280,512,5,5,10],high:[1280,1024,9,7,13],epic:[1280,2048,14,9,16]}
+const presets={low:[960,0,2,3,7],competitive:[1280,0,3,4,9],medium:[1280,512,5,5,10],high:[1920,1024,9,7,13],epic:[2560,2048,14,9,16]}
 function buildCourt(T){
  const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(73,16/9,.025,140)
  // Keep WebGL and HUD in separate compositor layers during play. Capture utilities
@@ -42,6 +42,7 @@ function buildCourt(T){
   key.shadow.mapSize.set(preset[1]||512,preset[1]||512)
  }
  scene.add(cam)
+ scene.fog=new T.FogExp2(0x655576,.018)
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFSoftShadowMap
  let lod=0
@@ -113,28 +114,19 @@ function buildCourt(T){
  specks.renderOrder=-99
  horizon.add(specks)
  skyline.repeat.x=3;skyline.offset.x=-.25
- const tile=texture(512,(ctx,s)=>{
- ctx.fillStyle='#1a1c29';ctx.fillRect(0,0,s,s)
- for(let y=0;y<4;y++)for(let x=0;x<4;x++){
- let u=x*128,v=y*128,l=23+4*sin(x*67+y*38)
- ctx.fillStyle='hsl(222,18%,'+l+'%)';ctx.fillRect(u+1,v+1,126,126)
- ctx.strokeStyle='#a1acb044';ctx.strokeRect(u+2,v+2,123,123)
- ctx.strokeStyle='#15182755';ctx.strokeRect(u+9,v+9,109,109)
- ctx.save();ctx.translate(u+64,v+64);ctx.rotate(pi/4);ctx.strokeRect(-36,-36,72,72);ctx.restore()
- }
- for(let j=0;j<42000;j++){ctx.fillStyle=j%2?'#fff1':'#0002';ctx.fillRect(Math.random()*512,Math.random()*512,Math.random()*5,1)}
- })
- tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.repeat.set(9,6.5);tile.anisotropy=4
- let floor=mesh(scene,new T.PlaneGeometry(36,26),new T.MeshStandardMaterial({map:tile,bumpMap:tile,bumpScale:.2,roughness:.5}),0,0,0);floor.rotation.x=-pi/2;floor.receiveShadow=true
- const levels=[]
+ /*COURT*/
+ const levels=[],shades=[]
  function level(forge,n){
  let root=group(scene),b=group(root),accent=forge?fire:sun
  for(const [x,z,w,d,h] of terraces(forge)){
-  box(b,x,h/2,z,w,h,d,slate)
+  box(b,x,h/2,z,w,h,d,ashlar)
+ box(b,x,h-.089,z,w+.014,.036,d+.024,metal)
+ box(b,x,h-.032,z,w+.012,.083,d+.016,ashlar)
   box(b,x,h+.01,z-Math.sign(z)*d*.46,w,.025,.065,accent,true)
  }
  // Inlaid brass leads around the staging piers. Opposite lanes have different heraldry.
  const slice=!forge&&n===5
+ shades[forge?1:slice?2:0]=courtyardShade(root,n,forge)
  if(slice)for(const side of [-1,1])for(const flank of [-1,1]){
   const enamel=flank<0?0x32728c:0x884635
   for(const [x,z,len,turn] of [[13.36,5.85,4.3,0],[9.5,8,7.72,1],[5.65,7.37,1.26,0]]){
@@ -146,7 +138,9 @@ function buildCourt(T){
  const stone=forge?0x322836:slate
  for(let [a,z,c,f] of courtBlocks(forge,n)){
  let x=(a+c)/2,y=(z+f)/2,w=c-a,d=f-z,edge=w>5||d>5,h=edge?1.35:forge?2.8:3.25
- box(b,x,h/2,y,w,h,d,stone);shade(b,x,y,w*2.35,d*2.35)
+ box(b,x,h/2,y,w,h,d,slice?ashlar:stone)
+ if(slice&&!edge)pierDetail(b,x,y,w,d,h)
+ else if(!edge)shade(b,x,y,w*2.35,d*2.35)
  for(let j of [.1,.26,h-.18,h])box(b,x,j,y,w+.07,.085,d+.07,j===h?metal:coal)
  for(let sign of [-1,1]){
  for(let side of [-1,1]){
@@ -155,7 +149,7 @@ function buildCourt(T){
  for(let j of [.35,h-.32])cyl(b,X,j,Z,.19,.19,.09,metal,8)
  if(!edge)cyl(b,X,h+.35,Z,.01,.18,.72,metal,6)
  }
- if(edge)continue
+ if(edge||slice)continue
  for(let axis of [0,1]){
  let X=x+(axis?0:sign*(w/2+.015)),Z=y+(axis?sign*(d/2+.015):0)
  box(b,X,h*.58,Z,axis?.79:.04,h*.8,axis?.04:.79,forge?0x1a111b:0x193553)
@@ -163,24 +157,6 @@ function buildCourt(T){
  let inset=axis?.56:.57
  let offset=j*inset
  box(b,X+(axis?offset:sign*.03),h*.5,Z+(axis?sign*.03:offset),axis?.04:.05,h*.83,axis?.05:.04,metal)
- }
- if(slice){
- // Moon arch on the cool side, three rising rays on the warm side.
- const badge=group(b,X+(axis?0:sign*.07),h*.58,Z+(axis?sign*.07:0))
- badge.rotation.y=axis?(sign<0?pi:0):sign*pi/2
- if(y<0){
-  ring(badge,0,.1,0,.274,0x80c5da,.032)
-  box(badge,0,-.22,0,.055,.62,.045,0x80c5da,true)
- }else for(let j=-1;j<=1;j++)
-  box(badge,j*.19,.04,0,.067,j?.59:.96,.05,0xeab679,true).rotation.z=-j*.27
- // Put the individual heraldry meshes in the common instancing batch.
- badge.updateMatrix()
- for(const obj of [...badge.children]){
-  obj.applyMatrix4(badge.matrix)
-  b.add(obj)
- }
- b.remove(badge)
- continue
  }
  for(let i=-2;i<=2;i++){
  let height=(forge?1.42:.95)-Math.abs(i)*.19
@@ -194,6 +170,7 @@ function buildCourt(T){
  }else if(!edge){cyl(b,x,h+.2,y,.44,.22,.4,metal);oval(b,x,h+.55,y,.15,.48,.15,sun,true);glow(root,x,h+.57,y,2,fire)}
  }
  for(let s of [-1,1])for(let axis of [0,1]){
+ if(slice){gallery(b,s,axis);continue}
  let wall=group(root,axis?0:s*18.5,0,axis?s*13.5:0);if(!axis)wall.rotation.y=pi/2
  let count=axis?6:4
  for(let j=-count;j<=count;j++){
@@ -255,9 +232,57 @@ function buildCourt(T){
  sunMap.colorSpace=T.SRGBColorSpace;sunMap.anisotropy=4
  const sunPlate=new T.MeshStandardMaterial({map:sunMap,roughness:.48,metalness:.19,side:T.DoubleSide})
  const championMats={}
+ const silk=new Map()
+ function brocade(color){
+  if(!silk.has(color)){
+   const map=texture(256,(ctx,s)=>{
+    ctx.fillStyle='#'+color.toString(16).padStart(6,'0')
+    ctx.fillRect(0,0,s,s)
+    const wash=ctx.createLinearGradient(0,0,0,s)
+    wash.addColorStop(0,'#050926aa');wash.addColorStop(.52,'#16102611');wash.addColorStop(1,'#08092b99')
+    ctx.fillStyle=wash;ctx.fillRect(0,0,s,s)
+    ctx.strokeStyle='#d3ae69'
+    for(const k of [5,14]){
+     ctx.lineWidth=k===5?6:2;ctx.strokeRect(k,k,s-2*k,s-2*k)
+    }
+    for(let i=0;i<3;i++){
+     ctx.lineWidth=i===1?5:2
+     ctx.beginPath();ctx.moveTo(15,184+i*7);ctx.lineTo(128,213+i*7);ctx.lineTo(241,184+i*7);ctx.stroke()
+    }
+    ctx.translate(128,112);ctx.scale(1,.38)
+    for(let i=0;i<8;i++){
+     ctx.rotate(pi/4);ctx.beginPath();ctx.moveTo(0,13);ctx.lineTo(9,32)
+     ctx.lineTo(0,i%2?53:86);ctx.lineTo(-9,32);ctx.closePath();ctx.lineWidth=3;ctx.stroke()
+    }
+   })
+   const mat=new T.MeshStandardMaterial({map,roughness:.78,side:T.DoubleSide})
+   mat.userData.champion=color
+   championMats[color]=mat;silk.set(color,mat)
+  }
+  return silk.get(color)
+ }
+ const harnessMap=new T.TextureLoader().load('REGALIAIMAGE')
+ harnessMap.colorSpace=T.SRGBColorSpace
+ harnessMap.anisotropy=4
+ const harness=new T.MeshStandardMaterial({map:harnessMap,bumpMap:harnessMap,bumpScale:.0035,roughness:.43,metalness:.26,side:T.DoubleSide})
+ harness.userData.champion=9
+ championMats[9]=harness
  function championSurface(m,code,row){
   if(row){
-   m.material=material(row===2?0x1e2638:tones[code]);return m
+   const g=m.geometry,v=g.attributes.position,uv=g.attributes.uv
+   g.computeBoundingBox()
+   const bounds=g.boundingBox,size=bounds.getSize(new T.Vector3())
+   const tile=code-3
+   // Keep the crest on the breast. Use smaller areas of filigree for segmented trim.
+   for(let i=0;i<v.count;i++){
+    const x=(v.getX(i)-bounds.min.x)/size.x,y=(v.getY(i)-bounds.min.y)/size.y
+    let u=.035+.93*x,t=.045+.91*y
+    if(row===2){u=.125+.75*x;t=.035+.39*y}
+    if(row===3){u=.04+.35*x;t=.17+.49*y}
+    if(row===4){u=.025+.95*x;t=.012+.18*y}
+    uv.setXY(i,(tile%3+u)/3,(1-Math.floor(tile/3)+t)/2)
+   }
+   m.material=harness;return m
   }
   if(!championMats[code]){
    const map=new T.TextureLoader().load(document.querySelectorAll('.hero img')[code].src)
@@ -297,7 +322,8 @@ function buildCourt(T){
  const tiers=meshesByHero.get(code)
  const faceOffset=(units.length*.731)%4
  let detail=-1
- shade(root,0,0,2.2,1.4)
+ const footprint=contact(root,0,0,1.73,1.29)
+ const castShade=contact(scene,0,0,1.09,2.42);castShade.rotation.order='YXZ';castShade.rotation.y=.87
  let cast=glow(arms[1].elbow,0,-.377,.02,.41,light)
  let spell=oval(arms[1].elbow,0,-.375,0,.064,.069,.058,light,true)
  let band=ring(fx,0,h===0?1:.08,0,code===2?4:code===6?3.5:code===3?3:h===0?.92:.67,light,.025)
@@ -308,6 +334,7 @@ function buildCourt(T){
  let lastLift=0,landing=0,sampleTime=0,pace=0,heading=1,lateral=0,cycle=0,velocity=0,block=0,phase=0,move=0,attack=0,oldX,oldZ,prevShot=0,prevHP=0,impact=0,fall=0,trail=[],yaw
  if(h===1)for(let i=0;i<10;i++)trail.push(glow(scene,0,0,0,.7,fire))
  return (q,p,t,dt,simTime)=>{
+ castShade.visible=false
  const hidden=q===p||q.x===undefined
  if(hidden){
   root.visible=false;trail.forEach(m=>m.visible=false);oldX=undefined
@@ -339,6 +366,9 @@ function buildCourt(T){
  let alpha=1-Math.exp(-dt*18)
  if(snap||yaw===undefined)yaw=q.a
  yaw+=Math.atan2(sin(q.a-yaw),cos(q.a-yaw))*alpha
+ footprint.position.y=.031+floorAt(layoutForge,q.x,q.y)
+ castShade.visible=visible&&!preset[1]&&footprint.position.y<.1
+ castShade.position.set(q.x-.52,.032,q.y-.44)
  root.position.set(q.x,0,q.y);root.rotation.y=pi/2-yaw
  let air=Math.min(1,Math.abs(q.vy)*.32)
  const speed=Math.min(heroes[code][5]*1.35,travel/Math.max(dt,.001))
@@ -364,9 +394,13 @@ function buildCourt(T){
  locks.rotation.x=.052*sin(t*5)+.095*move-.08*air;locks.rotation.z=.092*sin(t*4)*(move+.27)
  hips.forEach(({hip,knee,foot},j)=>{
  let k=j?1:-1,cycle=phase+pi*j,gait=sin(cycle)*move
- let bend=.112+move*(.2+.96*Math.pow(Math.max(0,cos(cycle)),2))+air*(j?.92:.55)
+ const readyPose=(1-move)*(1-air)*(1-fall)
+ const weight=role(code)===0?.43:role(code)===2?.16:.31
+ let bend=.112+weight*readyPose+move*(.2+.96*Math.pow(Math.max(0,cos(cycle)),2))+air*(j?.92:.55)
  hip.rotation.x=-gait*forward*.65-bend*.51-air*(j?.52:.12)
- hip.rotation.z=k*.075+gait*strafe*.51
+ hip.rotation.x+=k*.24*readyPose
+ hip.rotation.z=k*(.075+.22*weight*readyPose)+gait*strafe*.51
+ foot.rotation.y=k*.19*readyPose
  knee.rotation.x=bend
  foot.rotation.x=-bend*.45+move*.31*Math.max(0,cos(cycle))
  let {shoulder,elbow,hand}=arms[j]
@@ -375,6 +409,19 @@ function buildCourt(T){
  shoulder.rotation.x=(j?-.38-push*1.14-q.pitch*.65:h===0?-.33-.44*push:h===1?.04:-.22)+gait*.36*(j||h===1?1:.26)
  elbow.rotation.x=j?-1.04+push*.79:h===0?-1.14+.4*push:h===1?-.58:-.95
  hand.rotation.x=j?-.16+.3*push:0
+ if(h!==0){
+  const rest=readyPose*(1-push)
+  shoulder.rotation.x+=rest*(j?.22:-.18)
+  shoulder.rotation.z+=k*weight*.44*rest
+  elbow.rotation.x-=rest*(j?.11:h===2?.08:.49)
+  elbow.rotation.z+=k*(j?-.25:.13)*rest
+  if(!j){
+   pelvis.position.y-=readyPose*(weight*.112+.018)
+   torso.rotation.y+=.27*rest
+   head.rotation.y-=.26*rest
+   torso.rotation.x+=weight*.21*rest+.019*sin(t*3+q.uid)
+  }
+ }
  })
  if(h===0&&!url.searchParams.has('legacyPose')){
   let blend=1-Math.exp(-dt*12)
@@ -455,7 +502,18 @@ function buildCourt(T){
   }
  }
  const guard=group(hands),rod=group(hands),flames=group(hands)
- crest(guard,true)
+ const aegis=crest(guard,true)
+ // Replace the small painted boss with the same solar relief carried by the court.
+ const faceplate=aegis.children.find(m=>m.material===sunPlate)
+ // The chord across a bent panel sits inside the enamel. Bring the boss
+ // forward so grazing views cannot expose a wedge of the backing plate.
+ const shieldPosition=faceplate.geometry.attributes.position
+ shieldPosition.setZ(0,.126)
+ faceplate.geometry.computeVertexNormals()
+ const shieldUV=faceplate.geometry.attributes.uv
+ for(let i=0;i<shieldUV.count;i++)
+  shieldUV.setXY(i,(shieldUV.getX(i)-.51)/.49,(shieldUV.getY(i)-.01)/.49)
+ faceplate.material=new T.MeshStandardMaterial({map:dawn,bumpMap:dawn,bumpScale:.006,metalness:.36,roughness:.36,side:T.DoubleSide})
  glow(guard,0,.065,.195,.22,sun)
  cyl(rod,0,-.43,0,.021,.016,.97,metal)
  const haloStart=rod.children.length
@@ -615,13 +673,15 @@ function fieldsView(w,p,t){
  }
  const carry={}
  const actors=new Map(),projectiles=[]
- let units=[],pulse=0,lastTime=0,guardEase=0
+ let layoutForge=false,units=[],pulse=0,lastTime=0,guardEase=0
  function render(w,p,a,preparing=false){
  if(preset!==presets[quality.value])configure()
  let forge=+!!w.forge,t=performance.now()*.001,dt=Math.min(.08,t-lastTime);lastTime=t
+ layoutForge=!!forge
  const layout=forge?1:w.n===5?2:0
  if(!levels[layout])levels[layout]=level(forge,w.n)
  levels.forEach((l,i)=>l.visible=i===layout)
+ shades[layout].material.opacity=preset[1]?.39:1
  hemi.color.setHex(forge?0xffac7c:0xffede4);rim.color.setHex(forge?0xff6633:0x8fdaff)
  horizon.position.set(p.x,13,p.y);horizon.rotation.y=forge?1.18:0
  skyMat.color.setHex(forge?0xff9066:0xffffff)
