@@ -273,3 +273,15 @@ Both mixed-rendering trials used 144 FPS caps. An eye interval is a consecutive 
 In the variable run 980 remote gaps exceeded 50 ms with a 90.29 ms maximum. Smoothing local corrections leaves that failure open. The sole rendered client in that run still had five camera corrections over 10 cm with a 19.60 cm maximum. Eight clients used null RHI. Validate camera comfort, near-cover alignment and hit feedback with people before acceptance.
 
 All 44 staged files matched extraction of Fracture-Win64-Basalt-014-26.zip. SHA-256 was 9cf67371eba49e0c0be29c4792e342c84688f2791c9f8498976612e4eb22376c.
+
+### Close contact and prediction
+
+Using same-frame horizontal centers in the two build 26 traces, 303 of 317 corrections over 10 cm happened within 105 cm of a remote pawn. Measuring separation after a correction can bias that observation. The court report now groups consecutive eye intervals by the **previous** frame's distance to the nearest remote capsule center. The 105 cm band is 21 cm beyond the combined radii. These proxy coordinates omit height and life state, so proximity alone cannot establish collision. The report omits the grouping if the owner frame span and all nine proxy sample counts do not match the engine frame count.
+
+| Run | Large shifts / near intervals | Large shifts / far intervals |
+|---|---:|---:|
+| Build 26 fixed | 123 / 9,679 | 13 / 27,116 |
+| Build 26 variable | 149 / 12,532 | 32 / 23,136 |
+| Probe 27 fixed | 245 / 11,453 | 16 / 22,804 |
+
+Probe 27 kept the default collision response. It counted calls to GetPenetrationAdjustment for a pawn hit by an autonomous client during saved-move replay. Zero were observed across the nine owners despite 261 large shifts. The proposed clamp in that path had no opportunity to act and was discarded. Ordinary blocking hits, sliding and disagreement over positions remain plausible. The probe executable is for internal diagnosis only. Build 26 remains the review package.

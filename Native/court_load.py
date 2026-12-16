@@ -208,6 +208,28 @@ def eye_motion(lines):
                 changed=sum(v>.01 for v in raw),capsule=summary(raw),eye=summary(shown))
 
 
+def proximity(eyes, visuals, frame_count):
+    """Compare the previous frame's XY spacing to the next replay displacement."""
+    start, end = (int(line.split(",",1)[0]) for line in (eyes[0],eyes[-1]))
+    if end-start+1 != frame_count or len(visuals)!=9 or any(len(v)!=frame_count for v in visuals.values()):
+        # Living traces can legitimately start late or stop early. Never shift them to fit.
+        return None
+    counts = {k:dict(intervals=0,above10Cm=0) for k in ("near","far")}
+    previous = None
+    for line in eyes:
+        frame,x,y,_,_,_,_,dx,dy,dz = map(float,line.split(","))
+        index = int(frame)-start
+        size = math.hypot(dx,dy,dz)
+        if previous and index==previous[0]+1 and size<=40.001:
+            nearest = min(math.dist(previous[1],tuple(map(float,trace[index-1].split(",")[1:3])))
+                          for trace in visuals.values())
+            bucket = counts["near" if nearest<=105 else "far"]
+            bucket["intervals"] += 1
+            bucket["above10Cm"] += size>10
+        previous = index,(x,y)
+    return counts
+
+
 def rendered_timing(log, stamps, visuals):
     for axis, size in (("x","1920"),("y","1080")):
         sizes = re.findall(rf'systemresolution\.res{axis}="(\d+)"',log)
@@ -280,7 +302,8 @@ def report_court(session):
         stats["corrections"] = correction_stats(log,wave_returns(authority[own],side))
         eye = evidence(name,"eye")
         if eye.exists():
-            stats["view"] = eye_motion(eye.read_text().splitlines())
+            eyes = eye.read_text().splitlines()
+            stats["view"] = eye_motion(eyes)
         elif session.require_eye:
             raise ValueError(f"Missing eye trace for {name}")
         if any(stats.get(k+"BytesPerSec",{}).get("median",0)<=0 for k in ("send","receive")):
@@ -289,6 +312,9 @@ def report_court(session):
         visuals = group(evidence(name,"visual"))
         if set(visuals)!=set(views):
             raise ValueError(f"Missing proxy frames for {name}")
+        if "view" in stats:
+            count = len(evidence(name,"frames").read_text().splitlines())
+            stats["previousSpacing"] = proximity(eyes,visuals,count)
         if name == session.rendered_peer:
             timing = stats["clientFrames"] = rendered_timing(
                 log, evidence(name,"frames").read_text().splitlines(),visuals)

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
@@ -17,6 +17,17 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_previous_spacing(self):
+        trace = ["0,100,0,0,0,0,0","1,120,0,0,0,0,0","2,105,0,0,0,0,0",
+                 "3,100,0,0,0,0,0","4,120,0,0,0,0,0"]
+        views = dict.fromkeys(range(9),trace)
+        eyes = [f"{index},0,0,0,0,0,46,{size},0,0" for index,size in
+                [(55,0),(56,12),(57,8),(59,20)]]
+        self.assertEqual(proximity(eyes,views,5),{
+            "near":{"intervals":1,"above10Cm":1},"far":{"intervals":1,"above10Cm":0}})
+        self.assertIsNone(proximity(eyes[1:],views,5))
+        self.assertIsNone(proximity(eyes,{**views,0:trace[:-1]},5))
+
     def test_eye_motion(self):
         base = [f"{i},0,0,100,0,0,146,0,0,0" for i in range(101)]
         samples = base + ["101,13,0,100,6,0,146,10,0,0",
