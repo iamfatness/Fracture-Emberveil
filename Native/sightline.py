@@ -35,9 +35,17 @@ if __name__=="__main__":
     parser.add_argument("game",type=Path)
     parser.add_argument("--height",type=int,choices=(720,1080),default=720)
     parser.add_argument("--moon",action="store_true")
+    parser.add_argument("--steps",action="store_true",help="Measure the directional step fixture")
+    parser.add_argument("--movie",type=Path,help="Record the step fixture in a fresh extraction")
     parser.add_argument("--signals",action="store_true",help="Check cast ring cues on the free hand")
     args = parser.parse_args()
-    if args.signals:
+    if args.movie and not args.steps:
+        parser.error("--movie requires --steps")
+    if args.steps and args.signals:
+        parser.error("Choose one fixture")
+    if args.steps:
+        capture(args.game.resolve(),True,height=args.height,moon=args.moon,sightline="steps",movie=args.movie)
+    elif args.signals:
         capture(args.game.resolve(),True,height=args.height,moon=args.moon,sightline="signals")
     else:
         compare(args.game.resolve(),args.height,args.moon)

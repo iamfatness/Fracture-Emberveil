@@ -79,6 +79,32 @@ def check_controls(text):
     return len(rows)
 
 
+def check_steps(text):
+    """Compare evaluated ankles to their pre-IK position in the isolated shuttle."""
+    rows = re.findall(r"Court step ([^\r\n]+)",text)
+    bins = {"back":[],"left":[],"right":[]}
+    height = tilt = 0.
+    for line in rows:
+        sample = tuple(map(float,line.split()))
+        f,r,reach,after,shift,width,dz,angle = sample
+        if (not all(map(math.isfinite,sample)) or math.hypot(f,r)>1.001 or
+                width<8 or abs(dz)>1 or not 0<=angle<.02):
+            raise ValueError("Invalid ankle separation, height, heading or rotation")
+        height,tilt = max(height,abs(dz)),max(tilt,angle)
+        if f<-.98:
+            if abs(after-f*reach)>1:
+                raise ValueError("Backpedal did not reverse the step")
+            bins["back"].append(after)
+        elif abs(r)>.98:
+            if abs(after-f*reach)>1 or (abs(shift)>1 and shift*reach*r<0):
+                raise ValueError("Incorrect lateral step")
+            bins["right" if r>0 else "left"].append(shift)
+    if any(len(b)<50 or min(b)>-5 or max(b)<5 for b in bins.values()):
+        raise ValueError("Incomplete directional coverage")
+    return dict(samples=len(rows),coverage={k:len(b) for k,b in bins.items()},
+                maxHeightDeltaCm=height,maxAngleRad=tilt)
+
+
 def check_stride(text):
     rows = re.findall(r"Court stride ([^\r\n]+)",text)
     times = set()
@@ -341,6 +367,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             "-NoScreenMessages", "-abslog=" + str(log)]
     if sightline:
         args.extend(["-CaptureSightline","-BENCHMARK","-FPS=30"])
+        if sightline=="steps":
+            args.append("-CaptureSteps")
         if sightline=="signals":
             args.append("-CaptureSignals")
         if sightline=="solid":
@@ -389,6 +417,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
                    text.count("Vael review mesh and six clips loaded") < 10 or
                    "missing usage flag SkeletalMesh" in text or "Failed to compile Material" in text):
         raise RuntimeError(f"Check imported review assets in {log}")
+    if sightline=="steps":
+        print("Step trace",log,check_steps(text))
     if sightline=="signals" and observed_sweeps(text)!=[1,1]:
         raise ValueError("Expected a suppressed close cue and one cue per side")
     if sightline and text.count("Vael close ally mask loaded")!=(0 if sightline=="solid" else 10):

@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from court_load import Court, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 from online_round import check_results
 from sightline import difference
@@ -33,6 +33,16 @@ class SmokeJudge(unittest.TestCase):
         for bad in ([1.1,1], [1,float("nan")], [2,2.08], [0,1.08]):
             with self.assertRaises(ValueError):
                 shared_gaps({(1,2):long,(1,3):bad})
+
+    def test_steps(self):
+        good = "".join(f"Court step {f} {r} {x} {x*f} {x*r} 12 0.1 0.001\n"
+                       for f,r in ((-1,0),(0,1),(0,-1)) for x in (10,-10))*25
+        self.assertEqual(check_steps(good)["samples"],150)
+        for bad in ("",good.replace("12 ","0 ",1),good.replace("0.1 ","nan ",1),
+                    good.replace("10 -10 0","10 10 0",1),good.replace("10 0 10","10 0 -10",1),
+                    good.replace("0.001","0.5",1)):
+            with self.assertRaises(ValueError):
+                check_steps(bad)
 
     def test_stride(self):
         good = "".join(f"Court stride 7 {i/30} 0.42\n" for i in range(16))

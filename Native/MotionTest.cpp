@@ -104,6 +104,15 @@ int main()
         assert(Visual.X==0 && Visual.Y==0);
         Visual.Advance(.061,1,1,0);
         assert(Visual.X==0 && Visual.Y==0);
+        VaelMotion::Heading Direction;
+        for (int I=0; I<Hz; ++I) Direction.Advance(0,340,Dt);
+        assert(Direction.Right>.999 && std::abs(Direction.Forward)<.001);
+        Direction.Advance(0,-340,Dt);
+        assert(Direction.Right>0 && Direction.Right<1);
+        for (int I=0; I<Hz; ++I) Direction.Advance(-170,-170,Dt);
+        assert(std::abs(Direction.Right+.7071)<.001 && std::abs(Direction.Forward+.7071)<.001);
+        for (int I=0; I<Hz; ++I) Direction.Advance(0,0,Dt);
+        assert(Direction.Forward>.999 && std::abs(Direction.Right)<.001);
         CourtView::VisualRemainder Center;
         for (int I=0; I<Hz; ++I)
         {

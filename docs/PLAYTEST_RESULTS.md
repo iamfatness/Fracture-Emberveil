@@ -354,3 +354,13 @@ The standalone Sun opening passed --require-stride, --require-face, --check-seal
 Compared the same camera frames against build 58. Frames 103, 107 and 112 show a changed stance through the approach and arm extension. The shield and neighboring copies of Vael still crowd this angle. Forward locomotion clips cannot accurately represent strafing or backpedaling. No foot-lock or player acceptance claim.
 
 The mixed FPS packaged listen 5v5 check passed all 81 streams at fixed 40 ms per direction. Host 63.997 Hz with 16.29 ms P99. Offscreen client 143.98 FPS with 7.54 ms P99 and 10.19 ms maximum. Eight eligible presses produced a median 7.10 ms wrist response. This test excludes jitter and loss. Moon 1080p sightline comparisons changed 90.23 percent of the central region for a close ally, 0.065 percent for a distant ally and zero for a close rival.
+
+### Build 62 - steering the legs while aiming
+
+Verified 44 files from the Windows Development ZIP. SHA256 0ebc99eebb3af578bd7954e926c727fbb953acac0518f52492630d12436c0a78. The review animation proxy uses local velocity and AnimationCore two-bone IK to redirect the imported steps for lateral and backward motion. Heading changes ease over 55 ms. The animation does not change actor position, capsule collision, aim or movement packets.
+
+Six native suites and 64 Python judge tests passed. The isolated scripted shuttle captured 548 evaluated ankle samples per side, including 104 steady retreat, 138 left and 144 right samples. Sun 720p and Moon 1080p recorded maximum ankle height changes of 0.1164 and 0.1925 cm and sole rotation differences of 0.0031 and 0.0034 radians. The 320-frame Vael-steps-62.mp4 shows side steps with a high knee lift and the arm extending independently. This is procedural use of the forward gait. Planted-foot sliding, direction-specific performance capture, and ground contact still need work. The normal opening passed the face and stride checks.
+
+The first mixed FPS 5v5 packaged run used fixed 40 ms per direction, with no requested loss. All 81 streams met the existing delivery checks, yet 23 remote gaps exceeded 50 ms and the longest was 66.65 ms. The host averaged 63.91 Hz and peaked at 27.27 ms. The rendered seat averaged 143.41 FPS with a 32.56 ms peak. Six client stalls began within 4 ms of each other around 16.54 seconds on the shared PC. No cause was isolated.
+
+An unchanged repeat passed all 81 streams with no gaps over 50 ms. The longest was 35.08 ms. No remote client logged a frame over 25 ms. The host averaged 64.00 Hz with a 16.63 ms maximum. The rendered seat averaged 143.97 FPS and recorded a 7.18 ms median local windup across seven presses. This result does not resolve the previous hitch or variable latency failures.

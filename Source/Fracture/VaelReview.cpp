@@ -197,7 +197,8 @@ void AVaelPawn::UpdateReview(float Now)
     if (auto* Performance = Cast<UVaelPerformance>(GetMesh()->GetAnimInstance()))
     {
         ReviewClip = Pose.Action;
-        Performance->Drive(Sequence,Pose,ReviewClips[TravelClip].Get(),Travel,GetWorld()->GetDeltaSeconds(),HP,
+        Performance->Drive(Sequence,Pose,ReviewClips[TravelClip].Get(),Travel,
+            GetActorRotation().UnrotateVector(MotionVelocity),GetWorld()->GetDeltaSeconds(),HP,
             LastSwing>=0 ? Now-LastSwing : 1.f,VeilUntil>Now,HasAuthority() ? uint32(Lane+5*Team) : GetUniqueID());
         return;
     }

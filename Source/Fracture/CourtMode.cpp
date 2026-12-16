@@ -307,6 +307,25 @@ void ACourtHUD::DrawHUD()
                     It->SetActorHiddenInGame(Placed || (Ally && Frames>=200));
                     if (Placed) continue;
                     Placed = true;
+                    if (FParse::Param(FCommandLine::Get(),TEXT("CaptureSteps")))
+                    {
+                        It->SetActorHiddenInGame(Ally);
+                        if (Ally) continue;
+                        // A repeatable sideways shuttle, then back away and return.
+                        const int32 T = (Frames-10)%120;
+                        const int32 Phase = T/30;
+                        const float U = float(T%30)/30;
+                        const float Lateral = Phase==0 ? -240*U : Phase==1 ? -240+240*U : 0;
+                        const float Depth = Phase<2 ? 300 : Phase==2 ? 300+240*U : 540-240*U;
+                        const FVector Forward = Local->GetActorForwardVector(), Right = Local->GetActorRightVector();
+                        It->SetActorLocationAndRotation(Local->GetActorLocation()+Forward*Depth+Right*Lateral,
+                            Local->GetActorRotation()+FRotator(0,180,0));
+                        It->GetCharacterMovement()->Velocity = Phase==0 ? -240*Right : Phase==1 ? 240*Right :
+                            Phase==2 ? 240*Forward : -240*Forward;
+                        It->CaptureCast(GetWorld()->GetGameState<ACourtState>()->GetServerWorldTimeSeconds(),
+                            T==12 || T==47 || T==72);
+                        continue;
+                    }
                     const bool Signals = FParse::Param(FCommandLine::Get(),TEXT("CaptureSignals"));
                     if (Signals && ((Frames<200)!=Ally))
                     {

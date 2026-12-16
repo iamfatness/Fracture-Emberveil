@@ -16,6 +16,18 @@ namespace VaelMotion
         return float((Seed*2654435761u)>>16)/65536.f;
     }
 
+    struct Heading
+    {
+        float Forward = 1, Right = 0;
+        void Advance(float F, float R, float Dt)
+        {
+            const float Speed = std::hypot(F,R);
+            const float Weight = 1.f-std::exp(-Dt/.055f);
+            Forward += Weight*((Speed>1 ? F/Speed : 1.f)-Forward);
+            Right += Weight*((Speed>1 ? R/Speed : 0.f)-Right);
+        }
+    };
+
     struct Expression
     {
         float Blink, Flinch, Tension;
