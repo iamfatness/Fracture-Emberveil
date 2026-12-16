@@ -88,6 +88,13 @@ public:
     UPROPERTY(Replicated) uint8 HurtSector = 0;
     bool FacesSource(const FVector& Source) const;
     UPROPERTY(Replicated) uint8 HurtOutcome = 0;
+    UPROPERTY(Replicated) float OtherHitAt = -10.f;
+    UPROPERTY(Replicated) uint8 OtherHit = 0;
+    bool ShowOtherHit(float Now) const
+    {
+        return OtherHit && FractureRules::RecentImpact(Now,OtherHitAt) &&
+            FractureRules::SeparateArcs(HurtSector,OtherHit&15);
+    }
     bool VeilHit() const { return HurtOutcome==FractureRules::VeilReduced; }
     UPROPERTY(Replicated) float LastLoss = 0.f;
     UPROPERTY(Replicated) float LastRange = 0.f;
@@ -97,7 +104,7 @@ public:
     UPROPERTY(Replicated) float FinishAt = -10.f;
     UPROPERTY(Replicated) uint8 FinishCount = 0;
 #if !UE_BUILD_SHIPPING
-    float LoggedFinish = -10.f, LoggedContact = -10.f;
+    float LoggedFinish = -10.f, LoggedContact = -10.f, LoggedHurt = -10.f;
 #endif
     bool ShowFinish(float Now) const { return FinishCount && Now-FinishAt>=-.1f && Now-FinishAt<1.1f; }
     UPROPERTY(Replicated) float MovementSpeed = 340.f;

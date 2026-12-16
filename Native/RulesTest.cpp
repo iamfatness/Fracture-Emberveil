@@ -7,6 +7,18 @@
 int main()
 {
     using namespace FractureRules;
+    assert(!SeparateArcs(15,0) && SeparateArcs(14,0) && SeparateArcs(0,8));
+    assert(!RecentImpact(1,-10) && RecentImpact(.67f,0) && !RecentImpact(.68f,0));
+    float PriorAt=-10;
+    unsigned char Prior=0;
+    RememberImpact(1,11,.9f,6,VeilBypassed,PriorAt,Prior);
+    assert(PriorAt==.9f && Prior==0x86);
+    RememberImpact(1.2f,9,1,11,VeilReduced,PriorAt,Prior);
+    assert(PriorAt==.9f && Prior==0x86);
+    RememberImpact(1.6f,13,1.2f,9,PlainHit,PriorAt,Prior);
+    assert(PriorAt==1.2f && Prior==0x19);
+    RememberImpact(1.6f,5,1.6f,13,VeilReduced,PriorAt,Prior);
+    assert(PriorAt==1.6f && Prior==0x2d);
     assert(SweepLookback(0)==0 && SweepLookback(-10)==0 && SweepLookback(19)==0);
     assert(std::abs(SweepLookback(50)-.03f)<.00001f && SweepLookback(900)==.060f);
     SweepHistory Track;

@@ -258,6 +258,8 @@ void ACourtHUD::ProbeCorner(int32 Frame)
     auto* Hero = Cast<AVaelPawn>(GetOwningPawn());
     if (!Hero || Frame<10) return;
     AVaelPawn* Rival = nullptr;
+    AVaelPawn* Second = nullptr;
+    const bool Crossfire=FParse::Param(FCommandLine::Get(),TEXT("CaptureCrossfire"));
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
     {
         if (*It==Hero) continue;
@@ -265,6 +267,11 @@ void ACourtHUD::ProbeCorner(int32 Frame)
         if (It->Team!=Hero->Team && It->Lane==0)
         {
             Rival=*It;
+            It->HoldCornerPose();
+        }
+        else if (Crossfire && It->Team!=Hero->Team && It->Lane==1)
+        {
+            Second=*It;
             It->HoldCornerPose();
         }
         else
@@ -290,6 +297,18 @@ void ACourtHUD::ProbeCorner(int32 Frame)
         const float Now=GetWorld()->GetGameState<ACourtState>()->GetServerWorldTimeSeconds();
         Hero->VeilUntil=Frame>=130 && Frame<194 ? Now+1 : 0;
         Hero->DawnUntil=Frame>=217 && Frame<245 ? Now+1 : 0;
+        if (Second)
+        {
+            Second->SetActorLocationAndRotation(FVector(660,12,98.15),FRotator(0,71,0));
+            if (Frame==188)
+            {
+                const float Before=Hero->HP;
+                Second->ExecuteAction(FractureRules::Sweep);
+                UE_LOG(LogTemp,Display,TEXT("Defense followup %d %d %d %d %.2f %.3f %d"),
+                    int32(Hero->OtherHit&15),int32(Hero->OtherHit>>4),int32(Hero->HurtSector),
+                    int32(Hero->HurtOutcome),Before-Hero->HP,Now-Hero->OtherHitAt,int32(Hero->ShowOtherHit(Now)));
+            }
+        }
         if (Frame%50==35)
         {
             // Seed a 60 ms history for a simulated late press. Both ends
@@ -635,13 +654,15 @@ void ACourtHUD::DrawMarkers(AVaelPawn* Hero,float Now,float Scale)
     Occupied.Emplace(FVector2D(X-40*Scale,Y-40*Scale),FVector2D(X+40*Scale,Y+40*Scale));
     if (Hero->ShowFinish(Now))
         Occupied.Emplace(FVector2D(X-95*Scale,Y+121*Scale),FVector2D(X+95*Scale,Y+161*Scale));
-    if (Now-Hero->HurtAt>=-.1f && Now-Hero->HurtAt<.68f && PlayerOwner)
+    auto ReserveImpact=[&](uint8 Sector)
     {
-        const float Az = FMath::DegreesToRadians(22.5f*Hero->HurtSector-float(PlayerOwner->GetControlRotation().Yaw));
+        const float Az = FMath::DegreesToRadians(22.5f*Sector-float(PlayerOwner->GetControlRotation().Yaw));
         const FVector2D Arrow(X+FMath::Sin(Az)*90*Scale,Y-FMath::Cos(Az)*90*Scale);
         const FVector2D Padding(37*Scale,37*Scale);
         Occupied.Emplace(Arrow-Padding,Arrow+Padding);
-    }
+    };
+    if (FractureRules::RecentImpact(Now,Hero->HurtAt)) ReserveImpact(Hero->HurtSector);
+    if (Hero->ShowOtherHit(Now)) ReserveImpact(Hero->OtherHit&15);
     if (bShowTiming)
     {
         const float Top = Canvas->ClipX >= 890 ? 15.f : 84.f;

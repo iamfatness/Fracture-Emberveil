@@ -551,6 +551,42 @@ def sweep_alignment(server, logs, sides, expected=38):
                 over100Ms=sum(d>100 for d in delays),over200Ms=sum(d>200 for d in delays))
 
 
+def incoming_outcomes(server,logs):
+    """Match replicated defender state. Several hits can share one tick."""
+    def events(log,owner=None):
+        for line in re.findall(r"Court incoming ([^\r\n]+)",log):
+            player,time,sector,kind,other_time,other = line.split()
+            player,time,sector,kind = int(player),float(time),int(sector),int(kind)
+            other_time,other = float(other_time),int(other)
+            if owner is None and player not in logs:  # listen host
+                continue
+            if (owner is not None and owner!=player or not 0<=time<math.inf or not 0<=sector<16
+                    or kind not in (1,2,4,8) or not -10<=other_time<=time
+                    or (other==0 and other_time!=-10)
+                    or (other!=0 and (other_time<0 or other>>4 not in (1,2,4,8)))):
+                raise ValueError("Invalid incoming impact")
+            yield player,time,sector,kind,other_time,other
+
+    truth = list(events(server))
+    seen = [event for owner,log in logs.items() for event in events(log,owner)]
+    if not truth or not seen or not set(seen)<=set(truth):
+        raise ValueError("Missing or mismatched defender state")
+    hits = {(p,t,s,k) for p,t,s,k,_,_ in truth}
+    primary = {(p,t,s,k) for p,t,s,k,_,_ in seen}
+    retained = {(p,ot,v&15,v>>4) for p,t,s,k,ot,v in seen
+                if v and t-ot<.68 and 2<=abs(s-(v&15))<=14}
+    if not retained<=hits:
+        raise ValueError("Unknown retained impact")
+    missing = hits-primary-retained
+    # Report overlaps separately without giving credit for a missing event.
+    adjacent = sum(any(p==q and t==u and k==other_kind and abs(s-r) in (1,15)
+                       for q,u,r,other_kind in primary)
+                   for p,t,s,k in missing)
+    return dict(sent=len(truth),distinct=len(hits),primary=len(primary),retained=len(retained),
+                recovered=len(retained-primary),missing=len(missing),missingAdjacentSameTick=adjacent,
+                retainedFlanks=sum(k==8 for _,_,_,k in retained))
+
+
 def contact_outcomes(server,logs):
     """Match individual authoritative confirmations to the owning peers."""
     def events(log,owner=None):
@@ -1086,6 +1122,9 @@ def report_court(session):
                 for name,c in clients.items()}
         report["tapComparison"] = sweep_alignment(server_log,logs,sides)
         print("Sweep comparison",report["tapComparison"],flush=True)
+        if "Court incoming " in server_log:
+            report["incoming"] = incoming_outcomes(server_log,logs)
+            print("Defender impact states",report["incoming"],flush=True)
         if "Court outcome " in server_log:
             report["contacts"] = contact_outcomes(server_log,logs)
             print("Contact outcomes",report["contacts"],flush=True)

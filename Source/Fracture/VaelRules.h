@@ -120,6 +120,31 @@ namespace FractureRules
         return Veiled ? VeilReduced : Guarded ? DawnReduced : VeilUp ? VeilBypassed : PlainHit;
     }
 
+    inline bool RecentImpact(float Now,float Stamp)
+    {
+        const float Age=Now-Stamp;
+        return Age>=-.1f && Age<.68f;
+    }
+
+    // A 16-sector compass wraps at north. Adjacent notches would overlap.
+    inline bool SeparateArcs(unsigned char A,unsigned char B)
+    {
+        const int Gap=std::abs(int(A)-int(B));
+        return Gap>=2 && Gap<=14;
+    }
+
+    // Keep one other direction. A bypass stays visible through a burst
+    // of frontal hits, without extending the original warning lifetime.
+    inline void RememberImpact(float Now,unsigned char Incoming,float LastAt,
+        unsigned char LastSector,unsigned char LastKind,float& OtherAt,unsigned char& Other)
+    {
+        if (!RecentImpact(Now,LastAt) || !SeparateArcs(Incoming,LastSector)) return;
+        if (RecentImpact(Now,OtherAt) && (Other>>4)==VeilBypassed &&
+            SeparateArcs(Incoming,Other&15) && LastKind!=VeilBypassed) return;
+        OtherAt=LastAt;
+        Other=static_cast<unsigned char>((LastKind<<4)|LastSector);
+    }
+
     inline float SweepDamage(bool Veiled, bool Guarded)
     {
         return 39.f * (Veiled ? .25f : Guarded ? .55f : 1.f);

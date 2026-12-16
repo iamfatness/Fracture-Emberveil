@@ -165,6 +165,8 @@ void AVaelPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
     DOREPLIFETIME_CONDITION(AVaelPawn,HurtAt,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,HurtSector,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,HurtOutcome,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,OtherHitAt,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AVaelPawn,OtherHit,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastLoss,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastRange,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AVaelPawn,LastContact,COND_OwnerOnly);
@@ -444,6 +446,8 @@ void AVaelPawn::ExecuteAction(int32 Slot)
         It->bReturning = false;
         const bool Protected = It->HasField(true,Now);
         const bool Veiled = It->VeilUntil>Now && It->FacesSource(GetActorLocation());
+        const uint8 Direction=FractureRules::Sector(float((GetActorLocation()-It->GetActorLocation()).Rotation().Yaw));
+        RememberImpact(Now,Direction,It->HurtAt,It->HurtSector,It->HurtOutcome,It->OtherHitAt,It->OtherHit);
         It->HurtOutcome = ContactType(It->VeilUntil>Now,Veiled,Protected);
         ContactFlags |= It->HurtOutcome;
         It->LastLoss = FMath::Min(It->HP,SweepDamage(Veiled,Protected));
@@ -459,7 +463,13 @@ void AVaelPawn::ExecuteAction(int32 Slot)
 #endif
         It->LastRange = float(D.Size2D())*.01f;
         It->HurtAt = Now;
-        It->HurtSector = FractureRules::Sector(float((GetActorLocation()-It->GetActorLocation()).Rotation().Yaw));
+        It->HurtSector = Direction;
+#if !UE_BUILD_SHIPPING
+        if (SweepTrial() && It->GetPlayerState())
+            UE_LOG(LogTemp,Display,TEXT("Court incoming %d %.6f %d %d %.6f %d"),
+                It->GetPlayerState()->GetPlayerId(),Now,int32(Direction),int32(It->HurtOutcome),
+                It->OtherHitAt,int32(It->OtherHit));
+#endif
         Record.Damage += It->LastLoss;
         It->HP -= It->LastLoss;
         It->DamageHistory.Record(Lane,Now,CourtTeamSize());
@@ -549,9 +559,9 @@ void AVaelPawn::SpawnAtHome()
     RecapHits = RecapSources = 0;
     RecapDuration = 0;
     GuardUntil = 0;
-    HurtAt = LastContact = FinishAt = -10.f;
+    OtherHitAt = HurtAt = LastContact = FinishAt = -10.f;
     FinishCount = 0;
-    HurtSector = HurtOutcome = ContactFlags = 0;
+    OtherHit = HurtSector = HurtOutcome = ContactFlags = 0;
     LastCount = 0;
     LastLoss = LastRange = 0.f;
     ReviveAt = 0;
@@ -565,6 +575,12 @@ void AVaelPawn::Tick(float DeltaSeconds)
     TRACE_CPUPROFILER_EVENT_SCOPE(Fracture_Pawn);
     Super::Tick(DeltaSeconds);
 #if !UE_BUILD_SHIPPING
+    if (!HasAuthority() && IsLocallyControlled() && HurtAt>LoggedHurt && GetPlayerState() && SweepTrial())
+    {
+        UE_LOG(LogTemp,Display,TEXT("Court incoming %d %.6f %d %d %.6f %d"),
+            GetPlayerState()->GetPlayerId(),HurtAt,int32(HurtSector),int32(HurtOutcome),OtherHitAt,int32(OtherHit));
+        LoggedHurt=HurtAt;
+    }
     if (!HasAuthority() && LastCount && LastContact>LoggedContact && GetPlayerState() && SweepTrial())
     {
         UE_LOG(LogTemp,Display,TEXT("Court outcome %d %.6f %d %d"),

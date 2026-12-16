@@ -278,6 +278,30 @@ def check_defense_panel(screens):
             raise ValueError(f"Defender banner missing or wrong tint at {n}: {dark}, {accent}, {letters}")
 
 
+def check_crossfire_arcs(screens):
+    # At 720p in this pose the earlier impact is at lower left and
+    # the frontal block sits directly above the reticle.
+    for frame in (192,207):
+        raw = subprocess.check_output(["ffmpeg","-loglevel","error","-i",screens/f"MovieFrame{frame:05}.png",
+                                       "-vf","crop=260:260:510:230","-pix_fmt","rgb24","-f","rawvideo","-"])
+        red = gold = 0
+        for i,(r,g,b) in enumerate(zip(raw[::3],raw[1::3],raw[2::3])):
+            x,y = i%260+510,i//260+230
+            if 535<x<595 and 350<y<445 and r>245 and abs(g-66)<10 and abs(b-33)<10:
+                red += 1
+            if 590<x<710 and 240<y<305 and r>245 and abs(g-215)<10 and abs(b-101)<10:
+                gold += 1
+        if gold<120 or (red<120 if frame==192 else red>40):
+            raise ValueError(f"Unexpected crossfire arcs at {frame}, red {red}, gold {gold}")
+
+
+def crossfire_results(text):
+    rows = re.findall(r"Defense followup ([^\r\n]+)",text)
+    if len(rows)!=1 or tuple(map(float,rows[0].split()))!=(6,8,11,2,9.75,.1,1):
+        raise ValueError(f"Expected a frontal Veil reduction 100 ms after the flank, got {rows}")
+    return defense_results(text)
+
+
 def defense_results(text):
     rows = [tuple(map(float,s.split())) for s in re.findall(r"Defense contact ([^\r\n]+)",text)]
     if len(rows)!=6:
@@ -551,7 +575,7 @@ def check_seal(screens, pair=False, sun=False, wide=False, trace=None):
             raise ValueError("Mismatched Dominion transition")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False, crossfire=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -565,6 +589,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         args.append("-CaptureCorner")
     if defense:
         args.append("-CaptureDefense")
+        if crossfire:
+            args.append("-CaptureCrossfire")
     if capsule_only:
         args.append("-CourtCapsuleOnly")
     if ally_spacing:
@@ -685,6 +711,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             check_sweep(screens,sweep_events(text),"Vael first person equipment ready" in text)
         if defense:
             check_defense_panel(screens)
+            if crossfire:
+                check_crossfire_arcs(screens)
         encode_fight(screens,inputs,movie)
         return text
     if fall:
@@ -717,6 +745,7 @@ if __name__ == "__main__":
     parser.add_argument("--check-guide",action="store_true",help="Verify the first two route arrows in build 48+")
     parser.add_argument("--drive-return",action="store_true",help="Capture a straight run from the first wave spawn")
     corner_mode = parser.add_mutually_exclusive_group()
+    corner_mode.add_argument("--crossfire",action="store_true",help="Check flank then frontal Veil in build 113+")
     corner_mode.add_argument("--defense",action="store_true",help="Check late presses from the defender's view in build 112+")
     corner_mode.add_argument("--corner",action="store_true",help="Check cover, Veil facing and Dawn in the isolated eastern peek")
     parser.add_argument("--close-pass",action="store_true",help="Use the build 105 turn settings for the Sun recap regression only")
@@ -779,11 +808,14 @@ if __name__ == "__main__":
         parser.error("--check-sun-seal requires --check-sweep with spacing and no Moon check")
     if args.check_seal and (not args.movie or not args.fight or args.moon or args.height!=720):
         parser.error("--check-seal requires a 720p Sun fight movie")
-    if args.corner or args.defense:
+    if args.corner or args.defense or args.crossfire:
         if not args.movie or args.height!=720 or args.moon or args.fight or args.measure or args.sound:
             parser.error("The pillar test needs its own 720p silent Sun movie")
-        trace = capture(args.game.resolve(),True,args.movie,corner=args.corner,defense=args.defense,require_equipment=True)
-        if args.defense:
+        trace = capture(args.game.resolve(),True,args.movie,corner=args.corner,defense=args.defense or args.crossfire,
+                        crossfire=args.crossfire,require_equipment=True)
+        if args.crossfire:
+            print("Crossfire check passed with primary losses",crossfire_results(trace))
+        elif args.defense:
             print("Late press losses",defense_results(trace))
         else:
             print("Corner sweep losses",corner_results(trace))

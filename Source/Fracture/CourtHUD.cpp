@@ -142,19 +142,19 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
             FString::Printf(TEXT("%d FINAL BLOWS"),int32(Hero.FinishCount));
         P.Center(10,V,Caption,White.CopyWithNewOpacity(Fade),1.32f);
     }
-    if (Hurt>=-.1f && Hurt<.68f && PlayerOwner)
+    auto DrawImpact=[&](uint8 Sector,uint8 Kind,float Age)
     {
-        const float Angle = FMath::DegreesToRadians(22.5f*Hero.HurtSector-float(PlayerOwner->GetControlRotation().Yaw));
-        const float A = FMath::Clamp((.68f-Hurt)/.4f,0.f,1.f);
-        const float R = 87+FMath::Clamp(Hurt*18,0.f,9.f);
+        const float Angle = FMath::DegreesToRadians(22.5f*Sector-float(PlayerOwner->GetControlRotation().Yaw));
+        const float A = FMath::Clamp((.68f-Age)/.4f,0.f,1.f);
+        const float R = 87+FMath::Clamp(Age*18,0.f,9.f);
         const float U=FMath::Sin(Angle), V=-FMath::Cos(Angle);
         const FLinearColor Red(1.f,.055f,.015f,A), Dark(0,0,0,.72f*A);
         // A curved band and a pointed notch remain legible at diagonal bearings.
         for (int Pass=0; Pass<2; ++Pass)
         {
             const float Weight = Pass ? 4.f : 7.f;
-            const auto Ink = Pass ? (Hero.VeilHit() ? FLinearColor(1.f,.68f,.13f,A) :
-                Hero.HurtOutcome==FractureRules::DawnReduced ? Ice.CopyWithNewOpacity(A) : Red) : Dark;
+            const auto Ink = Pass ? (Kind==FractureRules::VeilReduced ? FLinearColor(1.f,.68f,.13f,A) :
+                Kind==FractureRules::DawnReduced ? Ice.CopyWithNewOpacity(A) : Red) : Dark;
             for (int Side : {-1,1})
             {
                 float X=U*(R+7), Y=V*(R+7);
@@ -169,7 +169,11 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
             }
         }
         P.Line(U*(R-3),V*(R-3),U*(R+5),V*(R+5),FLinearColor(1,.82f,.54f,A),3);
-    }
+    };
+    const bool Other=Hero.ShowOtherHit(Now);
+    if (PlayerOwner && Other) DrawImpact(Hero.OtherHit&15,Hero.OtherHit>>4,Now-Hero.OtherHitAt);
+    if (PlayerOwner && FractureRules::RecentImpact(Now,Hero.HurtAt))
+        DrawImpact(Hero.HurtSector,Hero.HurtOutcome,Hurt);
     const Panel Life{*this,22*Scale,Canvas->ClipY-86*Scale,Scale};
     const float HP = FMath::Clamp(Hero.HP/FractureRules::Health,0.f,1.f);
     const FLinearColor Color = HP<=.3f ? Ember : Ice;
@@ -189,8 +193,9 @@ void ACourtHUD::DrawCombat(const AVaelPawn& Hero,float Now,float Scale)
     Life.Box(60,37,184*HP,12,Color);
     for (int I=1; I<8; ++I) Life.Box(59+23*I,37,2,12,Night);
 
-    // This label describes the last server hit even if the guard has since expired.
-    const bool Flanked=Hero.HurtOutcome==FractureRules::VeilBypassed;
+    // Keep a live bypass warning ahead of a later frontal reduction.
+    const bool Flanked=Hero.HurtOutcome==FractureRules::VeilBypassed ||
+        (Other && (Hero.OtherHit>>4)==FractureRules::VeilBypassed);
     const bool DawnHit=Hero.HurtOutcome==FractureRules::DawnReduced;
     if (Hurt>=-.1f && Hurt<.68f && (Flanked || Hero.VeilHit() || DawnHit))
     {
