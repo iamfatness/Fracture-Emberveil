@@ -131,8 +131,10 @@ int main()
         assert(Here.Length()<Radius && Guide(Here).Length()==0);
     }
     int Starts = 0;
-    for (int X=-1750; X<=1750; X+=25)
-        for (int Y=-1250; Y<=1250; Y+=25)
+    // The larger point absorbs previous off-point samples. Retain every
+    // 25 cm start and check both half steps on a 12.5 cm grid.
+    for (float X=-1750; X<=1750; X+=12.5f)
+        for (float Y=-1250; Y<=1250; Y+=12.5f)
         {
             const Point Spawn{float(X),float(Y)};
             if (Spawn.Length()<Radius || !Clear(Spawn,Spawn,42)) continue;

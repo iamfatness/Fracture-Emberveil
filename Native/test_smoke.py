@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 import pose_alignment
 from markers import focused_strip
 from court_load import gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from footwork import measure as footwork, contact as ground_contact
 from archive import verify_extraction
 from online_round import check_results
@@ -312,12 +312,21 @@ class SmokeJudge(unittest.TestCase):
         with self.assertRaises(ValueError):
             arrow_tilt(Path("probe"),720)
 
+    def test_interrupted_contact(self):
+        rows = ["Court cue 2 local 1","Court cue 6 local 1","Court approach 221 0 1 2 27.5",
+                "Court cue 8 local 1","Court approach 222 0 1 2 0"]
+        text = "\n".join(f"[{219+int(i>2)}]LogTemp: Display: {line}" for i,line in enumerate(rows))
+        self.assertEqual(interrupted_contact(text),1)
+        for bad in [text.replace("[220]","[221]"),text.replace("27.5","0"),
+                    text+"1",text.replace("cue 6","cue 5"),text+"Sweep arc "]:
+            self.assertFalse(interrupted_contact(bad))
+
     def test_wave_entries(self):
-        rows = [(0,320),(0,0),(-1500,320),(-520,290),(0,0),(-1400,320),(-514,310)]
+        rows = [(0,320),(0,0),(-1500,320),(-630,290),(0,0),(-1400,320),(-624,310)]
         text = "\n".join(f"Court approach {i} 0 {x} 0 {hp}" for i,(x,hp) in enumerate(rows,1))
         self.assertEqual(wave_entries(text,False),dict(respawns=2,pointEntryFrames=[1]))
         with self.assertRaises(ValueError):
-            wave_entries(text.replace("-514","-515"),False)
+            wave_entries(text.replace("-624","-625"),False)
         with self.assertRaises(ValueError):
             wave_entries(text.replace("approach 4","approach 8"),False)
 
@@ -781,8 +790,8 @@ class SmokeJudge(unittest.TestCase):
     def test_life_times(self):
         def row(t,x,hp):
             return f"{t},0,{x},0,100,0,0,0,{hp},0,0,0,0"
-        lines = [row(0,-1400,320),row(1,-515,320),row(2,-500,281),row(3,0,240),
-                 row(4,0,0),row(5,0,0),row(8,-1310,320),row(9,-600,281)]
+        lines = [row(0,-1400,320),row(1,-625,320),row(2,-500,281),row(3,0,240),
+                 row(4,0,0),row(5,0,0),row(8,-1310,320),row(9,-650,281)]
         self.assertEqual(life_times(lines),[
             dict(start=0,point=2,damage=2,defeat=4),
             dict(start=8,point=None,damage=9,defeat=None)])

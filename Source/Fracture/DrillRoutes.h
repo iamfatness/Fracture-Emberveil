@@ -68,8 +68,8 @@ namespace FractureRules
         {
             std::array<Cover,16> Result{};
             std::copy(Pillars().begin(),Pillars().end(),Result.begin());
-            Result[14] = {{0,-670},{280,95}};
-            Result[15] = {{0,670},{280,95}};
+            Result[14] = {{0,-Terrace},{280,95}};
+            Result[15] = {{0,Terrace},{280,95}};
             return Result;
         }();
         return Boxes;
@@ -213,7 +213,17 @@ namespace FractureRules
                 const Point Away = X < Y ? Point{std::copysign(1.f,D.X),0} : Point{0,std::copysign(1.f,D.Y)};
                 // In a narrow bypass a full outward stride can hit the opposing pillar.
                 const Point Along = X < Y ? Point{0,std::copysign(1.f,-Here.Y)} : Point{std::copysign(1.f,-Here.X),0};
-                if (!Clear(Here,Here+Away*60,42) && Clear(Here,Here+Along*60,42)) return Along*Sign;
+                if (!Clear(Here,Here+Away*60,42))
+                {
+                    // Between the rear pier and terrace, either wall leads back
+                    // to the same narrow corridor. Keep heading to its nearer end.
+                    if (X>=Y && std::abs(Here.Y)>Terrace && std::abs(Here.Y)<950.f)
+                    {
+                        const Point Exit{Here.X<0 ? -1.f : 1.f,0};
+                        if (Clear(Here,Here+Exit*60,42)) return Exit*Sign;
+                    }
+                    if (Clear(Here,Here+Along*60,42)) return Along*Sign;
+                }
                 return Away*Sign;
             }
         }

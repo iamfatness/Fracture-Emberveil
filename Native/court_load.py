@@ -11,7 +11,7 @@ import shutil
 import time
 import subprocess
 
-from capture import verify_movie
+from capture import POINT_RADIUS_CM, verify_movie
 from smoke import (ROOT, Session, motion_metrics, movement_warnings, tick_report,
                    wave_returns, correction_stats, remote_updates)
 
@@ -329,7 +329,7 @@ def life_times(lines):
                 lives[-1]["damage"] = t
             if hp==0:
                 lives[-1]["defeat"] = t
-        if hp>0 and math.hypot(x,y)<515 and lives[-1]["point"] is None:
+        if hp>0 and math.hypot(x,y)<POINT_RADIUS_CM and lives[-1]["point"] is None:
             lives[-1]["point"] = t
         previous = row
     if not lives:

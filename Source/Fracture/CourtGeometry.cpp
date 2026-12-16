@@ -196,7 +196,7 @@ void ACourtState::BeginPlay()
         for (int32 I = -4; I <= 4; ++I)
         {
             const double H = FMath::Min(3,5-FMath::Abs(I))*36.;
-            Box({80.*I,670.*S,H/2}, {80,190,H});
+            Box({80.*I,FractureRules::Terrace*S,H/2}, {80,190,H});
         }
     }
     for (const auto& Pillar : FractureRules::Pillars())

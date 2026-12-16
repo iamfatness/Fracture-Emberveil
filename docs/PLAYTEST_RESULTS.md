@@ -609,3 +609,27 @@ With 12 ms jitter and 1 percent loss, single taps, the delivery test failed. Ser
 ### Build 92 - Movement at the end of delivery gaps
 
 Joined the saved movement and model clocks for each remote player seen by a remote client. Of 2036 gaps over 50 ms, 1469 returning frames met the steady motion criteria. Pooled p99 deviation from the prior velocity on those frames was 19.54 cm for the capsule and 4.99 cm for the displayed model. Fourteen of those model steps exceeded 5 cm. In the next 50 ms p99 model deviation was 2.38 cm. A local replay using recorded positions and approximate frame times suggested a larger visual allowance could lower arrival p99 to 2.99 cm. No filter change shipped. The effect on targeting remains unknown. 80 offline tests passed.
+
+### Private browser preview 9 - Positioning and equipment
+
+c0ad944 changed 5v5 Basalt to a 12.5 m diameter and placed the two high ground centers at 7.65 m. 844273b added visible isolation as a targeting preference and corrected the first-person Ice Ward angle. All nine heroes now carry distinct third-person items. Vael and Tala gained first-person equipment and Iven's shield rises during Ice Ward. These models are visual. Silver Veil and Ice Ward retain their existing mitigation, without directional interception. The pinned Vael export remains unchanged.
+
+Tests/position.cjs ran on both sides. In a 6 m Tala mirror one 0.09 radian opening error left the other player with 12 HP instead of a trade. Stepping sideways avoided a 34 HP Iven hit. Moving behind a pier blocked a 13 HP Tala hit. Dive and Poke selected the separated healer while Brawl kept the closer target. All three chose the closer enemy after visible help arrived.
+
+Four training seeds, three plan pairings, both sides, Basalt reference rules, 24 bot matches each. The previous court had 6 Dive, 12 Brawl and 6 Poke wins and a 94.43 s mean duration. Geometry alone gave 12, 4 and 8 and 131.01 s. The current targeting plus geometry gave 12, 8 and 4 and 139.61 s. Each plan participates in 16 games. Mirrored games are paired observations. These small training samples cannot establish balance or player skill. A ten-player fixed pose showed equipment can still overlap side opponents. Private CI captured the front trio, flanks, additional groups and full point. These are staged views.
+
+Private CI 49807354789 passed regression, transport and court views for 844273b. Offline archive job skipped. Worker version a45fe4e1-dbce-4b76-ba4f-1a3c3674568e served the matching HTML with Cloudflare's challenge suffix. Missing and invalid keys returned 403, the temporary invite returned 200. A one-minute sample from ten connections on one machine recorded 60 Hz simulation and 30.00 snapshots/s. Delivery p99 47.72 ms, worst 270.76 ms. Of 31 intervals longer than 75 ms, 30 overlapped gaps on all ten seats. Host snapshot intervals stayed at or below 34 ms. This does not locate the stall or establish interstate performance.
+
+### Build 93 - Wide native point
+
+Win64 Development archive dc831f91f64c20563f094fb447e23c92399dd6e3353d804b46a01bb3831634ab. All 44 staged files verified on extraction. The imported court GLB hash starts 18fd0ba0 and the FBX hash starts 32461137. Blender and UE recovered 21 materials and four textures. Native Vael remains on the previous equipment. The 625 cm radius is shared across the native court and its 12-seat load test. A wider point left fewer than 10000 off-point starts on the old navigation grid. Halving the interval to 12.5 cm retained all old eligible starts and tested 37422 starts at four strides. Recovery initially failed at four of 64 cover samples. Directing bots out the near end of the rear corridor restored 64/64. All six MSVC programs and 81 Python tests passed locally.
+
+The 320-frame scripted recording entered at 62 instead of 70 and took damage at 96 instead of 99. Minimum rival distance fell from 166.19 to 135.02 cm with six frames under 150 cm. The original full-bar test failed when a rival took damage during the pass. The new wide check verifies the full quarters through 97 and a reduced strip at 98-100. Advantage changed at 207, 222, 225, 243 and 247. Checked title and floor on the stored frames, excluding two occluded floor frames. The old audio check failed on eight local sweep cues with seven arcs. The final hit cue was followed by defeat one frame later, before arc onset. The updated check requires a living health sample, hit and swing on that frame and zero health with a defeat cue on the next. Stereo peak 0.250. The last strike still lacks a visible arc.
+
+| Packaged listen test | Host Hz | Host p99 ms | Movement streams passed | Largest remote gap ms |
+| --- | ---: | ---: | ---: | ---: |
+| 5v5 mixed FPS paired input at fixed 40 ms each way | 63.91 | 17.01 | 81/81 | 66.60 |
+| 6v6 at fixed 40 ms each way | 63.95 | 16.50 | 121/121 | 41.78 |
+| 5v5 single taps with 12 ms jitter and 1 percent loss | 64.00 | 16.47 | 1/81 | 104.14 |
+
+Delivery tests use mean rate and p99, so individual spikes can remain in passing streams. The fixed 5v5 offscreen client averaged 143.46 Hz. Median windup 7.26 ms, confirmation 113.50 ms over 34 presses. Ally under 105 cm 125/1146 samples and rival 20/1146. Under jitter, arrival frame p99 deviation from previous velocity was 18.01 cm capsule and 3.96 cm model over 1462 steady samples. Displayed targets matched the server set on 313 of 324 swings, with six extra and six missing contacts. No human acceptance yet.

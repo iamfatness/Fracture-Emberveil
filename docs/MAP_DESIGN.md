@@ -1,6 +1,6 @@
 # Basalt Court 5v5 playtest
 
-The 36 × 26 m floor, 1.42 m eye height and 3.25 m interior cover remain fixed so the new lanes can be compared against v0.13. The scoring radius increases from 4.65 to 5.15 m, giving ten players about 23% more floor area. The nearest stair edge is 5.75 m from center, so defenders on the 1.08 m overlooks must drop to contest. The simulation, renderer and replay share the same cover rectangles through courtBlocks. Foundry and other team sizes retain the original layouts.
+The 36 × 26 m floor, 1.42 m eye height and 3.25 m interior cover remain fixed so the new lanes can be compared against v0.13. The 5v5 scoring radius is 6.25 m. This gives ten players 122.7 square metres of floor, 47% more than the previous 5.15 m radius. The nearest stair edge is 6.70 m from center, so defenders on the 1.08 m overlooks must drop to contest. The simulation, renderer and replay share the same cover rectangles through courtBlocks. Foundry and other team sizes retain the original layouts.
 
 ## Routes and tradeoffs
 
@@ -14,9 +14,13 @@ The 36 × 26 m floor, 1.42 m eye height and 3.25 m interior cover remain fixed s
 
 Run node Tests/basin.cjs at the repository root. With no enemies, jumping or abilities, Vael took 449 ticks (7.48 s at 60 Hz) on each of four mirrored paths via the outer shoulder, stair summit and drop to 4.9 m. This tests accessibility with specific waypoints. It is not a shortest-path estimate.
 
-Run node Balance/tempo/routes.cjs for the direct center run. Vael entered at 2.75 s from opening spawn and 2.33 s after revival. Tala took 2.03 and 1.73 s. The expected Vael death-to-point time of 6.78 s assumes uniform wave timing and an uninterrupted return. Entry and first damage are different events.
+Run node Balance/tempo/routes.cjs for the direct center run. Vael entered at 2.43 s from opening spawn and 3.17 s after revival. Tala took 1.80 and 1.88 s. The estimated Vael death-to-point time of 7.62 s assumes uniform wave timing and an uninterrupted return. Entry and first damage are different events.
 
 Human validation remains open. Record the route, first contact, life lost, next wave, first return damage and when at least three allies can contest together. Compare both spawn sides. Watch for repeated deaths before reaching the first pillar, shoulder snags, unreadable damage sources, and whether the longer stair route earns enough advantage to justify leaving the team.
+
+## Enlarged point in browser preview 9
+
+All nine heroes reached the point on all three mirrored routes in Balance/slice/lanes.cjs. Vael took 2.43 s through main with uninterrupted sight from center, 4.75 s via the pocket with 0.95 s of continuous cover, and 6.25 s via the terrace with 3.15 s of continuous cover. From 213 of 489 sampled point positions a clear ground ray reached every opposing opening slot. This leaves a spawn pressure risk. The next human test should measure safe exits against a team already holding center.
 
 ## Route and revival study on d5a14bf
 

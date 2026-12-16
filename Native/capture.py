@@ -10,6 +10,9 @@ import subprocess
 import uuid
 
 
+POINT_RADIUS_CM = 625
+
+
 def wave_entries(text, moon):
     """Report first living point entry after each individual wave, before the replay."""
     starts, entries = 0, []
@@ -27,7 +30,7 @@ def wave_entries(text, moon):
         elif last_hp==0:
             starts += 1
             pending = frame
-        if pending and math.hypot(x,y)<515:
+        if pending and math.hypot(x,y)<POINT_RADIUS_CM:
             entries.append(int(frame-pending))
             pending = None
         last_hp = hp
@@ -214,7 +217,7 @@ def approach_stats(text, moon):
         raise ValueError('No live frames')
     def first(test):
         return next((r[0] for r in alive if test(r)),None)
-    return dict(alive=len(alive),pointFrame=first(lambda r: math.hypot(r[2],r[3])<515),
+    return dict(alive=len(alive),pointFrame=first(lambda r: math.hypot(r[2],r[3])<POINT_RADIUS_CM),
                 reachFrame=first(lambda r: r[6]<=310),damageFrame=first(lambda r:r[4]<320),
                 nearestRivalCm=min(r[6] for r in alive),nearestFrontCm=min(r[7] for r in alive),
                 frontUnder150=sum(bool(r[8]) for r in alive),frontUnder120=sum(r[7]<120 for r in alive),
@@ -271,6 +274,20 @@ def sweep_events(text):
     return events
 
 
+def interrupted_contact(text):
+    """Count only a final confirmed hit immediately followed by defeat before arc onset."""
+    tail = text.rsplit("Sweep arc ",1)[-1]
+    cues = re.findall(r"\[\s*(\d+)\]LogTemp: Display: Court cue (2|6|8|12) local 1",tail)
+    if len(cues)!=3:
+        return 0
+    (t,swing),(hit,confirm),(end,down) = cues
+    if swing!="2" or confirm not in ("6","12") or down!="8" or t!=hit or int(end)!=int(t)+1:
+        return 0
+    health = {int(f):float(hp) for f,hp in re.findall(
+        r"\[\s*(\d+)\]LogTemp: Display: Court approach \d+ [01] \S+ \S+ (\S+)",tail)}
+    return int(health.get(int(t),0)>0 and health.get(int(end))==0)
+
+
 def check_mix(raw, text, fight):
     if "Court stereo mix complete" not in text:
         raise ValueError("Missing audio capture marker")
@@ -284,7 +301,10 @@ def check_mix(raw, text, fight):
         print("Observer sweep triggers",dict(ally=ally,rival=rival))
     if fight and "Sweep arc " in text:
         events = sweep_events(text)
-        if len(events)!=local[2] or sum(hit for _,hit in events)!=local[6]+local[12] or remote[12]:
+        cancelled = interrupted_contact(text)
+        if cancelled:
+            print("Final confirmed contact interrupted by defeat before arc onset")
+        if len(events)+cancelled!=local[2] or sum(hit for _,hit in events)+cancelled!=local[6]+local[12] or remote[12]:
             raise ValueError("Local arc and audio totals disagree")
         print("Sweep visual triggers",events)
     samples = array.array("f", raw.read_bytes())
@@ -377,7 +397,7 @@ def check_sweep(screens, events):
             raise ValueError("Expected a brief right-to-left sweep")
 
 
-def check_seal(screens, pair=False, sun=False):
+def check_seal(screens, pair=False, sun=False, wide=False):
     """Sun fight at 720p. After defeat the camera fixes the eastern diamond in view."""
     def colored_frames(rect,start,count):
         width,height,x,y = rect
@@ -396,6 +416,18 @@ def check_seal(screens, pair=False, sun=False):
             if amount>40:
                 colored.append(n+start)
         return colored
+    if sun and wide:
+        title = colored_frames((120,18,580,36),201,119)
+        expected = [n for n in range(201,320) if 207<=n<222 or 225<=n<243 or n>=247]
+        if title!=expected:
+            raise ValueError("Missing wide court Sun advantage or contest")
+        floor = colored_frames((408,110,870,462),201,119)
+        # Opponents cross the right stripe at 208 and 220. All five
+        # transitions remain visible, including both edges of each contest.
+        if [n for n in floor if n not in (208,220)]!=[n for n in title if n not in (208,220)]:
+            raise ValueError("Mismatched wide court floor and score")
+        print("Wide court advantage transitions",207,222,225,243,247)
+        return
     if sun:
         # The later defeat in the spaced approach leaves Sun on the point.
         # The right-hand floor stripe is clear until a shield crosses at 273.
@@ -490,7 +522,7 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
     if controls:
         print("Controls checkpoints",check_controls(text))
     if review and ("Basalt court visuals loaded" not in text or
-                   "Dominion seal ready at 515.0 cm" not in text or
+                   f"Dominion seal ready at {POINT_RADIUS_CM:.1f} cm" not in text or
                    "Vael articulated hand ready. Bones 16" not in text or
                    text.count("Vael review mesh and six clips loaded") < 10 or
                    "missing usage flag SkeletalMesh" in text or "Failed to compile Material" in text):
@@ -613,4 +645,4 @@ if __name__ == "__main__":
         parser.error("--check-seal requires a 720p Sun fight movie")
     capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only)
     if args.check_seal or args.check_sun_seal:
-        check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows",args.check_sweep,args.check_sun_seal)
+        check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows",args.check_sweep,args.check_sun_seal,wide=True)

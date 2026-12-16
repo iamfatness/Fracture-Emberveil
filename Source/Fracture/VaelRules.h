@@ -12,7 +12,9 @@ namespace FractureRules
         return Remaining>0 && Remaining<=DawnProtection;
     }
 
-    constexpr float Radius = 515.f;
+    constexpr float Radius = 625.f;
+    constexpr float Terrace = 765.f;
+    static_assert(Terrace-95.f-Radius>=42.f);
     constexpr float Health = 320.f;
     enum Input { Sweep, Veil, Rally, Dawn, Count };
 
