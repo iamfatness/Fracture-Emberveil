@@ -253,6 +253,7 @@ def pacing_failures(report):
 
 class Session:
     full_court = False
+    rendered_peer = None
     uncombined = False
     jitter = loss = 0
     variation = 'both'
@@ -304,6 +305,9 @@ class Session:
                    f"-abslog={self.directory / (name + '.log')}"]
         if self.full_court:
             command.extend(["-FullCourt", "-corelimit=4"])
+        if name == self.rendered_peer:
+            command.remove("-nullrhi")
+            command.extend(["-CourtRenderTest","-d3d11","-ResX=1920","-ResY=1080","-CourtStats"])
         if self.motion:
             command.append("-FractureMotion")
             if name != "server":

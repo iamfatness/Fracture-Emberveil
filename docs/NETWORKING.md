@@ -226,3 +226,28 @@ The largest per-player difference between position change rate and average obser
 F6 shows the latest completed frame and authority timing windows. In a packaged listen-host trial with nine remote clients, 40 ms delay each way and a 144 FPS client cap, all 81 views passed. Authority rate was 63.997 Hz and its longest interval was 16.63 ms. Each client received 31 server timing reports averaging 64.00 Hz. Median movement delivery was 63.97 Hz with a 34.92 ms maximum gap.
 
 Repeating with ±12 ms delay variation and 1% requested loss in each direction, the authority measured 63.997 Hz with a 16.69 ms maximum. Clients received 30 or 31 reports apiece averaging 64.00 Hz. Despite those readings, 78/81 views missed the timing budget. Median movement delivery was 49.22 Hz. The 850 gaps longer than 50 ms included a 97.27 ms maximum. Of 13,933 moving intervals across the nine remote players on the host, 3,223 lacked a fresh processed movement timestamp. The median incoming rate of distinct timestamps per tick was 49.11 Hz. The panel measures host tick and local frame timing. It cannot certify freshness of remote movement.
+
+### Build 25 mixed rendering test
+
+A Windows Development listen host and nine packaged clients shared one machine. Each trial ran scripted Enhanced Input for about 31 seconds. The final Moon player rendered the fight offscreen in D3D11 at 1920 by 1080 with the timing HUD. The remaining processes used null RHI. Audio was disabled. In each test the teams filled, the point progressed and the departed player was replaced. The variable tests requested 28 to 52 ms delay and 1% loss each way. Fixed delay was 40 ms each way.
+
+| Metric | Fixed 144 | Variable 144 | Variable 240 |
+|---|---:|---:|---:|
+| Host Hz | 63.997 | 63.998 | 63.952 |
+| Host P99 / worst ms | 16.24 / 17.96 | 16.36 / 16.83 | 16.28 / 30.52 |
+| Client game frames/s | 143.98 | 143.99 | 239.62 |
+| Client P99 / worst ms | 7.47 / 7.67 | 7.52 / 7.88 | 4.62 / 13.18 |
+| Median fresh processed movement Hz | 63.96 | 49.11 | 49.91 |
+| Median remote movement Hz | 63.98 | 49.02 | 49.92 |
+| Views passing out of 81 | 81 | 3 | 0 |
+| Worst movement P99 / max gap ms | 21.05 / 34.88 | 55.59 / 83.39 | 54.20 / 99.99 |
+| Movement gaps over 50 ms | 0 | 914 | 1197 |
+| Median stream P99 steady model error cm | 0.60 | 1.07 | 0.71 |
+| Owner corrections above 10 cm | 97 | 49 | 37 |
+| Max owner correction cm | 24.84 | 25.31 | 25.50 |
+
+Host and rendered-client timing passed the initial thresholds in all three trials. The variable tests failed movement delivery. The 240 cap did not restore the missing updates. Correction counts omit matched wave returns. They depend on contact and paths taken. The smaller per-frame errors at higher client rate also cover shorter time intervals. These single runs cannot isolate a causal benefit.
+
+The installed UE 5.9 NetConnection.cpp processes the delayed outgoing queue in order under PktLagVariance. A packet waiting for its scheduled release can hold subsequent packets. The separate PktJitter mode changes that behavior and was off. These results measure gameplay under engine emulation on loopback. Validate real routing, packet arrival timing and display presentation separately.
+
+All 44 extracted files matched staging for Fracture-Win64-Basalt-014-25.zip with SHA-256 73f53bb57abaf94c37f85edbecaf53e02c1bca905a3a251a406c19af307e9b39.

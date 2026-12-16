@@ -171,9 +171,15 @@ Run from the repository root after compiling the editor target and packaging the
 ```powershell
 python -B Native/court_load.py $Game --editor $Editor --lag 40
 python -B Native/court_load.py $Game --editor $Editor --lag 40 --jitter 12 --loss 1
+python -B Native/court_load.py $Game --render
+python -B Native/court_load.py $Game --render --jitter 12 --loss 1
 ```
 
-The script seats ten players, verifies five on each team without bots, injects mapped actions for 31 seconds, checks objective progress and tests disconnect replacement. It uses offscreen null RHI with audio disabled. No desktop controls are needed. Lag and requested loss apply in each direction on clients only. The client cap defaults to 144. See the reported local evidence directory for court.json, logs and per-process samples. A failed timing threshold makes the command fail even with correct gameplay. Keep raw evidence private.
+The script seats ten players, verifies five on each team without bots, injects mapped actions for 31 seconds, checks objective progress and tests disconnect replacement. It defaults to offscreen null RHI with audio disabled. No desktop controls are needed. Lag and requested loss apply in each direction on clients only. The client cap defaults to 144. See the reported local evidence directory for court.json, logs and per-process samples. A failed timing threshold makes the command fail even with correct gameplay. Keep raw evidence private.
+
+With --render, use a packaged review build from build 25 onward. The last remote player renders the fight offscreen at 1920 by 1080 using D3D11. The ten processes share the test machine. Each has a four-core limit. The new mode requires an unattended, muted offscreen game client with CourtRenderTest and a local drive signal. It uses Enhanced Input within the game. The test checks the final resolution metadata, graphics API, ten review meshes, animated hand and one trace per remote player for every sampled game frame.
+
+The client timestamp comes from the first remote pawn sampled on each engine frame. The initial regression thresholds require at least 95% of the selected frame cap on average, P99 no longer than 1.5 frame periods and no gap above 50 ms. The separate server and remote movement checks still apply. Use real monitor and input tests to measure display pacing and physical response.
 
 For a bandwidth comparison, add `--uncombined` to disable client move combining for this test only. The judge checks console acknowledgements on every client. A client receiving nine streams must supply nine matching model traces. The `steady` section measures horizontal displacement relative to the previous velocity times elapsed wall time. It includes adjacent frames where the initial speed was at least 200 cm/s and velocity changed by at most 10 cm/s. Each stream needs at least 100 qualifying pairs.
 

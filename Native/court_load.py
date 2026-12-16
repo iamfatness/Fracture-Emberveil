@@ -174,6 +174,21 @@ def recap_reports(log, expected):
     return dict(episodes=episodes,resets=resets)
 
 
+def rendered_timing(log, stamps, visuals):
+    for axis, size in (("x","1920"),("y","1080")):
+        sizes = re.findall(rf'systemresolution\.res{axis}="(\d+)"',log)
+        if not sizes or sizes[-1] != size:
+            raise ValueError("Unexpected offscreen resolution")
+    if ("LogRHI: Using Forced RHI: D3D11" not in log or
+            "Basalt court visuals loaded" not in log or
+            log.count("Vael review mesh and six clips loaded.") < 10 or
+            "Vael articulated hand ready. Bones 16" not in log):
+        raise ValueError("Missing rendered court or player assets")
+    if len(visuals)!=9 or any(len(trace)!=len(stamps) for trace in visuals.values()):
+        raise ValueError("Incomplete proxy frame coverage")
+    return tick_report(list(map(float,stamps)),30)
+
+
 def report_court(session):
     report, root = session.report, session.directory
     server_dir = session.server_dir
@@ -235,6 +250,13 @@ def report_court(session):
         visuals = group(evidence(name,"visual"))
         if set(visuals)!=set(views):
             raise ValueError(f"Missing proxy frames for {name}")
+        if name == session.rendered_peer:
+            timing = stats["clientFrames"] = rendered_timing(
+                log, evidence(name,"frames").read_text().splitlines(),visuals)
+            print(name, "offscreen game frames", timing, flush=True)
+            if (timing["hz"] < session.client_fps*.95 or
+                    timing["p99Ms"] > 1500/session.client_fps or timing["over50Ms"]):
+                failed.append(f"{name} client pacing")
         for player, data in views.items():
             data["steady"] = displacement(visuals[player])
             if data["meanHz"]<55 or data["p99Ms"]>35 or data["movingSeconds"]<5:
@@ -359,6 +381,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("game",type=Path)
     parser.add_argument("--editor",type=Path,help="UE editor dedicated mode, otherwise use a listen host")
+    parser.add_argument("--render",action="store_true",help="Render the last client offscreen at 1080p D3D11")
     parser.add_argument("--client-fps",type=int,choices=(60,120,144,240),default=144)
     parser.add_argument("--lag",type=int,default=40)
     parser.add_argument("--jitter",type=int,default=0,help="Variation either way around one-way delay, ms")
@@ -373,6 +396,7 @@ if __name__ == "__main__":
         parser.error("Check executable paths and one-way delay (0-100 ms)")
     session = Court(args.game.resolve(),args.editor.resolve() if args.editor else None,args.lag,args.client_fps)
     session.jitter, session.loss = args.jitter, args.loss
+    session.rendered_peer = session.report["renderedPeer"] = "seat9" if args.render else None
     session.variation = args.variation
     session.uncombined = args.uncombined
     session.report["uncombined"] = args.uncombined

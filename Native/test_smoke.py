@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 import zipfile
@@ -17,6 +17,20 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_rendered_court(self):
+        log = ('systemresolution.resx="1280" systemresolution.resx="1920" systemresolution.resy="1080" '
+               'LogRHI: Using Forced RHI: D3D11 Basalt court visuals loaded '
+               'Vael articulated hand ready. Bones 16 ' + 'Vael review mesh and six clips loaded. '*10)
+        frames = [str(i/144) for i in range(4321)]
+        traces = dict.fromkeys(range(9),frames)
+        self.assertAlmostEqual(rendered_timing(log,frames,traces)["hz"],144)
+        for bad in [log.replace("16","1"),log.replace("D3D11","Null"),
+                    log+' systemresolution.resy="720"']:
+            with self.assertRaises(ValueError):
+                rendered_timing(bad,frames,traces)
+        with self.assertRaises(ValueError):
+            rendered_timing(log,frames[:-1],traces)
+
     @patch("smoke.subprocess.CREATE_NO_WINDOW", 0x08000000, create=True)
     @patch("smoke.subprocess.Popen")
     def test_no_desktop_windows(self, launch):
@@ -32,6 +46,12 @@ class SmokeJudge(unittest.TestCase):
                 self.assertIn(flag, args)
             self.assertEqual(launch.call_args.kwargs["creationflags"], 0x08000000)
 
+        session.rendered_peer = "seat9"
+        session.start("seat9")
+        args = launch.call_args.args[0]
+        self.assertNotIn("-nullrhi",args)
+        for flag in ("-RenderOffScreen","-unattended","-nosound","-CourtRenderTest","-ResX=1920","-ResY=1080","-d3d11"):
+            self.assertIn(flag,args)
         session.motion = session.uncombined = session.full_court = True
         session.lag, session.jitter, session.loss = 40,12,1
         for name in ("server","seat0"):

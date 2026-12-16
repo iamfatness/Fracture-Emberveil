@@ -30,7 +30,12 @@ void ACourtState::StartSmokeProbe()
     bDriveRequested = FParse::Param(FCommandLine::Get(),TEXT("FractureMotion")) &&
         FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
         FParse::Param(FCommandLine::Get(),TEXT("unattended")) &&
-        FParse::Param(FCommandLine::Get(),TEXT("nullrhi"));
+        (FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) ||
+         (FParse::Param(FCommandLine::Get(),TEXT("CourtRenderTest")) &&
+          FParse::Param(FCommandLine::Get(),TEXT("FullCourt")) &&
+          FParse::Param(FCommandLine::Get(),TEXT("nosound")) &&
+          FParse::Param(FCommandLine::Get(),TEXT("d3d11")) &&
+          GetNetMode()==NM_Client));
     bFullCourt = bDriveRequested && FParse::Param(FCommandLine::Get(),TEXT("FullCourt"));
     SmokePath = FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Smoke"),
         Id.ToString(EGuidFormats::Digits).ToLower(),FString::FromInt(FPlatformProcess::GetCurrentProcessId()));
@@ -90,6 +95,12 @@ void ACourtState::RecordProxyFrame(const AVaelPawn& Pawn)
 {
     if (!bFullCourt || !DriveStart || bSamplingEnded || ProxyFrames.Num()>=100000 ||
         GetNetMode()!=NM_Client || !Pawn.IsPlayerControlled()) return;
+    // Measure game-thread cadence once per frame, independent of proxy tick order.
+    if (LastProbeFrame != GFrameCounter && ClientFrames.Num()<16384)
+    {
+        ClientFrames.Add(FPlatformTime::Seconds());
+        LastProbeFrame = GFrameCounter;
+    }
     if (const APlayerState* PS = Pawn.GetPlayerState())
         ProxyFrames.Add(FProxyFrame{PS->GetPlayerId(), FPlatformTime::Seconds(),
             Pawn.GetActorLocation(), Pawn.GetMesh()->GetComponentLocation(),
@@ -114,6 +125,13 @@ void ACourtState::SampleDrill()
                 Times.Appendf(TEXT("%.9f\n"),Stamps[I]);
             }
             FFileHelper::SaveStringToFile(Times, *(SmokePath+(HasAuthority() ? TEXT(".ticks") : TEXT(".updates"))),
+                FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+        }
+        if (!ClientFrames.IsEmpty())
+        {
+            FString Times;
+            for (double Stamp : ClientFrames) Times.Appendf(TEXT("%.9f\n"),Stamp);
+            FFileHelper::SaveStringToFile(Times, *(SmokePath+TEXT(".frames")),
                 FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
         }
         if (!AuthorityFrames.IsEmpty())
