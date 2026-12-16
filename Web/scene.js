@@ -849,8 +849,7 @@ function fieldsView(w,p,t){
  const {load,reach,follow}=sweepPose(cycle)
  pulse=p.h?sin(Math.sqrt(cycle)*pi):reach
  guardEase+=((!p.h&&p.active?1:0)-guardEase)*(1-Math.exp(-dt*20))
- const elapsed=t*1000-(feedback.impactAt??-1000)
- const recoil=!p.h&&elapsed>=0&&elapsed<155?Math.sin(elapsed*Math.PI/155)*(1-elapsed/155):0
+ const recoil=!p.h&&!p.dead?vaelContact(localCast,feedback.impactAt,t*1000):0
  const blockKick=!p.h&&p.active?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
  let color=tones[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.009*stride+.004*sin(t*2)-.028*drop-.018*air
  // Move each grip and its attachments together without offsetting aim.
@@ -865,6 +864,17 @@ function fieldsView(w,p,t){
  fingers.forEach((j,i)=>j.rotation.x=-.63+pulse*.46+.07*sin(3*t+i))
  focus.position.set(.282-pulse*.055-sweep*.54,-.195+bob+.064*sweep-.047*load-.034*follow,-.666+.062*recoil)
  animateCast(p,t,pulse,cycle)
+ if(!p.h){
+  // Recover below the strike line and keep the carried light with the glove.
+  for(const part of [wrist,focus]){
+   part.position.x+=.032*recoil
+   part.position.y+=.018*recoil-.026*follow
+   part.position.z+=.016*follow
+  }
+  wrist.rotation.x+=.14*recoil-.09*follow
+  wrist.rotation.z+=.16*follow-.19*recoil
+  guard.rotation.z-=.065*recoil
+ }
  wrist.position.x+=sway;focus.position.x+=sway
  wrist.rotation.z+=.095*lean
  wrist.rotation.x+=.12*air-.1*drop
@@ -930,6 +940,8 @@ function fieldsView(w,p,t){
  }
  if(pulse>.12){g.globalAlpha=pulse*.32;g.beginPath()
  if(!p.h){g.lineWidth=2+3*pulse
+ const confirmed=localCast&&feedback.impactAt>=localCast&&feedback.impactAt-localCast<=270
+ g.strokeStyle=g.shadowColor=confirmed?'#ffbe56':'#70e8ff'
  const travel=easeWindow(cycle,.06,.47)
  g.ellipse(640,215,358,210,-.12,.22+travel*1.45,.62+travel*2.23)}
  else {g.moveTo(905-pulse*52,466);g.quadraticCurveTo(746,360+sin(t*50)*32,640,360)}

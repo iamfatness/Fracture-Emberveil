@@ -63,6 +63,17 @@ function note(a,b,d,v,type='sine',pan=0,offset=0){
  o.connect(gain).connect(pos).connect(mixBus);o.start(t);o.stop(t+d+.015)
 }
 /*SOUND*/
+// The attack can start immediately. Only the server contact counter can
+// check the wrist. Late confirmations never restart a completed animation.
+function vaelContact(cast,impact,now){
+ const elapsed=now-cast
+ if(!cast||!(impact>=cast&&impact-cast<=270)||now<impact||elapsed>=440)return 0
+ const start=Math.max(cast+138,impact)
+ const age=now-start
+ if(age<=0||age>=154)return 0
+ const u=Math.min(1,age/48,(154-age)/86)
+ return u*u*(3-2*u)
+}
 function anticipate(p,m,now){
  if(m.fire&&!p.dead&&now>=nextCast){
   localCast=now;nextCast=now+1000*heroes[p.h][7]/(formats[w.n].tempo[p.h]||1)/(p.haste||1)/(p.h===1&&floorAt(w.forge,p.x,p.y)>0?1.15:p.h===7&&p.hp<107.5?1.1:1)/(p.h===7&&p.active?1.3:1);castSound(p.h)
@@ -101,7 +112,7 @@ function trackCombat(w,id,now){
    prior.label=(healed?'+':'')+Math.round(prior.amount)
   }else s.events.push({start:now,multi,amount:Math.abs(p.amount),at:now,label:multi?Math.round(p.sweepDamage)+'  /  '+p.sweepCount+' HIT':(healed?'+':'')+Math.round(Math.abs(p.amount)),good:healed})
  }
- if(p.kills>prev.kills){s.ko=now;note(330,440,.17,.09);note(660,990,.31,.09,'triangle',0,.09)}
+ if(p.kills>prev.kills){s.ko=now;s.blows=p.kills-prev.kills;note(330,440,.17,.09);note(660,990,.31,.09,'triangle',0,.09)}
  if(p.dead&&!prev.dead)note(280,38,.91,.12,'triangle')
  for(let [i,q] of w.players.entries()){
   let last=s.old[i]
@@ -144,7 +155,7 @@ function indicators(p,now){
   g.globalAlpha=1-age*age;text(e.label,672+age*27,340-66*age,18,e.good?'#87ffd8':'#fff6dc')
  }
  g.globalAlpha=1
- if(now-s.ko<1050)text('ELIMINATION   /   +1',640,436,17,gold)
+ if(now-s.ko<1050&&!p.dead)text(s.blows>1?s.blows+' FINAL BLOWS':'FINAL BLOW',640,496,17,gold)
  if(muted)text('MUTED',1206,42,13,whiteInk)
  g.restore()
 }

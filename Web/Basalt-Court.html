@@ -978,7 +978,7 @@ function displayFrame(state,dt,input,now){
   return
  }
  if(i===id&&predicted){
-  Object.assign(q,target,{x:predicted.x,y:predicted.y,lift:predicted.lift})
+  Object.assign(q,target,{x:predicted.x,y:predicted.y,lift:predicted.lift,vy:predicted.vy})
   return
  }
  Object.assign(q,target)
@@ -1115,6 +1115,17 @@ function castSound(h,v=1,pan=0){
  source.start()
 }
 
+// The attack can start immediately. Only the server contact counter can
+// check the wrist. Late confirmations never restart a completed animation.
+function vaelContact(cast,impact,now){
+ const elapsed=now-cast
+ if(!cast||!(impact>=cast&&impact-cast<=270)||now<impact||elapsed>=440)return 0
+ const start=Math.max(cast+138,impact)
+ const age=now-start
+ if(age<=0||age>=154)return 0
+ const u=Math.min(1,age/48,(154-age)/86)
+ return u*u*(3-2*u)
+}
 function anticipate(p,m,now){
  if(m.fire&&!p.dead&&now>=nextCast){
   localCast=now;nextCast=now+1000*heroes[p.h][7]/(formats[w.n].tempo[p.h]||1)/(p.haste||1)/(p.h===1&&floorAt(w.forge,p.x,p.y)>0?1.15:p.h===7&&p.hp<107.5?1.1:1)/(p.h===7&&p.active?1.3:1);castSound(p.h)
@@ -1153,7 +1164,7 @@ function trackCombat(w,id,now){
    prior.label=(healed?'+':'')+Math.round(prior.amount)
   }else s.events.push({start:now,multi,amount:Math.abs(p.amount),at:now,label:multi?Math.round(p.sweepDamage)+'  /  '+p.sweepCount+' HIT':(healed?'+':'')+Math.round(Math.abs(p.amount)),good:healed})
  }
- if(p.kills>prev.kills){s.ko=now;note(330,440,.17,.09);note(660,990,.31,.09,'triangle',0,.09)}
+ if(p.kills>prev.kills){s.ko=now;s.blows=p.kills-prev.kills;note(330,440,.17,.09);note(660,990,.31,.09,'triangle',0,.09)}
  if(p.dead&&!prev.dead)note(280,38,.91,.12,'triangle')
  for(let [i,q] of w.players.entries()){
   let last=s.old[i]
@@ -1196,7 +1207,7 @@ function indicators(p,now){
   g.globalAlpha=1-age*age;text(e.label,672+age*27,340-66*age,18,e.good?'#87ffd8':'#fff6dc')
  }
  g.globalAlpha=1
- if(now-s.ko<1050)text('ELIMINATION   /   +1',640,436,17,gold)
+ if(now-s.ko<1050&&!p.dead)text(s.blows>1?s.blows+' FINAL BLOWS':'FINAL BLOW',640,496,17,gold)
  if(muted)text('MUTED',1206,42,13,whiteInk)
  g.restore()
 }
@@ -1221,6 +1232,29 @@ function acceptPose(p,stamp,received){
  echoAt=stamp>0?Math.min(received,stamp):received
  while(intentHistory.length>1&&intentHistory[1].at<=echoAt)intentHistory.shift()
 }
+// Keep the part of a predicted step that runs along a nearby player.
+// Each projection is relative to the original position so overlapping snapshots
+// cannot push the camera out, and a second contact cannot push through the first.
+function slidePastPlayers(players,owner,pose,x,y,slice){
+ for(let pass=0;pass<4;pass++){
+  let clear=true
+  for(const other of players){
+   if(other===owner||other.dead||Math.abs(pose.lift-other.lift)>1.65)continue
+   const gap=other.team===owner.team?(slice?1.36:1.26):1.68
+   const nx=x-other.x,ny=y-other.y,start=Math.hypot(nx,ny)
+   const limit=Math.min(gap,start)
+   if(start<1e-8||dist(pose,other)>=limit-1e-8)continue
+   if(pass===3){pose.x=x;pose.y=y;return}
+   const dx=pose.x-x,dy=pose.y-y
+   const correction=(start*(limit-start)-dx*nx-dy*ny)/(start*start)
+   pose.x=x;pose.y=y
+   const tx=dx+nx*correction,ty=dy+ny*correction
+   slide(pose,Math.abs(tx)<1e-10?0:tx,Math.abs(ty)<1e-10?0:ty)
+   clear=false
+  }
+  if(clear)return
+ }
+}
 function predictPose(world,slot,cmd,now){
  const p=world.players[slot]
  if(!lastPose||p.dead||world.win>=0||now-poseAt>150||now<poseAt)return null
@@ -1242,16 +1276,7 @@ function predictPose(world,slot,cmd,now){
   pose.jumping=m.jump;pose.vy-=15*dt;pose.lift+=pose.vy*dt
   const x=pose.x,y=pose.y
   moveOnCourt(world,pose,m,dt,ground,Math.cos(m.a),Math.sin(m.a),slice)
-  // Avoid advancing into another player's capsule. Do not push that player.
-  for(const other of world.players){
-   if(other===p||other.dead||Math.abs(pose.lift-other.lift)>1.65)continue
-   const gap=other.team===p.team?(slice?1.36:1.26):1.68
-   const d=dist(pose,other)
-   if(d<gap&&d<Math.hypot(x-other.x,y-other.y)){
-    pose.x=x;pose.y=y
-    break
-   }
-  }
+  slidePastPlayers(world.players,p,pose,x,y,slice)
   cursor=end
  }
  return pose
@@ -3161,8 +3186,7 @@ function fieldsView(w,p,t){
  const {load,reach,follow}=sweepPose(cycle)
  pulse=p.h?sin(Math.sqrt(cycle)*pi):reach
  guardEase+=((!p.h&&p.active?1:0)-guardEase)*(1-Math.exp(-dt*20))
- const elapsed=t*1000-(feedback.impactAt??-1000)
- const recoil=!p.h&&elapsed>=0&&elapsed<155?Math.sin(elapsed*Math.PI/155)*(1-elapsed/155):0
+ const recoil=!p.h&&!p.dead?vaelContact(localCast,feedback.impactAt,t*1000):0
  const blockKick=!p.h&&p.active?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
  let color=tones[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.009*stride+.004*sin(t*2)-.028*drop-.018*air
  // Move each grip and its attachments together without offsetting aim.
@@ -3177,6 +3201,17 @@ function fieldsView(w,p,t){
  fingers.forEach((j,i)=>j.rotation.x=-.63+pulse*.46+.07*sin(3*t+i))
  focus.position.set(.282-pulse*.055-sweep*.54,-.195+bob+.064*sweep-.047*load-.034*follow,-.666+.062*recoil)
  animateCast(p,t,pulse,cycle)
+ if(!p.h){
+  // Recover below the strike line and keep the carried light with the glove.
+  for(const part of [wrist,focus]){
+   part.position.x+=.032*recoil
+   part.position.y+=.018*recoil-.026*follow
+   part.position.z+=.016*follow
+  }
+  wrist.rotation.x+=.14*recoil-.09*follow
+  wrist.rotation.z+=.16*follow-.19*recoil
+  guard.rotation.z-=.065*recoil
+ }
  wrist.position.x+=sway;focus.position.x+=sway
  wrist.rotation.z+=.095*lean
  wrist.rotation.x+=.12*air-.1*drop
@@ -3242,6 +3277,8 @@ function fieldsView(w,p,t){
  }
  if(pulse>.12){g.globalAlpha=pulse*.32;g.beginPath()
  if(!p.h){g.lineWidth=2+3*pulse
+ const confirmed=localCast&&feedback.impactAt>=localCast&&feedback.impactAt-localCast<=270
+ g.strokeStyle=g.shadowColor=confirmed?'#ffbe56':'#70e8ff'
  const travel=easeWindow(cycle,.06,.47)
  g.ellipse(640,215,358,210,-.12,.22+travel*1.45,.62+travel*2.23)}
  else {g.moveTo(905-pulse*52,466);g.quadraticCurveTo(746,360+sin(t*50)*32,640,360)}

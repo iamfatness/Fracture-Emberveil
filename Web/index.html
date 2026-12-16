@@ -307,7 +307,7 @@ function displayFrame(state,dt,input,now){
   return
  }
  if(i===id&&predicted){
-  Object.assign(q,target,{x:predicted.x,y:predicted.y,lift:predicted.lift})
+  Object.assign(q,target,{x:predicted.x,y:predicted.y,lift:predicted.lift,vy:predicted.vy})
   return
  }
  Object.assign(q,target)

@@ -17,6 +17,29 @@ function acceptPose(p,stamp,received){
  echoAt=stamp>0?Math.min(received,stamp):received
  while(intentHistory.length>1&&intentHistory[1].at<=echoAt)intentHistory.shift()
 }
+// Keep the part of a predicted step that runs along a nearby player.
+// Each projection is relative to the original position so overlapping snapshots
+// cannot push the camera out, and a second contact cannot push through the first.
+function slidePastPlayers(players,owner,pose,x,y,slice){
+ for(let pass=0;pass<4;pass++){
+  let clear=true
+  for(const other of players){
+   if(other===owner||other.dead||Math.abs(pose.lift-other.lift)>1.65)continue
+   const gap=other.team===owner.team?(slice?1.36:1.26):1.68
+   const nx=x-other.x,ny=y-other.y,start=Math.hypot(nx,ny)
+   const limit=Math.min(gap,start)
+   if(start<1e-8||dist(pose,other)>=limit-1e-8)continue
+   if(pass===3){pose.x=x;pose.y=y;return}
+   const dx=pose.x-x,dy=pose.y-y
+   const correction=(start*(limit-start)-dx*nx-dy*ny)/(start*start)
+   pose.x=x;pose.y=y
+   const tx=dx+nx*correction,ty=dy+ny*correction
+   slide(pose,Math.abs(tx)<1e-10?0:tx,Math.abs(ty)<1e-10?0:ty)
+   clear=false
+  }
+  if(clear)return
+ }
+}
 function predictPose(world,slot,cmd,now){
  const p=world.players[slot]
  if(!lastPose||p.dead||world.win>=0||now-poseAt>150||now<poseAt)return null
@@ -38,16 +61,7 @@ function predictPose(world,slot,cmd,now){
   pose.jumping=m.jump;pose.vy-=15*dt;pose.lift+=pose.vy*dt
   const x=pose.x,y=pose.y
   moveOnCourt(world,pose,m,dt,ground,Math.cos(m.a),Math.sin(m.a),slice)
-  // Avoid advancing into another player's capsule. Do not push that player.
-  for(const other of world.players){
-   if(other===p||other.dead||Math.abs(pose.lift-other.lift)>1.65)continue
-   const gap=other.team===p.team?(slice?1.36:1.26):1.68
-   const d=dist(pose,other)
-   if(d<gap&&d<Math.hypot(x-other.x,y-other.y)){
-    pose.x=x;pose.y=y
-    break
-   }
-  }
+  slidePastPlayers(world.players,p,pose,x,y,slice)
   cursor=end
  }
  return pose

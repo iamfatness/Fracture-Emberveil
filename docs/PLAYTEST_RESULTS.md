@@ -472,3 +472,9 @@ Build 77 archive a007c61df02a3880ea5ad1f0d9c4bcdd601d958cdeea501fd2b3be937f97e92
 A full scripted Sun match ended 95.87 to 100 for Moon with 1252.7 damage, four final blows and ten defeats. All nine wave returns reached the point in 90 to 101 frames at 30 Hz. Results, the return guide and the next round reset passed. In a separate 31 second held-attack mixed FPS run at fixed delay the host averaged 63.66 Hz and the rendered peer averaged 142.33 Hz. Four of 81 movement streams missed the timing checks on the rendered peer. Worst arrival gap 66.58 ms.
 
 An unchanged fixed-delay repeat passed all 81 streams. The host averaged 63.99 Hz with 16.38 ms P99, and the rendered peer averaged 143.93 Hz. One remote gap reached 50.08 ms. All eight local presses showed a windup and confirmed swing. This does not invalidate the prior four failures. Both runs used the standard engine proxy path. Human review of speed, contact timing and targeting remains open.
+
+### Build 78 - Browser footwork and Vael impact
+
+A diagonal step against another player used to cancel both axes during local prediction. Project the step along the contact, recheck walls and other players, and leave authoritative snapshots intact. The 100 ms test at 60, 144 and 240 Hz preserves 25.36 cm lateral travel in the 5v5 enemy case. Tests include teammates, two contacts, pier and both directions. Vael's trail changes from cyan to gold on confirmed contact, with a short wrist reaction and lower recovery path. A double finish in one snapshot counts both. No change to damage, collision rules on the server or turn speed.
+
+20 Node suites and 20 Forge tests passed. Local 12-client loopback averaged 60.00 Hz over 10 seconds, 29.9 snapshots/s, p95 echo age 35 ms, no delivery gap above 75 ms. This does not measure internet play or human feel.
