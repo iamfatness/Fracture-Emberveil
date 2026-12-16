@@ -558,7 +558,7 @@ function fieldsView(w,p,t){
   for(const m of markersInView){
    const {x,q,friend,critical,hp}=m
    let y=m.y
-   for(let j=0;j<3;j++){
+   for(let j=0;j<placed.length;j++){
     const overlap=placed.find(other=>Math.abs(other.x-x)<66&&Math.abs(other.y-y)<18)
     if(!overlap)break
     y=overlap.y-19

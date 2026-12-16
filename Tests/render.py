@@ -46,6 +46,12 @@ with sync_playwright() as pw:
    if(visible.length!==3)throw Error('Unexpected marker count '+visible.length)
    for(const a of visible)for(const b of visible)
     if(a!==b&&Math.abs(a.x-b.x)<66&&Math.abs(a.y-b.y)<18)throw Error('Overlapping health')
+   const preview={...w,players:w.players.map(p=>({...p}))}
+   preview.players[id].x=0
+   draw(preview,w.players[id])
+   if(renderStats.inRing)throw Error('Predicted camera counted for scoring')
+   draw(w,preview.players[id])
+   if(!renderStats.inRing)throw Error('Confirmed occupancy hidden')
    rememberPose(w.players)
    w.players[1].x+=.1;w.players[0].x+=.1;accumulator=1/120
    const before=JSON.stringify(w),frame=displayFrame(w,1/120)

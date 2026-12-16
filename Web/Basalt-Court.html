@@ -792,7 +792,7 @@ function entryAngle(world,player){
 }
 function start(i){
  if(sock)return
- resetPrediction();sent=0;wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;previousPose.length=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
+ resetPrediction();ackMs=sent=0;wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;previousPose.length=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
 
  const initial=match(+size.value,arena.value==='forge',plans())
  const slot=join(initial,i,+team.value)
@@ -2219,7 +2219,7 @@ function fieldsView(w,p,t){
   for(const m of markersInView){
    const {x,q,friend,critical,hp}=m
    let y=m.y
-   for(let j=0;j<3;j++){
+   for(let j=0;j<placed.length;j++){
     const overlap=placed.find(other=>Math.abs(other.x-x)<66&&Math.abs(other.y-y)<18)
     if(!overlap)break
     y=overlap.y-19
@@ -2387,7 +2387,7 @@ const gold='#ffcc78',sky='#75edff',red='#ff6562'
 function box(x,y,b,h,col){g.fillStyle=col;g.fillRect(x,y,b,h)}
 function text(t,x,y,s=19,col='white'){g.fillStyle=col;g.font='bold '+s+'px system-ui';g.textAlign='center';g.fillText(t,x,y)}
 function dot(x,y,r,col){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
-function draw(state=w){
+function draw(state=w,confirmed=state.players[id],waiting=false){
  let w=state,p=w.players[id],u=Math.cos(angle),v=Math.sin(angle),depth=[]
  if(court3) court3(w,p,angle);else{
  let bg=g.createLinearGradient(0,0,0,720);['#141a38','#ec8659','#574552','#131929'].forEach((z,i)=>bg.addColorStop([0,.49,.5,1][i],z));box(0,0,1280,720,bg)
@@ -2452,12 +2452,15 @@ function draw(state=w){
  text(status,640,38,14,own===other?gold:own>other?sky:red)
  text(own+'   ON POINT   '+other,640,58,13)
  g.shadowBlur=5;g.shadowColor='#000'
- const gap=Math.hypot(p.x,p.y)-w.radius
+ // The camera can lead the server. Only the confirmed pose counts for scoring.
+ const gap=Math.hypot(confirmed.x,confirmed.y)-w.radius
+ renderStats.waiting=waiting
+ renderStats.inRing=!confirmed.dead&&gap<0
  if(!p.dead){
   plaque(554,81,172,28,'#14203977')
-  text(gap<0?'INSIDE RING':Math.ceil(gap)+' m  TO RING',640,100,13,gap<0?sky:'#eee9dc')
+  text(waiting?'SYNC DELAY':gap<0?'INSIDE RING':Math.ceil(gap)+' m  TO RING',640,100,13,waiting?gold:gap<0?sky:'#eee9dc')
   const bearing=Math.atan2(-p.y,-p.x)-angle
-  if(gap>0&&Math.cos(bearing)<.73)text(Math.sin(bearing)<0?'◀':'▶',640+(Math.sin(bearing)<0?-61:61),100,13,gold)
+  if(!waiting&&gap>0&&Math.cos(bearing)<.73)text(Math.sin(bearing)<0?'◀':'▶',640+(Math.sin(bearing)<0?-61:61),100,13,gold)
  }
  plaque(34,616,306,73,'#7996ad88')
  const portrait=document.querySelectorAll('.hero img')[p.h]
@@ -2547,7 +2550,7 @@ function frame(now){
  const renderAt=performance.now()
  const display=displayFrame(w,dt,m,now)
  trackCombat(display,id,now)
- draw(display)
+ draw(display,self,online&&now-poseAt>200)
  renderStats.cpuMs=performance.now()-renderAt
  performanceHUD(now,elapsed)
  if(showStats){

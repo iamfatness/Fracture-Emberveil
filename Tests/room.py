@@ -1,6 +1,6 @@
 """Two real Chrome clients on an isolated HTTPS Worker. Does not load production configuration."""
 from pathlib import Path
-import secrets, subprocess, uuid, json
+import secrets, subprocess, uuid, json, sys
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 token=secrets.token_hex(32)
@@ -14,14 +14,17 @@ try:
     with sync_playwright() as pw:
         b=pw.chromium.launch(channel='chrome',args=['--use-angle=d3d11','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
         errors=[]
-        def client():
+        def client(delayed=False):
             p=b.new_page(ignore_https_errors=True,viewport=dict(width=1280,height=720))
             p.on('pageerror',lambda e: errors.append(str(e).replace(token,'[redacted]')))
             p.route('https://cdn.jsdelivr.net/**',lambda r:r.fulfill(path=root/'Forge/node_modules/three/build'/r.request.url.split('/')[-1], content_type='application/javascript', headers={'access-control-allow-origin':'*'}))
+            if delayed:
+                p.add_init_script(path=root/'Tests/transport.js')
             p.goto(link)
             p.wait_for_function("typeof court3==='function' && online && locked")
             return p
-        a=client()
+        delayed='--delay' in sys.argv
+        a=client(delayed)
         z=client()
         a.locator('.hero').nth(0).click()
         a.wait_for_function('menu.hidden&&w.players[id].h===0&&ackMs>0')
@@ -32,6 +35,16 @@ try:
         assert a.evaluate('id')!=z.evaluate('id')
         a.keyboard.down('w')
         z.keyboard.down('f')
+        if delayed:
+            a.wait_for_function('view.players[id].x-w.players[id].x>.08 && ackMs>=80',timeout=4000)
+            a.evaluate('net.pause=true')
+            a.wait_for_function('renderStats.waiting && performance.now()-poseAt>200 && view.players[id].x===w.players[id].x',timeout=3000)
+            before=a.evaluate('w.tick')
+            a.wait_for_timeout(110)
+            assert a.evaluate('w.tick')==before
+            a.evaluate('net.resume()')
+            a.wait_for_function('w.tick>'+str(before)+' && !renderStats.waiting && performance.now()-poseAt<100')
+            print('PASS predicted advance, stale pose freeze and recovery after delayed delivery')
         a.wait_for_function('Math.abs(w.players[id].x)<12')
         z.wait_for_function('w.players.some(q=>q.human&&q.team===0&&Math.abs(q.x)<12)')
         a.keyboard.up('w')

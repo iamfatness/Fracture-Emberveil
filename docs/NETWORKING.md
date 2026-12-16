@@ -15,3 +15,9 @@ scripts/Worker.ps1 defaults to staging smoke and dry run. Production targets onl
 ## Browser integration
 
 After npm ci in Ops, run .venv/Scripts/python Tests/room.py from the repository root with Chrome installed. Two isolated clients connect to a local TLS Worker, check opposing slots, movement and guard replication, leave and rejoin. The test rejects replay exports containing its temporary key. Test contexts accept the local self-signed certificate and serve Three.js from the Forge install. Production settings are unchanged.
+
+## Delayed delivery after preview 3
+
+Run .venv/Scripts/python Tests/room.py --delay to vary client send and receive delay between 40 and 59 ms per direction. The test pauses incoming delivery for over 300 ms, preserving message order. It verifies forward prediction, fallback to the last confirmed position, a delayed-sync indicator after 200 ms and recovery without rejoining. Ring occupancy in the HUD uses the last confirmed position even while the camera moves ahead. Tests/render.py checks both sides of the boundary.
+
+Two short local runs produced replay ACK P90 values of 41 ms normally and 394 ms with the forced interruption. These 8 and 10 frame exports are smoke checks, not representative latency distributions. The fixture can emit CertificateUnknown during initial TLS negotiation. No certificate is installed and production trust settings remain unchanged. This setup excludes WAN routing, loss and server congestion.
