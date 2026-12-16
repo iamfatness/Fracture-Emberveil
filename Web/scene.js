@@ -1,4 +1,5 @@
 // Dimensions in court units. Horizontal simulation maps to world X,Z.
+/*CARRY*/
 const renderStats={}
 // Internal raster width, shadow size, decorative motes per skill, LOD thresholds in court units.
 const presets={low:[960,0,2,3,7],competitive:[1280,0,3,4,9],medium:[1280,512,5,5,10],high:[1280,1024,9,7,13],epic:[1280,2048,14,9,16]}
@@ -520,7 +521,6 @@ function animateCast(p,t,pulse,cycle){
  const [x,y,z,rx,ry,rz]=motion[p.h]
  const phase=p.h===7||p.h===3?Math.sin(cycle*pi)*Math.sin((cycle-.18)*pi):pulse
  const lift=p.wind?(.5-p.wind)*.33:0
- const landing=(p.land||0)*.051
  // Bias the hand toward the direction of a cast without steering the camera.
  const brace=Math.sin(Math.PI*Math.min(1,(p.wind||0)*2))
  if(!p.h){
@@ -535,7 +535,7 @@ function animateCast(p,t,pulse,cycle){
  }
  const r=p.secondary?Math.sin(Math.min(1,(kits[p.h][2]-p.secondary)*2.6)*pi):0
  const twist=p.h%2?1:-1
- const dx=x*phase-.082*r,dy=y*phase+lift-landing+.06*r,dz=z*phase
+ const dx=x*phase-.082*r,dy=y*phase+lift+.06*r,dz=z*phase
  for(const m of [wrist,focus]){m.position.x+=dx;m.position.y+=dy;m.position.z+=dz}
  wrist.rotation.x+=rx*phase+lift*2
  wrist.rotation.y+=ry*phase
@@ -613,6 +613,7 @@ function fieldsView(w,p,t){
   g.restore()
   renderStats.markers=placed
  }
+ const carry={}
  const actors=new Map(),projectiles=[]
  let units=[],pulse=0,lastTime=0,guardEase=0
  function render(w,p,a,preparing=false){
@@ -624,12 +625,14 @@ function fieldsView(w,p,t){
  hemi.color.setHex(forge?0xffac7c:0xffede4);rim.color.setHex(forge?0xff6633:0x8fdaff)
  horizon.position.set(p.x,13,p.y);horizon.rotation.y=forge?1.18:0
  skyMat.color.setHex(forge?0xff9066:0xffffff)
- let stride=(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD)?sin(t*11):0
+ const grip=carryPose(carry,p,a,dt,floorAt(w.forge,p.x,p.y))
+ const stride=grip.stride*sin(grip.phase)
+ const lean=grip.side,drop=grip.drop,air=grip.air
  shake*=Math.exp(-dt*12)
  if(quality.value==="competitive"||quality.value==="low")shake=0
  const zoom=verticalFov
  cam.fov+=(zoom-cam.fov)*(1-Math.exp(-dt*17));cam.updateProjectionMatrix()
- cam.position.set(p.x,1.42+p.lift+.008*stride,p.y)
+ cam.position.set(p.x,1.42+p.lift,p.y)
  cam.lookAt(p.x+cos(a),cam.position.y+Math.tan(pitch+shake*sin(73*t)),p.y+sin(a));cam.rotateZ(shake*cos(67*t));cam.updateMatrixWorld()
  frustum.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
  fieldsView(w,p,t)
@@ -664,7 +667,9 @@ function fieldsView(w,p,t){
  const elapsed=t*1000-(feedback.impactAt??-1000)
  const recoil=!p.h&&elapsed>=0&&elapsed<155?Math.sin(elapsed*Math.PI/155)*(1-elapsed/155):0
  const blockKick=!p.h&&p.active?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
- let color=tones[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.008*stride+.006*sin(t*2)
+ let color=tones[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.009*stride+.004*sin(t*2)-.028*drop-.018*air
+ // Move each grip and its attachments together without offsetting aim.
+ const sway=-.029*lean+.008*grip.stride*sin(grip.phase*.5)
  guard.visible=p.h===0;rod.visible=role(p.h)===2;flames.visible=p.h===1
  guard.position.set(-.83+.16*guardEase-.034*blockKick,-.56+bob+.044*sweep+.046*guardEase,-.793+.061*blockKick)
  guard.rotation.set(-.31,.58+.26*sweep+.14*blockKick,.11)
@@ -675,6 +680,11 @@ function fieldsView(w,p,t){
  fingers.forEach((j,i)=>j.rotation.x=-.63+pulse*.46+.07*sin(3*t+i))
  focus.position.set(.282-pulse*.055-sweep*.54,-.195+bob+.064*sweep-.047*load-.034*follow,-.666+.062*recoil)
  animateCast(p,t,pulse,cycle)
+ wrist.position.x+=sway;focus.position.x+=sway
+ wrist.rotation.z+=.095*lean
+ wrist.rotation.x+=.12*air-.1*drop
+ guard.position.x+=sway*.65;guard.rotation.z+=.054*lean
+ rod.position.x+=sway;rod.position.y+=bob;rod.rotation.z+=.078*lean
  lamp.color.setHex(color);lamp.position.copy(focus.position);lamp.position.z+=.08;lamp.intensity=.029+.088*pulse
  energy.material=materialForLight(color);energy.scale.setScalar(.27+pulse*.24)
  core.scale.setScalar(.019+.003*sin(5*t)+.018*pulse)
@@ -709,7 +719,7 @@ function fieldsView(w,p,t){
   }
   for(const item of units)item.update({dead:1},camera,0,0)
   for(const f of trails){f.at=-5;f.shot=0}
-  guardEase=lastTime=0
+  guardEase=lastTime=0;carry.hero=-1
   renderStats.prepareMs=performance.now()-started
  }
  return render

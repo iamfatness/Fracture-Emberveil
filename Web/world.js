@@ -193,7 +193,15 @@ function bot(w,p){
 // Test controllers use only normal player commands at 10Hz. No changes to hero stats.
 // The same noise sequence follows each role slot when sides swap.
 const tactics=['Dive','Brawl','Poke']
-function decide(w,plans,seed,tick,ray,heroes,spread=1){
+// Dive aims to keep a target in front after Rift Crash. Poke saves its
+// single frontline commitment for crossing onto the objective.
+function crashWindow(w,p,a,style,ray){
+ if(w.n!==5||w.forge||style===1)return true
+ const u=Math.cos(a),v=Math.sin(a),x=p.x+4.5*u,y=p.y+4.5*v
+ if(style===2&&(Math.hypot(p.x,p.y)<=w.radius||Math.hypot(x,y)>w.radius||ray(p.x,p.y,u,v)<=4.5))return false
+ return w.players.some(q=>q.team!==p.team&&!q.dead&&Math.hypot(q.x-x,q.y-y)<3&&(q.x-x)*u+(q.y-y)*v>1)
+}
+function decide(w,plans,seed,tick,ray,heroes,spread=1,crash=crashWindow){
  const orders=[]
  for(const [i,p] of w.players.entries()){
   if(p.dead){orders.push(null);continue}
@@ -262,7 +270,7 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1){
   const a=aim+spread*(1+.45*drift)*(.082*Math.sin(t*4.7+phase)+.035*Math.sin(t*7.2+phase*3))
   const delta=Math.atan2(y-p.y,x-p.x)-a,move=Math.hypot(x-p.x,y-p.y)>.28?.84:0
   const skill=[d<4.2&&p.hp<275,d>7&&d<9&&style===0,!!ally||p.hp<125,
-    d>3.6&&d<7,d>3.4&&d<6.3,!!ally||p.hp<105,d<7&&p.hp<300,d<5,!!ally][p.h]
+    d>3.6&&d<7&&(p.h!==3||crash(w,p,a,style,ray)),d>3.4&&d<6.3,!!ally||p.hp<105,d<7&&p.hp<300,d<5,!!ally][p.h]
   orders.push({a,pitch:q?Math.atan2(q.lift-p.lift,Math.max(1,d)):0,f:move*Math.cos(delta),r:move*Math.sin(delta),fire:!!q&&(ally!==null||d<=heroes[p.h][8]),skill,alt:[d<6,d<5,!!ally||p.hp<125,d<4,d<5,!!ally||d<5,d<7&&p.hp<250,d<4&&p.hp<180,d<5||!!ally][p.h],ultimate:d<[5,13,6,5,9,6,6,4,7][p.h]})
  }
  return orders
@@ -485,4 +493,4 @@ function step(w,inputs,dt,stage=stageReturn){
   if((w.score[t]+=dt*(w.zone===3?1.25:3))>=100){w.score[t]=100;w.win=t}
  }
 }
-if(typeof module!=='undefined')module.exports={stageReturn,exitAngle,courtBlocks,pointRadius,kits,formats,floorAt,terraces,match,step,join,ray,heroes,role,lineups,comps,decide,tactics}
+if(typeof module!=='undefined')module.exports={crashWindow,stageReturn,exitAngle,courtBlocks,pointRadius,kits,formats,floorAt,terraces,match,step,join,ray,heroes,role,lineups,comps,decide,tactics}

@@ -277,7 +277,15 @@ function bot(w,p){
 // Test controllers use only normal player commands at 10Hz. No changes to hero stats.
 // The same noise sequence follows each role slot when sides swap.
 const tactics=['Dive','Brawl','Poke']
-function decide(w,plans,seed,tick,ray,heroes,spread=1){
+// Dive aims to keep a target in front after Rift Crash. Poke saves its
+// single frontline commitment for crossing onto the objective.
+function crashWindow(w,p,a,style,ray){
+ if(w.n!==5||w.forge||style===1)return true
+ const u=Math.cos(a),v=Math.sin(a),x=p.x+4.5*u,y=p.y+4.5*v
+ if(style===2&&(Math.hypot(p.x,p.y)<=w.radius||Math.hypot(x,y)>w.radius||ray(p.x,p.y,u,v)<=4.5))return false
+ return w.players.some(q=>q.team!==p.team&&!q.dead&&Math.hypot(q.x-x,q.y-y)<3&&(q.x-x)*u+(q.y-y)*v>1)
+}
+function decide(w,plans,seed,tick,ray,heroes,spread=1,crash=crashWindow){
  const orders=[]
  for(const [i,p] of w.players.entries()){
   if(p.dead){orders.push(null);continue}
@@ -346,7 +354,7 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1){
   const a=aim+spread*(1+.45*drift)*(.082*Math.sin(t*4.7+phase)+.035*Math.sin(t*7.2+phase*3))
   const delta=Math.atan2(y-p.y,x-p.x)-a,move=Math.hypot(x-p.x,y-p.y)>.28?.84:0
   const skill=[d<4.2&&p.hp<275,d>7&&d<9&&style===0,!!ally||p.hp<125,
-    d>3.6&&d<7,d>3.4&&d<6.3,!!ally||p.hp<105,d<7&&p.hp<300,d<5,!!ally][p.h]
+    d>3.6&&d<7&&(p.h!==3||crash(w,p,a,style,ray)),d>3.4&&d<6.3,!!ally||p.hp<105,d<7&&p.hp<300,d<5,!!ally][p.h]
   orders.push({a,pitch:q?Math.atan2(q.lift-p.lift,Math.max(1,d)):0,f:move*Math.cos(delta),r:move*Math.sin(delta),fire:!!q&&(ally!==null||d<=heroes[p.h][8]),skill,alt:[d<6,d<5,!!ally||p.hp<125,d<4,d<5,!!ally||d<5,d<7&&p.hp<250,d<4&&p.hp<180,d<5||!!ally][p.h],ultimate:d<[5,13,6,5,9,6,6,4,7][p.h]})
  }
  return orders
@@ -1182,6 +1190,29 @@ function predictPose(world,slot,cmd,now){
 }
 
 // Dimensions in court units. Horizontal simulation maps to world X,Z.
+// Accumulate stride by court distance. Keep sway out of the camera and hit tests.
+// Corrections, respawns and movement casts must not advance a walk cycle.
+function carryPose(s,p,angle,dt,ground){
+ const dx=p.x-s.x,dy=p.y-s.y,d=Math.hypot(dx,dy)
+ const snap=s.hero!==p.h||s.dead||p.dead||dt<=0||dt>.075||d>.75
+ s.x=p.x;s.y=p.y;s.hero=p.h;s.dead=!!p.dead
+ if(snap){
+  s.phase=s.stride=s.side=s.air=s.drop=0
+  return s
+ }
+ const smooth=1-Math.exp(-dt*16),speed=Math.min(1,d/(dt*4.2))
+ const air=p.lift>ground+.025
+ if(!air)s.phase=(s.phase+Math.min(d,dt*8)*2.85)%(4*Math.PI)
+ s.stride+=((air?0:speed)-s.stride)*smooth
+ const side=d>1e-6?speed*(dy*Math.cos(angle)-dx*Math.sin(angle))/d:0
+ s.side+=(side-s.side)*smooth
+ s.air+=((air?Math.max(-1,Math.min(1,p.vy/5.35)):0)-s.air)*smooth
+ // A short compression after ground contact, followed by a smaller rebound.
+ const age=1-Math.max(0,Math.min(1,p.land||0))
+ s.drop=age===1?0:Math.sin(age*Math.PI*2)*(1-age)*1.45
+ return s
+}
+
 const renderStats={}
 // Internal raster width, shadow size, decorative motes per skill, LOD thresholds in court units.
 const presets={low:[960,0,2,3,7],competitive:[1280,0,3,4,9],medium:[1280,512,5,5,10],high:[1280,1024,9,7,13],epic:[1280,2048,14,9,16]}
@@ -1519,7 +1550,9 @@ function performVael(rig,state){
  arms[0].hand.rotation.z=-.52*guard
  pelvis.position.y=mix(.112+base+Math.max(0,v[0])*.58,.916,air)-.014*settle
  cape.rotation.x=.16+movement*.19+.055*Math.sin(clock*Math.PI)+.1*follow+.1*settle
- tip.rotation.x=.09*Math.sin(clock*1.5*Math.PI)+.07*movement;tip.rotation.z=-.25*side+.053*Math.sin(2*Math.PI*clock)+.27*follow
+ tip.rotation.x=.09*Math.sin(clock*1.5*Math.PI)+.07*movement
+ // Bound combined strafe and sweep twist before the skinned folds compress.
+ tip.rotation.z=.18*Math.tanh(-side+.25*Math.sin(2*Math.PI*clock)+1.25*follow)
  locks.rotation.x=.32*movement+v[3]*.24;locks.rotation.z=.082*Math.sin(clock*1.5*Math.PI)*movement-.09*follow
 }
 
@@ -1731,7 +1764,7 @@ function cloak(parent){
   let u=p.getX(i)+.5,v=.5-p.getY(i)
   // Ease the outer folds behind the left pauldron without shifting the central attachment.
   const x=(u-.5)*(.46+.59*v)+.14+.2*v
-  const clearance=.005*Math.min(1,Math.max(0,(x-.05)/.15))
+  const clearance=.016*Math.min(1,Math.max(0,(x-.05)/.15))
   p.setXYZ(i,x,-v*(1.35-.28*(1-u)**4)-.048*sin(12*u)*v,-.038-clearance-.21*v+.049*cos(u*31)*(.26+v))
  }
  const cloth=sunSurface(mesh(parent,g,ivory,0,0,0),2)
@@ -1770,6 +1803,14 @@ function dawnLeg(hip,knee,foot,s){
  thigh.userData.flex={joint:knee,y:-.425}
  const calf=loft(knee,[[-.427,.052,.057],[-.337,.059,.071,-.003],[-.214,.081,.098,-.03,s*.007],[-.135,.09,.106,-.034],[-.066,.077,.083,-.009],[.031,.071,.075]],0x142449)
  calf.userData.flex={joint:hip,y:0}
+ // The greave turns with the shin. A dark articulated lining and a
+ // floating lap under the thigh keep the patella covered at deep flexion.
+ oval(knee,0,0,0,.081,.083,.084,coal)
+ forgeShape(hip,[[-.448,.075,.077,.01],[-.412,.09,.098,.012],[-.39,.073,.087,.012]],0x233a73,
+  (x,z)=>[0,.012*Math.abs(x),.008*Math.max(0,z)],12)
+ const cap=oval(hip,0,-.431,.088,.072,.071,.035,metal)
+ cap.rotation.x=.24
+ mesh(hip,new T.OctahedronGeometry(.048),ivory,0,-.43,.116).scale.set(.83,1.14,.32)
  const ridge=(x,z)=>[0,.028*Math.abs(x),.024*Math.max(0,z)**6]
  forgeShape(knee,[[-.38,.064,.074],[-.302,.07,.082],[-.168,.091,.107,-.015],[-.074,.096,.103],[-.051,.073,.078]],ivory,ridge)
  forgeShape(knee,[[-.36,.065,.076],[-.334,.069,.081]],metal,ridge)
@@ -1807,6 +1848,28 @@ function dawnArm(shoulder,elbow,s){
  const cuff=(x,z)=>[0,.042*s*x,.012*Math.max(z,0)]
  forgeShape(elbow,[[-.247,.074,.078],[-.174,.09,.095],[-.094,.107,.11],[-.059,.106,.105]],ivory,cuff)
  for(const [y,r] of [[-.246,.081],[-.084,.112]])forgeShape(elbow,[[y,r,r],[y+.021,r+.003,r+.003]],metal,cuff,12)
+}
+
+function dawnGlove(hand,s){
+ // Palm, four unequal curled fingers, inset knuckle plates and opposed thumb.
+ loft(hand,[[-.096,.044,.025,.009],[-.078,.057,.034,.005],[-.037,.055,.037],[-.003,.048,.039],[.016,.042,.035]],coal,10)
+ for(let j=0;j<4;j++){
+  const x=s*(j-1.5)*.025,len=[.058,.064,.058,.047][j]
+  const digit=group(hand,x,-.076+.004*Math.abs(j-1),.008)
+  digit.rotation.z=s*(j-1.5)*.055
+  digit.rotation.x=s<0?-.83:-.39
+  cyl(digit,0,-len*.4,0,.014,.012,len*.8,coal,7)
+  oval(digit,0,-len*.79,.007,.012,.019,.013,coal).rotation.x=-.8
+  if(!lod){
+   const plate=box(digit,0,-.012,-.011,.021,.024,.012,ivory)
+   plate.rotation.x=-.2
+  }
+ }
+ const thumb=oval(hand,-s*.049,-.052,.03,.021,.044,.02,coal)
+ thumb.rotation.z=-s*.41;thumb.rotation.x=-.58
+ oval(hand,0,-.045,-.031,.052,.044,.014,metal)
+ oval(hand,0,-.044,-.036,.045,.039,.013,0x233a73)
+ mesh(hand,new T.OctahedronGeometry(.017),sun,0,-.045,-.05).scale.set(.7,1.45,.31)
 }
 
   // Build bind-pose vertices once, then skin armor and cloth on the GPU.
@@ -1930,9 +1993,12 @@ function dawnArm(shoulder,elbow,s){
    paint(loft(elbow,[[-.27,.052,.052],[-.198,.064,.068],[-.091,.082,.09],[-.04,.081,.085],[.019,.063,.069]],armor),h,1)
    for(let y of [-.06,-.24])cyl(elbow,0,y,0,y<-.15?.064:.089,y<-.15?.063:.09,.018,metal)
    }
-   oval(hand,0,-.046,0,.056,.072,.045,coal)
+   if(!h)dawnGlove(hand,s)
+   else{
+    oval(hand,0,-.046,0,.056,.072,.045,coal)
    for(let j=-1;j<3;j++)oval(hand,(j-.5)*.025,-.093,.015,.013,.046,.019,armor)
-   oval(hand,-s*.042,-.048,.037,.019,.04,.021,skin)
+    oval(hand,-s*.042,-.048,.037,.019,.04,.021,skin)
+   }
   }
   let chest=paint(loft(torso,[[-.028,.166,.105],[.09,.148,.099],[.176,.159,.113],[.29,.207,.149,.016],[.37,.236,.146,.012],[.423,.209,.114],[.471,.084,.091]],armor,24),h,1)
   chest.scale.x=wide
@@ -2428,7 +2494,6 @@ function animateCast(p,t,pulse,cycle){
  const [x,y,z,rx,ry,rz]=motion[p.h]
  const phase=p.h===7||p.h===3?Math.sin(cycle*pi)*Math.sin((cycle-.18)*pi):pulse
  const lift=p.wind?(.5-p.wind)*.33:0
- const landing=(p.land||0)*.051
  // Bias the hand toward the direction of a cast without steering the camera.
  const brace=Math.sin(Math.PI*Math.min(1,(p.wind||0)*2))
  if(!p.h){
@@ -2443,7 +2508,7 @@ function animateCast(p,t,pulse,cycle){
  }
  const r=p.secondary?Math.sin(Math.min(1,(kits[p.h][2]-p.secondary)*2.6)*pi):0
  const twist=p.h%2?1:-1
- const dx=x*phase-.082*r,dy=y*phase+lift-landing+.06*r,dz=z*phase
+ const dx=x*phase-.082*r,dy=y*phase+lift+.06*r,dz=z*phase
  for(const m of [wrist,focus]){m.position.x+=dx;m.position.y+=dy;m.position.z+=dz}
  wrist.rotation.x+=rx*phase+lift*2
  wrist.rotation.y+=ry*phase
@@ -2521,6 +2586,7 @@ function fieldsView(w,p,t){
   g.restore()
   renderStats.markers=placed
  }
+ const carry={}
  const actors=new Map(),projectiles=[]
  let units=[],pulse=0,lastTime=0,guardEase=0
  function render(w,p,a,preparing=false){
@@ -2532,12 +2598,14 @@ function fieldsView(w,p,t){
  hemi.color.setHex(forge?0xffac7c:0xffede4);rim.color.setHex(forge?0xff6633:0x8fdaff)
  horizon.position.set(p.x,13,p.y);horizon.rotation.y=forge?1.18:0
  skyMat.color.setHex(forge?0xff9066:0xffffff)
- let stride=(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD)?sin(t*11):0
+ const grip=carryPose(carry,p,a,dt,floorAt(w.forge,p.x,p.y))
+ const stride=grip.stride*sin(grip.phase)
+ const lean=grip.side,drop=grip.drop,air=grip.air
  shake*=Math.exp(-dt*12)
  if(quality.value==="competitive"||quality.value==="low")shake=0
  const zoom=verticalFov
  cam.fov+=(zoom-cam.fov)*(1-Math.exp(-dt*17));cam.updateProjectionMatrix()
- cam.position.set(p.x,1.42+p.lift+.008*stride,p.y)
+ cam.position.set(p.x,1.42+p.lift,p.y)
  cam.lookAt(p.x+cos(a),cam.position.y+Math.tan(pitch+shake*sin(73*t)),p.y+sin(a));cam.rotateZ(shake*cos(67*t));cam.updateMatrixWorld()
  frustum.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
  fieldsView(w,p,t)
@@ -2572,7 +2640,9 @@ function fieldsView(w,p,t){
  const elapsed=t*1000-(feedback.impactAt??-1000)
  const recoil=!p.h&&elapsed>=0&&elapsed<155?Math.sin(elapsed*Math.PI/155)*(1-elapsed/155):0
  const blockKick=!p.h&&p.active?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
- let color=tones[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.008*stride+.006*sin(t*2)
+ let color=tones[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.009*stride+.004*sin(t*2)-.028*drop-.018*air
+ // Move each grip and its attachments together without offsetting aim.
+ const sway=-.029*lean+.008*grip.stride*sin(grip.phase*.5)
  guard.visible=p.h===0;rod.visible=role(p.h)===2;flames.visible=p.h===1
  guard.position.set(-.83+.16*guardEase-.034*blockKick,-.56+bob+.044*sweep+.046*guardEase,-.793+.061*blockKick)
  guard.rotation.set(-.31,.58+.26*sweep+.14*blockKick,.11)
@@ -2583,6 +2653,11 @@ function fieldsView(w,p,t){
  fingers.forEach((j,i)=>j.rotation.x=-.63+pulse*.46+.07*sin(3*t+i))
  focus.position.set(.282-pulse*.055-sweep*.54,-.195+bob+.064*sweep-.047*load-.034*follow,-.666+.062*recoil)
  animateCast(p,t,pulse,cycle)
+ wrist.position.x+=sway;focus.position.x+=sway
+ wrist.rotation.z+=.095*lean
+ wrist.rotation.x+=.12*air-.1*drop
+ guard.position.x+=sway*.65;guard.rotation.z+=.054*lean
+ rod.position.x+=sway;rod.position.y+=bob;rod.rotation.z+=.078*lean
  lamp.color.setHex(color);lamp.position.copy(focus.position);lamp.position.z+=.08;lamp.intensity=.029+.088*pulse
  energy.material=materialForLight(color);energy.scale.setScalar(.27+pulse*.24)
  core.scale.setScalar(.019+.003*sin(5*t)+.018*pulse)
@@ -2617,7 +2692,7 @@ function fieldsView(w,p,t){
   }
   for(const item of units)item.update({dead:1},camera,0,0)
   for(const f of trails){f.at=-5;f.shot=0}
-  guardEase=lastTime=0
+  guardEase=lastTime=0;carry.hero=-1
   renderStats.prepareMs=performance.now()-started
  }
  return render

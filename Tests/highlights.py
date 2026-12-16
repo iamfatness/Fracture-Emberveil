@@ -7,14 +7,16 @@ root=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser()
 parser.add_argument('output',type=Path)
 parser.add_argument('--build',type=Path,default=root/'Forge/build/Emberveil-Competitive-v014.html')
-parser.add_argument('--drill',action='store_true',help='Drive Vael with local bot intent for a full round')
+mode=parser.add_mutually_exclusive_group()
+mode.add_argument('--movement',action='store_true',help='Record a strafe, reversal, jump, landing and ability on three heroes')
+mode.add_argument('--drill',action='store_true',help='Drive Vael with local bot intent for a full round')
 args=parser.parse_args()
 out=args.output.resolve()
 out.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='chrome',args=['--use-angle=d3d11','--enable-gpu'])
     clips=[]
-    for hero,duration in ([(0,0)] if args.drill else [(0,14),(1,9),(2,9),(6,10),(7,10)]):
+    for hero,duration in ([(0,0)] if args.drill else [(0,8),(3,8),(2,8)] if args.movement else [(0,14),(1,9),(2,9),(6,10),(7,10)]):
         page=browser.new_page(offline=True,viewport={'width':1280,'height':720})
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
@@ -56,7 +58,33 @@ with sync_playwright() as pw:
           window.finishClip=()=>{draw=original;rec.stop()}
           rec.start()
         }""")
-        if args.drill:
+        if args.movement:
+            page.keyboard.down('w')
+            page.keyboard.down('a')
+            page.wait_for_function('w.time>=.45')
+            page.keyboard.up('a')
+            page.keyboard.down('d')
+            page.wait_for_function('w.time>=.82')
+            page.keyboard.press('Space')
+            page.wait_for_function('w.time>=1.14')
+            page.keyboard.up('d')
+            assert page.evaluate('w.players[id].lift>.25')
+            page.wait_for_function('w.time>=1.62')
+            assert page.evaluate('w.players[id].land>0')
+            page.screenshot(path=out/f'landing-{hero}.jpg',quality=95)
+            page.wait_for_function('w.time>=1.87')
+            page.keyboard.up('w')
+            page.keyboard.down('f')
+            page.wait_for_function('w.time>=2.32')
+            page.keyboard.press('e')
+            page.wait_for_function('w.players[id].cd>0',timeout=3500)
+            page.screenshot(path=out/f'cast-{hero}.jpg',quality=95)
+            page.keyboard.down('w')
+            page.wait_for_function('w.time>=3.4')
+            page.keyboard.up('w')
+            page.keyboard.press('r')
+            page.wait_for_function(f'w.time>={duration}')
+        elif args.drill:
             page.evaluate("""()=>{
               // Local simulation only. Drive input axes without changing rules or snapshots.
               if(online||location.protocol!=='file:')throw Error('Offline drill only')

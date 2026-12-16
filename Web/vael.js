@@ -94,6 +94,14 @@ function dawnLeg(hip,knee,foot,s){
  thigh.userData.flex={joint:knee,y:-.425}
  const calf=loft(knee,[[-.427,.052,.057],[-.337,.059,.071,-.003],[-.214,.081,.098,-.03,s*.007],[-.135,.09,.106,-.034],[-.066,.077,.083,-.009],[.031,.071,.075]],0x142449)
  calf.userData.flex={joint:hip,y:0}
+ // The greave turns with the shin. A dark articulated lining and a
+ // floating lap under the thigh keep the patella covered at deep flexion.
+ oval(knee,0,0,0,.081,.083,.084,coal)
+ forgeShape(hip,[[-.448,.075,.077,.01],[-.412,.09,.098,.012],[-.39,.073,.087,.012]],0x233a73,
+  (x,z)=>[0,.012*Math.abs(x),.008*Math.max(0,z)],12)
+ const cap=oval(hip,0,-.431,.088,.072,.071,.035,metal)
+ cap.rotation.x=.24
+ mesh(hip,new T.OctahedronGeometry(.048),ivory,0,-.43,.116).scale.set(.83,1.14,.32)
  const ridge=(x,z)=>[0,.028*Math.abs(x),.024*Math.max(0,z)**6]
  forgeShape(knee,[[-.38,.064,.074],[-.302,.07,.082],[-.168,.091,.107,-.015],[-.074,.096,.103],[-.051,.073,.078]],ivory,ridge)
  forgeShape(knee,[[-.36,.065,.076],[-.334,.069,.081]],metal,ridge)
@@ -131,4 +139,26 @@ function dawnArm(shoulder,elbow,s){
  const cuff=(x,z)=>[0,.042*s*x,.012*Math.max(z,0)]
  forgeShape(elbow,[[-.247,.074,.078],[-.174,.09,.095],[-.094,.107,.11],[-.059,.106,.105]],ivory,cuff)
  for(const [y,r] of [[-.246,.081],[-.084,.112]])forgeShape(elbow,[[y,r,r],[y+.021,r+.003,r+.003]],metal,cuff,12)
+}
+
+function dawnGlove(hand,s){
+ // Palm, four unequal curled fingers, inset knuckle plates and opposed thumb.
+ loft(hand,[[-.096,.044,.025,.009],[-.078,.057,.034,.005],[-.037,.055,.037],[-.003,.048,.039],[.016,.042,.035]],coal,10)
+ for(let j=0;j<4;j++){
+  const x=s*(j-1.5)*.025,len=[.058,.064,.058,.047][j]
+  const digit=group(hand,x,-.076+.004*Math.abs(j-1),.008)
+  digit.rotation.z=s*(j-1.5)*.055
+  digit.rotation.x=s<0?-.83:-.39
+  cyl(digit,0,-len*.4,0,.014,.012,len*.8,coal,7)
+  oval(digit,0,-len*.79,.007,.012,.019,.013,coal).rotation.x=-.8
+  if(!lod){
+   const plate=box(digit,0,-.012,-.011,.021,.024,.012,ivory)
+   plate.rotation.x=-.2
+  }
+ }
+ const thumb=oval(hand,-s*.049,-.052,.03,.021,.044,.02,coal)
+ thumb.rotation.z=-s*.41;thumb.rotation.x=-.58
+ oval(hand,0,-.045,-.031,.052,.044,.014,metal)
+ oval(hand,0,-.044,-.036,.045,.039,.013,0x233a73)
+ mesh(hand,new T.OctahedronGeometry(.017),sun,0,-.045,-.05).scale.set(.7,1.45,.31)
 }

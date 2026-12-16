@@ -24,7 +24,7 @@ try {
     if($LASTEXITCODE){throw 'Forge files diverge from the release revision'}
     $html='Emberveil-Competitive-v014.html'
     New-Item -ItemType Directory -Path $folder | Out-Null
-    Copy-Item "Forge/build/$html",Web/three-LICENSE.txt,Forge/motion/READMEFIRST.txt $folder
+    Copy-Item "Forge/build/$html",Playtest/feedback.html,Web/three-LICENSE.txt,Forge/motion/READMEFIRST.txt $folder
     (Get-Content scripts/PLAY.txt -Raw).Replace('{revision}',$revision).TrimEnd() | Set-Content "$folder/PLAY.txt"
     Compress-Archive -Path "$folder/*" -DestinationPath "$folder.zip"
     Expand-Archive -LiteralPath "$folder.zip" -DestinationPath $check

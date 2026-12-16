@@ -5,6 +5,7 @@ root=Path(__file__).parent
 world=(root/'world.js').read_text(encoding='utf8').split('if(typeof module')[0]
 html=(root/'index.html').read_text(encoding='utf8').replace('/*WORLD*/',world).replace('/*SCENE*/',(root/'scene.js').read_text(encoding='utf8'))
 html=html.replace("h[0].toLowerCase()+'.webp",json.dumps(['data:image/webp;base64,'+b64encode((root/(n+'.webp')).read_bytes()).decode() for n in ['vael','tala','sera','korr','kael','nyra','iven','cass','iskar']])+"[i]+'")
+html=html.replace('/*CARRY*/',(root/'carry.js').read_text(encoding='utf8').split('if(typeof module')[0])
 html=html.replace('/*FOCUS*/',(root/'focus.js').read_text(encoding='utf8'))
 html=html.replace('/*PREDICT*/',(root/'predict.js').read_text(encoding='utf8'))
 html=html.replace('/*REPLAY*/',(root/'replay.js').read_text(encoding='utf8'))

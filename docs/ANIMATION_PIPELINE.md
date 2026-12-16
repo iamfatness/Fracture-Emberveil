@@ -106,3 +106,7 @@ The previous isolated-clip pass missed contact with the left shoulder during the
 | Right | 177.54 mm | 89.7–113.3% | 0 |
 
 The script writes transitions.json, then fails for tested intersections, ground penetration or cape edge lengths outside 75–115% of rest. These are provisional regression limits selected from this study. With --render, inspect Forward-34, Forward-90, Forward-150 and the Right-142 rear shoulder closeup. The running attack still reveals a gap at the bent knee. This base-mesh check omits body self-contact, lower-detail transitions, subframe contacts, other timing and aiming combinations, and engine playback. The six separate clips also passed the original contact check across all three tiers after the revision.
+
+### Follow-up armor review
+
+The Forward-90 view motivated a dark knee lining, overlapping gilt cap with an ivory inset and a glove with opposing thumb, curled fingers and separate knuckle plates. After the change the 543 blended frames again passed the cape and shield checks in Blender 4.5.18. The cap covers the visible gap at that camera angle. The test does not check knee self-intersection. The development mesh has 21,724 triangles at full detail. The original GLB remains pinned.

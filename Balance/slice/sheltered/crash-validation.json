@@ -1,0 +1,55 @@
+{
+  "seed0": 22100001,
+  "n": 32,
+  "games": 1152,
+  "results": {
+    "default": {
+      "gained": 0,
+      "lost": 0,
+      "Dive": 66,
+      "Brawl": 62,
+      "Poke": 47,
+      "won": 175,
+      "deaths": 2638,
+      "casts": 3626,
+      "hits": 3580,
+      "behind": 303,
+      "noSupport": 721,
+      "out": 900,
+      "early": 1307,
+      "censored": 76
+    },
+    "approach": {
+      "gained": 107,
+      "lost": 73,
+      "Dive": 73,
+      "Brawl": 62,
+      "Poke": 74,
+      "won": 209,
+      "deaths": 2170,
+      "casts": 1030,
+      "hits": 994,
+      "behind": 25,
+      "noSupport": 405,
+      "out": 513,
+      "early": 385,
+      "censored": 15
+    },
+    "entry": {
+      "gained": 103,
+      "lost": 77,
+      "Dive": 66,
+      "Brawl": 63,
+      "Poke": 72,
+      "won": 201,
+      "deaths": 2182,
+      "casts": 664,
+      "hits": 663,
+      "behind": 3,
+      "noSupport": 254,
+      "out": 22,
+      "early": 252,
+      "censored": 14
+    }
+  }
+}

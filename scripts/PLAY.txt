@@ -6,6 +6,8 @@ Move with WASD. Aim with the mouse. Hold left click to attack. Space jumps.
 E guards, R rallies allies, X uses Dawn Wall at full charge.
 Tab shows kits. P toggles timing. M mutes. Q returns to the lobby.
 Review round exports a local JSON file. Keep sessions private.
+After deciding whether to play again, optionally open feedback.html.
+Saving answers downloads a file locally. Nothing is sent.
 
 Prototype art and synthetic voice cues. No external distribution.
 Motion data from mocap.cs.cmu.edu, funded by NSF EIA-0196217.
