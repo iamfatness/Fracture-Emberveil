@@ -27,6 +27,14 @@ namespace VaelHand
     struct SweepBuffer
     {
         float Pressed = -1.f;
+        enum Action { Wait, Buffered, Repeat };
+        Action Next(float Now,float Ready,bool Held)
+        {
+            // A queued press owns the next activation even if the release
+            // packet is still travelling. Only subsequent cycles can repeat.
+            if (Consume(Now,Ready)) return Buffered;
+            return Held && Now>=Ready ? Repeat : Wait;
+        }
         void Press(float Now, float Ready)
         {
             if (Pressed < 0 && Now < Ready && Ready-Now <= BufferWindow)
@@ -83,7 +91,12 @@ namespace VaelHand
             if (LastSwing > PriorSwing || PressAge >= .32f)
                 Prep = std::fmax(0.f,Prep-Dt/.07f);
             else
-                Prep = .65f*Pulse(PressAge,.047f,.16f,.30f);
+            {
+                // Start the local wrist response on the first input frame,
+                // including when the server can reply by the next frame.
+                const float Rise=.10f+.90f*Ease(PressAge/.047f);
+                Prep=.65f*Rise*(1.f-Ease((PressAge-.16f)/.14f));
+            }
             const float Load = std::fmax(Prep,Pulse(Age,.052f,.056f,.14f));
             // A glancing miss carries through. A confirmed sweep checks the wrist
             // at extension, rebounds, then drops back under the outbound arc.

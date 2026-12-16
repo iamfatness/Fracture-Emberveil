@@ -135,6 +135,14 @@ int main()
         const float Dt = 1.f/Hz;
         VaelHand::Motion Preview, ReferenceHand;
         VaelHand::SweepBuffer Buffer;
+        for (bool Held : {true,false})
+        {
+            Buffer.Press(.94f,1.f);
+            assert(Buffer.Next(.96f,1.f,Held)==VaelHand::SweepBuffer::Wait);
+            assert(Buffer.Next(1.006f,1.f,Held)==VaelHand::SweepBuffer::Buffered);
+            assert(Buffer.Next(1.020f,1.63f,Held)==VaelHand::SweepBuffer::Wait);
+            assert(Buffer.Next(1.64f,1.63f,Held)==(Held ? VaelHand::SweepBuffer::Repeat : VaelHand::SweepBuffer::Wait));
+        }
         Buffer.Press(.91f,1.f);
         assert(!Buffer.Consume(1.f,1.f));
         Buffer.Press(.925f,1.f);
@@ -164,7 +172,7 @@ int main()
             auto P = Preview.Update(Dt,Time,0,0,false,0,1,0,0,0);
             auto R = ReferenceHand.Update(Dt,Time,0,0,false,0,1,0,0,0);
             assert(P.X<=R.X && P.Y>=R.Y && P.Open<=R.Open);
-            if (I==1) assert(std::hypot(P.X-R.X,P.Y-R.Y,P.Z-R.Z)>.25f);
+            if (I<=1) assert(std::hypot(P.X-R.X,P.Y-R.Y,P.Z-R.Z)>.25f);
             if (Dt*I>.32f) assert(P.X==R.X && P.Y==R.Y && P.Open==R.Open);
         }
         assert(Preview.Begin(3,1));

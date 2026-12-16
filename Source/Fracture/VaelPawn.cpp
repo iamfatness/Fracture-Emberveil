@@ -599,17 +599,26 @@ void AVaelPawn::Tick(float DeltaSeconds)
                 ShelterUntil = 0;
             Charge = FMath::Min(100.f,Charge+3*DeltaSeconds);
             if (bDrillBot) RunDrill(Now);
-            else if (bHeld && Now >= NextSwing) ServerInput_Implementation(FractureRules::Sweep);
-            else if (!bHeld && PendingSweep.Consume(Now,NextSwing))
+            else if (const auto Action=PendingSweep.Next(Now,NextSwing,bHeld); Action!=VaelHand::SweepBuffer::Wait)
             {
-                // A released tap gets one normal activation using current aim.
-                // Calling ServerInput here would incorrectly latch held fire.
+                // Scheduled activations use current aim and never count as a new press.
 #if !UE_BUILD_SHIPPING
                 const float Ready = NextSwing;
+                const float Previous = LastSwing;
+                ProbeHits.Reset();
 #endif
                 ActivateSlot(FractureRules::Sweep);
 #if !UE_BUILD_SHIPPING
-                if (PairTrial() && GetPlayerState())
+                if (SweepTrial() && ProbeTap && GetPlayerState() && LastSwing!=Previous)
+                {
+                    if (Action==VaelHand::SweepBuffer::Repeat)
+                        UE_LOG(LogTemp,Error,TEXT("Court repeated tap"));
+                    FString Targets;
+                    for (int32 Id : ProbeHits) Targets+=FString::Printf(TEXT(" %d"),Id);
+                    UE_LOG(LogTemp,Display,TEXT("Court deferred %d %d %.9f %d%s"),GetPlayerState()->GetPlayerId(),
+                        ProbeTap,FPlatformTime::Seconds(),LastCount,*Targets);
+                }
+                if (Action==VaelHand::SweepBuffer::Buffered && PairTrial() && GetPlayerState())
                     UE_LOG(LogTemp,Display,TEXT("Court buffered %d %.6f %.6f %.6f"),
                         GetPlayerState()->GetPlayerId(),Ready,Now,LastSwing);
 #endif

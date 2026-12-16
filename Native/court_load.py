@@ -461,6 +461,21 @@ def sweep_alignment(server, logs, sides, expected=38):
                 len(hits)!=len(targets) or len(hits)!=int(count) or (targets and state!="swing")):
             raise ValueError("Invalid server verdict")
         verdicts[pair] = float(stamp),state,targets
+    # A buffered swing can resolve after the reliable press has returned.
+    # Keep the original receipt time for input latency, then join its actual hit set.
+    deferred = []
+    for line in re.findall(r"Court deferred ([^\r\n]+)",server):
+        key,seq,stamp,count,*hits = line.split()
+        pair = int(key),int(seq)
+        if pair not in verdicts or verdicts[pair][1]!="blocked":
+            raise ValueError("Orphan or duplicate buffered contact")
+        start = verdicts[pair][0]
+        delay = float(stamp)-start
+        targets = set(map(int,hits))
+        if not 0<=delay<=.20 or len(targets)!=int(count) or len(targets)!=len(hits):
+            raise ValueError("Invalid buffered contact")
+        deferred.append(1000*delay)
+        verdicts[pair] = start,"swing",targets
     if set(verdicts)!={(key,i) for key in logs for i in range(1,expected+1)}:
         raise ValueError("Missing or unexpected server input")
     counts = dict(swing=0,blocked=0,down=0,aliveDisagreement=0,hits=0,poseFlips=0,presses=0)
@@ -511,7 +526,7 @@ def sweep_alignment(server, logs, sides, expected=38):
     if not counts["hits"]:
         raise ValueError("No actual sweep contacts")
     delays.sort()
-    return dict(**counts,paths=paths,medianInputMs=median(delays),maxInputMs=delays[-1],
+    return dict(**counts,paths=paths,deferred=len(deferred),maxDeferredMs=max(deferred,default=0.),medianInputMs=median(delays),maxInputMs=delays[-1],
                 p95InputMs=delays[math.ceil(.95*len(delays))-1],
                 p99InputMs=delays[math.ceil(.99*len(delays))-1],
                 over100Ms=sum(d>100 for d in delays),over200Ms=sum(d>200 for d in delays))

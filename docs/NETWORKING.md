@@ -379,3 +379,17 @@ The owning client now eases a replay correction over 62 ms. For an uninterrupted
 In unattended full-court tests only, the movement component also advances the previous 23 ms exponential decay using the same frame deltas and correction vectors. The .eye23 trace holds this reference on exactly the same frame IDs as .eye. The pairedEye section in court.json compares the change in camera offset plus replay displacement, excluding discontinuities. Offset counts measure samples where the camera remained more than 5 cm from the normal camera position. A longer dwell above that threshold is possible despite smaller average offsets. The eye23 tap path applies the old camera offset to the same visible opponent, keeping eligibility and cover common.
 
 Listen host, nine remote clients at mixed frame caps. Counts of camera corrections over 10 cm at fixed 40 ms each way fell from 81 to 56, including 47 to 27 at 60 FPS. At 120/144/240 FPS the respective counts changed from 24/4/6 to 20/4/5. With 12 ms variation and requested 1% loss each way counts fell from 58 to 45, including 31 to 18 at 60 FPS. Other caps had unchanged counts and lower summed squared corrections. Mean offsets fell from 0.514 to 0.451 cm fixed and 0.450 to 0.395 cm variable. Offset samples over 5 cm rose 1173 to 1199 and 948 to 981. No predicted target changes in 316 and 298 swings. Delivery passed 81/81 fixed and 0/81 variable. One additional variable run rejected in the single tap harness. A release crossed the follow-up deadline and server-side repetition went through the press handler. The separate recording averaged 49.65 FPS before encoding with 126 repeated frames. Use only as a visual example.
+
+### Separate server process on this PC
+
+Native 109 ran the UE 5.9 editor in dedicated mode with ten packaged clients on 127.0.0.1. Server and nine clients used null RHI, one client rendered offscreen. This uses the matching local project with the compiled game module, separate from the packaged clients. It is not a packaged FractureServer binary. No port forwarding or internet play. Each client cap was 144 Hz. Each run checked 90 movement streams. Client packet emulation supplied all added delay and loss.
+
+| Delay each way | Host Hz / p99 ms | Median movement Hz | Passing streams | Worst gap ms | Frame gaps over 50 ms in movement | Camera jumps over 10 cm before / after |
+| --- | --- | --- | --- | --- | --- | --- |
+| None | 63.80 / 17.16 | 63.81 | 90/90 | 35.18 | 0 | 0 / 0 |
+| 40 ms | 64.11 / 17.13 | 64.04 | 90/90 | 34.86 | 0 | 25 / 23 |
+| 28 to 52 ms, 1% loss | 64.05 / 17.16 | 49.05 | 0/90 | 83.51 | 1098 | 47 / 45 |
+
+The no-delay run failed the separate prep check. One of eight confirmations arrived after 7.625 ms before the glove crossed its local windup threshold. All eight were confirmed. Fixed delay passed the complete check. Variable delay and loss failed movement even when no client hosted. This does not measure the developer's Wi-Fi. Editor initialization, scheduling and contention on a shared machine remain confounders.
+
+Run Native/court_load.py against the matching inner executable with --editor pointing at UnrealEditor-Cmd.exe, --render --require-eye --require-hud --require-windup and either --lag 0, --lag 40 or --lag 40 --jitter 12 --loss 1. When the compiled editor project is a separate local review copy, run court_load.py and its imports smoke.py, capture.py and reversals.py from that project's Native folder. Keep network runs sequential.

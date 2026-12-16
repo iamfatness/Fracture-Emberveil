@@ -139,6 +139,16 @@ class SmokeJudge(unittest.TestCase):
         log = "Court tap 1 1 10 1 2,1,1,0,1,0 3,1,1,0,0,1\nCourt tap 1 2 10.8 1 2,0,1,0,0,0 3,1,1,1,1,1\n"
         def compare(a,b):
             return sweep_alignment(a,{1:b},{1:0,2:1,3:1},2)
+        blocked = host.replace("swing 1 2","blocked 0")
+        later = "Court deferred 1 1 10.09 1 2\n"
+        delayed = compare(blocked+later,log)
+        self.assertEqual(delayed["deferred"],1)
+        self.assertAlmostEqual(delayed["maxDeferredMs"],40.)
+        self.assertAlmostEqual(delayed["medianInputMs"],50.)
+        for bad in (host+later,blocked+later*2,blocked+later.replace("10.09","10.04"),
+                    blocked+later.replace("1 2","2 2")):
+            with self.assertRaises(ValueError):
+                compare(bad,log)
         r = compare(host,log)
         self.assertEqual(r["paths"]["shown"],dict(matches=0,missing=1,extra=1,exactSwings=0))
         self.assertEqual(r["paths"]["reference"]["matches"],1)
