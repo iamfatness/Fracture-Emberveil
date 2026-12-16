@@ -6,7 +6,8 @@ function setting(parent,x,y,z,w,h,d,color,lit=false,turn=0){
  m.scale.set(w,h,d);m.rotation.z=turn
  return m
 }
-const solarEdge=relic(focus,0),emberFork=relic(focus,1),iceWard=relic(hands,6,true)
+const wristAxis=new T.Vector3(1,0,0)
+const solarEdge=relic(wrist,0),emberFork=relic(focus,1),iceWard=relic(hands,6,true)
 for(const item of [solarEdge,emberFork,iceWard])batch(item)
 solarEdge.scale.setScalar(.52)
 emberFork.scale.setScalar(.39)
@@ -107,8 +108,9 @@ function animateDevice(p,t,pulse,cycle){
  const h=p.h
  solarEdge.visible=h===0;emberFork.visible=h===1;iceWard.visible=h===6
  if(h===0){
-  solarEdge.position.set(.071,-.105-.09*pulse,.091)
-  solarEdge.rotation.set(-.35,-.36,-.23+pulse*1.81)
+  // The handle runs across the palm. Mirror its local axis with the fist.
+  solarEdge.position.set(0,.083,-.056)
+  solarEdge.rotation.set(0,-.25,pi/2)
  }
  if(h===1){
   emberFork.position.set(.012,-.073,.035)
@@ -158,5 +160,27 @@ function animateDevice(p,t,pulse,cycle){
   orbit.rotation.y=.27*sin(t*2)
   orbit.scale.setScalar(1+.16*pulse+.19*flare)
  }
+ digits[0][1].rotation.set(digits[0][1].rotation.x,0,0)
  articulate(pulse)
+ if(!h){
+  // Carry the whole fist through the arc. Keep the grip fixed in palm space.
+  wrist.position.x+=.066-.135*pulse
+  wrist.position.z-=.065
+  wrist.position.y+=.048-.145*pulse
+  wrist.rotation.x+=.26-.4*pulse
+  wrist.rotation.y-=.15+.12*pulse
+  wrist.rotation.z+=1.92-1.03*pulse
+  wrist.rotateY(pi)
+  wrist.rotateOnWorldAxis(wristAxis,.28*pulse)
+  digits.forEach(([base,middle,tip],i)=>{
+   if(!i){
+    base.rotation.set(-1.1,0,-.34)
+    middle.rotation.set(-.1,.1,-1.12)
+   }else{
+    base.rotation.set(-1.02-.032*i,0,(2.5-i)*.035)
+    middle.rotation.x=-1.46
+    tip.rotation.x=-1.12
+   }
+  })
+ }
 }
