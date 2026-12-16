@@ -1,0 +1,70 @@
+"""Finish a disposable court and Vael review project with the authored first-person grip and sky."""
+import argparse
+import json
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+
+import ue_court
+import ue_review
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def atlas(blob):
+    magic, version, total, size, kind = struct.unpack_from("<4sIII4s", blob)
+    if (magic, version, total, kind) != (b"glTF", 2, len(blob), b"JSON"):
+        raise ValueError("Invalid GLB")
+    manifest = json.loads(blob[20:20+size])
+    image, = manifest["images"]
+    view = manifest["bufferViews"][image["bufferView"]]
+    length, tag = struct.unpack_from("<I4s", blob, size+20)
+    start = view.get("byteOffset", 0)
+    end = start + view["byteLength"]
+    if (image["mimeType"] != "image/jpeg" or view["buffer"] != 0 or tag != b"BIN\0"
+            or start < 0 or end > length or 28+size+length != total):
+        raise ValueError("Expected one embedded JPEG atlas")
+    return blob[28+size+start:28+size+end]
+
+
+def finish(project, engine, bpy):
+    inputs = project / "Input"
+    revision = json.loads((project / "Saved/VaelReview.json").read_text())["revision"]
+    if Path(revision).name != revision or not revision.startswith("vael-"):
+        raise ValueError("Invalid revision")
+    folder = inputs / revision
+    ue_review.verify(folder)
+    receipt = json.loads((project / "Saved/CourtReview.json").read_text())
+    if any(receipt[k] != v for k, v in ue_court.verify(inputs / "Basalt").items()):
+        raise ValueError("Court receipt mismatch")
+    with (inputs / "VaelAtlas.jpg").open("xb") as out:
+        out.write(atlas((folder / "candidate.glb").read_bytes()))
+    subprocess.run(["ffmpeg", "-n", "-loglevel", "error", "-i", ROOT / "Web/sky.webp",
+                    inputs / "Horizon.png"], check=True)
+    grip = inputs / "Grip.json"
+    subprocess.run(["node", ROOT / "Forge/tools/gauntlet.mjs", grip], check=True)
+    subprocess.run([bpy, ROOT / "Forge/pipeline/gauntlet.py", grip], check=True)
+    editor = engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
+    for name in ("ue_surface.py", "ue_grip.py"):
+        script = project / "Forge/pipeline" / name
+        shutil.copyfile(ROOT / "Forge/pipeline" / name, script)
+        subprocess.run([editor, project / "Fracture.uproject", "-run=pythonscript", f"-script={script}",
+                        "-unattended", "-RenderOffScreen", "-nop4", "-nosplash", "-nullrhi", "-nosound"],
+                       cwd=project, check=True)
+    for name in ("Finish/M_VaelAtlas", "Finish/M_Horizon", "Grip/Grip", "Grip/M_Grip"):
+        if not (project / "Content/Review" / (name+".uasset")).is_file():
+            raise ValueError("Missing " + name)
+    data = project / "Content/ReviewData"
+    data.mkdir()
+    shutil.copyfile(project / "Saved/VaelReview.json", data / "VaelReview.json")
+    with (project / "Config/DefaultGame.ini").open("x") as out:
+        out.write('[/Script/UnrealEd.ProjectPackagingSettings]\n+DirectoriesToAlwaysCook=(Path="/Game/Review")\n+DirectoriesToAlwaysStageAsUFS=(Path="ReviewData")\n')
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for key in ("project", "engine", "bpy"):
+        parser.add_argument(key, type=Path)
+    args = parser.parse_args()
+    finish(args.project.resolve(), args.engine.resolve(), args.bpy.resolve())

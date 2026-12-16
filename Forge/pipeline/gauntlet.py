@@ -1,0 +1,23 @@
+"""Freeze an original browser grip as a vertex-painted static review mesh."""
+import json
+from pathlib import Path
+import sys
+
+import bpy
+
+source = Path(sys.argv[1])
+target = source.with_suffix(".fbx")
+if target.exists():
+    raise FileExistsError(target)
+data = json.loads(source.read_text())
+bpy.ops.wm.read_factory_settings(use_empty=True)
+mesh = bpy.data.meshes.new("Grip")
+mesh.from_pydata(data["vertices"], [], data["faces"])
+mesh.update()
+layer = mesh.color_attributes.new(name="Color", type="FLOAT_COLOR", domain="CORNER")
+for loop in mesh.loops:
+    layer.data[loop.index].color = data["colors"][loop.vertex_index]
+obj = bpy.data.objects.new("Grip", mesh)
+bpy.context.scene.collection.objects.link(obj)
+bpy.ops.export_scene.fbx(filepath=str(target.resolve()), object_types={"MESH"}, bake_anim=False,
+                         colors_type="SRGB", use_mesh_modifiers=False)

@@ -1,4 +1,8 @@
 #include "CourtMode.h"
+#include "UnrealClient.h"
+#if WITH_EDITOR
+#include "ShaderCompiler.h"
+#endif
 #include "CourtState.h"
 #include "Drill.h"
 #include "EngineUtils.h"
@@ -127,22 +131,40 @@ void ACourtMode::Tick(float DeltaSeconds)
 void ACourtHUD::DrawHUD()
 {
     Super::DrawHUD();
+#if UE_BUILD_DEVELOPMENT
+    if (GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")))
+    {
+#if WITH_EDITOR
+        if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) return;
+#endif
+        static int32 Frames = 0;
+        ++Frames;
+        if (Frames==45 || Frames==150 || Frames==300)
+            FScreenshotRequest::RequestScreenshot(true, true);
+        if (Frames==320) FPlatformMisc::RequestExit(false);
+    }
+#endif
     ACourtState* State = GetWorld()->GetGameState<ACourtState>();
     AVaelPawn* Hero = Cast<AVaelPawn>(GetOwningPawn());
     if (!State || !Hero || !Canvas) return;
     const float Now = State->GetServerWorldTimeSeconds();
     const float X = Canvas->ClipX*.5f, Y = Canvas->ClipY*.5f;
     auto Side = [](int32 Team){ return Team ? TEXT("Moon") : TEXT("Sun"); };
-    DrawText(FString::Printf(TEXT("Sun %.1f    DOMINION    Moon %.1f"),State->SunScore,State->MoonScore),
-        FLinearColor::Yellow,X-135,30,nullptr,1.3f);
-    int32 Members[2]{}, Bots[2]{};
+    const FLinearColor Plate(.004f,.009f,.023f,.93f), Sun(.1f,.78f,1.f), Moon(1.f,.16f,.1f);
+    DrawRect(Plate,X-168,15,336,58);
+    DrawRect(Sun,X-168,70,168*State->SunScore*.01f,3);
+    DrawRect(Moon,X+168-168*State->MoonScore*.01f,70,168*State->MoonScore*.01f,3);
+    DrawText(FString::Printf(TEXT("%.0f%%"),State->SunScore),Sun,X-148,28,nullptr,1.7f);
+    DrawText(FString::Printf(TEXT("%.0f%%"),State->MoonScore),Moon,X+102,28,nullptr,1.7f);
+    DrawText(TEXT("DOMINION"),FLinearColor(1.f,.66f,.22f),X-42,22,nullptr,1.35f);
+    int32 Members[2]{};
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
     {
         ++Members[It->Team];
-        if (It->bDrillBot) ++Bots[It->Team];
     }
-    DrawText(FString::Printf(TEXT("Sun %d (%d bots)    Moon %d (%d bots)"),
-        Members[0],Bots[0],Members[1],Bots[1]),FLinearColor::White,X-130,58);
+    DrawText(FString::Printf(TEXT("SUN %d     /     MOON %d"),Members[0],Members[1]),
+        FLinearColor::White,X-57,48,nullptr,1.f);
     if (State->Winner >= 0)
     {
         DrawText(FString::Printf(TEXT("%s wins    Next round %.0f"),Side(State->Winner),FMath::Max(0.f,State->RestartAt-Now)),FLinearColor::Yellow,X-125,Y,nullptr,2);
@@ -160,9 +182,27 @@ void ACourtHUD::DrawHUD()
     if (Hero->LastCount && Now-Hero->LastContact < .25f)
         DrawText(FString::Printf(TEXT("%d HIT"),Hero->LastCount),FLinearColor::Yellow,X+20,Y-25,nullptr,1.2f);
     DrawText(TEXT("+"),FLinearColor::White,X-5,Y-10,nullptr,1.5f);
-    DrawText(FString::Printf(TEXT("%s   Vael   %.0f HP    LMB Sweep    E Veil %.1f    R Rally %.1f    X Dawn %.0f%%"),
-        Side(Hero->Team),Hero->HP,FMath::Max(0.f,Hero->VeilUntil+5-Now),
-        FMath::Max(0.f,Hero->RallyUntil+7-Now),Hero->Charge),FLinearColor::White,32,2*Y-64,nullptr,1.4f);
+    const FLinearColor TeamInk = Hero->Team ? Moon : Sun;
+    const float Bottom = 2*Y-76;
+    DrawRect(Plate,22,Bottom,224,56);
+    DrawText(TEXT("VAEL"),TeamInk,36,Bottom+9,nullptr,1.5f);
+    DrawText(FString::Printf(TEXT("%.0f / 320"),Hero->HP),FLinearColor::White,140,Bottom+10,nullptr,1.25f);
+    DrawRect(FLinearColor(.06f,.09f,.13f),36,Bottom+36,196,7);
+    DrawRect(TeamInk,36,Bottom+36,196*FMath::Clamp(Hero->HP/320.f,0.f,1.f),7);
+    auto Slot = [&](float Offset, const TCHAR* Name, float Value, bool bCharge)
+    {
+        const float L = 2*X-Offset;
+        const bool bReady = bCharge ? Value>=100 : Value<=0;
+        DrawRect(Plate,L,Bottom,102,56);
+        DrawText(Name,FLinearColor::White,L+10,Bottom+9,nullptr,1.1f);
+        const FString Text = bReady ? FString(TEXT("READY")) :
+            (bCharge ? FString::Printf(TEXT("%.0f%%"),Value) : FString::Printf(TEXT("%.1fs"),Value));
+        DrawText(Text,bReady ? Sun : FLinearColor(1.f,.66f,.22f),L+10,Bottom+30,nullptr,1.f);
+    };
+    Slot(344,TEXT("E   VEIL"),Hero->VeilUntil+5-Now,false);
+    Slot(234,TEXT("R   RALLY"),Hero->RallyUntil+7-Now,false);
+    Slot(124,TEXT("X   DAWN"),Hero->Charge,true);
+    TArray<FBox2D> Occupied;
     for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
     {
         if (It->HP <= 0) continue;
@@ -170,12 +210,24 @@ void ACourtHUD::DrawHUD()
         FVector2D Pos(X-45,2*Y-102);
         if (!bSelf && (!PlayerOwner->LineOfSightTo(*It) ||
             !PlayerOwner->ProjectWorldLocationToScreen(It->GetActorLocation()+FVector(0,0,118),Pos))) continue;
-        FString Label = bSelf ? FString() : FString::Printf(TEXT("%s %.0f"), Side(It->Team), It->HP);
-        if (It->bDrillBot) Label += TEXT("  BOT");
-        if (It->ShelterUntil > Now) Label += TEXT("  PROTECTED");
-        if (It->DawnUntil > Now) Label += It->DawnUntil > Now+4 ? TEXT("  DAWN INCOMING") : TEXT("  DAWN");
-        if (It->VeilUntil > Now) Label += TEXT("  VEIL");
-        if (It->RallyUntil > Now) Label += TEXT("  RALLY");
-        DrawText(Label, It->Team == Hero->Team ? FLinearColor(0,1,1) : FLinearColor::Red, Pos.X,Pos.Y,nullptr,1.25f);
+        const FLinearColor Tint = It->Team == Hero->Team ?
+            FLinearColor(.11f,.78f,1.f) : FLinearColor(1.f,.19f,.1f);
+        if (!bSelf)
+        {
+            const double W = 42;
+            const FBox2D Rect(Pos-FVector2D(W*.5+2,3),Pos+FVector2D(W*.5+2,10));
+            if (Occupied.ContainsByPredicate([&](const FBox2D& R){return R.Intersect(Rect);})) continue;
+            Occupied.Add(Rect);
+            DrawRect(FLinearColor(.005f,.01f,.02f,.88f),Pos.X-W*.5-1,Pos.Y-1,W+2,6);
+            DrawRect(Tint,Pos.X-W*.5,Pos.Y,W*FMath::Clamp(It->HP/320.f,0.f,1.f),4);
+        }
+        FString Label;
+        if (It->DawnUntil > Now) Label = It->DawnUntil > Now+4 ? TEXT("DAWN INCOMING") : TEXT("DAWN");
+        else if (It->ShelterUntil > Now) Label = TEXT("PROTECTED");
+        else if (It->VeilUntil > Now) Label = TEXT("VEIL");
+        else if (It->RallyUntil > Now) Label = TEXT("RALLY");
+        if (Label.IsEmpty()) continue;
+        DrawRect(Plate,Pos.X-Label.Len()*3.5f-3,Pos.Y-18,Label.Len()*7.5f+6,16);
+        DrawText(Label,Tint,Pos.X-Label.Len()*3.5f,Pos.Y-17,nullptr,1.f);
     }
 }

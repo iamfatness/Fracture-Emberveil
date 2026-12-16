@@ -29,3 +29,7 @@ Generated on 2026-12-15 with the built-in OpenAI image generator. The two origin
 | Web/regalia.webp, six armor sets | 306609436e6d4632d0f3d28b5cc07b21a6c56f4d5f576e17f1eafb9e036a9981 | f726d7e2570ff5a358ef048198f6b7f81f1e3f7f0b3d76147bc5869e31278a05 |
 
 The color maps contain painted shading. The renderer reuses their luminance for shallow surface variation. They remain review assets pending authored normal, roughness and metallic channels.
+
+### UE 5.9 internal review
+
+The December 16 UTC isolated import reused the pinned Vael 014-06 candidate, the existing Web sky and the audited Basalt export. The character atlas is the original embedded JPEG. The gauntlet uses the existing Web/scene.js plate and finger builders at a fixed pose. Its 16,200 triangles were exported as one vertex-colored FBX via Blender. The dome shader uses a mirrored arc to place the same eclipse over both approaches. The character material multiplies the atlas and imported vertex colors. The collision checks count the simple shapes on the visual mesh separately from the runtime court proxies. The packaged review has 21 court material slots, four referenced court textures and a 204.15 cm Vael with six clips. The isolated import and screenshots permit internal evaluation only. The character, sky and textures retain their earlier provenance and commercial clearance limitations.

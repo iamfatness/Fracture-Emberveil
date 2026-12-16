@@ -52,3 +52,15 @@ The first round ended 1.96 to 100. The second was still running at cutoff. Neith
 ## Preview 6 measurement
 
 At 63506ac, 5v5 headless Chrome with ANGLE D3D11 on RTX 4090 recorded 28,419 callbacks over 50.58 s after warmup. Competitive at 1280 × 720 had 3.10 ms P95, 3.58 ms P99 and 14.9 ms maximum. Median render CPU time was 1.2 ms and the median GPU query was 0.120 ms. Peak calls, submitted triangles and JS heap were 206, 113,820 and 50.4 MB. There were 82 intervals over 4.167 ms. Preparation took 1,069.5 ms. Background activity was uncontrolled. The 6v6 test was stopped after a desktop cursor confinement report. Its data is excluded. High and Epic now use 1920 × 1080 and 2560 × 1440 respectively and have no frame pacing result here.
+
+## Native Windows internal review, December 16 UTC
+
+UE 5.9.0 Win64 Development with the Basalt review pack rendered offscreen on the RTX 4090. The 1280 × 720 screenshot pass used a 45 FPS cap. The 320-frame video used fixed 30 Hz simulation timing. Both exited cleanly. Neither is a performance test.
+
+Two uncapped D3D11 runs requested 1920 × 1080 and recorded 9,000 frames each. Excluding 500 warmup frames, P95 frame times were 4.986 and 4.970 ms. Frame times exceeded 4.167 ms in 2,842 and 2,809 intervals and exceeded 6.944 ms in two and three intervals. No measured interval exceeded 16.667 ms. Both processes returned 777003 after the CSV finalized. A third run using a timed shutdown instead of immediate profiler exit returned the same code. Treat those samples as diagnostic only. The UE 5.9 source labels this exit code CrashReporterCrashed. It does not identify the original fault. No public or human acceptance decision depends on these samples.
+
+Two timed controls with the CSV profiler off exited cleanly after 10 and 40 seconds. A 2,400-frame sample returned 777003 with threaded CSV processing. A run of the same length exited successfully with -csvNoProcessingThread. The harness now uses this flag. This isolates a way to avoid the failure during profiling. It does not establish the engine fault's root cause.
+
+The next 9,000-frame capture exited successfully. Across 8,500 measured frames and 30.79 seconds, frame time median, P95, P99 and maximum were 3.625, 4.824, 5.329 and 7.196 ms. The 60, 144 and 240 Hz frame budgets were exceeded 0, 1 and 2,135 times. P95 game thread, render thread and GPU times were 2.329, 4.782 and 4.827 ms respectively. Peak draw calls were 359, peak RHI primitives drawn were 994,639 and peak physical memory was 593.9 MB. RHI primitives include multiple passes. This stationary spawn camera observes bots from one angle. The capture excludes display presentation, human camera motion, internet transport, other hardware and simultaneous audio.
+
+An additional run at shadow and post-process quality 2 with screen-space reflections off measured 4.918 ms P95 with 2,293 frames over 4.167 ms. The engine appended counters partway through capture, so the analyzer was changed to validate the final header and require each measured counter on every retained row. These settings showed no improvement in this sample and were left out of the default game.

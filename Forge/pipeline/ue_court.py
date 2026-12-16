@@ -65,7 +65,11 @@ def inspect_mesh(ue, mesh):
     origin = [getattr(bounds.origin, axis) for axis in "xyz"]
     check_vector(dimensions, [b-a for a, b in zip(MINIMUM, MAXIMUM)], "mesh dimensions")
     check_vector(origin, [(a+b)/2 for a, b in zip(MINIMUM, MAXIMUM)], "bounds origin")
-    if ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem).get_simple_collision_count(mesh) != 0:
+    # Python commandlets may have no initialized editor subsystem.
+    subsystem = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
+    if subsystem is None:
+        subsystem = ue.get_default_object(ue.StaticMeshEditorSubsystem)
+    if subsystem.get_simple_collision_count(mesh) != 0:
         raise RuntimeError("Unexpected simple collision on visual mesh")
     slots = mesh.get_editor_property("static_materials")
     if len(slots) != MATERIALS:
@@ -75,7 +79,14 @@ def inspect_mesh(ue, mesh):
         material = slot.get_editor_property("material_interface")
         if not material or not material.get_path_name().startswith(TARGET + "/"):
             raise RuntimeError("Missing or external material")
-        for texture in ue.MaterialEditingLibrary.get_used_textures(material):
+        if isinstance(material, ue.MaterialInstanceConstant):
+            used = [param.get_editor_property("parameter_value")
+                    for param in material.get_editor_property("texture_parameter_values")]
+        else:
+            used = ue.MaterialEditingLibrary.get_used_textures(material)
+        for texture in used:
+            if not texture:
+                raise RuntimeError("Empty court texture parameter")
             path = texture.get_path_name()
             if path.startswith(TARGET + "/"):
                 textures.add(path)

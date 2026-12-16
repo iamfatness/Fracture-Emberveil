@@ -9,6 +9,7 @@
 
 #if UE_BUILD_DEVELOPMENT
 #include "Materials/Material.h"
+#include "Components/SkyLightComponent.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
@@ -28,7 +29,8 @@ namespace CourtReview
     static bool Install(AActor* Arena)
     {
         const TCHAR* Args = FCommandLine::Get();
-        if (!FParse::Param(Args,TEXT("CourtReview"))) return false;
+        if (!FParse::Param(Args,TEXT("CourtReview")) &&
+            !FPaths::FileExists(FPaths::Combine(FPaths::ProjectContentDir(),TEXT("ReviewData/VaelReview.json")))) return false;
 
         int32 Yaw = 0;
         FParse::Value(Args,TEXT("CourtReviewYaw="),Yaw);
@@ -95,6 +97,28 @@ void ACourtState::BeginPlay()
     bool bReviewVisible = false;
 #if UE_BUILD_DEVELOPMENT
     if (GetNetMode() != NM_DedicatedServer) bReviewVisible = CourtReview::Install(Arena);
+    if (bReviewVisible)
+    {
+        if (UMaterialInterface* Horizon = LoadObject<UMaterialInterface>(nullptr,
+            TEXT("/Game/Review/Finish/M_Horizon.M_Horizon")))
+        {
+            UStaticMeshComponent* Sky = NewObject<UStaticMeshComponent>(Arena);
+            Arena->AddInstanceComponent(Sky);
+            Sky->SetStaticMesh(Block);
+            Sky->SetWorldScale3D(FVector(900));
+            Sky->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Sky->SetCastShadow(false);
+            Sky->SetMaterial(0,Horizon);
+            Sky->RegisterComponent();
+            USkyLightComponent* Fill = NewObject<USkyLightComponent>(Arena);
+            Arena->AddInstanceComponent(Fill);
+            Fill->SetMobility(EComponentMobility::Movable);
+            Fill->SkyDistanceThreshold = 25000;
+            Fill->SetIntensity(1.4f);
+            Fill->RegisterComponent();
+            Fill->RecaptureSky();
+        }
+    }
 #endif
     auto Box = [&](FVector Location, FVector Dimensions, bool bSolid = true)
     {
@@ -134,6 +158,7 @@ void ACourtState::BeginPlay()
     {
         ADirectionalLight* Sun = GetWorld()->SpawnActor<ADirectionalLight>();
         Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-        Sun->SetActorRotation(FRotator(-65,30,0));
+        Sun->SetActorRotation(FRotator(-57,32,0));
+        if (bReviewVisible) Sun->GetLightComponent()->SetIntensity(3.2f);
     }
 }

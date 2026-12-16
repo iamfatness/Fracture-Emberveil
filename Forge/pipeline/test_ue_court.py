@@ -59,6 +59,7 @@ class Court(unittest.TestCase):
         ue.FbxImportUI.side_effect = lambda: Properties(static_mesh_import_data=Properties())
         ue.AssetImportTask.side_effect = lambda: Namespace(imported_object_paths=[court.MESH])
         ue.StaticMesh = Mesh
+        ue.MaterialInstanceConstant = type("Instance", (Properties,), {})
         ue.load_asset.return_value = self.mesh
         ue.get_editor_subsystem.return_value.get_simple_collision_count.return_value = 0
         ue.MaterialEditingLibrary.get_used_textures.return_value = self.textures
@@ -138,6 +139,23 @@ class Court(unittest.TestCase):
                                      (self.mesh.bounds.box_extent, "y", float("nan"))):
             with patch.object(vector, axis, wrong):
                 self.reject()
+
+    def test_commandlet_instances(self):
+        ue = self.ue
+        ue.get_editor_subsystem.return_value = None
+        default = ue.get_default_object.return_value
+        default.get_simple_collision_count.return_value = 0
+        for i, slot in enumerate(self.slots):
+            slot.material_interface = ue.MaterialInstanceConstant(
+                get_path_name=asset(f"M{i}").get_path_name,
+                texture_parameter_values=[Properties(parameter_value=self.textures[i % 4])])
+        self.assertEqual(court.inspect_mesh(ue, self.mesh)["textures"], 4)
+        ue.MaterialEditingLibrary.get_used_textures.assert_not_called()
+        default.get_simple_collision_count.return_value = 1
+        self.reject()
+        default.get_simple_collision_count.return_value = 0
+        self.slots[0].material_interface.texture_parameter_values[0].parameter_value = None
+        self.reject()
 
     def test_collision(self):
         self.ue.get_editor_subsystem.return_value.get_simple_collision_count.return_value = 1

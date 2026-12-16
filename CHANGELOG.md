@@ -20,3 +20,9 @@
 ## 0.13
 
 Preserved 17 original commits through c941ace. See Balance/tempo/README.md.
+
+## Internal UE 5.9 Windows review
+
+- Compiled, packaged and captured Basalt Court with the Vael mesh and six clips, imported materials, eclipse, first-person gauntlet and revised health and ability HUD.
+- Fixed discarded movement corrections caused by an unresolvable runtime floor and measured dedicated editor and cooked listen host timing separately.
+- Added isolated art preparation, packaged network checks, screenshots, footage, archives and frame budget measurements. Review content is restricted to internal use. Human acceptance remains open.

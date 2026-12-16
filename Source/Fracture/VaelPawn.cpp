@@ -57,6 +57,8 @@ AVaelPawn::AVaelPawn()
     Eye->SetRelativeLocation(FVector(0,0,46));
     Eye->bUsePawnControlRotation = true;
     Eye->FieldOfView = 96;
+    Eye->PostProcessSettings.bOverride_MotionBlurAmount = true;
+    Eye->PostProcessSettings.MotionBlurAmount = 0.f;
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
     Body->SetupAttachment(GetCapsuleComponent());

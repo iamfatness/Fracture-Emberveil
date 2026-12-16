@@ -7,6 +7,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -23,7 +25,10 @@ namespace VaelReview
         FString Json, MeshPath;
         TSharedPtr<FJsonObject> Root;
         const TSharedPtr<FJsonObject>* Clips = nullptr;
-        if (!FFileHelper::LoadFileToString(Json,*FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("VaelReview.json"))) ||
+        const FString Cooked = FPaths::Combine(FPaths::ProjectContentDir(),TEXT("ReviewData/VaelReview.json"));
+        const FString PathToKit = FPaths::FileExists(Cooked) ? Cooked :
+            FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("VaelReview.json"));
+        if (!FFileHelper::LoadFileToString(Json,*PathToKit) ||
             !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json),Root) ||
             !Root.IsValid() || !Root->TryGetStringField(TEXT("mesh"),MeshPath) ||
             !Root->TryGetObjectField(TEXT("clips"),Clips) || !Clips || !Clips->IsValid())
@@ -66,7 +71,8 @@ namespace VaelReview
 void AVaelPawn::LoadReview()
 {
 #if UE_BUILD_DEVELOPMENT
-    if (GetNetMode() == NM_DedicatedServer || !FParse::Param(FCommandLine::Get(),TEXT("VaelReview"))) return;
+    if (GetNetMode() == NM_DedicatedServer || (!FParse::Param(FCommandLine::Get(),TEXT("VaelReview")) &&
+        !FPaths::FileExists(FPaths::Combine(FPaths::ProjectContentDir(),TEXT("ReviewData/VaelReview.json"))))) return;
     TArray<TObjectPtr<UAnimSequence>> Loaded;
     USkeletalMesh* Model = VaelReview::ReadKit(Loaded);
     if (!Model)
@@ -83,6 +89,18 @@ void AVaelPawn::LoadReview()
     Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Visual->SetOwnerNoSee(true);
     Visual->SetSkeletalMesh(Model);
+    if (UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr,
+        TEXT("/Game/Review/Finish/M_VaelAtlas.M_VaelAtlas")))
+        for (int32 Slot=0; Slot<Visual->GetNumMaterials(); ++Slot) Visual->SetMaterial(Slot,Surface);
+    UStaticMesh* Grip = LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Review/Grip/Grip.Grip"));
+    UMaterialInterface* Paint = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Review/Grip/M_Grip.M_Grip"));
+    if (Grip && Paint && Grip->GetBounds().BoxExtent.GetMax() < 50)
+    {
+        Arm->SetStaticMesh(Grip);
+        Arm->SetMaterial(0,Paint);
+        Arm->SetRelativeScale3D(FVector(.88));
+        Arm->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    }
     Visual->SetRelativeLocationAndRotation(FVector(0,0,-96),FRotator(0,Yaw,0));
     CacheInitialMeshOffset(Visual->GetRelativeLocation(),Visual->GetRelativeRotation());
     ReviewClips = MoveTemp(Loaded);

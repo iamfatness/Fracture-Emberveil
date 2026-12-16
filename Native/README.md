@@ -97,3 +97,23 @@ python -B Native/archive.py output/Fracture-Win64-local.zip
 The Development game uses a listen host on loopback and a separate client. The host owns Sun, so the empty dedicated-server phases are excluded. The smoke harness caps this offscreen listen host at 64 FPS for the test. The regular game has no such override. The archive checks file hashes against the Windows stage and excludes symbols, staging manifests and runtime saves. Keep the archive private. The native build has no invitation gate.
 
 On December 16 UTC, a 30.79 s listen session averaged 63.92 Hz, with 15.91 ms P95, 16.14 ms P99 and 17.13 ms maximum. No interval exceeded 25 ms. The client joined Moon, both sides saw score gain, bots fought and the vacated slot refilled. No unsupported static mesh base or ignored correction warnings were found. Rendering and audio were disabled. This is a graybox without the isolated asset review content. Manual gameplay may capture the pointer. Alt+F4 exits.
+
+### Internal textured review
+
+In a fresh disposable project prepared by `Forge/pipeline/review_project.py` with both `--court` and `--engine`, run the following from the repository root. Substitute the local paths for the prepared project, engine root and Python containing Blender's bpy. The finishing step also uses FFmpeg and the Node dependencies installed under Forge. It refuses to overwrite existing inputs.
+
+~~~powershell
+python -B Forge/pipeline/finish_review.py output/UE7verified D:/Epic/UE_5.9 D:/FractureTools/bpy/Scripts/python.exe
+./output/UE7verified/Native/Build.ps1 Package
+python -B Native/capture.py output/UE7verified/Saved/WindowsDev --review
+python -B Native/smoke.py output/UE7verified/Saved/WindowsDev/Fracture/Binaries/Win64/Fracture.exe --packaged
+python -B Native/archive.py output/Fracture-Review-local.zip output/UE7verified
+~~~
+
+Only the review project stages the validated kit manifest under Content/ReviewData. Development builds with this marker load the mesh, six clips, court, sky and static gauntlet at startup. The grip freezes the browser model at rest, retaining the native sweep and veil transforms. It has no finger animation. The asset pack is restricted to private internal review. Keep the generated project, logs, binaries and captures outside version control.
+
+The capture command uses the Windows null application with D3D11 rendering, requests three screenshots after startup and exits. It forces a 45 FPS cap to space the frames. It cannot certify GPU frame budgets or input feel. Check the actual images for fallback materials, facing, clipping, occlusion, HUD readability, visual contact and character deformation.
+
+The first textured review used a fresh isolated import under UE 5.9. The first camera pass exposed missing material usage, high contrast bloom over the score and dense health labels. The revised capture uses the sky, the atlas multiplied by vertex colors, a vertex-painted gauntlet, health bars with overlap checks and HUD backing plates. Motion blur is disabled on the Vael camera. Open review items include bright armor, thin trailing cape geometry, mirrored team silhouettes, first-person finger animation and near-wall clipping.
+
+For a fixed-step silent clip add `--movie output/Basalt-native.mp4` to the capture command on a fresh game copy. It requests 320 frames, verifies the complete image sequence, then uses FFmpeg. Keep the local captures and logs private. For an uncapped offscreen profile use `python -B Native/pacing.py output/UE7verified/Saved/WindowsDev`. A 9,000-frame capture is meaningful only on machines that can finish before the timeout. The script omits the first 500 frames and rejects incomplete samples and nonzero exits.
