@@ -77,3 +77,15 @@ The old four-message allowance could apply command four from a burst of twelve a
 Tests/burst.cjs reproduces the loss on the old handler, exercises a 1,000-message burst, checks that held states clear after 450 ms and verifies that repeated timestamps cannot reactivate a press. Ops/smoke.mjs checks a twelve-command burst on the loopback socket before measurement. A one-minute local mixed-format run measured 59.9997 Hz with 35.21 ms P95 delivery and 35 ms P95 echo age.
 
 The preceding hosted revision 241e3a3 on Worker cc2f9498-e7e1-4985-9a67-b57be1d28ae2 measured 60 Hz on the host clock over a 20-second private 5v5 sample with two scripted clients. Of 1,202 delivery intervals, 12 exceeded 75 ms. P95 was 46.50 ms, maximum was 145.25 ms and P95 echo age was 101 ms. That check covered the browser payload marker and WebSockets. The recovery behavior itself was tested with synthetic interruptions.
+
+## Private 6v6 timing check
+
+After installing Ops dependencies, pipe a valid private URL on standard input to `node Ops/hosted.cjs --private-6v6`. Run only with authorization for the private site. This creates one fresh room, opens twelve sockets and sends movement and combat inputs for one minute. The command never accepts a host override. It excludes the first second after all slots fill. It retains aggregate timing only. Keep invites out of shell history, logs and CI.
+
+Each server interval is measured once on the first socket, using consecutive Worker timestamps. Delivery and echo distributions include all twelve clients. Echo age includes input sampling, transit, host scheduling, publication and local event dispatch. Several clients can report the same interruption. A playback estimate runs the actual remote movement clock against the first socket's arrival times with ideal display scheduling. A held sample means a constant-speed actor would repeat its position. This estimate excludes rendering stalls and real changes in motion.
+
+### Preview 7 on December 16 UTC
+
+At 75e1580, the private Worker served twelve scripted clients on one PC in a single 6v6 room. Over 59.97 seconds the host averaged 60.001 Hz with 30.001 updates/s. Host P95 and maximum publication gaps were both 34 ms. Across 21,588 client intervals, median, P95, P99 and maximum were 33.20, 38.97, 57.07 and 227.89 ms. There were 90 intervals over 75 ms. Median and P95 echo ages were 45 and 65 ms. Average payload was 104.02 KiB/s per client. The local ten-second run measured 60.003 Hz with 35.31 ms P95 delivery and no intervals over 75 ms. These measurements cover one route and exclude human play and GPU presentation.
+
+A second minute measured 60.000 Hz, 30.00 updates/s and 34 ms worst host gap. Delivery P95 was 43.67 ms and the maximum was 238.51 ms. Of 21,600 intervals, 104 exceeded 75 ms. Echo age P95 was 74 ms. On socket zero the modeled 60, 144 and 240 Hz displays repeated 35/3538, 106/8491 and 197/14152 positions respectively. No reversals occurred. The longest modeled holds were 166.7, 180.6 and 183.3 ms. A stable host alone cannot prevent these pauses.
