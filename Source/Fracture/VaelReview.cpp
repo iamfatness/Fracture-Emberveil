@@ -312,7 +312,7 @@ void AVaelPawn::UpdateHand(float Now,float Dt)
 #endif
     const FVector V = GetVelocity();
     const auto Pose = HandMotion.Update(Dt,Now,float(V.Size2D()),float(V.Dot(GetActorRightVector())),
-        GetCharacterMovement()->IsFalling(),float(V.Z),LastSwing,VeilUntil,RallyUntil,DawnUntil);
+        GetCharacterMovement()->IsFalling(),float(V.Z),LastSwing,VeilUntil,RallyUntil,DawnUntil,LastCount>0 && LastContact==LastSwing);
     Arm->SetRelativeLocationAndRotation(FVector(Pose.X,Pose.Y,Pose.Z),FRotator(Pose.Pitch,Pose.Yaw,Pose.Roll));
     if (Glove) Glove->SetPosition(Pose.Open,false);
 #if !UE_BUILD_SHIPPING

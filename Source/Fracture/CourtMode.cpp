@@ -290,6 +290,26 @@ void ACourtHUD::DrawHUD()
 #endif
         static int32 Frames = 0;
         ++Frames;
+        if (FParse::Param(FCommandLine::Get(),TEXT("CaptureFootwork")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("unattended")))
+        {
+            if (auto* Subject=Cast<AVaelPawn>(GetOwningPawn()))
+            {
+                for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+                    if (*It!=Subject)
+                    {
+                        // Bot seats can fill after the initial HUD draw.
+                        It->RallyUntil=-10.f;
+                        It->SetActorTickEnabled(false);
+                        It->GetCharacterMovement()->DisableMovement();
+                        It->SetActorEnableCollision(false);
+                        It->SetActorHiddenInGame(true);
+                    }
+                Subject->CaptureFootwork(Frames);
+            }
+            if (Frames>900) FPlatformMisc::RequestExit(false);
+            return;
+        }
         // Repeatable visibility fixture for the close, distant and rival cases.
         if (FParse::Param(FCommandLine::Get(),TEXT("CaptureSightline")) &&
             FParse::Param(FCommandLine::Get(),TEXT("unattended")) && Frames>=10)

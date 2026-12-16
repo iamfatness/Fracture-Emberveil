@@ -55,6 +55,22 @@ AVaelPawn::AVaelPawn(const FObjectInitializer& Initializer)
     GetCharacterMovement()->MaxWalkSpeed = 340;
     GetCharacterMovement()->JumpZVelocity = 420;
     GetCharacterMovement()->AirControl = .45f;
+#if UE_BUILD_DEVELOPMENT
+    const bool Baseline = FParse::Param(FCommandLine::Get(),TEXT("CaptureFootwork")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("BaselineFootwork")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("unattended"));
+    if (!Baseline)
+#endif
+    {
+        auto* Move=GetCharacterMovement();
+        // Faster ground turns without raising run speed or airborne acceleration.
+        Move->MaxAcceleration=3400.f;
+        Move->GroundFriction=12.f;
+        Move->BrakingDecelerationWalking=2550.f;
+        Move->BrakingFrictionFactor=1.4f;
+        Move->AirControl=.45f*2048.f/Move->MaxAcceleration;
+    }
     // Shorten the visual trail during close contact without changing capsule movement.
     GetCharacterMovement()->NetworkSimulatedSmoothLocationTime = .060f;
     Abilities = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("Abilities"));
@@ -616,11 +632,36 @@ bool AVaelPawn::ShowsDawn() const
     return Corona && Corona->IsVisible();
 }
 
+void AVaelPawn::CaptureFootwork(int32 Frame)
+{
+    if (!LocalInput || !Mapping || GetNetMode()!=NM_Standalone || !IsLocallyControlled()) return;
+    const float Dt=GetWorld()->GetDeltaSeconds();
+    const float T=(Frame-1)*Dt;
+    const bool Right=T>=.2f && T<.6f;
+    const bool Left=T>=.6f && T<1.f;
+    const bool Run=T>=1.3f && T<2.65f;
+    const bool Leap=T>=1.6f && T<1.68f;
+    const FVector P=GetActorLocation(), V=GetVelocity();
+    UE_LOG(LogTemp,Display,TEXT("Court footwork %d %.7f %d %d %d %.4f %.4f %.4f %.4f %.4f %.4f %d"),
+        Frame,Dt,int32(Right)-int32(Left),int32(Run),int32(Leap),P.X,P.Y,P.Z,V.X,V.Y,V.Z,
+        int32(GetCharacterMovement()->IsFalling()));
+    for (const auto& Binding : Mapping->GetMappings())
+    {
+        const auto& K=Binding.Key;
+        if ((Right && K==EKeys::D) || (Left && K==EKeys::A) || (Run && K==EKeys::W) ||
+            (Leap && K==EKeys::SpaceBar))
+            LocalInput->InjectInputForAction(Binding.Action,FInputActionValue(1.f),{},{});
+    }
+    if (T>=3.f) FPlatformMisc::RequestExit(false);
+}
+
 void AVaelPawn::CaptureFight(int32 Frame)
 {
     // Called only by the standalone offscreen HUD probe.
     if (!LocalInput || !Mapping || !IsLocallyControlled() || GetNetMode()!=NM_Standalone) return;
     const bool bDawn = FParse::Param(FCommandLine::Get(),TEXT("CaptureDawn"));
+    // Start outside range for the paired Niagara miss/contact recording only.
+    const int32 FirstSweep=FParse::Param(FCommandLine::Get(),TEXT("CaptureSweepPair")) ? 87 : 96;
     if (bDawn && Frame==77) Charge = 100;
     if (Frame==60 && FParse::Param(FCommandLine::Get(),TEXT("CaptureRivalDawn")))
     {
@@ -643,7 +684,7 @@ void AVaelPawn::CaptureFight(int32 Frame)
             (Key==EKeys::R && Frame==38) ||
             (Key==EKeys::X && bDawn && Frame==77) ||
             (Key==EKeys::E && Frame==(bDawn ? 217 : 93)) ||
-            (Key==EKeys::LeftMouseButton && Frame>=96 && Frame<289))
+            (Key==EKeys::LeftMouseButton && Frame>=FirstSweep && Frame<289))
             LocalInput->InjectInputForAction(Binding.Action,FInputActionValue(1.f),{},{});
     }
 }

@@ -53,6 +53,7 @@ public:
     virtual void PreReplication(IRepChangedPropertyTracker& Tracker) override;
     uint32 ReplicationPasses = 0;
     virtual void OnRep_ReplicatedMovement() override;
+    void CaptureFootwork(int32 Frame);
     void CaptureFight(int32 Frame);
 #if UE_BUILD_DEVELOPMENT
     void CaptureCast(float Now, bool Start)

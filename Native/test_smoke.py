@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 
 from court_load import sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from footwork import measure as footwork
 from archive import verify_extraction
 from online_round import check_results
 from insights import peak_scopes, summarize
@@ -21,6 +22,21 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_footwork(self):
+        trace = []
+        for n in range(181):
+            side = int(12<=n<36)-int(36<=n<60)
+            vy = 340*(int(16<=n<40)-int(40<=n<65))
+            air = int(97<=n<148)
+            trace.append(f"Court footwork {n+1} {1/60} {side} {int(78<=n<159)} {int(96<=n<101)} "
+                         f"0 0 {98+90*air} 0 {vy} 0 {air}")
+        text = "\n".join(trace)
+        self.assertEqual(footwork(text,60)["airtimeMs"],850)
+        for bad in (text[:-100],text.replace(" 340 "," 425 "),text.replace(" 188 "," 98 "),
+                    text.replace("footwork 12 ","footwork 13 ")):
+            with self.assertRaises(ValueError):
+                footwork(bad,60)
+
     def test_sweep_alignment(self):
         host = "Court verdict 1 1 10.05 swing 1 2\nCourt verdict 1 2 10.85 down 0\n"
         log = "Court tap 1 1 10 1 2,1,1,0,1,0 3,1,1,0,0,1\nCourt tap 1 2 10.8 1 2,0,1,0,0,0 3,1,1,1,1,1\n"
@@ -235,16 +251,20 @@ class SmokeJudge(unittest.TestCase):
 
     @patch("capture.subprocess.check_output")
     def test_seal_transition(self, read):
-        def pixels(area, active):
+        def pixels(area, count, active):
             return b"".join((bytes((255,64,0)) if i in active else bytes((255,250,240)))*area
-                            for i in range(11))
-        title = pixels(120*18,range(1,5))
-        read.side_effect = [title,pixels(96*32,range(1,5))]
-        check_seal(Path("test"))
-        for bad in (pixels(96*32,range(2,6)),b"",pixels(96*32,[])):
-            read.side_effect = [title,bad]
-            with self.assertRaises(ValueError):
-                check_seal(Path("test"))
+                            for i in range(count))
+        for pair,n in ((False,25),(True,46)):
+            title = pixels(120*18,n,range(2,n-2))
+            rise = pixels(48*32,11,range(2,11))
+            fall = pixels(48*32,11,range(9))
+            read.side_effect = [title,rise,fall]
+            check_seal(Path("test"),pair)
+            for bad in ([title,fall,rise],[title,rise,b""],[title,rise,rise],
+                        [pixels(120*18,n,range(3,n-2)),rise,fall]):
+                read.side_effect = bad
+                with self.assertRaises(ValueError):
+                    check_seal(Path("test"),pair)
 
     def test_controls(self):
         rows = ["45 1 1 0 12 96 0 1 1","75 1 1 2 13 98 1 1 1","150 0 0 2 13 98 1 1 1",

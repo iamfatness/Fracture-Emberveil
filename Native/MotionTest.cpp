@@ -231,6 +231,13 @@ int main()
         assert(Salute.Open>.98f && Salute.Z>Rest.Z+7);
         const auto Block = Hand.Update(Dt,4.8f,0,0,false,0,-1,6,3,0);
         assert(Block.Open>.7f && Block.Roll<-18);
+        VaelHand::Motion Touch,Miss;
+        const auto Checked=Touch.Update(Dt,5.205f,0,0,false,0,5,0,0,0,true);
+        const auto Through=Miss.Update(Dt,5.205f,0,0,false,0,5,0,0,0,false);
+        assert(Checked.X<Through.X-4 && Checked.Y>Through.Y+3 && Checked.Open==0);
+        const auto Settled=Touch.Update(Dt,5.56f,0,0,false,0,5,0,0,0,true);
+        const auto Ready=Miss.Update(Dt,5.56f,0,0,false,0,5,0,0,0,false);
+        assert(Settled.X==Ready.X && Settled.Y==Ready.Y && Settled.Z==Ready.Z && Settled.Roll==Ready.Roll);
         const auto ImpactHand = Hand.Update(Dt,5.2f,0,0,false,0,5,6,3,0);
         assert(ImpactHand.Open==0 && ImpactHand.Y<0);
         const auto Cast = Hand.Update(Dt,8.4f,0,0,false,0,5,6,3,12.5f);

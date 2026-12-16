@@ -34,7 +34,7 @@ namespace VaelHand
             return true;
         }
         Pose Update(float Dt, float Now, float Speed, float Side, bool Air, float Vertical,
-                    float LastSwing, float VeilUntil, float RallyUntil, float DawnUntil)
+                    float LastSwing, float VeilUntil, float RallyUntil, float DawnUntil, bool Contact=false)
         {
             // Local movement shifts the glove, never the camera or the aiming transform.
             const float Follow = 1.f-std::exp(-12.f*Dt);
@@ -59,7 +59,13 @@ namespace VaelHand
             else
                 Prep = .65f*Pulse(PressAge,.047f,.16f,.30f);
             const float Load = std::fmax(Prep,Pulse(Age,.052f,.056f,.14f));
-            const float Sweep = Pulse(Age-.045f,.145f,.214f,.505f);
+            // A glancing miss carries through. A confirmed sweep checks the wrist
+            // at extension, rebounds, then drops back under the outbound arc.
+            const bool Hit = Contact && LastSwing>=0;
+            const float Sweep = Hit ? Pulse(Age-.035f,.112f,.186f,.475f)
+                                    : Pulse(Age-.045f,.145f,.214f,.505f);
+            const float Recoil = Hit ? Pulse(Age-.151f,.054f,.070f,.185f) : 0.f;
+            const float Recover = Pulse(Age-.19f,.13f,.18f,.36f);
             const float Fist = std::fmax(Prep,Pulse(Age,.07f,.27f,.53f));
             const float Guard = Pulse(Now-VeilUntil+2,.14f,1.82f,2.f);
             const float Rally = Pulse(Now-RallyUntil+2,.18f,.25f,.62f);
@@ -68,12 +74,12 @@ namespace VaelHand
             const float Brace = Guard*(1.f-Fist);
             const float Raise = Cast*(1.f-Fist);
             return {
-                43.f + .65f*Bob - 3.f*Load + 10.f*Sweep + 4.f*Raise,
-                23.f + 1.15f*Stride - 1.6f*Lean + 3.f*Load - 32.f*Sweep - 4.f*Brace + 3.f*Raise,
-                -19.f + .55f*Bob + .35f*Breath - 2.1f*Lift - 3.f*Landing - 2.f*Load + 3.f*Sweep + 6.f*Brace + 9.f*Raise,
-                1.6f*Bob - 4.f*Lift - 7.f*Landing + 6.f*Brace + 10.f*Raise - 12.f*Sweep,
+                43.f + .65f*Bob - 3.f*Load + 10.f*Sweep + 4.f*Raise - 4.2f*Recoil - 2.2f*Recover,
+                23.f + 1.15f*Stride - 1.6f*Lean + 3.f*Load - 32.f*Sweep + 3.2f*Recoil - 4.f*Brace + 3.f*Raise,
+                -19.f + .55f*Bob + .35f*Breath - 2.1f*Lift - 3.f*Landing - 2.f*Load + 3.f*Sweep + 1.8f*Recoil - 3.4f*Recover + 6.f*Brace + 9.f*Raise,
+                1.6f*Bob - 4.f*Lift - 7.f*Landing + 6.f*Brace + 10.f*Raise - 12.f*Sweep + 8.f*Recoil - 5.f*Recover,
                 2.f*Stride + 6.f*Load - 48.f*Sweep + 8.f*Brace - 12.f*Raise,
-                3.f*Stride + 4.f*Lean - 10.f*Load + 27.f*Sweep - 22.f*Brace + 20.f*Raise,
+                3.f*Stride + 4.f*Lean - 10.f*Load + 27.f*Sweep - 11.f*Recoil + 9.f*Recover - 22.f*Brace + 20.f*Raise,
                 Saturate((.5f+.035f*Breath-.08f*Blend+.28f*Brace+.55f*Raise)*(1.f-Fist))
             };
         }

@@ -350,9 +350,12 @@ def arrow_tilt(image, height):
     return tilt
 
 
-def check_sweep(screens):
+def check_sweep(screens, events):
     """First miss and first contact in the 30 Hz Sun fight, measured below the reticle."""
-    for start,hit in ((97,False),(116,True)):
+    if [hit for _,hit in events[:2]]!=[0,1]:
+        raise ValueError("Expected a confirmed miss followed by contact")
+    for swing,hit in events[:2]:
+        start = round(swing*30)+1
         size = 940*215*3
         raw = subprocess.check_output([
             "ffmpeg","-v","error","-start_number",str(start),"-i",screens/"MovieFrame%05d.png",
@@ -366,38 +369,46 @@ def check_sweep(screens):
                   if ((r>248 and g>194 and g-b>55) if hit else (b>235 and g>190 and g-r>50))]
             samples.append((len(xs),sum(xs)//len(xs) if xs else -1))
         print("Gold" if hit else "Cyan",samples)
-        right,left = samples[2],samples[5]
-        if (min(right[0],left[0])<550 or right[1]-left[1]<350 or
-                max(samples[0][0],samples[-1][0])>.5*max(right[0],left[0])):
+        # The brightest part can cross the right half on either frame.
+        left = samples[5]
+        if not any(min(right[0],left[0])>=550 and right[1]-left[1]>=350 and
+                   max(samples[0][0],samples[-1][0])<=.5*max(right[0],left[0])
+                   for right in samples[2:4]):
             raise ValueError("Expected a brief right-to-left sweep")
 
 
-def check_seal(screens):
+def check_seal(screens, pair=False):
     """Sun fight at 720p. After defeat the camera fixes the eastern diamond in view."""
-    def red_frames(rect):
+    def red_frames(rect,start,count):
         width,height,x,y = rect
         raw = subprocess.check_output([
-            "ffmpeg","-v","error","-start_number","265","-i",screens/"MovieFrame%05d.png",
-            "-frames:v","11","-vf",f"crop={width}:{height}:{x}:{y}",
+            "ffmpeg","-v","error","-start_number",str(start),"-i",screens/"MovieFrame%05d.png",
+            "-frames:v",str(count),"-vf",f"crop={width}:{height}:{x}:{y}",
             "-pix_fmt","rgb24","-f","rawvideo","-"])
         size = width*height*3
-        if len(raw)!=size*11:
+        if len(raw)!=size*count:
             raise ValueError("Incomplete transition capture")
         red = []
-        for n in range(11):
+        for n in range(count):
             pixels = raw[n*size:(n+1)*size]
-            count = sum(r-max(g,b)>65 for r,g,b in zip(pixels[0::3],pixels[1::3],pixels[2::3]))
-            if count>40:
-                red.append(n+265)
+            amount = sum(r-max(g,b)>65 for r,g,b in zip(pixels[0::3],pixels[1::3],pixels[2::3]))
+            if amount>40:
+                red.append(n+start)
         return red
-    title = red_frames((120,18,580,36))
-    floor = red_frames((96,32,900,514))
-    print("Moon advantage frames",title,"red floor frames",floor)
-    if not title or min(title)==265 or max(title)==275 or title!=floor:
-        raise ValueError("Missing or mismatched Dominion transitions")
+    # A rival shield crosses the diamond mid-fight. Inspect the exposed stripe
+    # just to its left on both edges of the status change.
+    end = 228 if pair else 207
+    title = red_frames((120,18,580,36),184,end-182)
+    if title!=list(range(186,end)):
+        raise ValueError("Missing or mistimed Moon advantage")
+    for start in (184,end-9):
+        floor = red_frames((48,32,854,514),start,11)
+        print("Seal window",start,"red floor frames",floor)
+        if floor!=[i for i in title if start<=i<start+11]:
+            raise ValueError("Mismatched Dominion transition")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -407,6 +418,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             "-nosound", "-nop4", "-NoLiveCoding", "-NoCrashDialog", "-NoSteam",
             f"-ResX={width}", f"-ResY={height}", "-d3d11", "-ExecCmds=t.MaxFPS 45",
             "-NoScreenMessages", "-abslog=" + str(log)]
+    if sweep_pair:
+        args.append("-CaptureSweepPair")
     if flat_light:
         args.append("-CaptureFlatLight")
     if sightline:
@@ -506,6 +519,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             raise ValueError("Incomplete frame sequence")
         if sound:
             check_mix(raw, text, fight)
+        if sweep_pair:
+            check_sweep(screens,sweep_events(text))
         encode_fight(screens,inputs,movie)
         return
     expected = 5 if drive_return else 3
@@ -571,8 +586,6 @@ if __name__ == "__main__":
         parser.error("--check-sweep requires a 720p Sun fight movie with --sound and --review")
     if args.check_seal and (not args.movie or not args.fight or args.moon or args.height!=720):
         parser.error("--check-seal requires a 720p Sun fight movie")
-    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride)
-    if args.check_sweep:
-        check_sweep(args.game.resolve()/"Fracture/Saved/Screenshots/Windows")
+    capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep)
     if args.check_seal:
-        check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows")
+        check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows",args.check_sweep)
