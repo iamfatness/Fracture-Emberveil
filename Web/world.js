@@ -176,6 +176,11 @@ function join(w,h,team=-1){
  }
  return -1
 }
+const veilHalfAngle=70*Math.PI/180
+function veilFaces(q,x,y){
+ const d=Math.hypot(x,y)
+ return d>0&&x*Math.cos(q.a)+y*Math.sin(q.a)>=d*(Math.cos(veilHalfAngle)-1e-12)
+}
 function sight(a,b){return ray(a.x,a.y,b.x-a.x,b.y-a.y)>=1}
 function walkBurst(p,u,v,n){for(let j=0;j<n;j++)slide(p,u*.18,v*.18)}
 function bot(w,p){
@@ -230,7 +235,7 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1,crash=crashWindow){
    if(q.team===p.team){
     if(p.h%3===2&&hp<low){low=hp;ally=q}
    }else{
-    const cost=d+hp*1.2-(style===0&&q.h%3===2?2:0)+(style===2&&q.active&&q.h%3===0?4:0)-opening(w,p,q,style,d,ray)
+    const cost=d+hp*1.2-(style===0&&q.h%3===2?2:0)+(style===2&&q.active&&q.h%3===0&&(q.h!==0||w.n!==5||w.forge||veilFaces(q,-dx,-dy))?4:0)-opening(w,p,q,style,d,ray)
     if(cost<best||cost===best&&q.uid<target.uid){target=q;best=cost}
    }
   }
@@ -457,7 +462,7 @@ function step(w,inputs,dt,stage=stageReturn){
    if(d<best||d===best&&q.uid<target.uid){target=q;best=d}
   }
   b.x+=len*b.u;b.y+=len*b.v;b.z+=len*b.rise;b.left-=len
-  if(target)hits.push({p,q:target,along:0,healing:false,power:heroes[b.h][6]})
+  if(target)hits.push({p,q:target,backX:-b.u,backY:-b.v,along:0,healing:false,power:heroes[b.h][6]})
   if(target||b.left<.0001||b.z<=0)w.bolts.splice(i,1)
  }
  // Proportional credit for simultaneous contacts. Largest contribution earns the KO.
@@ -469,29 +474,36 @@ function step(w,inputs,dt,stage=stageReturn){
  const dead=[]
  for(const [q,list] of groups){
   let incoming=0,restored=0,best=null
-  const mitigation=(q.exposed||1)*Math.min(q.guard||1,q.active&&q.h===0?.25:q.active&&q.h===4?.5:wards.some(a=>a.team===q.team&&dist(a,q)<=3.5&&sight(a,q))?.65:1)
+  const veil=q.h===0&&q.active>0
+  const other=Math.min(q.guard||1,q.active&&q.h===4?.5:wards.some(a=>a.team===q.team&&dist(a,q)<=3.5&&sight(a,q))?.65:1)
   for(const h of list){
    if(h.healing)restored+=h.power
    else{
-    h.power*=h.p.weak||1;incoming+=h.power
+    // A projectile can arrive after its caster moves. Use its incoming path.
+    h.dx=h.backX??(h.p.x-q.x);h.dy=h.backY??(h.p.y-q.y)
+    h.veiled=veil&&(!slice||veilFaces(q,h.dx,h.dy))
+    h.power*=(h.p.weak||1)*(q.exposed||1)*(h.veiled?Math.min(.25,other):other)
+    incoming+=h.power
     if(!best||h.power>best.power||h.power===best.power&&h.p.uid<best.p.uid)best=h
    }
   }
-  const gain=Math.min(heroes[q.h][4]-q.hp,recovery(q,restored)),loss=Math.min(q.hp+gain,incoming*mitigation)
+  const gain=Math.min(heroes[q.h][4]-q.hp,recovery(q,restored)),loss=Math.min(q.hp+gain,incoming)
   q.hp=Math.max(0,q.hp+gain-loss)
-  for(const {p,healing,power,along} of list){
+  for(const {p,healing,power,along,veiled} of list){
    const amount=healing?gain*power/restored:-loss*power/incoming
    if(healing)p.heal+=amount
    else recapHit(q,p,amount,w.time)
    if(!healing&&p.h===6&&!q.clean)q.slow=Math.max(q.slow,.35)
    if(p.h===7&&p.secondary)p.leech=(p.leech||0)-amount*.3
+   if(veiled||p.hitVeil)p.hitVeil=!!veiled
    p.contact++;p.target=live.indexOf(q);p.beam=along;p.amount=amount;p.hit=.12
    if(melee(p.h)){p.sweepCount++;p.sweepDamage-=amount}
   }
   if(best){
    const pressured=!!q.pressure
    if(list.some(h=>!h.healing&&role(h.p.h)===1))q.pressure=1.25
-   q.returning=false;q.hurt++;q.from=Math.atan2(best.p.y-q.y,best.p.x-q.x)
+   q.returning=false;q.hurt++;q.from=Math.atan2(best.dy,best.dx)
+   if(q.h===0)q.veilHit=best.veiled
    if(q.hp<=0){q.recap=deathSummary(q,best.p,w.time);q.recap.focus=pressured;q.wind=0;dead.push(q);best.p.kills++}
   }
  }

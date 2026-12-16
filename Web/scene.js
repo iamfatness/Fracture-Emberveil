@@ -334,7 +334,20 @@ function buildCourt(T){
  let spell=oval(arms[1].elbow,0,-.375,0,.064,.069,.058,light,true)
  let band=ring(fx,0,h===0?1:.08,0,code===2?4:code===6?3.5:code===3?3:h===0?.92:.67,light,.025)
  if(h!==0)band.rotation.x=pi/2
- if(h===0){let shield=oval(fx,0,1,0,1,1.13,1,sun,true);shield.material=new T.MeshBasicMaterial({color:sun,transparent:true,opacity:.18,depthWrite:false})}
+ let veilArc,bubble
+ if(h===0){
+  bubble=oval(fx,0,1,0,1,1.13,1,sun,true)
+  bubble.material=new T.MeshBasicMaterial({color:sun,transparent:true,opacity:.18,depthWrite:false})
+  veilArc=group(fx)
+  // Local +Z is forward. Keep the same endpoints on the rim and wall.
+  const sector=(height,y,opacity)=>{
+   const geo=new T.CylinderGeometry(.94,.94,height,32,1,true,-veilHalfAngle,2*veilHalfAngle)
+   mesh(veilArc,geo,new T.MeshBasicMaterial({color:sun,transparent:true,opacity,
+    depthWrite:false,side:T.DoubleSide}),0,y,0)
+  }
+  sector(1.52,.87,.105);sector(.025,.11,.92);sector(.016,1.63,.65)
+  for(const sign of [-1,1])cyl(veilArc,sign*.94*sin(veilHalfAngle),.87,.94*cos(veilHalfAngle),.014,.014,1.52,sun,5,true)
+ }
  let wisps=[]
  for(let i=0;i<14;i++)wisps.push(glow(fx,0,0,0,.45,light))
  let lastLift=0,landing=0,sampleTime=0,pace=0,heading=1,lateral=0,cycle=0,velocity=0,block=0,phase=0,move=0,attack=0,oldX,oldZ,prevShot=0,prevHP=0,impact=0,fall=0,trail=[],yaw
@@ -443,9 +456,13 @@ function buildCourt(T){
   performVael({pelvis,torso,head,hips,arms,cape,tip,locks},{clock:t,phase:cycle,speed:velocity,forward:heading,side:lateral*Math.min(1,velocity),air,jump:Math.max(0,Math.min(1,(5.35-(q.vy||0))/10.7)),guard:block,swing:1-attack,pitch:q.pitch,impact,fall,landing,faceOffset,facial:detail===0&&visible})
  }
  cast.scale.setScalar(.31+push*.9);spell.scale.setScalar(.045+push*.07)
- fx.visible=q.active>0&&distance>2.25&&!q.dead;band.visible=code===0
+ fx.visible=q.active>0&&distance>(h===0&&directional?1.15:2.25)&&!q.dead;band.visible=code===0&&!directional
+ if(veilArc){
+  bubble.visible=!directional;veilArc.visible=directional
+  veilArc.rotation.y=yaw-q.a
+ }
  fx.scale.setScalar(1)
- wisps.forEach((m,i)=>{m.visible=i<preset[2];if(!m.visible)return;let a=t*2+i*tau/preset[2],r=code===2?3.84:code===6?3.4:.85;m.position.set(cos(a)*r,.19+((t+i*.43)%1)*1.4,sin(a)*r)})
+ wisps.forEach((m,i)=>{m.visible=!(veilArc&&directional)&&i<preset[2];if(!m.visible)return;let a=t*2+i*tau/preset[2],r=code===2?3.84:code===6?3.4:.85;m.position.set(cos(a)*r,.19+((t+i*.43)%1)*1.4,sin(a)*r)})
  }
  }
  // First-person articulated gauntlet, rendered separately to avoid clipping the walls.
@@ -798,10 +815,11 @@ function fieldsView(w,p,t){
  }
  const carry={}
  const actors=new Map(),projectiles=[]
- let layoutForge=false,units=[],pulse=0,lastTime=0,guardEase=0
+ let directional=false,layoutForge=false,units=[],pulse=0,lastTime=0,guardEase=0
  function render(w,p,a,preparing=false){
  if(preset!==presets[quality.value])configure()
  let forge=+!!w.forge,t=performance.now()*.001,dt=Math.min(.08,t-lastTime);lastTime=t
+ directional=!forge&&w.n===5
  layoutForge=!!forge
  const layout=forge?1:w.n===5?2:0
  if(!levels[layout])levels[layout]=level(forge,w.n)
@@ -850,7 +868,7 @@ function fieldsView(w,p,t){
  pulse=p.h?sin(Math.sqrt(cycle)*pi):reach
  guardEase+=(((p.h===0||p.h===6)&&p.active?1:0)-guardEase)*(1-Math.exp(-dt*20))
  const recoil=!p.h&&!p.dead?vaelContact(localCast,feedback.impactAt,t*1000):0
- const blockKick=!p.h&&p.active?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
+ const blockKick=!p.h&&p.active&&feedback.veil?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
  let color=tones[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.009*stride+.004*sin(t*2)-.028*drop-.018*air
  // Move each grip and its attachments together without offsetting aim.
  const sway=-.029*lean+.008*grip.stride*sin(grip.phase*.5)

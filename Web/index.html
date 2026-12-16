@@ -418,6 +418,7 @@ function draw(state=w,confirmed=state.players[id],waiting=false){
   text(name.toUpperCase(),x+72,669,12)
   box(x+10,680,123*(1-left/full),3,color)
  }
+ if(p.h===0&&p.active&&w.n===5&&!w.forge)text('FRONT 140°    −75%',878,603,14,gold)
  if(p.h===8&&soloSupport(w,p))text('SOLO HEALING +50%',1028,603,14,sky)
  g.restore()
  if(performance.now()-feedback.sensAt<1500)text('Aim sensitivity   '+Math.round(sensitivity*100)+'%',640,533,16,gold)
@@ -449,7 +450,8 @@ function draw(state=w,confirmed=state.players[id],waiting=false){
   text('More heroes on the ring score 1.25% per second. Unopposed teams score 3%.',640,462,14)
   const tempo=Math.round(((formats[w.n].tempo[p.h]||1)-1)*100)
   text(kit[5]+(tempo?'    /    '+w.n+'v'+w.n+' attack rate '+(tempo>0?'+':'')+tempo+'%':''),640,490,16,sky)
-  text('E   '+H[3]+'   /   '+advice[p.h],640,517,15,gold)
+  const tip=p.h===0&&w.n===5&&!w.forge?'Face the threat. 75% reduction across the front 140° for 2s.':advice[p.h]
+  text('E   '+H[3]+'   /   '+tip,640,517,15,gold)
   text('R   '+kit[0]+'   /   '+kit[6]+'   ·   '+kit[1]+'s cooldown',640,544,15,sky)
   text('X   '+kit[3]+'   /   '+kit[7]+'   ·   '+kit[4]+'s',640,571,15,gold)
  }

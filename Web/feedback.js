@@ -85,9 +85,9 @@ function trackCombat(w,id,now){
  s.before=s.time;s.time=w.time
  const prev=s.old[id]
  if(p.hurt!==prev.hurt){
-  s.damage=now;s.from=p.from;shake=.015
+  s.damage=now;s.from=p.from;s.veil=p.veilHit;shake=s.veil?.006:.015
   note(118,39,.19,.15,'triangle',Math.sin(p.from-angle))
-  if(!p.h&&p.active){note(932,650,.26,.064);note(1398,1040,.19,.04,'sine',0,.02)}
+  if(s.veil){note(932,650,.26,.064);note(1398,1040,.19,.04,'sine',0,.02)}
  }
  if(p.active>prev.active){note(147,440,.62,.12,'triangle');note(220,880,.55,.07,'sine',0,.09)}
  if(p.land>prev.land+.1)shake=.012
@@ -96,7 +96,7 @@ function trackCombat(w,id,now){
  }
  if(p.contact!==prev.contact){
   let healed=p.amount>0
-  s.hit=now;s.heal=healed
+  s.hit=now;s.heal=healed;s.hitVeil=p.hitVeil
   note(healed?660:1180,healed?990:690,.1,.055)
   if(melee(p.h)&&p.amount<0){
    s.impactAt=now
@@ -130,8 +130,8 @@ function indicators(p,now){
  g.save()
  if(now-s.damage<440&&!p.dead){
   let f=1-(now-s.damage)/440
-  edgeTint('#f21e14',219,710,.65*f)
-  let a=s.from-angle-Math.PI/2;g.strokeStyle='#ff584c';g.lineWidth=5;g.beginPath();g.arc(640,360,93,a-.29,a+.29);g.stroke()
+  edgeTint(s.veil?'#eab14f':'#f21e14',219,710,(s.veil?.32:.65)*f)
+  let a=s.from-angle-Math.PI/2;g.strokeStyle=s.veil?'#ffdc82':'#ff584c';g.lineWidth=5;g.beginPath();g.arc(640,360,93,a-.29,a+.29);g.stroke()
  }
  g.shadowColor='#000';g.shadowBlur=4
  if(!p.h&&now-s.impactAt<188){
@@ -145,7 +145,7 @@ function indicators(p,now){
   g.stroke();g.restore()
  }
  if(now-s.hit<164){
-  g.strokeStyle=s.heal?'#70ffcd':'#fff4cd';g.lineWidth=2.6;g.beginPath()
+  g.strokeStyle=s.heal?'#70ffcd':s.hitVeil?'#76dfff':'#fff4cd';g.lineWidth=2.6;g.beginPath()
   for(let i of [-1,1])for(let j of [-1,1]){g.moveTo(640+i*7,360+j*7);g.lineTo(640+i*15,360+j*15)}
   g.stroke()
  }

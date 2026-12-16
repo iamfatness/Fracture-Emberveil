@@ -260,6 +260,11 @@ function join(w,h,team=-1){
  }
  return -1
 }
+const veilHalfAngle=70*Math.PI/180
+function veilFaces(q,x,y){
+ const d=Math.hypot(x,y)
+ return d>0&&x*Math.cos(q.a)+y*Math.sin(q.a)>=d*(Math.cos(veilHalfAngle)-1e-12)
+}
 function sight(a,b){return ray(a.x,a.y,b.x-a.x,b.y-a.y)>=1}
 function walkBurst(p,u,v,n){for(let j=0;j<n;j++)slide(p,u*.18,v*.18)}
 function bot(w,p){
@@ -314,7 +319,7 @@ function decide(w,plans,seed,tick,ray,heroes,spread=1,crash=crashWindow){
    if(q.team===p.team){
     if(p.h%3===2&&hp<low){low=hp;ally=q}
    }else{
-    const cost=d+hp*1.2-(style===0&&q.h%3===2?2:0)+(style===2&&q.active&&q.h%3===0?4:0)-opening(w,p,q,style,d,ray)
+    const cost=d+hp*1.2-(style===0&&q.h%3===2?2:0)+(style===2&&q.active&&q.h%3===0&&(q.h!==0||w.n!==5||w.forge||veilFaces(q,-dx,-dy))?4:0)-opening(w,p,q,style,d,ray)
     if(cost<best||cost===best&&q.uid<target.uid){target=q;best=cost}
    }
   }
@@ -541,7 +546,7 @@ function step(w,inputs,dt,stage=stageReturn){
    if(d<best||d===best&&q.uid<target.uid){target=q;best=d}
   }
   b.x+=len*b.u;b.y+=len*b.v;b.z+=len*b.rise;b.left-=len
-  if(target)hits.push({p,q:target,along:0,healing:false,power:heroes[b.h][6]})
+  if(target)hits.push({p,q:target,backX:-b.u,backY:-b.v,along:0,healing:false,power:heroes[b.h][6]})
   if(target||b.left<.0001||b.z<=0)w.bolts.splice(i,1)
  }
  // Proportional credit for simultaneous contacts. Largest contribution earns the KO.
@@ -553,29 +558,36 @@ function step(w,inputs,dt,stage=stageReturn){
  const dead=[]
  for(const [q,list] of groups){
   let incoming=0,restored=0,best=null
-  const mitigation=(q.exposed||1)*Math.min(q.guard||1,q.active&&q.h===0?.25:q.active&&q.h===4?.5:wards.some(a=>a.team===q.team&&dist(a,q)<=3.5&&sight(a,q))?.65:1)
+  const veil=q.h===0&&q.active>0
+  const other=Math.min(q.guard||1,q.active&&q.h===4?.5:wards.some(a=>a.team===q.team&&dist(a,q)<=3.5&&sight(a,q))?.65:1)
   for(const h of list){
    if(h.healing)restored+=h.power
    else{
-    h.power*=h.p.weak||1;incoming+=h.power
+    // A projectile can arrive after its caster moves. Use its incoming path.
+    h.dx=h.backX??(h.p.x-q.x);h.dy=h.backY??(h.p.y-q.y)
+    h.veiled=veil&&(!slice||veilFaces(q,h.dx,h.dy))
+    h.power*=(h.p.weak||1)*(q.exposed||1)*(h.veiled?Math.min(.25,other):other)
+    incoming+=h.power
     if(!best||h.power>best.power||h.power===best.power&&h.p.uid<best.p.uid)best=h
    }
   }
-  const gain=Math.min(heroes[q.h][4]-q.hp,recovery(q,restored)),loss=Math.min(q.hp+gain,incoming*mitigation)
+  const gain=Math.min(heroes[q.h][4]-q.hp,recovery(q,restored)),loss=Math.min(q.hp+gain,incoming)
   q.hp=Math.max(0,q.hp+gain-loss)
-  for(const {p,healing,power,along} of list){
+  for(const {p,healing,power,along,veiled} of list){
    const amount=healing?gain*power/restored:-loss*power/incoming
    if(healing)p.heal+=amount
    else recapHit(q,p,amount,w.time)
    if(!healing&&p.h===6&&!q.clean)q.slow=Math.max(q.slow,.35)
    if(p.h===7&&p.secondary)p.leech=(p.leech||0)-amount*.3
+   if(veiled||p.hitVeil)p.hitVeil=!!veiled
    p.contact++;p.target=live.indexOf(q);p.beam=along;p.amount=amount;p.hit=.12
    if(melee(p.h)){p.sweepCount++;p.sweepDamage-=amount}
   }
   if(best){
    const pressured=!!q.pressure
    if(list.some(h=>!h.healing&&role(h.p.h)===1))q.pressure=1.25
-   q.returning=false;q.hurt++;q.from=Math.atan2(best.p.y-q.y,best.p.x-q.x)
+   q.returning=false;q.hurt++;q.from=Math.atan2(best.dy,best.dx)
+   if(q.h===0)q.veilHit=best.veiled
    if(q.hp<=0){q.recap=deathSummary(q,best.p,w.time);q.recap.focus=pressured;q.wind=0;dead.push(q);best.p.kills++}
   }
  }
@@ -1151,9 +1163,9 @@ function trackCombat(w,id,now){
  s.before=s.time;s.time=w.time
  const prev=s.old[id]
  if(p.hurt!==prev.hurt){
-  s.damage=now;s.from=p.from;shake=.015
+  s.damage=now;s.from=p.from;s.veil=p.veilHit;shake=s.veil?.006:.015
   note(118,39,.19,.15,'triangle',Math.sin(p.from-angle))
-  if(!p.h&&p.active){note(932,650,.26,.064);note(1398,1040,.19,.04,'sine',0,.02)}
+  if(s.veil){note(932,650,.26,.064);note(1398,1040,.19,.04,'sine',0,.02)}
  }
  if(p.active>prev.active){note(147,440,.62,.12,'triangle');note(220,880,.55,.07,'sine',0,.09)}
  if(p.land>prev.land+.1)shake=.012
@@ -1162,7 +1174,7 @@ function trackCombat(w,id,now){
  }
  if(p.contact!==prev.contact){
   let healed=p.amount>0
-  s.hit=now;s.heal=healed
+  s.hit=now;s.heal=healed;s.hitVeil=p.hitVeil
   note(healed?660:1180,healed?990:690,.1,.055)
   if(melee(p.h)&&p.amount<0){
    s.impactAt=now
@@ -1196,8 +1208,8 @@ function indicators(p,now){
  g.save()
  if(now-s.damage<440&&!p.dead){
   let f=1-(now-s.damage)/440
-  edgeTint('#f21e14',219,710,.65*f)
-  let a=s.from-angle-Math.PI/2;g.strokeStyle='#ff584c';g.lineWidth=5;g.beginPath();g.arc(640,360,93,a-.29,a+.29);g.stroke()
+  edgeTint(s.veil?'#eab14f':'#f21e14',219,710,(s.veil?.32:.65)*f)
+  let a=s.from-angle-Math.PI/2;g.strokeStyle=s.veil?'#ffdc82':'#ff584c';g.lineWidth=5;g.beginPath();g.arc(640,360,93,a-.29,a+.29);g.stroke()
  }
  g.shadowColor='#000';g.shadowBlur=4
  if(!p.h&&now-s.impactAt<188){
@@ -1211,7 +1223,7 @@ function indicators(p,now){
   g.stroke();g.restore()
  }
  if(now-s.hit<164){
-  g.strokeStyle=s.heal?'#70ffcd':'#fff4cd';g.lineWidth=2.6;g.beginPath()
+  g.strokeStyle=s.heal?'#70ffcd':s.hitVeil?'#76dfff':'#fff4cd';g.lineWidth=2.6;g.beginPath()
   for(let i of [-1,1])for(let j of [-1,1]){g.moveTo(640+i*7,360+j*7);g.lineTo(640+i*15,360+j*15)}
   g.stroke()
  }
@@ -2621,7 +2633,20 @@ function dawnGlove(hand,s){
  let spell=oval(arms[1].elbow,0,-.375,0,.064,.069,.058,light,true)
  let band=ring(fx,0,h===0?1:.08,0,code===2?4:code===6?3.5:code===3?3:h===0?.92:.67,light,.025)
  if(h!==0)band.rotation.x=pi/2
- if(h===0){let shield=oval(fx,0,1,0,1,1.13,1,sun,true);shield.material=new T.MeshBasicMaterial({color:sun,transparent:true,opacity:.18,depthWrite:false})}
+ let veilArc,bubble
+ if(h===0){
+  bubble=oval(fx,0,1,0,1,1.13,1,sun,true)
+  bubble.material=new T.MeshBasicMaterial({color:sun,transparent:true,opacity:.18,depthWrite:false})
+  veilArc=group(fx)
+  // Local +Z is forward. Keep the same endpoints on the rim and wall.
+  const sector=(height,y,opacity)=>{
+   const geo=new T.CylinderGeometry(.94,.94,height,32,1,true,-veilHalfAngle,2*veilHalfAngle)
+   mesh(veilArc,geo,new T.MeshBasicMaterial({color:sun,transparent:true,opacity,
+    depthWrite:false,side:T.DoubleSide}),0,y,0)
+  }
+  sector(1.52,.87,.105);sector(.025,.11,.92);sector(.016,1.63,.65)
+  for(const sign of [-1,1])cyl(veilArc,sign*.94*sin(veilHalfAngle),.87,.94*cos(veilHalfAngle),.014,.014,1.52,sun,5,true)
+ }
  let wisps=[]
  for(let i=0;i<14;i++)wisps.push(glow(fx,0,0,0,.45,light))
  let lastLift=0,landing=0,sampleTime=0,pace=0,heading=1,lateral=0,cycle=0,velocity=0,block=0,phase=0,move=0,attack=0,oldX,oldZ,prevShot=0,prevHP=0,impact=0,fall=0,trail=[],yaw
@@ -2730,9 +2755,13 @@ function dawnGlove(hand,s){
   performVael({pelvis,torso,head,hips,arms,cape,tip,locks},{clock:t,phase:cycle,speed:velocity,forward:heading,side:lateral*Math.min(1,velocity),air,jump:Math.max(0,Math.min(1,(5.35-(q.vy||0))/10.7)),guard:block,swing:1-attack,pitch:q.pitch,impact,fall,landing,faceOffset,facial:detail===0&&visible})
  }
  cast.scale.setScalar(.31+push*.9);spell.scale.setScalar(.045+push*.07)
- fx.visible=q.active>0&&distance>2.25&&!q.dead;band.visible=code===0
+ fx.visible=q.active>0&&distance>(h===0&&directional?1.15:2.25)&&!q.dead;band.visible=code===0&&!directional
+ if(veilArc){
+  bubble.visible=!directional;veilArc.visible=directional
+  veilArc.rotation.y=yaw-q.a
+ }
  fx.scale.setScalar(1)
- wisps.forEach((m,i)=>{m.visible=i<preset[2];if(!m.visible)return;let a=t*2+i*tau/preset[2],r=code===2?3.84:code===6?3.4:.85;m.position.set(cos(a)*r,.19+((t+i*.43)%1)*1.4,sin(a)*r)})
+ wisps.forEach((m,i)=>{m.visible=!(veilArc&&directional)&&i<preset[2];if(!m.visible)return;let a=t*2+i*tau/preset[2],r=code===2?3.84:code===6?3.4:.85;m.position.set(cos(a)*r,.19+((t+i*.43)%1)*1.4,sin(a)*r)})
  }
  }
  // First-person articulated gauntlet, rendered separately to avoid clipping the walls.
@@ -3247,10 +3276,11 @@ function fieldsView(w,p,t){
  }
  const carry={}
  const actors=new Map(),projectiles=[]
- let layoutForge=false,units=[],pulse=0,lastTime=0,guardEase=0
+ let directional=false,layoutForge=false,units=[],pulse=0,lastTime=0,guardEase=0
  function render(w,p,a,preparing=false){
  if(preset!==presets[quality.value])configure()
  let forge=+!!w.forge,t=performance.now()*.001,dt=Math.min(.08,t-lastTime);lastTime=t
+ directional=!forge&&w.n===5
  layoutForge=!!forge
  const layout=forge?1:w.n===5?2:0
  if(!levels[layout])levels[layout]=level(forge,w.n)
@@ -3299,7 +3329,7 @@ function fieldsView(w,p,t){
  pulse=p.h?sin(Math.sqrt(cycle)*pi):reach
  guardEase+=(((p.h===0||p.h===6)&&p.active?1:0)-guardEase)*(1-Math.exp(-dt*20))
  const recoil=!p.h&&!p.dead?vaelContact(localCast,feedback.impactAt,t*1000):0
- const blockKick=!p.h&&p.active?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
+ const blockKick=!p.h&&p.active&&feedback.veil?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
  let color=tones[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.009*stride+.004*sin(t*2)-.028*drop-.018*air
  // Move each grip and its attachments together without offsetting aim.
  const sway=-.029*lean+.008*grip.stride*sin(grip.phase*.5)
@@ -3509,6 +3539,7 @@ function draw(state=w,confirmed=state.players[id],waiting=false){
   text(name.toUpperCase(),x+72,669,12)
   box(x+10,680,123*(1-left/full),3,color)
  }
+ if(p.h===0&&p.active&&w.n===5&&!w.forge)text('FRONT 140°    −75%',878,603,14,gold)
  if(p.h===8&&soloSupport(w,p))text('SOLO HEALING +50%',1028,603,14,sky)
  g.restore()
  if(performance.now()-feedback.sensAt<1500)text('Aim sensitivity   '+Math.round(sensitivity*100)+'%',640,533,16,gold)
@@ -3540,7 +3571,8 @@ function draw(state=w,confirmed=state.players[id],waiting=false){
   text('More heroes on the ring score 1.25% per second. Unopposed teams score 3%.',640,462,14)
   const tempo=Math.round(((formats[w.n].tempo[p.h]||1)-1)*100)
   text(kit[5]+(tempo?'    /    '+w.n+'v'+w.n+' attack rate '+(tempo>0?'+':'')+tempo+'%':''),640,490,16,sky)
-  text('E   '+H[3]+'   /   '+advice[p.h],640,517,15,gold)
+  const tip=p.h===0&&w.n===5&&!w.forge?'Face the threat. 75% reduction across the front 140° for 2s.':advice[p.h]
+  text('E   '+H[3]+'   /   '+tip,640,517,15,gold)
   text('R   '+kit[0]+'   /   '+kit[6]+'   ·   '+kit[1]+'s cooldown',640,544,15,sky)
   text('X   '+kit[3]+'   /   '+kit[7]+'   ·   '+kit[4]+'s',640,571,15,gold)
  }
