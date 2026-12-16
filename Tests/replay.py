@@ -25,6 +25,26 @@ with sync_playwright() as pw:
  assert data['n']==6 and data['forge'] and 'key=' not in str(data)
  assert 'secondsOnPoint' in data['localSummary'] and data['radius']==5.2
  assert max(x['xCasts'] for f in data['frames'] for x in f['players'])==1
+ assert data['localSummary']['ackP90Ms'] is None and not data['online']
+ # Reopen with a synthetic elimination to exercise the review navigation deterministically.
+ p.evaluate("""() => {
+   document.querySelector('#analysis').close()
+   const base=tape.frames[0]
+   tape.frames=Array.from({length:21},(_,i)=>{
+     const f=structuredClone(base)
+     f.time=i/5
+     f.tick=i*12
+     const hero=f.players[tape.localSlot]
+     hero.dead=i>=15
+     if(hero.dead)hero.recap={killer:1}
+     return f
+   })
+ }""")
+ p.locator('#review').click()
+ assert 'cut short' in p.locator('#roundStats').inner_text()
+ p.get_by_label('Review an elimination').select_option('15')
+ assert p.locator('#seek').input_value()=='5'
+ p.screenshot(path='output/review-death.png')
  assert not errors,errors
  print('PASS R, X, leave, play, scrub, JSON',len(data['frames']))
  b.close()
