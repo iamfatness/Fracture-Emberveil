@@ -109,6 +109,7 @@ int main()
         assert(Direction.Right>.999 && std::abs(Direction.Forward)<.001);
         Direction.Advance(0,-340,Dt);
         assert(Direction.Right>0 && Direction.Right<1);
+        assert(1.f-Direction.Right<=6.f*Dt+1e-5f);
         for (int I=0; I<Hz; ++I) Direction.Advance(-170,-170,Dt);
         assert(std::abs(Direction.Right+.7071)<.001 && std::abs(Direction.Forward+.7071)<.001);
         for (int I=0; I<Hz; ++I) Direction.Advance(0,0,Dt);

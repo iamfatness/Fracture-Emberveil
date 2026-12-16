@@ -364,3 +364,18 @@ Six native suites and 64 Python judge tests passed. The isolated scripted shuttl
 The first mixed FPS 5v5 packaged run used fixed 40 ms per direction, with no requested loss. All 81 streams met the existing delivery checks, yet 23 remote gaps exceeded 50 ms and the longest was 66.65 ms. The host averaged 63.91 Hz and peaked at 27.27 ms. The rendered seat averaged 143.41 FPS with a 32.56 ms peak. Six client stalls began within 4 ms of each other around 16.54 seconds on the shared PC. No cause was isolated.
 
 An unchanged repeat passed all 81 streams with no gaps over 50 ms. The longest was 35.08 ms. No remote client logged a frame over 25 ms. The host averaged 64.00 Hz with a 16.63 ms maximum. The rendered seat averaged 143.97 FPS and recorded a 7.18 ms median local windup across seven presses. This result does not resolve the previous hitch or variable latency failures.
+
+### Build 64 - reducing ankle drift and abrupt reversals
+
+The first experiment in build 63 mixed hidden characters into the trace and failed the clock check. Inspection of the isolated part of that trace also found a 49 cm raised ankle displacement in a single reversal frame. Build 64 marks the test subject explicitly, limits heading changes, and leads a descending ankle slightly before holding it against the previous world position. Corrections affect the visual pose only. Six native suites and 65 Python judge cases passed. Verified 44 files in the extracted Windows Development archive, SHA256 5ea6bec1767d10618a212bb4c6f5ce832b03fcc8dbb545b03051891b6bbf5e67.
+
+The paired ankle check compared the same pose before and after contact correction, with the new heading limit active for both. At 30 FPS each shuttle recorded 620 ankle positions, with 296 low intervals and 322 other intervals. Distances in cm per frame.
+
+| View | Low mean before / after | Low P95 before / after | Other mean before / after | Other peak after |
+| --- | ---: | ---: | ---: | ---: |
+| Sun 720p | 6.42 / 5.73 | 10.69 / 9.47 | 8.84 / 9.08 | 17.85 |
+| Moon 1080p | 6.44 / 5.84 | 10.75 / 9.71 | 8.84 / 9.03 | 18.63 |
+
+The contact adjustment reached the 9 cm cap. The Sun clip Vael-steps-64.mp4 passed the 320-frame verification and matched the Sun measurements. Inspected sampled frames of the turn and retreat. The knees still lift high, recovery travel increased slightly and considerable drift remains. An ankle within 14 cm of the mesh origin in height is a proxy for ground contact. The fixture uses scripted movement on level ground and cannot establish traction or human preference.
+
+The packaged mixed FPS listen 5v5 run passed 81/81 movement streams at fixed 40 ms delay per direction. Host 64.00 Hz, P99 16.35 ms, peak 16.60 ms. The rendered seat averaged 143.98 FPS with an 8.85 ms peak frame time. Movement gaps peaked at 35.11 ms. Eight eligible presses showed 7.22 ms median preparation time. This session had no requested jitter or packet loss.

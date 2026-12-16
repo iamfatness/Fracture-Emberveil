@@ -79,6 +79,48 @@ def check_controls(text):
     return len(rows)
 
 
+def plant_motion(text):
+    """Paired world-space ankle displacement at the same pre-correction height."""
+    rows = re.findall(r"Court plant ([^\r\n]+)",text)
+    previous = {}
+    low, lifted = [], []
+    peak = vertical = tilt = 0.
+    for line in rows:
+        values = tuple(map(float,line.split()))
+        frame, foot, z, x, y, a, b, dz, width, angle = values
+        delta = math.hypot(a-x,b-y)
+        if (not all(map(math.isfinite,values)) or not frame.is_integer() or frame<=0 or
+                foot not in (0,1) or delta>9.01 or abs(dz)>.1 or width<8 or not 0<=angle<.01):
+            raise ValueError("Invalid foot pose or excessive adjustment")
+        if foot in previous:
+            last,_,h,u,v,c,d,*_ = previous[foot]
+            if frame<=last:
+                raise ValueError("Duplicate or reversed ankle clock")
+            if frame==last+1:
+                group = low if max(z,h)<=14 else lifted
+                group.append((math.hypot(x-u,y-v),math.hypot(a-c,b-d)))
+        peak,vertical,tilt = max(peak,delta),max(vertical,abs(dz)),max(tilt,angle)
+        previous[foot] = values
+    if len(previous)!=2 or len(low)<50 or len(lifted)<50:
+        raise ValueError("Insufficient low and raised ankle intervals")
+    def describe(pairs):
+        def summary(samples):
+            return dict(mean=sum(samples)/len(samples),p95=sorted(samples)[math.ceil(.95*len(samples))-1],
+                        max=max(samples))
+        before,after = zip(*pairs)
+        return dict(count=len(pairs),before=summary(before),after=summary(after))
+    return dict(samples=len(rows),maxShiftCm=peak,maxVerticalCm=vertical,maxTiltRad=tilt,
+                low=describe(low),other=describe(lifted))
+
+
+def check_plant(motion):
+    low = motion["low"]
+    if low["after"]["mean"]>=low["before"]["mean"]:
+        raise ValueError("No reduction in near-floor travel")
+    if motion["other"]["after"]["max"]>=30:
+        raise ValueError("Abrupt recovery in the 30 FPS shuttle")
+
+
 def check_steps(text):
     """Compare evaluated ankles to their pre-IK position in the isolated shuttle."""
     rows = re.findall(r"Court step ([^\r\n]+)",text)
@@ -355,7 +397,7 @@ def check_seal(screens):
         raise ValueError("Missing or mismatched Dominion transitions")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -419,6 +461,11 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         raise RuntimeError(f"Check imported review assets in {log}")
     if sightline=="steps":
         print("Step trace",log,check_steps(text))
+        if require_plant or "Court plant " in text:
+            motion = plant_motion(text)
+            print("Ankle motion",motion)
+            if require_plant:
+                check_plant(motion)
     if sightline=="signals" and observed_sweeps(text)!=[1,1]:
         raise ValueError("Expected a suppressed close cue and one cue per side")
     if sightline and text.count("Vael close ally mask loaded")!=(0 if sightline=="solid" else 10):

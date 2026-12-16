@@ -34,6 +34,7 @@ void UVaelPerformance::Drive(UAnimSequence* Clip, VaelMotion::Pose Pose, UAnimSe
     }
     if (Reset) Direction = {};
     const bool GroundStride = Travel.Action==VaelMotion::Walk || Travel.Action==VaelMotion::Run;
+    GroundedStride = GroundStride && !Reset;
     Direction.Advance(GroundStride ? float(LocalVelocity.X) : 0.f,
                       GroundStride ? float(LocalVelocity.Y) : 0.f,Dt);
     LastHealth = Health;
@@ -87,7 +88,18 @@ struct FVaelProxy final : FAnimInstanceProxy
     float Alpha = 1;
     VaelMotion::Expression Face{};
     VaelMotion::Heading Direction;
-    bool Trace = false, Steps = false;
+    bool Trace = false, Steps = false, Plant = false;
+    struct FContact
+    {
+        FVector World = FVector::ZeroVector;
+        FVector Offset = FVector::ZeroVector;
+        double Height = 0;
+        float Weight = 0;
+        uint32 Frame = 0;
+    };
+    FContact Contacts[2];
+    uint32 SampleFrame = 0;
+    float SampleDt = 0;
 
     virtual void PreUpdate(UAnimInstance* Instance, float Dt) override
     {
@@ -107,7 +119,11 @@ struct FVaelProxy final : FAnimInstanceProxy
         static const bool Capture = FParse::Param(FCommandLine::Get(),TEXT("CaptureFight"));
         Direction = Actor->Direction;
         static const bool CaptureSteps = FParse::Param(FCommandLine::Get(),TEXT("CaptureSteps"));
-        Steps = CaptureSteps;
+        Steps = CaptureSteps && Actor->GetOwningActor() &&
+            Actor->GetOwningActor()->ActorHasTag(TEXT("CourtStepSubject"));
+        ++SampleFrame;
+        SampleDt = Dt;
+        Plant = Actor->GroundedStride && Dt>0 && Dt<.06f;
         Trace = Capture;
     }
 
@@ -163,7 +179,8 @@ struct FVaelProxy final : FAnimInstanceProxy
                 UE_LOG(LogTemp,Display,TEXT("Court stride %d %.5f %.5f"),Applied,LegTime,MaxTurn);
         }
         // The review mesh faces +Y in component space. Its right axis is -X.
-        if (Direction.Forward<.999f || FMath::Abs(Direction.Right)>.002f)
+        const bool Steer = Direction.Forward<.999f || FMath::Abs(Direction.Right)>.002f;
+        if (Steer || Plant)
         {
             static const FName Chain[] = {TEXT("hip_L"),TEXT("knee_L"),TEXT("foot_L"),
                                           TEXT("hip_R"),TEXT("knee_R"),TEXT("foot_R")};
@@ -192,8 +209,11 @@ struct FVaelProxy final : FAnimInstanceProxy
                 Goal.X = Parent.GetLocation().X + Out*FMath::Max(.78*Width,Out*(Goal.X-Parent.GetLocation().X));
                 const FQuat Sole = Foot.GetRotation();
                 const FVector Pole = Start+FVector(.15*Out,1,0)*FMath::Max(Width,1.);
-                AnimationCore::SolveTwoBoneIK(Hip,Knee,Foot,Pole,Goal,false,1.,1.);
-                Foot.SetRotation(Sole);
+                if (Steer)
+                {
+                    AnimationCore::SolveTwoBoneIK(Hip,Knee,Foot,Pole,Goal,false,1.,1.);
+                    Foot.SetRotation(Sole);
+                }
                 const float Mix = VaelMotion::Ease(3.f*FMath::Max(1.f-Direction.Forward,FMath::Abs(Direction.Right)));
                 auto Apply = [&](auto Index, const FTransform& Local)
                 {
@@ -202,13 +222,70 @@ struct FVaelProxy final : FAnimInstanceProxy
                 Apply(H,Hip.GetRelativeTransform(Parent));
                 Apply(K,Knee.GetRelativeTransform(Hip));
                 Apply(F,Foot.GetRelativeTransform(Knee));
-                if (Steps)
+                const FTransform Result = Pose[F]*(Pose[K]*(Pose[H]*Parent));
+                if (Steps && Steer)
                 {
-                    const FTransform Result = Pose[F]*(Pose[K]*(Pose[H]*Parent));
                     const FVector End = Result.GetLocation();
                     UE_LOG(LogTemp,Display,TEXT("Court step %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f"),
                         Direction.Forward,Direction.Right,Reach,End.Y-Start.Y,Ankle.X-End.X,
                         Out*(End.X-Parent.GetLocation().X),End.Z-Ankle.Z,Sole.AngularDistance(Result.GetRotation()));
+                }
+                if (!Plant) continue;
+                // Preserve a low ankle's world position across adjacent evaluations.
+                // Let the boot recover during lift. Never move the capsule or stretch a bone.
+                auto& Contact = Contacts[Side/3];
+                const FTransform& MeshWorld = GetComponentTransform();
+                const FVector Base = Result.GetLocation();
+                const FVector World = MeshWorld.TransformPosition(Base);
+                const float Weight = 1.f-VaelMotion::Ease(float((Base.Z-13.)/5.));
+                if (Contact.Frame>0 && Contact.Frame+1==SampleFrame &&
+                    FVector::DistSquared(World,Contact.World)<45.*45.)
+                {
+                    const FVector Anchor = MeshWorld.InverseTransformPosition(Contact.World);
+                    // Lead a descending step slightly so the hold has room to
+                    // absorb forward motion before reaching its correction limit.
+                    const float Approach = VaelMotion::Ease(float((Contact.Height-Base.Z)/(90.*SampleDt)))*
+                        VaelMotion::Ease(float((29.-Base.Z)/10.));
+                    const FVector Lead = FVector(-Direction.Right,Direction.Forward,0.)*(6.*Approach);
+                    const FVector Residual = FMath::Lerp(Lead,MeshWorld.InverseTransformVector(Contact.Offset),
+                        FMath::Exp(-SampleDt/.035f));
+                    FVector Delta = FMath::Lerp(Residual,Anchor-Base,FMath::Min(Weight,Contact.Weight));
+                    Delta.Z = 0;
+                    FVector Target = Base+Delta.GetClampedToMaxSize(9.);
+                    Target.X = Parent.GetLocation().X+Out*FMath::Max(.78*Width,Out*(Target.X-Parent.GetLocation().X));
+                    Hip = Pose[H]*Parent;
+                    Knee = Pose[K]*Hip;
+                    Foot = Result;
+                    const double Length = FVector::Distance(Start,Knee.GetLocation())+FVector::Distance(Knee.GetLocation(),Base);
+                    const double Radius = FMath::Sqrt(FMath::Max(0.,Length*Length-FMath::Square(Base.Z-Start.Z)));
+                    const FVector Flat = (Target-Start).GetSafeNormal2D()*FMath::Min(Radius,(Target-Start).Size2D());
+                    Target = FVector(Start.X+Flat.X,Start.Y+Flat.Y,Base.Z);
+                    const double Shift = FVector::Distance(Base,Target);
+                    if (Shift>.01 && Shift<=9.001 && Out*(Target.X-Parent.GetLocation().X)>=.76*Width)
+                    {
+                        // Retain the authored knee plane, including at diagonal headings.
+                        const FVector Axis = (Base-Start).GetSafeNormal();
+                        const FVector Bend = FVector::VectorPlaneProject(Knee.GetLocation()-Start,Axis);
+                        const FVector Guide = Bend.SizeSquared()>.01 ? Start+Bend.GetSafeNormal()*Width : Pole;
+                        AnimationCore::SolveTwoBoneIK(Hip,Knee,Foot,Guide,Target,false,1.,1.);
+                        Foot.SetRotation(Result.GetRotation());
+                        Pose[H].SetRotation(Hip.GetRelativeTransform(Parent).GetRotation().GetNormalized());
+                        Pose[K].SetRotation(Knee.GetRelativeTransform(Hip).GetRotation().GetNormalized());
+                        Pose[F].SetRotation(Foot.GetRelativeTransform(Knee).GetRotation().GetNormalized());
+                    }
+                }
+                const FTransform Final = Pose[F]*(Pose[K]*(Pose[H]*Parent));
+                Contact.World = MeshWorld.TransformPosition(Final.GetLocation());
+                Contact.Offset = Contact.World-World;
+                Contact.Frame = SampleFrame;
+                Contact.Height = Base.Z;
+                Contact.Weight = Weight;
+                if (Steps)
+                {
+                    UE_LOG(LogTemp,Display,TEXT("Court plant %u %d %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f"),
+                        SampleFrame,Side/3,Base.Z,World.X,World.Y,Contact.World.X,Contact.World.Y,
+                        Final.GetLocation().Z-Base.Z,Out*(Final.GetLocation().X-Parent.GetLocation().X),
+                        Final.GetRotation().AngularDistance(Result.GetRotation()));
                 }
             }
         }

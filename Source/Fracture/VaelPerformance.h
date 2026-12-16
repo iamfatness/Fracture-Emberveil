@@ -24,6 +24,7 @@ private:
     float LegBlendAge = 1;
     double Time = 0, PreviousTime = 0, Gait = 0, Idle = 0;
     float Clock = 0, HitAge = 1, LastHealth = -1, Strength = 0, BlendAge = 1;
+    bool GroundedStride = false;
     VaelMotion::Heading Direction;
     VaelMotion::Expression Expression{};
 };

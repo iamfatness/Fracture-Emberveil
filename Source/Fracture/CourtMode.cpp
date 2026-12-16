@@ -311,6 +311,7 @@ void ACourtHUD::DrawHUD()
                     {
                         It->SetActorHiddenInGame(Ally);
                         if (Ally) continue;
+                        It->Tags.AddUnique(TEXT("CourtStepSubject"));
                         // A repeatable sideways shuttle, then back away and return.
                         const int32 T = (Frames-10)%120;
                         const int32 Phase = T/30;

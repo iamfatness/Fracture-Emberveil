@@ -22,9 +22,13 @@ namespace VaelMotion
         void Advance(float F, float R, float Dt)
         {
             const float Speed = std::hypot(F,R);
-            const float Weight = 1.f-std::exp(-Dt/.055f);
-            Forward += Weight*((Speed>1 ? F/Speed : 1.f)-Forward);
-            Right += Weight*((Speed>1 ? R/Speed : 0.f)-Right);
+            const float DF = (Speed>1 ? F/Speed : 1.f)-Forward;
+            const float DR = (Speed>1 ? R/Speed : 0.f)-Right;
+            // Limit ankle sweep on a hard reversal. Retain the short easing tail.
+            const float Weight = std::fmin(1.f-std::exp(-Dt/.055f),
+                6.f*Dt/std::fmax(.001f,std::hypot(DF,DR)));
+            Forward += Weight*DF;
+            Right += Weight*DR;
         }
     };
 
