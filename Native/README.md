@@ -26,7 +26,7 @@ Use Drill after Editor for an offline standalone session. For multiplayer use se
 
 The authority fills each side to five Vaels after the first human enters. Human counts determine which side receives the next join, with Sun winning ties. At ten human players the mode assigns no further pawn. If a disconnect destroys the player pawn a fresh bot is created. Otherwise the unpossessed pawn switches to bot control. The last disconnect clears the drill. There is no reconnect identity or reservation.
 
-Bots use a 10 Hz decision loop, five mirrored lanes, direct steering through the main approach and the same server ability checks as human players. They prefer nearby visible enemies, defend when hurt and avoid stacking a nearby Dawn Wall. They have no pathfinding or flanking logic and may stall against cover or other pawns. This Vael mirror drill is for checking movement and combat plumbing. It cannot establish mixed-role balance.
+Bots use a 10 Hz decision loop, five mirrored lanes, cover-aware steering and the same server ability checks as human players. They prefer nearby visible enemies, defend when hurt and avoid stacking a nearby Dawn Wall. They steer around nearby players but cannot plan coordinated flanks. Dynamic crowds may still block a route. This Vael mirror drill is for checking movement and combat plumbing. It cannot establish mixed-role balance.
 
 The authority validates inputs, resolves contact from the current pawn pose, advances cooldowns and scores occupancy. GAS grants four server abilities with a defeat tag blocking activation. Character Movement handles normal movement prediction. Combat uses ordered server execution without rollback or simultaneous hit grouping. Speed changes replicate without custom saved moves, so corrections are possible. Steadfast has a tested slow multiplier but there is no slow caster in this mirror match.
 
@@ -46,4 +46,17 @@ Each run creates a new ignored `Saved/Smoke/<run ID>/` folder with process logs,
 
 ## Returning behind the piers
 
-Opening lanes stay inside the central gap. On revival the server tries the hero’s designated sheltered slot, then the remaining slots in cyclic order if placement fails. Entry positions and facing slopes mirror the planned browser layout. The protected duration still ends at 1.25 seconds or earlier on an action or exit. The bot steering target is inside the home side of the gap until it clears the pier. The portable rule checks verify mirrored transforms, initial capsule clearance and shield eligibility. Verify the actual teleport adjustment, owner facing, obstructions and movement corrections in Unreal before relying on these paths.
+Opening lanes stay inside the central gap. On revival the server tries the hero’s designated sheltered slot, then the remaining slots in cyclic order if placement fails. Entry positions and facing slopes mirror the planned browser layout. The protected duration still ends at 1.25 seconds or earlier on an action or exit. Bots check a direct line to their lane and otherwise choose a visible waypoint with the lowest path cost to the point. The portable rule checks verify mirrored transforms, initial capsule clearance and shield eligibility. Verify the actual teleport adjustment, owner facing, obstructions and movement corrections in Unreal before relying on these paths.
+
+## Portable route regression
+
+`./Native/Build.ps1 Rules` includes RoutesTest.cpp. The route graph and runtime graybox share 14 pillar footprints. The planner expands those footprints for a 42 cm capsule, avoids the two raised stair sections and checks seven candidate headings against nearby players. A separate recovery check starts a lone pawn 43 cm from each face of each of the 16 obstacles.
+
+The portable simulation advances five pawns together at 60 Hz with acceleration limited to 2048 cm/s², axis-separated collision, and decisions every 6, 7 or 8 ticks. It repeats each side's opening and return with and without a stationary blocker in the main lane and with and without a two-second Rally speed multiplier. All 48 combinations completed with identical mirrored times. All 64 single-pawn recovery checks passed. The table reports the fifth pawn's first point entry at a six-tick decision interval without Rally, timed from placement.
+
+| Wave | Clear | Central blocker |
+| --- | ---: | ---: |
+| Opening | 3.00 s | 3.50 s |
+| Sheltered return | 3.25 s | 3.82 s |
+
+These are deterministic regression fixtures. They exclude death wait, attacks, enemy pressure, moving blockers beyond the five teammates, engine friction, step physics and networking. Run the UE smoke test and review live returns in the editor before treating the estimates as playtest timings.

@@ -1,0 +1,186 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include "Drill.h"
+
+namespace FractureRules
+{
+    struct Point
+    {
+        float X, Y;
+        Point operator+(Point B) const { return {X+B.X,Y+B.Y}; }
+        Point operator-(Point B) const { return {X-B.X,Y-B.Y}; }
+        Point operator*(float S) const { return {X*S,Y*S}; }
+        float Dot(Point B) const { return X*B.X + Y*B.Y; }
+        float Length() const { return std::sqrt(Dot(*this)); }
+        Point Unit() const { return *this * (1.f / std::max(.01f,Length())); }
+    };
+
+    struct Cover
+    {
+        Point Center, Half;
+        bool Crosses(Point From, Point To, float Padding) const
+        {
+            // Clip a swept centre line to the expanded pillar.
+            float First = 0, Last = 1;
+            auto Clip = [&](float Start, float Delta, float Extent)
+            {
+                if (std::abs(Delta) < .001f) return std::abs(Start) < Extent;
+                float A = (-Extent-Start)/Delta, B = (Extent-Start)/Delta;
+                if (A > B) std::swap(A,B);
+                First = std::max(First,A);
+                Last = std::min(Last,B);
+                return First < Last;
+            };
+            return Clip(From.X-Center.X,To.X-From.X,Half.X+Padding)
+                && Clip(From.Y-Center.Y,To.Y-From.Y,Half.Y+Padding);
+        }
+    };
+
+    // Tall Basalt cover in centimetres. The renderer and routing graph share these bounds.
+    inline const std::array<Cover,14>& Pillars()
+    {
+        static const auto Boxes = []
+        {
+            std::array<Cover,14> Result{};
+            int N = 0;
+            for (float S : {-1.f,1.f})
+            {
+                Result[N++] = {{0,1050*S},{165,100}};
+                for (float T : {-1.f,1.f})
+                {
+                    Result[N++] = {{1155*S,435*T},{70,160}};
+                    Result[N++] = {{735*S,545*T},{95,195}};
+                    Result[N++] = {{475*S,945*T},{72.5f,105}};
+                }
+            }
+            return Result;
+        }();
+        return Boxes;
+    }
+
+    // Only the 36 cm end steps are accessible straight from the floor.
+    // Plan around the taller steps so a side approach cannot ram a 108 cm riser.
+    inline const std::array<Cover,16>& RouteBoxes()
+    {
+        static const auto Boxes = []
+        {
+            std::array<Cover,16> Result{};
+            std::copy(Pillars().begin(),Pillars().end(),Result.begin());
+            Result[14] = {{0,-670},{280,95}};
+            Result[15] = {{0,670},{280,95}};
+            return Result;
+        }();
+        return Boxes;
+    }
+
+    inline bool Clear(Point A, Point B, float Padding = 54.f)
+    {
+        if (std::abs(B.X) > 1800-Padding || std::abs(B.Y) > 1300-Padding) return false;
+        for (const auto& Box : RouteBoxes())
+            if (Box.Crosses(A,B,Padding)) return false;
+        return true;
+    }
+
+    // Cost to centre from each visible corner. The two narrow step bypasses need closer corners.
+    struct Routes
+    {
+        struct Corner { Point Position; float Cost; };
+        std::array<Corner,65> Nodes{};
+        int CountNodes = 1;
+
+        Routes()
+        {
+            for (const auto& Box : RouteBoxes())
+                for (float S : {-1.f,1.f})
+                    for (float T : {-1.f,1.f})
+                    {
+                        const float Margin = Box.Half.X == 280 ? 62.f : 85.f;
+                        Point P = Box.Center + Point{S*(Box.Half.X+Margin),T*(Box.Half.Y+Margin)};
+                        if (Clear(P,P)) Nodes[CountNodes++] = {P,1.e8f};
+                    }
+            bool Done[65]{};
+            for (int Step = 0; Step < CountNodes; ++Step)
+            {
+                int Best = -1;
+                for (int I = 0; I < CountNodes; ++I)
+                    if (!Done[I] && (Best < 0 || Nodes[I].Cost < Nodes[Best].Cost)) Best = I;
+                Done[Best] = true;
+                const Corner& A = Nodes[Best];
+                for (int I = 0; I < CountNodes; ++I)
+                {
+                    Corner& B = Nodes[I];
+                    if (!Done[I] && Clear(A.Position,B.Position))
+                        B.Cost = std::min(B.Cost,A.Cost+(A.Position-B.Position).Length());
+                }
+            }
+        }
+
+        Point Next(Point Here, Point Goal) const
+        {
+            if (Clear(Here,Goal)) return Goal;
+            float Cost = 1.e8f;
+            Point Waypoint = Here;
+            for (int I = 0; I < CountNodes; ++I)
+            {
+                const auto& Node = Nodes[I];
+                const float Distance = (Here-Node.Position).Length();
+                if (Distance > 18 && Distance+Node.Cost < Cost && Clear(Here,Node.Position))
+                {
+                    Waypoint = Node.Position;
+                    Cost = Distance+Node.Cost;
+                }
+            }
+            return Waypoint;
+        }
+    };
+
+    inline Point Approach(Point Here, int Side, int Lane, const Point* Neighbors, int N)
+    {
+        // Solve both ends in the same reference frame so equal-cost choices mirror.
+        static const Routes Graph;
+        const float Sign = Side ? -1.f : 1.f;
+        Here = Here*Sign;
+        const Point Goal{-110,LaneY(Lane)*(Here.X < -600 ? 1.f : 1.55f)};
+        // Displaced pawns can begin inside the planning margin. Exit along the nearest face.
+        for (const auto& Box : RouteBoxes())
+        {
+            const Point D = Here-Box.Center;
+            const float X = Box.Half.X+54-std::abs(D.X);
+            const float Y = Box.Half.Y+54-std::abs(D.Y);
+            if (X > 0 && Y > 0)
+            {
+                const Point Away = X < Y ? Point{std::copysign(1.f,D.X),0} : Point{0,std::copysign(1.f,D.Y)};
+                // In a narrow bypass a full outward stride can hit the opposing pillar.
+                const Point Along = X < Y ? Point{0,std::copysign(1.f,-Here.Y)} : Point{std::copysign(1.f,-Here.X),0};
+                if (!Clear(Here,Here+Away*60,42) && Clear(Here,Here+Along*60,42)) return Along*Sign;
+                return Away*Sign;
+            }
+        }
+        const Point Delta = Graph.Next(Here,Goal)-Here;
+        if (Delta.Length() < 18) return {};
+        const Point Forward = Delta.Unit();
+        const Point Right{-Forward.Y,Forward.X};
+        float Best = -.25f;
+        Point Heading{};
+        for (float Angle : {0.f,.52f,-.52f,1.05f,-1.05f,1.57f,-1.57f})
+        {
+            const Point Dir = Forward*std::cos(Angle)+Right*std::sin(Angle);
+            if (!Clear(Here,Here+Dir*60,44)) continue;
+            float Score = Dir.Dot(Forward);
+            for (int I = 0; I < N; ++I)
+            {
+                const Point Other = Neighbors[I]*Sign-Here;
+                const float Ahead = Other.Dot(Dir);
+                if (Ahead <= 0 || Ahead > 190) continue;
+                const float Gap = (Other-Dir*std::min(Ahead,90.f)).Length();
+                if (Gap < 94) Score -= 2.f;
+                else if (Gap < 104) Score -= .15f;
+            }
+            if (Score > Best) { Best = Score; Heading = Dir; }
+            if (Best > .999f) break;
+        }
+        return Heading*Sign;
+    }
+}
