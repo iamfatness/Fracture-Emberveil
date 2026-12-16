@@ -16,7 +16,7 @@ function showMoment(){
  g.fillStyle='#705335'
  for(const [x,y,w,d] of terraces(tape.forge))g.fillRect(x-w/2,y-d/2,w,d)
  g.fillStyle='#516279'
- for(const [x,y,u,v] of tape.forge?foundry:basalt)g.fillRect(x,y,u-x,v-y)
+ for(const [x,y,u,v] of courtBlocks(tape.forge,tape.n))g.fillRect(x,y,u-x,v-y)
  g.beginPath();g.arc(0,0,tape.radius,0,Math.PI*2);g.strokeStyle=['#edd699','#54e5ff','#ff8779','#fff'][f.zone];g.lineWidth=.09;g.stroke()
  g.restore()
  const colors=['#59e7ff','#ff9586']

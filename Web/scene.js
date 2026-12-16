@@ -75,14 +75,14 @@ function buildCourt(T){
  tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.repeat.set(9,6.5);tile.anisotropy=4
  let floor=mesh(scene,new T.PlaneGeometry(36,26),new T.MeshStandardMaterial({map:tile,bumpMap:tile,bumpScale:.2,roughness:.5}),0,0,0);floor.rotation.x=-pi/2;floor.receiveShadow=true
  const levels=[]
- function level(forge){
+ function level(forge,n){
  let root=group(scene),b=group(root),accent=forge?fire:sun
  for(const [x,z,w,d,h] of terraces(forge)){
   box(b,x,h/2,z,w,h,d,slate)
   box(b,x,h+.01,z-Math.sign(z)*d*.46,w,.025,.065,accent,true)
  }
  const stone=forge?0x322836:slate
- for(let [a,z,c,f] of forge?foundry:basalt){
+ for(let [a,z,c,f] of courtBlocks(forge,n)){
  let x=(a+c)/2,y=(z+f)/2,w=c-a,d=f-z,edge=w>5||d>5,h=edge?1.35:forge?2.8:3.25
  box(b,x,h/2,y,w,h,d,stone);shade(b,x,y,w*2.35,d*2.35)
  for(let j of [.1,.26,h-.18,h])box(b,x,j,y,w+.07,.085,d+.07,j===h?metal:coal)
@@ -478,8 +478,9 @@ function fieldsView(w,p,t){
  return (w,p,a)=>{
  if(preset!==presets[quality.value])configure()
  let forge=+!!w.forge,t=performance.now()*.001,dt=Math.min(.08,t-lastTime);lastTime=t
- if(!levels[forge])levels[forge]=level(forge)
- levels.forEach((l,i)=>l.visible=i===forge)
+ const layout=forge?1:w.n===5?2:0
+ if(!levels[layout])levels[layout]=level(forge,w.n)
+ levels.forEach((l,i)=>l.visible=i===layout)
  hemi.color.setHex(forge?0xffac7c:0xffede4);rim.color.setHex(forge?0xff6633:0x8fdaff)
  horizon.position.set(p.x,13,p.y);horizon.rotation.y=forge?1.18:0
  skyMat.color.setHex(forge?0xff9066:0xffffff)

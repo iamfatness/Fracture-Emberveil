@@ -24,7 +24,7 @@ const comps=['Dive','Brawl','Poke']
 const lineups=[[3,4,5,1,2,0],[0,7,2,4,5,6],[6,1,8,7,2,3]]
 const tones=[0xffd76c,0xff7835,0x52f4ff,0xff5224,0xc780ff,0x52ffac,0x62baff,0xff385f,0xff6ae4]
 const role=h=>h%3, melee=h=>h===0||h===3||h===7
-const pointRadius=n=>n===3?3.7:n===5?4.65:5.2
+const pointRadius=(n,forge=false)=>n===3?3.7:n===5?(forge?4.65:5.15):5.2
 const walls=[[-19,-14,19,-13],[-19,13,19,14],[-19,-13,-18,13],[18,-13,19,13]]
 const basalt=walls.slice(),foundry=walls.slice()
 for(const s of [-1,1]){
@@ -35,6 +35,18 @@ for(const s of [-1,1]){
  basalt.push([-1.65,s*10-1.1,1.65,s*10+1.1],[s*4.8-.7,s*8.2-1,s*4.8+.7,s*8.2+1])
  foundry.push([-1.4,s*8.4-1.5,1.4,s*8.4+1.5],[s*12-1,s*6.5-1.2,s*12+1,s*6.5+1.2])
 }
+// The five-player layout keeps a clear central lane and two covered doglegs.
+const basin=walls.slice()
+for(const side of [-1,1]){
+ basin.push([-1.65,side*10.5-1,1.65,side*10.5+1])
+ for(const flank of [-1,1]){
+  const pier=(x,z,w,d)=>basin.push([side*x-w/2,flank*z-d/2,side*x+w/2,flank*z+d/2])
+  pier(11.55,4.35,1.4,3.2)
+  pier(7.35,5.45,1.9,3.9)
+  pier(4.75,9.45,1.45,2.1)
+ }
+}
+const courtBlocks=(forge,n)=>forge?foundry:n===5?basin:basalt
 let blocks=basalt
 // R, cooldown, duration, X, duration, passive and field notes.
 const kits=[
@@ -125,8 +137,8 @@ function revive(p){
  a:p.team?Math.PI:0,hp:heroes[p.h][4],lift:0,vy:0,pitch:0,jumping:false,slow:0,pressure:0,secondary:0,altCd:0,ult:0,boost:1,guard:1,exposed:1,weak:1,clean:false,dead:0,cd:0,active:0,delay:0,flash:0,hit:0})
 }
 function match(n,forge=false,plans=null){
- blocks=forge?foundry:basalt
- const w={count:[0,0],n,radius:pointRadius(n),forge,plans,score:[0,0],zone:0,players:[],win:-1,time:0,bolts:[],tick:0}
+ blocks=courtBlocks(forge,n)
+ const w={count:[0,0],n,radius:pointRadius(n,forge),forge,plans,score:[0,0],zone:0,players:[],win:-1,time:0,bolts:[],tick:0}
  for(let i=0;i<n*2;i++){
   let team=i%2,slot=i>>1
   let p={home:forge?15.2:14.4,uid:i,team,slot,h:(plans?lineups[plans[team]]:[0,1,2,1,2,0])[slot],charge:0,alts:0,ults:0,kills:0,heal:0,shot:0,contact:0,hurt:0}
@@ -255,30 +267,36 @@ function deathSummary(q,killer,time){
 }
 function recovery(q,n){return q.pressure>0?n*.7:n}
 // Symmetric soft capsules. Resolve after movement, before targeting.
-function separate(ready){
- for(let pass=0;pass<2;pass++)for(let i=0;i<ready.length;i++){
+function separate(ready,slice){
+ for(let pass=0;pass<(slice?4:2);pass++)for(let i=0;i<ready.length;i++){
   const a=ready[i].p
   for(let j=i+1;j<ready.length;j++){
-   const b=ready[j].p,gap=a.team===b.team?1.26:1.68
+   const b=ready[j].p,gap=a.team===b.team?(slice?1.36:1.26):1.68
    let dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy
    if(d2>=gap*gap||Math.abs(a.lift-b.lift)>1.65)continue
    if(!d2){dx=a.uid<b.uid?-1:1;dy=0}
    const d=Math.sqrt(d2),s=(gap-d)*.49/(d||1)
+   const ax=a.x,ay=a.y,bx=b.x,by=b.y
    slide(a,dx*s,dy*s);slide(b,-dx*s,-dy*s)
+   // Transfer unresolved push to the free capsule when the other hits a wall.
+   if(slice){
+    if(a.x===ax||a.y===ay)slide(b,a.x===ax?-dx*s:0,a.y===ay?-dy*s:0)
+    if(b.x===bx||b.y===by)slide(a,b.x===bx?dx*s:0,b.y===by?dy*s:0)
+   }
   }
  }
 }
 function step(w,inputs,dt){
- blocks=w.forge?foundry:basalt
+ blocks=courtBlocks(w.forge,w.n)
  if(w.win>=0)return
  w.time+=dt;w.tick++
- const ready=[],hits=[],live=w.players
+ const ready=[],hits=[],live=w.players,slice=blocks===basin
  if(w.plans&&live.some(p=>!p.human)&&(!cpuOrders.has(w)||w.tick%6===1))
   cpuOrders.set(w,decide(w,w.plans,17,Math.floor((w.tick-1)/6),ray,heroes))
  const commands=live.map((p,i)=>p.dead?null:p.human?inputs[i]:w.plans?cpuOrders.get(w)?.[i]:bot(w,p))
  function heal(p,q,n){let h=Math.min(recovery(q,n),heroes[q.h][4]-q.hp);q.hp+=h;p.heal+=h}
  for(const [i,p] of live.entries()){
-  if(p.dead){if((p.dead-=dt)<=0){revive(p);p.returning=true};continue}
+  if(p.dead){if((p.dead-=dt)<=0){revive(p);p.returning=true;if(slice)p.shelter=1.25};continue}
   for(let k of ['cd','active','delay','flash','hit','slow','pressure','ult','secondary','altCd'])p[k]=Math.max(0,p[k]-dt-1e-12)
   const m=commands[i]||{a:p.a,pitch:p.pitch,f:0,r:0}
   p.a=m.a;p.pitch=Math.max(-1.2,Math.min(1.2,m.pitch||0))
@@ -300,7 +318,8 @@ function step(w,inputs,dt){
   const s=dt*heroes[p.h][5]*speed*(p.returning?1.33:1)*p.boost*(p.slow?(p.h===0?.815:.63):1)*(p.h===7&&p.active?1.3:1)/Math.max(1,Math.hypot(m.f,m.r))
   const tx=s*(m.f*u-m.r*v)/dt,tz=s*(m.f*v+m.r*u)/dt
   const dx=tx-p.vx,dz=tz-p.vz
-  const acc=p.lift>ground+.03?15:!m.f&&!m.r?56:39
+  const reversing=tx*p.vx+tz*p.vz<0
+  const acc=p.lift>ground+.03?15:!m.f&&!m.r?56:slice?(reversing?66:48):39
   const k=Math.min(1,acc*dt/(Math.hypot(dx,dz)||1))
   p.vx+=k*dx;p.vz+=k*dz
   const ox=p.x,oz=p.y
@@ -310,9 +329,13 @@ function step(w,inputs,dt){
   const floor=floorAt(w.forge,p.x,p.y)
   p.land=Math.max(0,p.land-dt*4)
   if(p.lift<=floor){if(p.vy< -3)p.land=Math.min(1,-p.vy/6);p.lift=floor;p.vy=0}
+  if(p.shelter){
+   const inSpawn=(p.team?1:-1)*p.x>=12.6
+   p.shelter=inSpawn&&!m.fire&&!cast&&!alt&&!p.wind?Math.max(0,p.shelter-dt):0
+  }
   ready.push({p,m,u,v,cast,alt})
  }
- if(w.plans)separate(ready)
+ if(w.plans)separate(ready,slice)
  // Resolve movement and defense before targeting. Do not cancel simultaneous actions on death.
  const wards=[]
  for(const {p,cast} of ready)if(p.active){
@@ -350,6 +373,7 @@ function step(w,inputs,dt){
   for(const q of live){
    if(q===p||q.dead)continue
    const friendly=q.team===p.team
+   if(!friendly&&q.shelter)continue
    if(friendly&&(role(p.h)!==2||q.hp>=heroes[q.h][4]))continue
    const dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),along=u*dx+v*dy
    if(d>range||along<=0||Math.abs(v*dx-u*dy)>(cleave?d*(p.h===7?.52:.78):.45)||!sight(p,q))continue
@@ -372,7 +396,7 @@ function step(w,inputs,dt){
   const len=Math.min(b.left,dt*(b.h===4?31:32))
   let target=null,best=Infinity
   for(const q of live){
-   if(q.dead||q.team===p.team)continue
+   if(q.dead||q.shelter||q.team===p.team)continue
    const dx=q.x-b.x,dy=q.y-b.y,t=Math.min(len,Math.max(0,dx*b.u+dy*b.v)),z=b.z+t*b.rise-q.lift
    const d=dx*dx+dy*dy
    if(z<.04||z>1.92||(dx-t*b.u)**2+(dy-t*b.v)**2>.45**2||!sight(b,q))continue
@@ -429,4 +453,4 @@ function step(w,inputs,dt){
   if((w.score[t]+=dt*(w.zone===3?1.25:3))>=100){w.score[t]=100;w.win=t}
  }
 }
-if(typeof module!=='undefined')module.exports={pointRadius,kits,formats,floorAt,terraces,match,step,join,ray,heroes,role,lineups,comps,decide,tactics}
+if(typeof module!=='undefined')module.exports={courtBlocks,pointRadius,kits,formats,floorAt,terraces,match,step,join,ray,heroes,role,lineups,comps,decide,tactics}
