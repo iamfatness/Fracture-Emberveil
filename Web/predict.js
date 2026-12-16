@@ -42,7 +42,9 @@ function slidePastPlayers(players,owner,pose,x,y,slice){
 }
 function predictPose(world,slot,cmd,now){
  const p=world.players[slot]
- if(!lastPose||p.dead||world.win>=0||now-poseAt>150||now<poseAt)return null
+ // The animation timestamp can precede a socket callback already processed
+ // this frame. Replay from the echoed input clock, even on that first draw.
+ if(!lastPose||p.dead||world.win>=0||now-poseAt>150)return null
  const tail=intentHistory.at(-1)
  if(!tail||tail.f!==cmd.f||tail.r!==cmd.r||tail.jump!==cmd.jump||Math.abs(tail.a-cmd.a)>.003){
   intentHistory.push({at:now,a:cmd.a,f:cmd.f,r:cmd.r,jump:cmd.jump})

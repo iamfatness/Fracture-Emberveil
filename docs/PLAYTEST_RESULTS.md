@@ -478,3 +478,9 @@ An unchanged fixed-delay repeat passed all 81 streams. The host averaged 63.99 H
 A diagonal step against another player used to cancel both axes during local prediction. Project the step along the contact, recheck walls and other players, and leave authoritative snapshots intact. The 100 ms test at 60, 144 and 240 Hz preserves 25.36 cm lateral travel in the 5v5 enemy case. Tests include teammates, two contacts, pier and both directions. Vael's trail changes from cyan to gold on confirmed contact, with a short wrist reaction and lower recovery path. A double finish in one snapshot counts both. No change to damage, collision rules on the server or turn speed.
 
 20 Node suites and 20 Forge tests passed. Local 12-client loopback averaged 60.00 Hz over 10 seconds, 29.9 snapshots/s, p95 echo age 35 ms, no delivery gap above 75 ms. This does not measure internet play or human feel.
+
+### Build 79 - Snapshot arrival during a browser frame
+
+When a WebSocket callback ran between the browser's animation timestamp and drawing, the arrival-time check could show the unpredicted pose for a single frame. Replaying from the echoed input removes this jump. In Tests/frame-arrival.cjs a one-second walk at 3.4 m/s with 60 ms echo age and 1.5 ms arrival offset produced 26, 11 and 26 backward steps after warm-up at 60, 144 and 240 Hz. The fixed replay produced zero at each rate, peak step error below 0.001 cm. This is controlled timing, not field telemetry. The stale snapshot and death guards remain.
+
+All 21 Node suites, 20 Forge tests, Worker dry run and 12-client loopback passed. 60.00 Hz host over 10 seconds, 29.9 snapshots/s, p95 echo age 35 ms and zero gaps above 75 ms.
