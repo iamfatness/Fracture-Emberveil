@@ -1,0 +1,50 @@
+[CmdletBinding()]
+param(
+    [ValidateSet("Rules","Editor","Game","Server","Package","Host","Join")]
+    [string]$Action = "Rules",
+    [string]$EngineRoot = $env:UE_ROOT,
+    [string]$Address = "127.0.0.1:7777"
+)
+$ErrorActionPreference = "Stop"
+$root = Split-Path $PSScriptRoot
+$project = Join-Path $root Fracture.uproject
+Push-Location $root
+try {
+    if ($Action -eq "Rules") {
+        $locator = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $vs = & $locator -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if (!$vs) { throw "MSVC x64 workload missing" }
+        $out = New-Item -ItemType Directory -Force Intermediate/Rules
+        foreach ($test in "Tests/round.cpp","Native/RulesTest.cpp") {
+            $exe = Join-Path $out ([IO.Path]::GetFileNameWithoutExtension($test) + ".exe")
+            $obj = [IO.Path]::ChangeExtension($exe,"obj")
+            $command = 'call "{0}\Common7\Tools\VsDevCmd.bat" -arch=x64 -no_logo && cl.exe /nologo /W4 /WX /EHsc /std:c++17 "{1}" /Fo"{2}" /Fe"{3}"' -f $vs,$test,$obj,$exe
+            & cmd.exe /d /c $command
+            if ($LASTEXITCODE) { throw "Compilation failed for $test" }
+            & $exe
+            if ($LASTEXITCODE) { throw "Test failed for $test" }
+            Write-Host "Passed $test"
+        }
+        return
+    }
+    if (!$EngineRoot -or !(Test-Path "$EngineRoot/Engine/Build/BatchFiles/Build.bat")) {
+        throw "Set UE_ROOT to your UE5 install (parent of Engine). Dedicated Server requires a source build."
+    }
+    $batch = "$EngineRoot/Engine/Build/BatchFiles"
+    if ($Action -eq "Package") {
+        & "$batch/RunUAT.bat" BuildCookRun "-project=$project" -nop4 -platform=Win64 -clientconfig=Development -build -cook -map=/Engine/Maps/Entry -stage -pak -archive "-archivedirectory=$root/Saved/WindowsDev"
+    } elseif ($Action -in "Host","Join") {
+        $editor = "$EngineRoot/Engine/Binaries/Win64/UnrealEditor.exe"
+        if ($Action -eq "Host") {
+            & $editor $project /Engine/Maps/Entry -server -port=7777 -log "-trace=cpu,frame,net"
+        } else {
+            & $editor $project $Address -game -windowed -ResX=1280 -ResY=720 "-trace=cpu,frame,gpu,net"
+        }
+    } else {
+        $target = if ($Action -eq "Game") {"Fracture"} else {"Fracture$Action"}
+        & "$batch/Build.bat" $target Win64 Development "-Project=$project" -WaitMutex
+    }
+    if ($LASTEXITCODE) { throw "$Action failed with exit code $LASTEXITCODE" }
+} finally {
+    Pop-Location
+}

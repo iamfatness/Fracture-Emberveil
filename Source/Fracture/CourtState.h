@@ -9,7 +9,10 @@ class FRACTURE_API ACourtState : public AGameStateBase
 {
  GENERATED_BODY()
  FractureRules::Round Round;
+ UPROPERTY() TObjectPtr<class UStaticMesh> Block;
 public:
+ ACourtState();
+ virtual void BeginPlay() override;
  UPROPERTY(Replicated, BlueprintReadOnly, Category="Court")
  float SunScore=0;
  UPROPERTY(Replicated, BlueprintReadOnly, Category="Court")
@@ -17,6 +20,6 @@ public:
  UPROPERTY(Replicated, BlueprintReadOnly, Category="Court")
  int32 Winner=-1;
  UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="Court")
- void AdvancePoint(float Seconds,bool SunInside,bool MoonInside);
+ void AdvancePoint(float Seconds,int32 SunInside,int32 MoonInside);
  virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 };

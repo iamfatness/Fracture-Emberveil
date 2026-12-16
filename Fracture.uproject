@@ -1,1 +1,12 @@
-{"FileVersion":3,"Category":"Games","Modules":[{"Name":"Fracture","Type":"Runtime","LoadingPhase":"Default"}]}
+{
+  "FileVersion": 3,
+  "Category": "Games",
+  "Modules": [{"Name":"Fracture","Type":"Runtime","LoadingPhase":"Default"}],
+  "Plugins": [
+    {"Name":"EnhancedInput","Enabled":true},
+    {"Name":"GameplayAbilities","Enabled":true},
+    {"Name":"Niagara","Enabled":true},
+    {"Name":"ControlRig","Enabled":true},
+    {"Name":"Metasound","Enabled":true}
+  ]
+}

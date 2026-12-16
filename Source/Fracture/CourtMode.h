@@ -1,0 +1,86 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/Character.h"
+#include "AbilitySystemInterface.h"
+#include "Abilities/GameplayAbility.h"
+#include "CourtMode.generated.h"
+
+class UInputMappingContext;
+struct FInputActionValue;
+
+UCLASS()
+class FRACTURE_API UVaelAction : public UGameplayAbility
+{
+    GENERATED_BODY()
+public:
+    UVaelAction();
+    virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle,
+        const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo,
+        const FGameplayEventData* TriggerEventData) override;
+};
+
+UCLASS()
+class FRACTURE_API AVaelPawn : public ACharacter, public IAbilitySystemInterface
+{
+    GENERATED_BODY()
+public:
+    AVaelPawn();
+    virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
+    virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+    UPROPERTY(Replicated) int32 Team = 0;
+    UPROPERTY(Replicated) float HP = 320.f;
+    UPROPERTY(Replicated) float Charge = 0.f;
+    UPROPERTY(Replicated) float VeilUntil = 0.f;
+    UPROPERTY(Replicated) float RallyUntil = 0.f;
+    UPROPERTY(Replicated) float DawnUntil = 0.f;
+    UPROPERTY(Replicated) float ReviveAt = 0.f;
+    UPROPERTY(Replicated) float MovementSpeed = 340.f;
+    UPROPERTY(Replicated) float LastSwing = -1.f;
+    void ExecuteAction(int32 Slot);
+    void SpawnAtHome();
+
+private:
+    UPROPERTY() TObjectPtr<UAbilitySystemComponent> Abilities;
+    UPROPERTY() TObjectPtr<UInputMappingContext> Mapping;
+    UPROPERTY() TObjectPtr<class UEnhancedInputLocalPlayerSubsystem> LocalInput;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Arm;
+    float NextSwing = 0.f;
+    bool bReturning = false;
+    bool bHeld = false;
+    bool bWasDead = false;
+    bool HasField(bool bWall, float Time) const;
+    bool VisibleTo(const AVaelPawn* Target) const;
+    void Forward(const FInputActionValue& Value, float Sign);
+    void Strafe(const FInputActionValue& Value, float Sign);
+    void Look(const FInputActionValue& Value, bool bHorizontal);
+    void SendAction(uint8 Slot);
+    void Release();
+    UFUNCTION(Server, Reliable) void ServerInput(uint8 Slot);
+};
+
+UCLASS()
+class FRACTURE_API ACourtMode : public AGameModeBase
+{
+    GENERATED_BODY()
+public:
+    ACourtMode();
+    virtual void RestartPlayer(AController* Player) override;
+    virtual void Tick(float DeltaSeconds) override;
+};
+
+UCLASS()
+class FRACTURE_API ACourtHUD : public AHUD
+{
+    GENERATED_BODY()
+public:
+    virtual void DrawHUD() override;
+};

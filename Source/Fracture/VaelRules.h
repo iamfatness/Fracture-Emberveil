@@ -1,0 +1,33 @@
+#pragma once
+#include <cmath>
+
+namespace FractureRules
+{
+    constexpr float Radius = 465.f;
+    constexpr float Health = 320.f;
+    enum Input { Sweep, Veil, Rally, Dawn, Count };
+
+    inline float WaveWait(float Time)
+    {
+        return 2.95f + (3.f - std::fmod(Time, 3.f));
+    }
+
+    inline float Speed(float SlowFraction, bool Rallying, bool Returning)
+    {
+        // Steadfast halves incoming slow penalties.
+        return 340.f * (1.f - .5f * SlowFraction) * (Rallying ? 1.25f : 1.f)
+            * (Returning ? 1.33f : 1.f);
+    }
+
+    inline bool InsideSweep(float Forward, float Lateral, float Height, float PitchRadians)
+    {
+        const float D2 = Forward * Forward + Lateral * Lateral;
+        return Forward > 0 && D2 <= 310.f * 310.f && Lateral * Lateral <= D2 * .78f * .78f
+            && std::abs(42.f + Forward * std::tan(PitchRadians) - Height) <= 146.f;
+    }
+
+    inline float SweepDamage(bool Veiled, bool Guarded)
+    {
+        return 39.f * (Veiled ? .25f : Guarded ? .55f : 1.f);
+    }
+}

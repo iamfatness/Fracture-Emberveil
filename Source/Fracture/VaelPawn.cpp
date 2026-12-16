@@ -1,0 +1,284 @@
+#include "CourtMode.h"
+#include "CourtState.h"
+#include "VaelRules.h"
+#include "AbilitySystemComponent.h"
+#include "NativeGameplayTags.h"
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "InputMappingContext.h"
+#include "InputAction.h"
+#include "Net/UnrealNetwork.h"
+#include "UObject/ConstructorHelpers.h"
+
+
+UE_DEFINE_GAMEPLAY_TAG_STATIC(TAG_Defeated, "State.Defeated");
+
+UVaelAction::UVaelAction()
+{
+    NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
+    NetSecurityPolicy = EGameplayAbilityNetSecurityPolicy::ServerOnly;
+    InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
+    ActivationBlockedTags.AddTag(TAG_Defeated);
+}
+
+void UVaelAction::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
+    const FGameplayAbilityActorInfo* Info, const FGameplayAbilityActivationInfo Activation,
+    const FGameplayEventData* Event)
+{
+    if (AVaelPawn* Hero = Cast<AVaelPawn>(Info->AvatarActor.Get()))
+        if (FGameplayAbilitySpec* Spec = Info->AbilitySystemComponent->FindAbilitySpecFromHandle(Handle))
+            Hero->ExecuteAction(Spec->InputID);
+    EndAbility(Handle, Info, Activation, false, false);
+}
+
+AVaelPawn::AVaelPawn()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    bReplicates = true;
+    bUseControllerRotationYaw = true;
+    GetCapsuleComponent()->InitCapsuleSize(42,96);
+    GetCharacterMovement()->MaxWalkSpeed = 340;
+    GetCharacterMovement()->JumpZVelocity = 420;
+    GetCharacterMovement()->AirControl = .45f;
+    Abilities = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("Abilities"));
+    Abilities->SetIsReplicated(true);
+    UCameraComponent* Eye = CreateDefaultSubobject<UCameraComponent>(TEXT("Eye"));
+    Eye->SetupAttachment(GetCapsuleComponent());
+    Eye->SetRelativeLocation(FVector(0,0,46));
+    Eye->bUsePawnControlRotation = true;
+    Eye->FieldOfView = 96;
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+    Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+    Body->SetupAttachment(GetCapsuleComponent());
+    Body->SetStaticMesh(Cube.Object);
+    Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Body->SetRelativeScale3D(FVector(.5,.78,1.86));
+    Body->SetOwnerNoSee(true);
+    Arm = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Arm"));
+    Arm->SetupAttachment(Eye);
+    Arm->SetStaticMesh(Cube.Object);
+    Arm->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Arm->SetRelativeScale3D(FVector(.48,.12,.14));
+    Arm->SetOnlyOwnerSee(true);
+    Arm->SetCastShadow(false);
+    VeilUntil = RallyUntil = -10.f;
+}
+
+UAbilitySystemComponent* AVaelPawn::GetAbilitySystemComponent() const { return Abilities; }
+
+void AVaelPawn::BeginPlay()
+{
+    Super::BeginPlay();
+    Abilities->InitAbilityActorInfo(this,this);
+    if (HasAuthority())
+        for (int32 I = 0; I < FractureRules::Count; ++I)
+            Abilities->GiveAbility(FGameplayAbilitySpec(UVaelAction::StaticClass(),1,I,this));
+}
+
+void AVaelPawn::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AVaelPawn,Team);
+    DOREPLIFETIME(AVaelPawn,HP);
+    DOREPLIFETIME(AVaelPawn,Charge);
+    DOREPLIFETIME(AVaelPawn,VeilUntil);
+    DOREPLIFETIME(AVaelPawn,RallyUntil);
+    DOREPLIFETIME(AVaelPawn,DawnUntil);
+    DOREPLIFETIME(AVaelPawn,ReviveAt);
+    DOREPLIFETIME(AVaelPawn,MovementSpeed);
+    DOREPLIFETIME(AVaelPawn,LastSwing);
+}
+
+void AVaelPawn::SetupPlayerInputComponent(UInputComponent* Input)
+{
+    Super::SetupPlayerInputComponent(Input);
+    APlayerController* PC = CastChecked<APlayerController>(Controller);
+    LocalInput = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer());
+    if (!LocalInput) return;
+    if (Mapping) LocalInput->RemoveMappingContext(Mapping);
+    Mapping = NewObject<UInputMappingContext>(this);
+    UEnhancedInputComponent* Bindings = CastChecked<UEnhancedInputComponent>(Input);
+    auto Key = [&](FKey K)
+    {
+        UInputAction* Action = NewObject<UInputAction>(Mapping);
+        Action->ValueType = EInputActionValueType::Axis1D;
+        Mapping->MapKey(Action,K);
+        return Action;
+    };
+    const auto Held = ETriggerEvent::Triggered;
+    const auto Pressed = ETriggerEvent::Started;
+    Bindings->BindAction(Key(EKeys::W),Held,this,&AVaelPawn::Forward,1.f);
+    Bindings->BindAction(Key(EKeys::S),Held,this,&AVaelPawn::Forward,-1.f);
+    Bindings->BindAction(Key(EKeys::A),Held,this,&AVaelPawn::Strafe,-1.f);
+    Bindings->BindAction(Key(EKeys::D),Held,this,&AVaelPawn::Strafe,1.f);
+    Bindings->BindAction(Key(EKeys::MouseX),Held,this,&AVaelPawn::Look,true);
+    Bindings->BindAction(Key(EKeys::MouseY),Held,this,&AVaelPawn::Look,false);
+    UInputAction* JumpKey = Key(EKeys::SpaceBar);
+    Bindings->BindAction(JumpKey,Pressed,static_cast<ACharacter*>(this),&ACharacter::Jump);
+    Bindings->BindAction(JumpKey,ETriggerEvent::Completed,static_cast<ACharacter*>(this),&ACharacter::StopJumping);
+    UInputAction* Attack = Key(EKeys::LeftMouseButton);
+    Bindings->BindAction(Attack,Pressed,this,&AVaelPawn::SendAction,uint8(0));
+    Bindings->BindAction(Attack,ETriggerEvent::Completed,this,&AVaelPawn::Release);
+    Bindings->BindAction(Key(EKeys::E),Pressed,this,&AVaelPawn::SendAction,uint8(1));
+    Bindings->BindAction(Key(EKeys::R),Pressed,this,&AVaelPawn::SendAction,uint8(2));
+    Bindings->BindAction(Key(EKeys::X),Pressed,this,&AVaelPawn::SendAction,uint8(3));
+    LocalInput->AddMappingContext(Mapping,0);
+}
+
+void AVaelPawn::EndPlay(const EEndPlayReason::Type Reason)
+{
+    if (LocalInput && Mapping) LocalInput->RemoveMappingContext(Mapping);
+    Super::EndPlay(Reason);
+}
+
+void AVaelPawn::Forward(const FInputActionValue& V, float Sign) { AddMovementInput(GetActorForwardVector(),Sign*V.Get<float>()); }
+void AVaelPawn::Strafe(const FInputActionValue& V, float Sign) { AddMovementInput(GetActorRightVector(),Sign*V.Get<float>()); }
+void AVaelPawn::Look(const FInputActionValue& V, bool bHorizontal)
+{
+    if (bHorizontal) AddControllerYawInput(.12f*V.Get<float>());
+    else AddControllerPitchInput(-.12f*V.Get<float>());
+}
+void AVaelPawn::SendAction(uint8 Slot) { ServerInput(Slot); }
+void AVaelPawn::Release() { ServerInput(FractureRules::Count); }
+
+void AVaelPawn::ServerInput_Implementation(uint8 Slot)
+{
+    if (Slot == FractureRules::Count) { bHeld = false; return; }
+    if (HP <= 0 || Slot >= FractureRules::Count) return;
+    if (Slot == FractureRules::Sweep) bHeld = true;
+    if (FGameplayAbilitySpec* Spec = Abilities->FindAbilitySpecFromInputID(Slot))
+        Abilities->TryActivateAbility(Spec->Handle,false);
+}
+
+bool AVaelPawn::VisibleTo(const AVaelPawn* Target) const
+{
+    FCollisionQueryParams Query;
+    Query.AddIgnoredActor(this);
+    Query.AddIgnoredActor(Target);
+    return !GetWorld()->LineTraceTestByChannel(GetActorLocation(),Target->GetActorLocation(),ECC_Visibility,Query);
+}
+
+bool AVaelPawn::HasField(bool bWall, float Time) const
+{
+    for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+    {
+        if (It->Team != Team || It->HP <= 0) continue;
+        const float Remaining = (bWall ? It->DawnUntil : It->RallyUntil) - Time;
+        if (Remaining <= 0 || (bWall && Remaining > 4)) continue;
+        if (*It == this || (GetDistanceTo(*It) <= 500 && VisibleTo(*It))) return true;
+    }
+    return false;
+}
+
+void AVaelPawn::ExecuteAction(int32 Slot)
+{
+    using namespace FractureRules;
+    ACourtState* State = GetWorld()->GetGameState<ACourtState>();
+    if (!HasAuthority() || !State || State->Winner >= 0 || HP <= 0) return;
+    const float Now = State->GetServerWorldTimeSeconds();
+    switch (Slot)
+    {
+        case Veil:
+            if (Now >= VeilUntil+5) { VeilUntil = Now+2; bReturning = false; }
+            return;
+        case Rally:
+            if (Now >= RallyUntil+7) { RallyUntil = Now+2; bReturning = false; }
+            return;
+        case Dawn:
+            if (Charge >= 100) { Charge = 0; DawnUntil = Now+4.5f; bReturning = false; }
+            return;
+        case Sweep:
+            if (Now < NextSwing) return;
+            LastSwing = Now;
+            NextSwing = Now+.56f/.9f;
+            bReturning = false;
+            break;
+        default: return;
+    }
+    const float Pitch = FMath::DegreesToRadians(float(GetControlRotation().GetNormalized().Pitch));
+    for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It)
+    {
+        if (It->Team == Team || It->HP <= 0) continue;
+        const FVector D = GetActorTransform().InverseTransformPosition(It->GetActorLocation());
+        if (!InsideSweep(D.X,D.Y,D.Z,Pitch) || !VisibleTo(*It)) continue;
+        It->bReturning = false;
+        It->HP = FMath::Max(0.f,It->HP-SweepDamage(It->VeilUntil > Now, It->HasField(true,Now)));
+        if (It->HP <= 0)
+        {
+            It->bHeld = false;
+            It->ReviveAt = Now+WaveWait(Now);
+            It->VeilUntil = It->RallyUntil = -10.f;
+            It->DawnUntil = 0;
+            It->Abilities->SetLooseGameplayTagCount(TAG_Defeated,1);
+            It->GetCharacterMovement()->DisableMovement();
+            It->SetActorEnableCollision(false);
+        }
+        It->ForceNetUpdate();
+    }
+}
+
+void AVaelPawn::SpawnAtHome()
+{
+    if (!HasAuthority()) return;
+    const float Sign = Team ? -1.f : 1.f;
+    const FRotator Facing(0,Team ? 180 : 0,0);
+    SetActorEnableCollision(true);
+    bool bPlaced = false;
+    for (int32 Offset : {0,-150,150,-300,300,-450,450})
+        if (TeleportTo(FVector(-1440*Sign,Offset,100),Facing))
+        {
+            bPlaced = true;
+            break;
+        }
+    if (!bPlaced) { SetActorEnableCollision(false); HP = 0; return; }
+    if (Controller) Controller->SetControlRotation(Facing);
+    GetCharacterMovement()->StopMovementImmediately();
+    GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    bReturning = ReviveAt > 0;
+    ReviveAt = 0;
+    HP = FractureRules::Health;
+    Abilities->SetLooseGameplayTagCount(TAG_Defeated,0);
+    ForceNetUpdate();
+}
+
+void AVaelPawn::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    ACourtState* State = GetWorld()->GetGameState<ACourtState>();
+    if (!State || State->Winner >= 0) return;
+    const float Now = State->GetServerWorldTimeSeconds();
+    if (HasAuthority())
+    {
+        if (HP <= 0)
+        {
+            if (Now >= ReviveAt) SpawnAtHome();
+        }
+        else
+        {
+            Charge = FMath::Min(100.f,Charge+3*DeltaSeconds);
+            if (bHeld && Now >= NextSwing) ServerInput_Implementation(FractureRules::Sweep);
+            if (FMath::Abs(GetActorLocation().X) < 850) bReturning = false;
+            MovementSpeed = FractureRules::Speed(0,HasField(false,Now),bReturning);
+        }
+    }
+    if (bWasDead != (HP <= 0))
+    {
+        bWasDead = HP <= 0;
+        SetActorEnableCollision(!bWasDead);
+        Body->SetVisibility(!bWasDead);
+        Arm->SetVisibility(!bWasDead);
+    }
+    GetCharacterMovement()->MaxWalkSpeed = MovementSpeed;
+    const float Phase = FMath::Clamp((Now-LastSwing)/.34f,0.f,1.f);
+    const float Arc = FMath::Sin(Phase*PI);
+    Arm->SetRelativeLocation(FVector(42+8*Arc,22-36*Arc,VeilUntil>Now ? -8 : -18));
+    Arm->SetRelativeRotation(FRotator(0,-60*Arc,0));
+}
