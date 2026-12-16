@@ -713,7 +713,7 @@ function fieldsView(w,p,t){
  if(p.h===1)for(let j=0;j<12;j++){
  let a=j*2.4,r=290+((j*81+t*1200)%380);g.beginPath();g.moveTo(640+r*cos(a),360+r*sin(a));g.lineTo(640+1.43*r*cos(a),360+1.43*r*sin(a));g.stroke()
  }else{
- let f=g.createRadialGradient(640,360,265,640,360,665);f.addColorStop(0,'transparent');f.addColorStop(1,g.strokeStyle);g.fillStyle=f;g.fillRect(0,0,1280,720)
+ edgeTint(g.strokeStyle,265,665,1)
  for(let j=0;j<2;j++){g.beginPath();g.ellipse(640,360,575+j*13,331+j*13,0,0,tau);g.stroke()}
  }}
  g.restore()

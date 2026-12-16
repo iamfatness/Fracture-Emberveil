@@ -1,3 +1,23 @@
+// Rasterize each static vignette once. Rebuilding full-screen gradients during
+// first contact and first guard caused long stalls on the Windows Chrome path.
+const edges=new Map()
+function edgeTint(color,inner,outer,opacity){
+ const key=color+'/'+inner+'/'+outer
+ let mask=edges.get(key)
+ if(!mask){
+  mask=document.createElement('canvas')
+  mask.width=640;mask.height=360
+  // Request software rasterization only for the small, immutable mask.
+  const ctx=mask.getContext('2d',{willReadFrequently:true})
+  const ramp=ctx.createRadialGradient(320,180,inner/2,320,180,outer/2)
+  ramp.addColorStop(0,color+'00');ramp.addColorStop(1,color)
+  ctx.fillStyle=ramp;ctx.fillRect(0,0,640,360)
+  edges.set(key,mask)
+ }
+ g.save();g.globalAlpha*=opacity;g.shadowBlur=0
+ g.drawImage(mask,0,0,1280,720)
+ g.restore()
+}
 const calls=['Stand in my dawn','Burn past the veil','Rise with the day','Split the court','Follow my shadow','One more breath','Silence in snow','Feed the forge','I bind the stars']
 let speechAt=-Infinity
 function callout(q,enemy,now){
@@ -108,9 +128,7 @@ function indicators(p,now){
  g.save()
  if(now-s.damage<440&&!p.dead){
   let f=1-(now-s.damage)/440
-  let grad=g.createRadialGradient(640,360,219,640,360,710)
-  grad.addColorStop(0,'#48000000');grad.addColorStop(1,'rgba(242,30,20,'+(.65*f)+')')
-  g.fillStyle=grad;g.fillRect(0,0,1280,720)
+  edgeTint('#f21e14',219,710,.65*f)
   let a=s.from-angle-Math.PI/2;g.strokeStyle='#ff584c';g.lineWidth=5;g.beginPath();g.arc(640,360,93,a-.29,a+.29);g.stroke()
  }
  g.shadowColor='#000';g.shadowBlur=4

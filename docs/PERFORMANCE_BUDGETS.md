@@ -24,3 +24,16 @@ These measurements exclude display delivery and OS process memory. The camera ca
 ## Basalt 5v5 follow-up
 
 On d5a14bf, --size 5 delivered 60,143 callbacks in 60.310 seconds on the same headless setup. P95 was 1.4 ms and P99 was 4.3 ms. 614 intervals exceeded 4.17 ms. One exceeded 16.67 ms, a 53.1 ms interval at tick 144 after 60.2 ms CPU render work. The recurring hitch near tick 143–144 spans both team sizes. Median CPU render was 0.7 ms and GPU query 0.115 ms. Peak submissions reached 237 calls, 94,984 triangles and 35.1 MB estimated JS heap. Warmup took 401.1 ms. A separate offline ZIP round on this revision passed review and rematch after 53.37 seconds.
+
+## Cached screen tints
+
+Tests/first_contact.py takes an optional offline HTML file and runs three fresh Chrome processes. Each run measures the maximum CPU time inside draw from two ticks before to eight ticks after the first damage and guard transitions. It delays guard by 0, 200 and 400 ms. Test the old and new files separately, with --output pointing at distinct evidence directories.
+
+| 6v6 sample | First damage peaks, ms | First guard peaks, ms | First second peaks, ms |
+| --- | --- | --- | --- |
+| d5a14bf | 55.7, 56.3, 49.0 | 43.5, 51.5, 54.2 | 25.0, 24.9, 23.8 |
+| Cached tint | 12.9, 8.0, 9.5 | 1.7, 1.8, 2.0 | 30.1, 27.1, 20.2 |
+
+The renderer now reuses a 640 × 360 mask for each color and radius pair and requests software rasterization on these small canvases. Direct gradient fills had coincided with stalls on subsequent WebGL work. The tint hue is uniform through the fade and the additive guard edge has less glow. First-second stalls remain.
+
+The following scripted 5v5 round ended after 54.897 s of sampling. Of 54,803 callback intervals, 546 exceeded 4.17 ms and none exceeded 16.67 ms. P95 was 1.4 ms, P99 4.1 ms and maximum 11.2 ms. Median CPU render was 0.7 ms and median GPU scene and hands query 0.114 ms. Peaks were 239 calls, 94,978 submitted triangles and 39.6 MB estimated JS heap. This run excludes startup, and the two matches had different durations and fights.

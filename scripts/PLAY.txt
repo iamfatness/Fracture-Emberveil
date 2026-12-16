@@ -1,0 +1,12 @@
+Emberveil Fracture 0.14-dev | Private internal build | {revision}
+
+Open Emberveil-Competitive-v014.html in Chrome. No server or login required.
+Choose Basalt Court 5v5 and Vael. Click the scene if the cursor is visible.
+Move with WASD. Aim with the mouse. Hold left click to attack. Space jumps.
+E guards, R rallies allies, X uses Dawn Wall at full charge.
+Tab shows kits. P toggles timing. M mutes. Q returns to the lobby.
+Review round exports a local JSON file. Keep sessions private.
+
+Prototype art and synthetic voice cues. No external distribution.
+Motion data from mocap.cs.cmu.edu, funded by NSF EIA-0196217.
+BVH conversion by Bruce Hahne. Third-party notices included.
