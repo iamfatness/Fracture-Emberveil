@@ -47,12 +47,15 @@ def build(target, project=ROOT, extract=None):
     with zipfile.ZipFile(target, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=4) as archive:
         for rel, path in sorted(items.items()):
             archive.write(path, rel)
+        support=""
+        if review and (project/"Content/Review/Sera/Sera.uasset").is_file():
+            support="Run Fracture.exe -CourtSupport for the offline Sera bot drill. You play Vael.\n"
         archive.writestr("PLAY.txt", f"""Emberveil Fracture | Windows development | Private internal testing
 Extract the entire folder. Run Fracture.exe manually for the {title} drill.
 The game can capture your mouse. Alt+F4 exits. WASD moves. Space jumps.
 F6 toggles timing. Peak is the longest interval in the latest sample.
 M toggles combat sound. Left click sweeps. E guards. R rallies. X casts Dawn Wall at full charge.
-This prototype has no invite checks. Keep it offline. Do not forward.
+{support}This prototype has no invite checks. Keep it offline. Do not forward.
 """)
     with zipfile.ZipFile(target) as archive:
         bad = archive.testzip()

@@ -145,7 +145,10 @@ void UCourtSynth::Listen(APlayerController* Viewer,float Delta)
             if (Self && Old.HP<=0 && P->HP>0) Emit(Cue::Return);
             if (P->HP>0 && Old.HP>0)
             {
-                if (P->LastSwing>Old.Swing && Now-P->LastSwing<.5f) Emit(Cue::Sweep);
+                if (P->bSera && P->PulseAt>Old.Pulse && Now-P->PulseAt<.12f)
+                    Emit(P->bMending ? Cue::Mend : Cue::Pulse);
+                if (P->SanctuaryUntil>Old.Sanctuary && P->SanctuaryUntil>Now) Emit(Cue::Sanctuary);
+                if (!P->bSera && P->LastSwing>Old.Swing && Now-P->LastSwing<.5f) Emit(Cue::Sweep);
                 if (Self && P->LastContact>Old.Contact && Now-P->LastContact<.5f) Emit(P->FinishAt==P->LastContact ? Cue::Finish : Cue::Hit);
                 if (P->VeilUntil>Old.Veil && P->VeilUntil>Now) Emit(Cue::Veil);
                 if (P->RallyUntil>Old.Rally && P->RallyUntil>Now) Emit(Cue::Rally);
@@ -160,7 +163,8 @@ void UCourtSynth::Listen(APlayerController* Viewer,float Delta)
             }
             else Old.Travel = 0;
         }
-        Old = {P->HP,P->LastSwing,P->LastContact,P->VeilUntil,P->RallyUntil,P->DawnUntil,Old.Travel,Falling,true};
+        Old = {P->HP,P->LastSwing,P->LastContact,P->VeilUntil,P->RallyUntil,P->DawnUntil,Old.Travel,Falling,true,
+               P->PulseAt,P->SanctuaryUntil};
     }
 }
 

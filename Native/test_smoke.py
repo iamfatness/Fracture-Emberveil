@@ -10,7 +10,7 @@ from proxy_trial import alternate
 import reversals
 from markers import focused_strip
 from court_load import push_windows, counter_outcomes, incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import interrupted_miss, check_sera, counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from shuttle import check_directions, check_support, support_motion
 from footwork import measure as footwork, contact as ground_contact
 from archive import verify_extraction
@@ -367,6 +367,19 @@ class SmokeJudge(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_directions(support_motion(bad),True)
 
+    def test_sera(self):
+        rows=[]
+        for t in (0,1):
+            rows.extend([f"Court Sera seat {t} 4",f"Court pulse 2 {t} {1-t} 0 320 303 320 800",
+                         f"Court pulse 2.25 {t} {t} 1 100 136.8 320 320",
+                         f"Court sanctuary {t} 0 0.767 399"])
+        text="\n".join(rows)
+        self.assertEqual(check_sera(text)["heal",1],1)
+        for bad in ("",text.replace("136.8","132"),text.replace("303","281"),
+                    text.replace("399","401"),text.replace("2.25","2.1"),text.replace("800","2201")):
+            with self.assertRaises(ValueError):
+                check_sera(bad)
+
     def test_steps(self):
         good = "".join(f"Court step {f} {r} {x} {x*f} {x*r} 12 0.1 0.001\n"
                        for f,r in ((-1,0),(0,1),(0,-1)) for x in (10,-10))*25
@@ -581,6 +594,15 @@ class SmokeJudge(unittest.TestCase):
                     text.replace("1 0\n","2 0\n")]:
             with self.assertRaises(ValueError):
                 capture_status(bad)
+
+    def test_interrupted_miss(self):
+        rows=["Court owner swing 0","Court cue 2 local 1","Court approach 287 1 29.97 0 38.10",
+              "Court cue 8 local 1","Court approach 288 1 29.97 0 0"]
+        text="\n".join(f"[{285+int(i>2)}]LogTemp: Display: {line}" for i,line in enumerate(rows))
+        self.assertEqual(interrupted_miss(text),1)
+        for bad in [text.replace("swing 0","swing 1"),text.replace("[286]","[287]"),
+                    text.replace("38.10","0"),text+"1",text.replace("cue 2","cue 6"),text+"Sweep arc "]:
+            self.assertFalse(interrupted_miss(bad))
 
     def test_interrupted_contact(self):
         rows = ["Court cue 2 local 1","Court cue 6 local 1","Court approach 221 0 1 2 27.5",

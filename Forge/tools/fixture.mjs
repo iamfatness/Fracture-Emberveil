@@ -11,6 +11,7 @@ fs.writeFileSync('generated/rig.mjs',`import * as T from 'three'
 ${section(' let lod=', ' function texture(')}
 const enamel=new T.MeshStandardMaterial({name:'VaelAtlas',roughness:.49,metalness:.19,side:T.DoubleSide})
 const sunPlate=enamel
+const brocade=color=>new T.MeshStandardMaterial({color,side:T.DoubleSide})
 ${section(' function dress(', ' const sunMap=')}
 ${fs.readFileSync('../Web/face.js','utf8')}
 ${fs.readFileSync('../Web/vael.js','utf8')}
@@ -18,6 +19,11 @@ ${fs.readFileSync('../Web/performance.js','utf8').replace('/*CAPTURES*/',fs.read
 ${fs.readFileSync('../Web/rig.js','utf8')}
 export {makeBody,performVael}`)
 const {makeBody,performVael}=await import('../generated/rig.mjs')
+if(process.argv.includes('--sera')){
+ const {exportSera}=await import('./sera.mjs')
+ await exportSera(makeBody(2,new T.Group(),2))
+ process.exit(0)
+}
 // Maintain the pinned unarmed Vael export for existing animation comparisons.
 const model=makeBody(0,new T.Group(),0,false),{body,pelvis,torso,head,cape,tip,locks,hips,arms}=model
 body.name='Vael'

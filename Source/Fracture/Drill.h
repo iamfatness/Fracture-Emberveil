@@ -95,6 +95,24 @@ namespace FractureRules
         return true;
     }
 
+    namespace Sera
+    {
+        constexpr float MaxHealth=180.f, Range=2200.f, Period=.24f, Radius=400.f;
+        inline float Recovery(float Current,float Maximum,float Amount)
+        {
+            if (Current<=0 || Current>=Maximum || Amount<=0) return 0;
+            return std::fmin(Maximum-Current,Amount);
+        }
+        inline float Mend(float Current,float Maximum)
+        {
+            return Recovery(Current,Maximum,Current<.4f*Maximum ? 36.8f : 32.f);
+        }
+        inline float PulseDamage(bool Guard,bool Field)
+        {
+            return 17.f*(Guard ? .25f : Field ? .55f : 1.f);
+        }
+    }
+
     struct DrillInput
     {
         bool Attack, Defend, RallyTeam, CastDawn;

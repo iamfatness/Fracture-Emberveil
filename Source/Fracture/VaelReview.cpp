@@ -217,7 +217,7 @@ void AVaelPawn::UpdateReview(float Now)
         {
             ReviewRelation = Relation;
             static const FName FreeHand(TEXT("hand_L"));
-            if (FApp::CanEverRender() && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) &&
+            if (!bSera && FApp::CanEverRender() && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) &&
                 GetMesh()->GetBoneIndex(FreeHand)!=INDEX_NONE)
             {
                 if (!CarriedEdge)
@@ -284,7 +284,7 @@ void AVaelPawn::UpdateReview(float Now)
     }
     const FVector MotionVelocity = GetVelocity();
     const auto Previous = TravelClip;
-    const auto Pose = VaelMotion::Select(Now,LastSwing,VeilUntil,GetCharacterMovement()->IsFalling(),
+    const auto Pose = VaelMotion::Select(Now,bSera ? -1.f : LastSwing,bSera ? SanctuaryUntil : VeilUntil,GetCharacterMovement()->IsFalling(),
                                          float(MotionVelocity.Z),float(MotionVelocity.Size2D()),Previous);
     const auto Travel = VaelMotion::Select(Now,-1,-1,GetCharacterMovement()->IsFalling(),
         float(MotionVelocity.Z),float(MotionVelocity.Size2D()),Previous);
@@ -305,6 +305,39 @@ void AVaelPawn::UpdateReview(float Now)
     }
     GetMesh()->SetPlayRate(Pose.Rate);
     if (Pose.Phase >= 0) GetMesh()->SetPosition(Pose.Phase * Sequence->GetPlayLength(),false);
+#else
+    (void)Now;
+#endif
+}
+
+void AVaelPawn::UpdatePulse(float Now)
+{
+#if UE_BUILD_DEVELOPMENT
+    const auto* Target=PulseTarget.Get();
+    if (HP<=0 || !Target || Now-PulseAt>.115f || Target==this)
+    {
+        if (PulseBeam) PulseBeam->SetVisibility(false);
+        return;
+    }
+    if (!PulseBeam)
+    {
+        PulseBeam=NewObject<UStaticMeshComponent>(this);
+        PulseBeam->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
+        PulseBeam->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        PulseBeam->SetGenerateOverlapEvents(false);
+        PulseBeam->SetCanEverAffectNavigation(false);
+        PulseBeam->SetCastShadow(false);
+        PulseBeam->RegisterComponent();
+        PulseBeam->CreateDynamicMaterialInstance(0);
+    }
+    if (auto* Color=Cast<UMaterialInstanceDynamic>(PulseBeam->GetMaterial(0)))
+        Color->SetVectorParameterValue(TEXT("Color"),Target->Team==Team ?
+            FLinearColor(.08f,3.f,1.3f) : FLinearColor(3.f,.45f,.08f));
+    const FVector Start=GetMesh()->GetSocketLocation(TEXT("hand_R"));
+    const FVector End=Target->GetActorLocation()+FVector(0,0,8);
+    PulseBeam->SetWorldLocationAndRotation((Start+End)*.5,FRotationMatrix::MakeFromZ(End-Start).ToQuat());
+    PulseBeam->SetWorldScale3D(FVector(.022,.022,(End-Start).Size()/100.));
+    PulseBeam->SetVisibility(true);
 #else
     (void)Now;
 #endif

@@ -120,6 +120,12 @@ public:
     FCourtResult Record;
     UPROPERTY(Replicated) FCourtResult Result;
     int32 Lane = 0;
+    // The optional standalone support drill never replaces a network seat.
+    bool bSera = false, bPulseFinal = false;
+    float PulseAt=-10;
+    bool bMending=false;
+    float SanctuaryUntil = -10.f;
+    float MaxHealth() const { return bSera ? FractureRules::Sera::MaxHealth : FractureRules::Health; }
     void SetDrillBot(bool bEnabled);
     void ExecuteAction(int32 Slot);
     void SpawnAtHome();
@@ -177,6 +183,11 @@ private:
     void LoadReview();
     void UpdateReview(float Now);
     void RunDrill(float Now);
+    void RunSera(float Now,float Dt);
+    TWeakObjectPtr<AVaelPawn> PulseTarget;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> PulseBeam;
+    float NextPulse=0;
+    void UpdatePulse(float Now);
     void ActivateSlot(uint8 Slot);
     double NextDecision = 0.;
     FVector Steering = FVector::ZeroVector;

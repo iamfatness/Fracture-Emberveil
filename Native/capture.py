@@ -198,7 +198,38 @@ def check_livery(text, moon):
                 raise ValueError(f"Unexpected livery count for {viewer=} {side=} {rival=} {count=}")
 
 
-def decision_timing(text,hz,sliding=False):
+def check_sera(text):
+    if sorted(re.findall(r"Court Sera seat (\d+) (\d+)",text))!=[("0","4"),("1","4")]:
+        raise ValueError("Missing Sera seats")
+    counts=Counter()
+    last={}
+    for row in re.findall(r"Court pulse ([^\r\n]+)",text):
+        t,team,other,lane,before,after,maximum,distance=map(float,row.split())
+        if (team not in (0,1) or other not in (0,1) or lane not in range(5) or
+                not 0<distance<=2200 or not 0<before<=maximum or not 0<=after<=maximum or
+                maximum!=(180 if lane==4 else 320) or not 0<=t<math.inf or t-last.get(team,-1)<.2399):
+            raise ValueError("Invalid Sera pulse")
+        last[team]=t
+        if team==other:
+            expected=min(maximum,before+(36.8 if before<maximum*.4 else 32))
+            if lane==4 or before>=maximum or abs(after-expected)>.003:
+                raise ValueError("Bad Sera recovery")
+            counts["heal",int(team)]+=1
+        else:
+            if min(abs(after-max(0,before-n)) for n in (17,4.25,9.35))>.003:
+                raise ValueError("Bad Sera hit")
+            counts["hit",int(team)]+=1
+    for row in re.findall(r"Court sanctuary ([^\r\n]+)",text):
+        team,lane,gain,distance=map(float,row.split())
+        if team not in (0,1) or lane not in range(5) or not 0<=gain<=.768 or not 0<=distance<=400:
+            raise ValueError("Bad Sanctuary recovery")
+        counts["field",int(team)]+=gain
+    if any(counts[k,side]<=0 for k in ("heal","hit","field") for side in (0,1)):
+        raise ValueError(f"Incomplete Sera coverage {counts}")
+    return counts
+
+
+def decision_timing(text,hz,sliding=False,support=False):
     """Measure scheduled decisions per active life, excluding respawn waits."""
     lives = {}
     elapsed = []
@@ -223,7 +254,7 @@ def decision_timing(text,hz,sliding=False):
         elapsed.append(t-previous)
         drift.append(t-start-.1*(n+1))
         lives[key] = start,t,n+1
-    if len(lives)!=9 or len(elapsed)<90:
+    if len(lives)!=(7 if support else 9) or (support and any(lane==4 for _,lane in lives)) or len(elapsed)<90:
         raise ValueError("Incomplete decision coverage")
     if not sliding and (min(drift)<-.0002 or max(drift)>1/hz+.0002):
         raise ValueError(f"Decision drift outside one step: {min(drift)}, {max(drift)}")
@@ -443,6 +474,18 @@ def interrupted_contact(text):
     return int(health.get(int(t),0)>0 and health.get(int(end))==0)
 
 
+def interrupted_miss(text):
+    """Match a confirmed zero-target swing that ended in defeat before its arc."""
+    tail=text.rsplit("Sweep arc ",1)[-1]
+    events=re.findall(r"\[\s*(\d+)\]LogTemp: Display: Court (owner swing \d+|cue (?:2|6|8|12) local 1)",tail)
+    if [kind for _,kind in events]!=["owner swing 0","cue 2 local 1","cue 8 local 1"]:
+        return 0
+    attack,sound,down=[int(frame) for frame,_ in events]
+    health={int(frame):float(hp) for frame,hp in re.findall(
+        r"\[\s*(\d+)\]LogTemp: Display: Court approach \d+ [01] \S+ \S+ (\S+)",tail)}
+    return int(attack==sound and down==attack+1 and health.get(sound,0)>0 and health.get(down)==0)
+
+
 def check_mix(raw, text, fight):
     if "Court stereo mix complete" not in text:
         raise ValueError("Missing audio capture marker")
@@ -459,7 +502,10 @@ def check_mix(raw, text, fight):
         cancelled = interrupted_contact(text)
         if cancelled:
             print("Final confirmed contact interrupted by defeat before arc onset")
-        if len(events)+cancelled!=local[2] or sum(hit for _,hit in events)+cancelled!=local[6]+local[12] or remote[12]:
+        miss=interrupted_miss(text)
+        if miss:
+            print("Final zero-target swing interrupted by defeat before arc onset")
+        if len(events)+cancelled+miss!=local[2] or sum(hit for _,hit in events)+cancelled!=local[6]+local[12] or remote[12]:
             raise ValueError("Local arc and audio totals disagree")
         print("Sweep visual triggers",events)
     samples = array.array("f", raw.read_bytes())
@@ -551,9 +597,9 @@ def escort_results(text):
     return [r[2] for r in rows]
 
 
-def check_dawn_arc(text):
+def check_dawn_arc(text,support=False):
     rows = re.findall(r"Dawn Arc attached owner (\d+) scale ([^\s]+)",text)
-    if sorted(rows)!=[("0","1.000")]*10+[("1","0.480")]:
+    if sorted(rows)!=[("0","1.000")]*(8 if support else 10)+[("1","0.480")]:
         raise ValueError("Dawn Arc attachment count or scale mismatch")
 
 
@@ -697,7 +743,7 @@ def check_seal(screens, pair=False, sun=False, wide=False, trace=None):
             raise ValueError("Mismatched Dominion transition")
 
 
-def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False, crossfire=False, straight_guard=False, sliding_clock=False, escort=None, counter=False):
+def capture(game, review, movie=None, moon=False, advance=False, fight=False, sound=False, stats=False, measure=False, hz=30, height=720, dawn=False, rival=False, require_face=False, controls=False, full_round=False, drive_return=False, check_guide=False, sightline=None, require_stride=False, require_plant=False, flat_light=None, sweep_pair=False, ally_spacing=False, capsule_only=False, require_equipment=False, fall=False, close_pass=False, corner=False, defense=False, crossfire=False, straight_guard=False, sliding_clock=False, escort=None, counter=False, support=False):
     width = height*16//9
     exe = game / "Fracture/Binaries/Win64/Fracture.exe"
     screens = game / "Fracture/Saved/Screenshots/Windows"
@@ -761,6 +807,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         args.append("-CaptureAdvance")
     if fight:
         args.extend(["-CaptureFight",f"-FightRate={hz}"])
+        if support:
+            args.append("-CourtSupport")
         if straight_guard:
             args.append("-StraightGuard")
         if sliding_clock:
@@ -784,7 +832,7 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
                    creationflags=subprocess.CREATE_NO_WINDOW)
     text = log.read_text(encoding="utf8", errors="replace")
     if fight and ("Drill decision " in text or sliding_clock or hz in (64,144)):
-        print("Decision timing",decision_timing(text,hz,sliding_clock))
+        print("Decision timing",decision_timing(text,hz,sliding_clock,support))
     if fight and ("Guard step " in text or "Guard contest " in text or straight_guard):
         print("Guard contests",guard_contests(text,straight_guard))
     if ally_spacing and "Court opposing slide active allies 1" not in text:
@@ -822,10 +870,10 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
         check_livery(text, moon)
         if require_equipment:
             counts = tuple(text.count("Vael "+label+" ready") for label in ("carried edge","first person equipment"))
-            if counts != (10,1):
+            if counts != (8 if support else 10,1):
                 raise ValueError(f"Equipment attachment count mismatch {counts}")
             if "Dawn Arc attached" in text:
-                check_dawn_arc(text)
+                check_dawn_arc(text,support)
             print("Carried and first person equipment",counts)
         if require_stride:
             print('Evaluated leg poses',check_stride(text))
@@ -866,6 +914,10 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             if crossfire:
                 check_crossfire_arcs(screens)
         encode_fight(screens,inputs,movie)
+        if support:
+            print("Sera",check_sera(text))
+            if sound and not all(f"Court cue {i} local 0" in text for i in (14,15,16)):
+                raise ValueError("Missing Sera audio")
         return text
     if fall:
         rows = re.findall(r"Court fall ([^\r\n]+)",text)
@@ -924,6 +976,7 @@ if __name__ == "__main__":
     parser.add_argument("--check-sun-seal",action="store_true",help="Check the spaced Sun approach and floor timing")
     parser.add_argument("--sliding-clock",action="store_true",help="Compare the build 117 bot decision timer")
     parser.add_argument("--straight-guard",action="store_true",help="Baseline without outer lane guard footwork")
+    parser.add_argument("--support",action="store_true",help="Check Sera on both teams in the offline opening")
     parser.add_argument("--fight", action="store_true", help="Run a fixed-step opening fight")
     parser.add_argument("--rival-dawn",action="store_true",help="Cast Dawn from the nearest visible opposing bot")
     parser.add_argument("--dawn", action="store_true",help="Give the local player one full charge in the offline fight")
@@ -957,6 +1010,8 @@ if __name__ == "__main__":
         parser.error("--dawn requires --fight and a separate recording from --check-seal")
     if args.require_stride and not (args.review and args.fight):
         parser.error("--require-stride needs --review and --fight")
+    if args.support and not (args.fight and args.review and args.movie and args.require_equipment):
+        parser.error("--support requires --fight --review --movie and --require-equipment")
     if args.require_equipment and not (args.fight and args.review):
         parser.error("--require-equipment needs --review and --fight")
     if args.require_face and not (args.fight and args.review):
@@ -992,6 +1047,6 @@ if __name__ == "__main__":
         raise SystemExit(0)
     if args.close_pass and not args.check_sun_seal:
         parser.error("--close-pass requires --check-sun-seal")
-    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment,fall=args.fall,close_pass=args.close_pass,straight_guard=args.straight_guard,sliding_clock=args.sliding_clock)
+    trace = capture(args.game.resolve(), args.review, args.movie, args.moon, args.advance, args.fight, args.sound, args.stats, args.measure, args.hz, args.height,args.dawn,args.rival_dawn,args.require_face,args.controls,args.round,args.drive_return,args.check_guide,require_stride=args.require_stride,sweep_pair=args.check_sweep,ally_spacing=args.ally_spacing,capsule_only=args.capsule_only,require_equipment=args.require_equipment,fall=args.fall,close_pass=args.close_pass,straight_guard=args.straight_guard,sliding_clock=args.sliding_clock,support=args.support)
     if args.check_seal or args.check_sun_seal:
         check_seal(args.game.resolve()/"Fracture/Saved/Screenshots/Windows",args.check_sweep,args.check_sun_seal,wide=True,trace=trace)

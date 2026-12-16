@@ -186,3 +186,15 @@ From native 139 the same signed clock covers straight, lateral and intermediate 
 Use python -B Native/sightline.py GAME --steps --require-plant for the original route. Repeat with --diagonal to replace the last 70 frames with an angled out-and-back followed by another outbound step. Pass the printed log to python -B Native/shuttle.py --axes LOG and add --diagonal only for the angled run. The stricter check expects 620 matching support and ankle records at 30 Hz, both legs represented on each requested axis and no loaded drift above 1 cm including turns. Use --require-support without --axes for the older lateral trace format.
 
 Inspect raisedFrames for the longest consecutive interval with both ankle heights above 14 cm. This is independent of the support labels. Compare low-ankle mean, p95 and peak by direction as well. A lift during recovery ends a stance and can reduce its measured drift while making the visible transition worse.
+
+### Sera review for the offline support drill
+
+Start with a finished private Basalt review using vael_basalt_014_06. With the Forge dependencies installed, run the following from the repository root. Supply a disposable project without an existing Sera folder or input files. Keep all generated files outside Git.
+
+```powershell
+python -B Forge/pipeline/support_review.py $project $engine $bpy
+```
+
+The Sera fixture exports the original Web/rig.js body and staff to generated/sera.glb. Forge/pipeline/sera.py uses Blender to convert and reimport the four weighted meshes. The 19-joint source references the same limb names and accessory slot as Vael. The Unreal importer shares the existing skeleton and loads the Forge portrait sheet, two team materials and a close-ally material. The helper compares the original skeleton file hash before and after the commandlet. Package with the existing native build procedure and inspect the cooked shader log.
+
+The first local review ran the export, conversion and commandlet separately. The initial material used a reserved identifier, corrected in the generator and in the private generated materials. The packaged shader check passed after correction. The full fresh-project wrapper has yet to be tested end to end. Blender exported explicit normals without FBX smoothing groups and Unreal logged warnings. This is a temporary shared animation rig. Sera needs bespoke casting poses, finger articulation, facial animation and a full material pass.

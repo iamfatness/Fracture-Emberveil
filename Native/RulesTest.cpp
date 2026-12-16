@@ -7,6 +7,10 @@
 int main()
 {
     using namespace FractureRules;
+    assert(Sera::Mend(0,320)==0 && Sera::Mend(310,320)==10 && Sera::Mend(320,320)==0);
+    assert(Sera::Mend(128,320)==32 && Sera::Mend(127,320)==36.8f);
+    assert(Sera::PulseDamage(true,true)==4.25f && Sera::PulseDamage(false,false)==17);
+    assert(std::abs(Sera::PulseDamage(false,true)-9.35f)<.001f);
     for (float Sign : {-1.f,1.f})
     {
         assert(ScreensAlly(150,0,0,-120,Sign*60,0));

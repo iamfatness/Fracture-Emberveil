@@ -720,7 +720,8 @@ void ACourtHUD::DrawHUD()
             DrawText(FString::Printf(TEXT("%d hits   /   %d %s   /   %.1f s"),Hero->RecapHits,
                 Hero->RecapSources,Hero->RecapSources==1 ? TEXT("opponent") : TEXT("opponents"),
                 Hero->RecapDuration),FLinearColor::White,X-184,Top+84,nullptr,1.25f);
-            DrawText(FString::Printf(TEXT("Final hit    Vael sweep    %.1f HP at %.1f m"),Hero->LastLoss,
+            DrawText(FString::Printf(TEXT("Final hit    %s    %.1f HP at %.1f m"),
+                Hero->bPulseFinal ? TEXT("Sera pulse") : TEXT("Vael sweep"),Hero->LastLoss,
                 Hero->LastRange),FLinearColor(1.f,.72f,.46f),X-184,Top+111,nullptr,1.1f);
             const uint8 Fall=Hero->RecapPosition;
             static const TCHAR* const Bearings[] = {TEXT("Front"),TEXT("Front right"),TEXT("Right"),
@@ -810,6 +811,8 @@ void ACourtHUD::DrawMarkers(AVaelPawn* Hero,float Now,float Scale)
         else if (It->ShelterUntil > Now) Label = TEXT("PROTECTED");
         else if (It->VeilUntil > Now && (It->Team==Hero->Team || It->FacesSource(Hero->GetActorLocation())))
             Label = TEXT("VEIL");
+        else if (It->SanctuaryUntil > Now) Label=TEXT("SANCTUARY");
+        else if (It->bSera) Label=TEXT("SERA");
         else if (It->RallyUntil > Now) Label = TEXT("RALLY");
         Plates.Add(FPlate{*It,Pos,Distance,MoveTemp(Label),0});
     }
@@ -821,7 +824,7 @@ void ACourtHUD::DrawMarkers(AVaelPawn* Hero,float Now,float Scale)
     MarkerFocus=Focus;
     for (auto& Item:Plates)
         Item.Rank=CourtMarkers::Priority(Item.Pawn->DawnUntil>Now,Item.Pawn==Focus,
-            Item.Pawn->HP<FractureRules::Health,!Item.Status.IsEmpty());
+            Item.Pawn->HP<Item.Pawn->MaxHealth(),!Item.Status.IsEmpty());
     Plates.Sort([](const FPlate& A,const FPlate& B)
     {
         return A.Rank!=B.Rank ? A.Rank>B.Rank : A.Distance<B.Distance;
@@ -838,7 +841,7 @@ void ACourtHUD::DrawMarkers(AVaelPawn* Hero,float Now,float Scale)
         if (!Label.IsEmpty()) GetTextSize(Label,TW,TH,nullptr,Scale);
         if (Pawn!=Hero)
         {
-            const float HP=FMath::Clamp(Pawn->HP/FractureRules::Health,0.f,1.f);
+            const float HP=FMath::Clamp(Pawn->HP/Pawn->MaxHealth(),0.f,1.f);
             const auto Bar=CourtMarkers::HealthBar(Emphasis,HP,!Label.IsEmpty());
             const float Half=FMath::Max(TW*.5f+5*Scale,(Bar.Width ? Bar.Width*.5f+3 : 9.f)*Scale);
             const float Rise=Label.IsEmpty() ? 4*Scale : TH+8*Scale;

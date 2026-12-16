@@ -648,3 +648,17 @@ python -B Native/footwork.py $chaseGame --hz 60 --chase --movie $chaseMovie
 ```
 
 The opening three seconds cover a strafe, reversal, stop, run, jump and landing. The chase view adds two seconds to retreat and return while facing the objective. It keeps the local body opaque and hides the first-person rig. Check the numeric displacement and the rendered pose independently. The chase camera follows even the vertical capsule motion and has no collision handling. Keep normal play in first person. Use Native/sightline.py with --steps --require-plant on the extracted game to measure ankle drift from the front.
+
+### Sera support drill
+
+Launch the packaged Windows Development executable manually with -CourtSupport. This opt-in standalone variant uses one Sera in lane four and four Vaels per side. The local player remains Vael. It requires Sera review content. The standard drill and network matches retain the original lineup. Interactive play can capture the mouse. The development camera and automated captures are separate.
+
+Sera prioritizes the lowest visible ally health ratio within 22 metres. A pulse restores up to 32 HP or 36.8 below 40 percent. When no visible teammate needs help, she can hit one target for 17 before guard and field reductions. Sanctuary restores up to 23 HP per second within 4 metres for 3 seconds, including Sera herself. Her basic health and speed are 180 HP and 390 cm/s. The bot can aim directly at visible targets. It does not simulate human accuracy, target interception or latency. Secondary, ultimate, human control, network handoff and full roster composition remain open.
+
+Use a fresh extraction for each side and add --moon for the second trial.
+
+```powershell
+python -B Native/capture.py $game --review --fight --support --sound --require-equipment --require-face --require-stride --movie $movie
+```
+
+The check requires both teams to heal, damage and apply Sanctuary. It checks the direct health deltas, activation timing, range, staff seat assignments, eight Vael equipment sets, the local pair and all three new sound event types. Face and leg counts are aggregate overlap checks. Inspect Sera separately in the resulting film.
