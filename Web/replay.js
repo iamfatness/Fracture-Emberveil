@@ -1,10 +1,13 @@
 // Local, sampled tactical replay. Never persist a room URL or access key.
 let tape=null,playing=0
 function capture(w,force=false){
- if(!tape)tape={version:'0.14-dev',localSlot:id,radius:w.radius,map:w.forge?'Foundry Steps':'Basalt Court',forge:w.forge,n:w.n,plans:w.plans,frames:[]}
+ if(!tape){
+  if(online)ackMs=0 // Ignore the previous connection until the first fresh echo.
+  tape={online,version:'0.14-dev',localSlot:id,radius:w.radius,map:w.forge?'Foundry Steps':'Basalt Court',forge:w.forge,n:w.n,plans:w.plans,frames:[]}
+ }
  const a=tape.frames,last=a[a.length-1]
  if(last&&(w.tick===last.tick||(!force&&w.tick-last.tick<12&&w.win<0)))return
- a.push({tick:w.tick,time:+w.time.toFixed(2),score:w.score.map(Math.floor),zone:w.zone,count:w.count,
+ a.push({ackMs:tape.online&&ackMs>0?ackMs:undefined,interactions:w.players[id].contact+w.players[id].hurt,tick:w.tick,time:+w.time.toFixed(2),score:w.score.map(Math.floor),zone:w.zone,count:w.count,
  players:w.players.map(p=>({h:p.h,t:p.team,high:floorAt(w.forge,p.x,p.y)>.4,wind:p.wind>0,recap:p.recap||undefined,x:+p.x.toFixed(2),y:+p.y.toFixed(2),hp:Math.ceil(p.hp),dead:!!p.dead,ko:p.kills,heal:Math.floor(p.heal),r:p.alts,xCasts:p.ults,ult:p.ult>0,human:!!p.human}))})
  $('#review').hidden=false
 }
@@ -41,35 +44,83 @@ function showMoment(){
 }
 function stopReplay(){clearTimeout(playing);playing=0;$('#playback').textContent='Play'}
 function analyze(tape){
- const deaths=[],rets=[],runs=[]
- let on=0,high=0,play=0,wait=0,fallen=null,spawn=null,prior=null
- for(const f of tape.frames){
+ const deaths=[],rets=[],runs=[],fights=[],waits=[],acks=[]
+ const avg=a=>a.length?+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2):null
+ const seconds=(end,start)=>+(end-start).toFixed(2)
+ let on=0,high=0,play=0,wait=0,current=null,prior=null
+ for(const [index,f] of tape.frames.entries()){
   const p=f.players[tape.localSlot]
-  const dt=prior?f.time-prior.time:0
+  if(f.ackMs>0)acks.push(f.ackMs)
   if(prior){
-   const q=prior.players[tape.localSlot]
+   const q=prior.players[tape.localSlot],dt=f.time-prior.time
    if(q.dead)wait+=dt
    else{
     play+=dt
     if(Math.hypot(q.x,q.y)<tape.radius)on+=dt
     if(q.high)high+=dt
    }
-   if(p.dead&&!q.dead){fallen=f.time;spawn=null;deaths.push({time:f.time,recap:p.recap})}
-   if(!p.dead&&q.dead)spawn=f.time
-  }
-  if(!p.dead&&spawn!==null&&Math.hypot(p.x,p.y)<tape.radius){
-   runs.push(f.time-spawn)
-   if(fallen!==null)rets.push(f.time-fallen)
-   fallen=spawn=null
+   if(current && !q.dead && f.interactions>prior.interactions && current.contact==null){
+    current.contact=seconds(f.time,current.time)
+    fights.push(current.contact)
+   }
+   if(p.dead&&!q.dead){
+    if(current?.status==='pending')current.status='eliminated'
+    current={index,time:f.time,recap:p.recap,status:'pending'}
+    deaths.push(current)
+   }
+   if(current && !p.dead&&q.dead){
+    current.respawn=f.time
+    waits.push(seconds(f.time,current.time))
+   }
+   if(current?.status==='pending' && !p.dead && Math.hypot(p.x,p.y)<tape.radius){
+    current.status='returned'
+    current.returnSeconds=seconds(f.time,current.time)
+    rets.push(current.returnSeconds)
+    runs.push(seconds(f.time,current.respawn))
+   }
   }
   prior=f
  }
- const avg=a=>a.length?+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2):null
- return {deaths,completedReturns:rets.length,meanDeathToRing:avg(rets),meanRun:avg(runs),secondsAlive:+play.toFixed(1),secondsDead:+wait.toFixed(1),secondsOnPoint:+on.toFixed(1),secondsHigh:+high.toFixed(1)}
+ acks.sort((a,b)=>a-b)
+ const completed=Math.max(...prior.score)>=100
+ if(current?.status==='pending')current.status=completed?'round ended':'recording ended'
+ const local=prior.players[tape.localSlot]
+ return {deaths,completed,team:local.t,hero:local.h,completedReturns:rets.length,
+  missedReturns:deaths.filter(d=>d.status==='eliminated').length,
+  censoredReturns:deaths.filter(d=>d.status.endsWith('ended')).length,
+  ackSamples:acks.length,ackP90Ms:acks[Math.ceil(.9*acks.length)-1]??null,
+  meanDeathToContact:avg(fights),meanRespawn:avg(waits),meanDeathToRing:avg(rets),meanRun:avg(runs),
+  secondsAlive:+play.toFixed(1),secondsDead:+wait.toFixed(1),secondsOnPoint:+on.toFixed(1),secondsHigh:+high.toFixed(1)}
 }
 $('#review').onclick=()=>{
- const s=tape.localSummary=analyze(tape)
- $('#roundStats').textContent='You   /   '+s.secondsOnPoint+'s on point   ·   '+s.secondsHigh+'s elevated   ·   '+s.secondsDead+'s dead   ·   '+(s.completedReturns?s.meanDeathToRing+'s mean return  ('+s.meanRun+'s travel)':'No completed return')
+ const s=tape.localSummary=analyze(tape),panel=$('#roundStats')
+ const matchup=tape.plans.map(i=>comps[i]).join(' vs ')
+ const metrics=[heroes[s.hero][0]+' · '+(s.team?'East':'West'),matchup,s.secondsOnPoint+'s on point',s.secondsHigh+'s elevated',s.secondsDead+'s dead']
+ if(s.ackSamples)metrics.push('ACK p90 '+s.ackP90Ms+' ms')
+ panel.textContent=metrics.join('   /   ')
+ if(s.deaths.length){
+  const jump=document.createElement('select')
+  jump.setAttribute('aria-label','Review an elimination')
+  jump.add(new Option('Review deaths ('+s.deaths.length+')',''))
+  for(const d of s.deaths){
+   const result=d.status==='returned'?d.returnSeconds+'s to point':d.status==='eliminated'?'died before return':d.status
+   const by=d.recap?' · '+heroes[d.recap.killer][0]:''
+   jump.add(new Option(d.time+'s'+by+' · '+result,d.index))
+  }
+  jump.onchange=()=>{
+   if(!jump.value)return
+   stopReplay()
+   let i=+jump.value
+   const target=tape.frames[i].time-2
+   while(i>0&&tape.frames[i].time>target)i--
+   $('#seek').value=i
+   showMoment()
+   jump.value=''
+  }
+  panel.append(document.createElement('br'),jump,'  '+s.completedReturns+' returned · '+s.missedReturns+' died en route · '+s.censoredReturns+' cut short')
+  if(s.completedReturns)panel.append(' · '+s.meanDeathToRing+'s mean return')
+  if(s.meanDeathToContact!=null)panel.append(' · '+s.meanDeathToContact+'s to contact')
+ }
  $('#seek').max=tape.frames.length-1;$('#seek').value=0
  $('#analysis').showModal();showMoment()
 }
