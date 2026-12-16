@@ -47,6 +47,9 @@ const animations=blended?[
 ]:[clip('Idle',4),clip('Walk',1.1),clip('Run',.75),clip('Jump',.7),clip('Guard',1.6),clip('Sweep',.56)]
 bones.forEach((b,i)=>b.quaternion.copy(rest[i]))
 pelvis.position.y=.942
+// Expression tracks already reference the facial bones. Do not also export
+// Three.js object graphs with random UUIDs as custom properties on the head.
+delete head.userData.expression
 globalThis.FileReader=class{async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend?.()}}
 const bytes=Buffer.from(await new GLTFExporter().parseAsync(body,{binary:true,animations,trs:true}))
 const end=20+bytes.readUInt32LE(12),json=JSON.parse(bytes.subarray(20,end)),jpg=fs.readFileSync('assets/vael-sun.jpg')

@@ -64,3 +64,16 @@ test('portrait expressions close eyelids, open the jaw and remain per actor',()=
  performVael(b,{...state,facial:false,swing:.25})
  assert.equal(b.head.userData.expression.jaw.rotation.x,0)
 })
+test('GLB keeps the six facial performances without serializing live rig objects',()=>{
+ const bytes=readFileSync('generated/vael.glb')
+ const asset=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)))
+ assert.equal(asset.nodes.find(n=>n.name==='head').extras?.expression,undefined)
+ assert.deepEqual(asset.animations.map(a=>a.name),['Idle','Walk','Run','Jump','Guard','Sweep'])
+ for(const clip of asset.animations){
+  const tracks=new Set(clip.channels.map(({target:t})=>asset.nodes[t.node].name+'.'+t.path))
+  for(const bone of ['jaw','brow_L','brow_R','lid_L','lid_R','lower_L','lower_R','smile_L','smile_R']){
+   assert.ok(tracks.has(bone+'.rotation'),clip.name+' '+bone)
+   assert.ok(tracks.has(bone+'.translation'),clip.name+' '+bone)
+  }
+ }
+})
