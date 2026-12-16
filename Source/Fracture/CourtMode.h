@@ -12,9 +12,27 @@
 #include "Drill.h"
 #include "VaelHand.h"
 #include "VaelMotion.h"
+#include "GameFramework/RootMotionSource.h"
 #include "CourtMode.generated.h"
 
 int32 CourtTeamSize();
+
+// Server and recipient integrate the same horizontal displacement, including
+// fractional ticks at the beginning and end of the motion.
+USTRUCT()
+struct FRACTURE_API FVeilPushMotion : public FRootMotionSource_ConstantForce
+{
+    GENERATED_BODY()
+    virtual FRootMotionSource* Clone() const override { return new FVeilPushMotion(*this); }
+    virtual UScriptStruct* GetScriptStruct() const override { return StaticStruct(); }
+    virtual void PrepareRootMotion(float Seconds,float MoveSeconds,const ACharacter& Character,
+        const UCharacterMovementComponent& Movement) override;
+};
+
+template<> struct TStructOpsTypeTraits<FVeilPushMotion> : TStructOpsTypeTraitsBase2<FVeilPushMotion>
+{
+    enum { WithNetSerializer=true, WithCopy=true };
+};
 
 class UInputMappingContext;
 struct FInputActionValue;
@@ -151,6 +169,7 @@ private:
     void SampleSweepPress();
     double SweepPressedAt = 0;
     float PrepMillis = -1;
+    bool bCounterLead=false;
     float LoggedPush=-10.f, LoggedPushed=-10.f;
 #endif
     bool bCheckedGlove = false;
@@ -189,6 +208,7 @@ private:
     bool bCounterEarned = false;
     void EarnCounter(float Now);
     void ClearCounter();
+    UFUNCTION(Client, Reliable) void ClientVeilPush(FVector Force, float StartStamp, float HitTime);
     void ReleaseVeil();
     bool bWasDead = false;
     float FieldEnd(bool bWall, float Time) const;

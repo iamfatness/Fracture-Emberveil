@@ -905,3 +905,19 @@ Dedicated editor server, ten packaged clients at mixed frame caps, one rendering
 ### First-person grip | native 129 and browser preview 15
 
 Windows Development SHA-256 9e3330ab1ca60df3423f778851f88476b975d5b2981742d0706b8acf26e0a2e6. Verified 44 staged files. Reviewed offscreen guard, swing and recovery frames. The prior release animation spread the fingers. A wrist-only correction left the thumb extended, and an initial clip allowed the handle through several plates. The final equipped pose uses the same grasp center in both clients. The 31-frame test checks curl and joint clearance. The 320-frame native duel again measured 160.07 cm of travel and 3.1 points gained. Browser build, staged local duel, loopback Worker and packaging dry run passed. Pose work is first person only. No human acceptance or remote smoothness claim.
+
+### Push prediction experiment | 16 December 2026
+
+On build 126 the two receiving players had repeated capsule corrections of 21-39 cm during the push. Build 130 installed matching additive root motion on the recipient using the authoritative move timestamp. One loopback event gave 2.79 cm peak camera correction. The comparison run had no qualifying event and failed. With 40 ms of added delay each way a 43.51 cm camera step occurred, verified against the raw eye file. The initial summary excluded steps over 40 cm as discontinuities. The revised push report counts them and tracks missing samples separately.
+
+Build 131 included an 85 ms lead, smoothstep travel and a center opening scripted with mapped inputs. Ten packaged clients, mixed caps, one rendered offscreen, dedicated editor authority and 40 ms each way on loopback. Three approximately 31 second runs.
+
+| Prediction | Server Hz | Tick p99 ms | Center 60 FPS cap peak cm | Later 120 FPS cap peak cm | Passing remote streams |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| On | 64.01 | 17.07 | 0.85 | 86.93 | 90/90 |
+| Off | 64.03 | 17.10 | 64.32 | no later event | 90/90 |
+| On again | 63.78 | 17.22 | 2.19 | 14.17 | 90/90 |
+
+The center check is promising. It has only one control and two treatment samples. The later incident at frame 2798 involved a 15.13 cm engine error at the older acknowledged move at 22.802 s and an 86.93 cm capsule jump after replay. Several players were nearby. Causality remains open. The repeat included one 39.99 ms tick, 13 remote gaps over 50 ms and a slowest 16-tick window at 57.89 Hz. All three passed existing aggregate gates. Those gates cannot certify camera comfort, consistent minimum tick rate or internet delivery.
+
+The extracted 131 package passed the separate 320-frame three-phase duel. The unguarded target moved 160.00 cm. Sun held the point and gained 2.8 during the sampled interval, down from 3.1 with immediate displacement. This small timing difference is an intentional cost of the experiment. Verified the closed grip and control label in frame 284. Archive SHA-256 7dacaa7cb5885bc97c3af90db9b4ce82e342b63493e36bff8afb41c0e9871f16.

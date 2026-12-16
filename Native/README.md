@@ -624,3 +624,16 @@ Run `python -B Native/capture.py $Extracted --counter --movie $UnusedMoviePath` 
 ### Dedicated counter confirmation | build 126+
 
 Add `--counters` to the dedicated 5v5 `--taps` run above. The ten clients hold E in alternating team windows using Enhanced Input. Each server push between players must appear once at both owners with the matching replicated timestamp. A run with no pushes fails. This checks event delivery. Use the separate stationary duel to measure travel. A moving player may keep steering and collisions can shorten the push.
+
+### Owner motion during Veil push | Win64 Development 131
+
+Use the freshly verified Windows executable and matching dedicated editor project. Run sequentially on loopback so the trials do not compete for resources.
+
+```powershell
+python -B Native/court_load.py $Game --editor $Editor --server-project $Project --render --mixed-fps --taps --lag 40 --require-eye --require-hud --counters
+python -B Native/court_load.py $Game --editor $Editor --server-project $Project --render --mixed-fps --taps --lag 40 --require-eye --require-hud --counters --push-baseline
+```
+
+The center pair runs forward on normal input to meet ahead of the other eight. The comparison flag suppresses only the receiving client's motion source in an unattended offscreen counter trial. Both runs retain the server hit, motion, collision and score. Hit time, receiving player ID and local frame link the player traces. A missing push or a missing owner confirmation fails the run.
+
+Inspect court.json pushWindows. The window extends from 50 ms before the first notification through 450 ms after the last, estimated in frames from the client's configured cap. Slower rendering extends the wall-time window. Age is elapsed character movement time at the recipient when it installs the motion. The reported peaks include all consecutive corrections, even discontinuities over 40 cm excluded from the general camera comparison. Look at missing frames, deaths, collision and raw positions before attributing an outlier to the push. The metric measures replay corrections, excluding the intended travel. It does not measure perceived smoothness or absolute input latency.

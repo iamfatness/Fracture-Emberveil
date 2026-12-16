@@ -551,6 +551,49 @@ def sweep_alignment(server, logs, sides, expected=38):
                 over100Ms=sum(d>100 for d in delays),over200Ms=sum(d>200 for d in delays))
 
 
+def push_windows(log, owner, lines, cap, baseline=False):
+    """Measure replay steps near confirmed pushes in owner frame numbers."""
+    received = []
+    motions = {}
+    for row in re.findall(r"Court push motion ([^\r\n]+)",log):
+        player,stamp,frame,age = row.split()
+        if int(player)!=owner or stamp in motions or not 0<=float(age)<.325 or baseline:
+            raise ValueError("Unexpected predicted push")
+        motions[stamp] = (int(frame),float(age))
+    for row in re.findall(r"Court push frame ([^\r\n]+)",log):
+        player,stamp,frame = row.split()
+        if int(player)!=owner or any(s==stamp for s,_ in received):
+            raise ValueError("Unexpected pushed frame")
+        received.append((stamp,int(frame)))
+    if len(received)!=log.count("Court push received ") or set(motions)-{s for s,_ in received}:
+        raise ValueError("Unmatched push frame")
+    if not received:
+        return []
+    # Include corrections just before the replicated HUD update. Count
+    # discontinuities separately and never interpolate across a missed sample.
+    steps = {}
+    previous = None
+    for line in lines:
+        frame,*values = line.split(",")
+        frame = int(frame)
+        x,y,z,ex,ey,ez,*shift = map(float,values)
+        offset = (ex-x,ey-y,ez-z-46)
+        if previous and frame==previous[0]+1:
+            steps[frame] = (math.hypot(*shift),math.hypot(*(d+b-a for d,a,b in zip(shift,previous[1],offset))))
+        previous = (frame,offset)
+    results = []
+    for stamp,frame in received:
+        first,age = motions.get(stamp,(frame,None))
+        lo,hi = min(first,frame)-math.ceil(cap*.05),max(first,frame)+math.ceil(cap*.45)
+        samples = [steps[k] for k in range(lo,hi+1) if k in steps]
+        results.append(dict(owner=owner,stamp=float(stamp),age=age,cap=cap,samples=len(samples),
+                            missing=hi-lo+1-len(samples),discontinuities=sum(a>40.001 for a,b in samples),
+                            peakCm=max((b for a,b in samples),default=None),
+                            rawPeakCm=max((a for a,b in samples),default=None),
+                            over10=sum(b>10 for a,b in samples)))
+    return results
+
+
 def counter_outcomes(server,logs):
     """Require one owner confirmation at each end of every dedicated server push."""
     pairs = []
@@ -1083,6 +1126,8 @@ def report_court(session):
         if eye.exists():
             eyes = eye.read_text().splitlines()
             stats["view"] = eye_motion(eyes)
+            if session.counters:
+                stats["pushWindows"] = push_windows(log,own,eyes,cap,session.push_baseline)
             prior = evidence(name,"eye23")
             if prior.exists():
                 stats["eye23"] = eye_motion(eyes,prior.read_text().splitlines())
@@ -1150,6 +1195,11 @@ def report_court(session):
         if session.counters:
             report["counters"] = counter_outcomes(server_log,logs)
             print("Guard pushes",report["counters"],flush=True)
+            windows = report["pushWindows"] = [w for c in clients.values() for w in c["pushWindows"]]
+            print("Owner push corrections",windows,flush=True)
+            if len(windows)!=report["counters"]["pairs"] or any(
+                    w["peakCm"] is None or (not session.push_baseline and w["age"] is None) for w in windows):
+                failed.append("incomplete owner push observations")
         report["tapComparison"] = sweep_alignment(server_log,logs,sides)
         print("Sweep comparison",report["tapComparison"],flush=True)
         if "Court incoming " in server_log:
@@ -1421,6 +1471,7 @@ if __name__ == "__main__":
     contact.add_argument("--ally-spacing",action="store_true",help="Force both intervals on older trial builds")
     contact.add_argument("--spacing",action="store_true",help="Offscreen opponent-only spacing")
     parser.add_argument("--pairs",action="store_true",help="Test tap pairs 580 ms apart")
+    parser.add_argument("--push-baseline",action="store_true",help="Suppress local push prediction during --counters")
     parser.add_argument("--counters",action="store_true",help="Hold Veil on alternating teams and match owner push events")
     parser.add_argument("--taps",action="store_true",help="Match individual client sweep attempts against server damage")
     parser.add_argument("--require-finishes",action="store_true",help="Match each remote final blow to its owner and server time")
@@ -1514,6 +1565,9 @@ if __name__ == "__main__":
     session.ally_spacing = session.report["allySpacing"] = session.spacing and not args.spacing
     if args.counters and (not args.editor or not args.taps or args.film):
         parser.error("--counters requires dedicated --editor --taps without film")
+    if args.push_baseline and not args.counters:
+        parser.error("--push-baseline requires --counters")
+    session.push_baseline = session.report["pushBaseline"] = args.push_baseline
     session.counters = session.report["counterTrial"] = args.counters
     session.pairs = session.report["pairs"] = args.pairs
     session.taps = session.report["taps"] = args.taps

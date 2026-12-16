@@ -417,6 +417,64 @@ void AVaelPawn::EarnCounter(float Now)
     ForceNetUpdate();
 }
 
+namespace
+{
+    constexpr float PushLead=.085f;
+    constexpr float PushTravel=.24f;
+    constexpr float PushDuration=PushLead+PushTravel;
+    TSharedPtr<FRootMotionSource_ConstantForce> VeilMotion(FVector Force)
+    {
+        auto Push=MakeShared<FVeilPushMotion>();
+        Push->InstanceName=TEXT("VeilPush");
+        Push->Duration=PushDuration;
+        Push->AccumulateMode=ERootMotionAccumulateMode::Additive;
+        Push->Settings.UnSetFlag(ERootMotionSourceSettingsFlags::DisablePartialEndTick);
+        Push->Force=Force;
+        return Push;
+    }
+}
+
+void FVeilPushMotion::PrepareRootMotion(float Seconds,float MoveSeconds,
+    const ACharacter& Character,const UCharacterMovementComponent& Movement)
+{
+    // The short anticipation is common to local, remote and bot targets.
+    // Integrate distance instead of sampling speed once per movement tick.
+    const auto Progress=[](float Time)
+    {
+        const float T=FMath::Clamp((Time-PushLead)/PushTravel,0.f,1.f);
+        return T*T*(3.f-2.f*T);
+    };
+    const float Start=GetTime();
+    const float Fraction=Progress(Start+Seconds)-Progress(Start);
+    RootMotionParams.Clear();
+    RootMotionParams.Set(FTransform(MoveSeconds>UE_SMALL_NUMBER ? Force*(Fraction/MoveSeconds) : FVector::ZeroVector));
+    SetTime(Start+Seconds);
+}
+
+void AVaelPawn::ClientVeilPush_Implementation(FVector Force,float StartStamp,float HitTime)
+{
+    if (GetLocalRole()!=ROLE_AutonomousProxy || HP<=0) return;
+#if !UE_BUILD_SHIPPING
+    if (CounterTrial() && FParse::Param(FCommandLine::Get(),TEXT("CourtPushBaseline"))) return;
+#endif
+    auto* Move=GetCharacterMovement();
+    // The authority starts movement on the recipient's move clock. Only
+    // predict the portion still outstanding when this notification arrives.
+    const auto* Data=Move->GetPredictionData_Client_Character();
+    if (!Data) return;
+    const float Age=Data->CurrentTimeStamp-StartStamp;
+    if (Age<0 || Age>=PushDuration) return;
+    auto Push=VeilMotion(Force);
+    Push->SetTime(Age);
+    Move->RemoveRootMotionSource(TEXT("VeilPush"));
+    Move->ApplyRootMotionSource(Push);
+#if !UE_BUILD_SHIPPING
+    if (CounterTrial() && GetPlayerState())
+        UE_LOG(LogTemp,Display,TEXT("Court push motion %d %.6f %llu %.6f"),
+            GetPlayerState()->GetPlayerId(),HitTime,static_cast<unsigned long long>(GFrameCounter),Age);
+#endif
+}
+
 void AVaelPawn::ClearCounter()
 {
     bVeilHeld=bCounterEarned=false;
@@ -602,17 +660,14 @@ void AVaelPawn::ExecuteAction(int32 Slot)
     if (Center)
     {
         CounterUntil=0;
-        if (!Resisted && Center->HP>0 && Now-Center->PushedAt>=.24f)
+        if (!Resisted && Center->HP>0 && Now-Center->PushedAt>=PushDuration)
         {
             // Add horizontal motion to normal input. Include only the fraction
             // still due in the final tick at every client simulation rate.
-            auto Push=MakeShared<FRootMotionSource_ConstantForce>();
-            Push->InstanceName=TEXT("VeilPush");
-            Push->Duration=.24f;
-            Push->AccumulateMode=ERootMotionAccumulateMode::Additive;
-            Push->Settings.UnSetFlag(ERootMotionSourceSettingsFlags::DisablePartialEndTick);
-            Push->Force=(Center->GetActorLocation()-GetActorLocation()).GetSafeNormal2D()*(160./Push->Duration);
+            const auto Push=VeilMotion((Center->GetActorLocation()-GetActorLocation()).GetSafeNormal2D()*160.);
             Center->GetCharacterMovement()->ApplyRootMotionSource(Push);
+            if (Center->GetRemoteRole()==ROLE_AutonomousProxy && !Center->IsLocallyControlled())
+                Center->ClientVeilPush(Push->Force,Push->StartTime,Now);
             Center->PushedAt=PushAt=Now;
 #if !UE_BUILD_SHIPPING
             if (CounterTrial() && GetPlayerState() && Center->GetPlayerState())
@@ -733,11 +788,19 @@ void AVaelPawn::Tick(float DeltaSeconds)
             if (PushAt>LoggedPush)
                 UE_LOG(LogTemp,Display,TEXT("Court push sent %d %.6f"),GetPlayerState()->GetPlayerId(),PushAt);
             if (PushedAt>LoggedPushed)
+            {
                 UE_LOG(LogTemp,Display,TEXT("Court push received %d %.6f"),GetPlayerState()->GetPlayerId(),PushedAt);
+                UE_LOG(LogTemp,Display,TEXT("Court push frame %d %.6f %llu"),GetPlayerState()->GetPlayerId(),
+                    PushedAt,static_cast<unsigned long long>(GFrameCounter));
+            }
             LoggedPush=PushAt;
             LoggedPushed=PushedAt;
         }
         const float Time=State->DriveTime();
+        // The central pair meets before the other eight arrive. Their
+        // movement, attacks and Veil still go through the mapped actions.
+        if (CounterTrial() && Time<.25f) bCounterLead=FMath::Abs(GetActorLocation().Y)<10.;
+        const bool Opening=CounterTrial() && bCounterLead && Time<6.f;
         const int32 Pair=FMath::FloorToInt((Time-.4f)/1.6f);
         const int32 Window=PairTrial() ? Pair*2+int32(Time>=.98f+1.6f*Pair) : FMath::FloorToInt((Time-.4f)/.8f);
         const bool Tap=(PairTrial() || SweepTrial()) && Window>LastTapWindow && Window<38;
@@ -747,15 +810,16 @@ void AVaelPawn::Tick(float DeltaSeconds)
         for (const FEnhancedActionKeyMapping& Binding : Mapping->GetMappings())
         {
             const FKey& K = Binding.Key;
-            const bool bPress = (K==EKeys::W && PhaseSeconds<1.3f) ||
+            const bool bPress = (K==EKeys::W && (Opening ? Time<4.28f : PhaseSeconds<1.3f)) ||
+                (!Opening && (
                 (K==EKeys::D && PhaseSeconds>=1.3f && PhaseSeconds<1.9f) ||
                 (K==EKeys::A && PhaseSeconds>=1.9f && PhaseSeconds<3.1f) ||
-                (K==EKeys::D && PhaseSeconds>=3.1f && PhaseSeconds<3.7f) ||
+                (K==EKeys::D && PhaseSeconds>=3.1f && PhaseSeconds<3.7f))) ||
                 (K==EKeys::SpaceBar && PhaseSeconds>.42f && PhaseSeconds<.55f) ||
                 (K==EKeys::X && Charge>=100 && HP>0 && State->DriveTime()>=33.f) ||
-                (K==EKeys::E && (CounterTrial() ? (Team==0 ? Cast>2.3f && Cast<6.f : Cast>6.3f && Cast<9.95f)
+                (K==EKeys::E && (CounterTrial() ? (Team==0 ? Cast>3.25f && Cast<6.f : Cast>6.3f && Cast<9.95f)
                                                    : Cast>1.f && Cast<1.15f)) ||
-                (K==EKeys::R && Cast>3.f && Cast<3.15f) ||
+                (K==EKeys::R && !Opening && Cast>3.f && Cast<3.15f) ||
                 (K==EKeys::LeftMouseButton && ((PairTrial() || SweepTrial()) ? Tap : PhaseSeconds<3.4f));
             if (bPress) LocalInput->InjectInputForAction(Binding.Action,FInputActionValue(1.f),{},{});
         }
@@ -809,6 +873,7 @@ void AVaelPawn::Tick(float DeltaSeconds)
     if (bWasDead != (HP <= 0))
     {
         bWasDead = HP <= 0;
+        if (bWasDead && !HasAuthority()) GetCharacterMovement()->RemoveRootMotionSource(TEXT("VeilPush"));
         SetActorEnableCollision(!bWasDead);
         Body->SetVisibility(!bWasDead && ReviewClips.IsEmpty());
         if (!ReviewClips.IsEmpty()) GetMesh()->SetVisibility(!bWasDead);

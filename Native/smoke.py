@@ -275,6 +275,7 @@ class Session:
     split_continuity = None
     taps = False
     counters = False
+    push_baseline = False
     pairs = False
     spacing = True
     ally_spacing = True
@@ -387,6 +388,8 @@ class Session:
                 command.append("-CourtPairs")
             if self.counters:
                 command.append("-CourtCounters")
+                if self.push_baseline:
+                    command.append("-CourtPushBaseline")
             if self.taps:
                 command.append("-CourtTaps")
             if self.team_size==6:

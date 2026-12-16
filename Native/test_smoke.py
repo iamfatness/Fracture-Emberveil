@@ -9,7 +9,7 @@ import pose_alignment
 from proxy_trial import alternate
 import reversals
 from markers import focused_strip
-from court_load import counter_outcomes, incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import push_windows, counter_outcomes, incoming_outcomes, contact_outcomes, gap_motion, gap_summary, crowding, buffered_sweeps, sweep_alignment, continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import counter_results, escort_results, check_dawn_arc, decision_timing, guard_contests, veil_boundary, crossfire_results, defense_results, corner_results, sun_floor_regions, capture_status, interrupted_contact, check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from footwork import measure as footwork, contact as ground_contact
 from archive import verify_extraction
@@ -26,6 +26,25 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_owner_push_windows(self):
+        observed = "Court push received 7 12.500000\nCourt push frame 7 12.500000 12\n"
+        predicted = observed+"Court push motion 7 12.500000 11 0.020000\n"
+        rows = [f"{i},0,0,0,0,0,46,0,0,0" for i in range(50)]
+        rows[5] = "5,0,0,0,0,0,46,35,0,0"
+        rows[12] = "12,30,0,0,19,0,46,30,0,0"
+        rows[17] = "17,0,0,0,0,0,46,1500,0,0"
+        del rows[22]
+        window, = push_windows(predicted,7,rows,60)
+        self.assertEqual((window["peakCm"],window["rawPeakCm"],window["over10"]),(1500,1500,3))
+        self.assertEqual((window["missing"],window["discontinuities"],window["age"]),(2,1,.02))
+        self.assertIsNone(push_windows(observed,7,rows,60,True)[0]["age"])
+        for broken in (predicted.replace("motion 7","motion 6"), predicted.replace("0.020000","0.42"),
+                       observed.splitlines()[0], predicted+predicted):
+            with self.assertRaises(ValueError):
+                push_windows(broken,7,rows,60)
+        with self.assertRaises(ValueError):
+            push_windows(predicted,7,rows,60,True)
+
     def test_counter_delivery(self):
         server = "Court push pair 4 7 12.50\n"
         sender = "Court push sent 4 12.50\n"
