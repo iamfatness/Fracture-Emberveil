@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     }""",args.quality)
     page.wait_for_function('renderStats.courtReady===true',timeout=90000)
     page.wait_for_timeout(700)
-    for name in ['approach','flank','rivals','lineup','point']:
+    for name in ['approach','flank','rivals','lineup','point','moon','skyJoin']:
         result=page.evaluate("""name=>{
           menu.hidden=true
           for(const q of w.players)if(q.uid!==id)q.dead=15
@@ -34,6 +34,8 @@ with sync_playwright() as pw:
           Object.assign(p,{x:-7,y:0})
           const put=(i,h,x,y,a=Math.PI)=>Object.assign(w.players[i],{h,x,y,a,dead:0,hp:heroes[h][4]})
           pitch=angle=0
+          if(name==='moon'){p.x=7;angle=Math.PI}
+          if(name==='skyJoin'){angle=Math.PI/2;pitch=.33}
           if(name==='flank'){p.x=-10;p.y=1.2;angle=.96}
           if(name==='rivals'||name==='lineup'){
             const base=name==='rivals'?3:6

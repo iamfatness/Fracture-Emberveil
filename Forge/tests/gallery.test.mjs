@@ -33,3 +33,16 @@ test('Basalt gallery clears both spawn views and batches repeated masonry',()=>{
  assert.ok(tris<40000,tris+' triangles')
  console.log('Whole outer gallery',tris,'triangles in',root.children.length,'batches')
 })
+
+test('both gate views center the eclipse and the horizon closes at the same texel',()=>{
+ const geometry=scene.slice(scene.indexOf(' const skyBands='),scene.indexOf(' const skyMat='))
+ const uv=new Function('T','const pi=Math.PI,sin=Math.sin;'+geometry+';return dome.attributes.uv')(T)
+ for(let offset=0;offset<uv.count;offset+=97){
+  const u=i=>uv.getX(offset+i)
+  assert.ok(Math.abs(u(0))<1e-6&&Math.abs(u(96)-2)<1e-6)
+  assert.equal(u(24),.5)
+  assert.equal(u(72),1.5)
+  for(let i=1;i<=96;i++)assert.ok(u(i)>u(i-1))
+  assert.ok(Math.abs((u(25)-u(23))*48-3)<.01)
+ }
+})

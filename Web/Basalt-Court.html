@@ -1447,7 +1447,10 @@ function buildCourt(T){
  for(let i=0;i<position.count;i++){
   const [radius,height,v,alpha]=skyBands[Math.floor(i/97)]
   position.setXYZ(i,position.getX(i)*radius/68,height,position.getZ(i)*radius/68)
-  uv.setY(i,v)
+  // Use two mirrored spans around the cylinder. Keep the old 3x angular
+  // scale at each gate, then ease to the edges of the mountain panorama.
+  const u=uv.getX(i)
+  uv.setXY(i,2*u+sin(4*pi*(u-.25))/(4*pi),v)
   tint.push(1,1,1,alpha)
  }
  dome.setAttribute('color',new T.Float32BufferAttribute(tint,4))
@@ -1464,7 +1467,6 @@ function buildCourt(T){
  const specks=new T.Points(night,new T.PointsMaterial({size:1.25,sizeAttenuation:false,color:0xc9dfff,opacity:.56,transparent:true,depthWrite:false}))
  specks.renderOrder=-99
  horizon.add(specks)
- skyline.repeat.x=3;skyline.offset.x=-.25
   // The stone and enamel atlas stays in the offline build. Split after decoding
  // to keep separate mip chains and avoid bleed at the repeat boundaries.
  function panel(repeat=1){
