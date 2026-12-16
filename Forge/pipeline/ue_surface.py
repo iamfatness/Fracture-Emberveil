@@ -45,6 +45,29 @@ return float2(saturate(u),clamp(v,.003,.997));""")
                     and lib.connect_material_expressions(v, "", mul, "B")):
                 raise RuntimeError("Armor vertex color connection failed")
             node, pin = mul, ""
+        if sky:
+            # Fade before the upper edge of the painted strip. Project stars
+            # onto a plane above the court so the zenith has no polar seam.
+            cap = lib.create_material_expression(material, ue.MaterialExpressionCustom, -100, 0)
+            cap.set_editor_property("output_type", ue.CustomMaterialOutputType.CMOT_FLOAT3)
+            color = ue.CustomInput()
+            color.set_editor_property("input_name", "Paint")
+            cap.set_editor_property("inputs", [color])
+            cap.set_editor_property("code", """
+float3 ray = -Parameters.CameraVector;
+float blend = smoothstep(.428,.530,ray.z);
+float2 p = 34.*ray.xy/max(ray.z,.4);
+float3 h = frac(floor(p).xyx * float3(.1031,.1030,.0973));
+h += dot(h,h.yzx+33.33);
+float3 seed = frac((h.xxy+h.yzz)*h.zyx);
+float2 dp = frac(p)-.25-.5*seed.xy;
+float w = clamp(length(fwidth(p)),.035,.28);
+float star = saturate((seed.z-.76)*4.17)*exp2(-dot(dp,dp)/(w*w*.25));
+float3 dusk = lerp(float3(.012,.016,.068),float3(.002,.003,.016),smoothstep(.53,.98,ray.z));
+return lerp(Paint, dusk + star*float3(.32,.42,.62),blend);""")
+            if not lib.connect_material_expressions(node, pin, cap, "Paint"):
+                raise RuntimeError("Sky cap connection failed")
+            node, pin = cap, ""
         if not lib.connect_material_property(node, pin, prop):
             raise RuntimeError("Review texture connection failed")
         # The review game compiles shaders on its first rendered load.

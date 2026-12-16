@@ -142,3 +142,13 @@ All 44 files matched the extraction of Fracture-Win64-Basalt-014-39.zip with SHA
 The offscreen controls run passed all five checkpoints. The offline panel was visible at launch, settings changed, gameplay resumed, Escape reopened the panel and Home restored the defaults. Capture and locking remained disabled in the unattended process. Physical focus changes, mouse release and saved preferences still need desktop verification. The 720p image showed vertically streaked sky above the eclipse.
 
 A separate 320-frame stereo fight retained the frame 71 objective entry, frame 99 damage and frames 266 through 269 floor transition. It produced 2,115 facial samples, including 28 blink and 102 impact samples.
+
+### Build 40 Basalt sky and 5v5 pacing
+
+All 44 files matched the extraction of Fracture-Win64-Basalt-014-40.zip. SHA-256 was c308f1b73b0294a0298b50360f637b6c58ee2ed54991a456c7e58821f6abb668. The five offscreen controls checkpoints passed again. At 720p, the new star field replaced the stretched columns above the eclipse both on the panel and during play. The upper sky still has a fairly regular pattern. The check covers the starting view.
+
+A 48-second 5v5 listen session with fixed 40 ms delay each way passed 81/81 movement checks. Nine clients used Dawn and eight fields overlapped. The server averaged 63.94 Hz, reached 16.22 ms P99 and peaked at 17.13 ms. The slowest 16 consecutive intervals took 252.25 ms (63.43 Hz). The one rendered client at 1080p offscreen averaged 143.56 game frames/s with 7.59 ms P99 and 8.84 ms maximum. Its slowest 36 intervals took 253.84 ms (141.82 FPS). The worst stream P99 gap was 21.28 ms. The longest individual gap was 35.25 ms. Five steady model steps deviated by over 5 cm. All ten processes ran on one workstation. No real presentation or human testing was involved.
+
+The 320-frame stereo fight on build 40 reproduced build 39's facial sample counts, objective entry, first damage and scoring transition. These fixed-step frames are for visual review only.
+
+For comparison, reanalysis of the saved build 34 variable delay trace with engine smoothing found a slowest 16 server intervals of 251.00 ms and a slowest rendered 36 client intervals of 251.01 ms. Despite that regular cadence, 0/72 remote-origin streams passed. Their median was 48.82 Hz and longest gap was 104.19 ms. This historical trace used requested 1 percent loss and 28 to 52 ms delay per direction.
