@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>After the match · Emberveil Fracture</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffcb86;--ink:#fdf3dc;--mist:#afc7d0;--edge:#395662;--teal:#93e6de}
+body{margin:0;background:radial-gradient(ellipse at 50% 0,#153847,transparent 60%),#07141f;color:var(--ink);font:16px/1.45 "Segoe UI",sans-serif}
+main{width:min(830px,92%);margin:auto;padding:32px 0 50px}
+header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--edge);padding-bottom:18px}
+.brand{font:600 17px Georgia,serif;letter-spacing:.14em;color:var(--gold);display:flex;align-items:center;gap:12px}
+small{color:var(--mist);font-size:14px}
+h1{font:normal clamp(32px,5vw,52px)/1.1 Georgia,serif;margin:30px 0 10px;letter-spacing:-.02em}
+p{color:var(--mist);margin:0 0 22px}
+fieldset{border:0;min-width:0;padding:0;margin:0 0 21px}
+legend,.label{padding:0;margin-bottom:10px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.choice{position:relative;display:flex;align-items:center;gap:10px;cursor:pointer;min-height:58px;padding:14px 16px;font:normal 21px Georgia,serif}
+.choice span{position:absolute;inset:0;background:#132c38;border:1px solid #4a6976;z-index:-1;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.choice{isolation:isolate}
+.choice:hover span{background:#204554}
+input{margin:0;accent-color:var(--teal);width:18px;height:18px}
+input:checked+span{border:2px solid var(--teal);background:#164548}
+.choice:focus-within,select:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.extra{border-block:1px solid var(--edge);padding:20px 0 25px;margin-bottom:20px}
+h2{font:normal 23px Georgia,serif;color:var(--gold);margin:0}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:16px 18px;margin-top:18px}
+.fields label{display:grid;gap:7px;font-size:15px}
+select,button{font:inherit;padding:11px 12px;border:1px solid var(--edge);background:#0c202c;color:var(--ink);width:100%;min-width:0;border-radius:3px;cursor:pointer}
+button{width:auto;background:var(--gold);border:0;font-weight:700;color:#28190c;padding:13px 23px}
+button:hover{filter:brightness(1.1)}
+button:disabled{opacity:.6;cursor:default}
+#clear{color:var(--mist);background:none;border:1px solid var(--edge)}
+footer small{max-width:430px}
+#status{color:var(--teal);margin:18px 0}
+@media(max-width:620px){main{padding-top:18px}.fields,.grid{grid-template-columns:1fr}.choice{min-height:46px;padding:10px 14px;font-size:19px}.grid{gap:6px}.fields label{min-width:0}footer small{max-width:100%}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand">
+<svg width="35" height="42" viewBox="0 0 40 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+<path d="M20 2 37 22 20 46 3 22Z M3 22h12L20 2m0 44 5-24h12"/>
+<path d="m25 11-12 16h6l-4 11 13-17h-7z" fill="#93e6de" stroke="none"/></svg>
+EMBERVEIL / FRACTURE</div><small>Basalt Court · 5v5 · Post-match</small></header>
+<h1>Would you play another round?</h1>
+<p>Think back to the moment the match ended. If you had time and a free choice, would you queue again right away?</p>
+<form autocomplete="off">
+<fieldset><legend>Your first instinct</legend>
+<div class="grid">
+<label class="choice"><input type="radio" required name="intent" value="yes"><span></span>Yes</label>
+<label class="choice"><input type="radio" required name="intent" value="unsure"><span></span>Not sure</label>
+<label class="choice"><input type="radio" required name="intent" value="no"><span></span>No</label>
+</div></fieldset>
+<section class="extra">
+<div class="line"><h2>How did that round feel?</h2><small>All six questions are optional</small></div>
+<div class="fields">
+<label>How much did you enjoy it?
+<select name="enjoyment">
+<option value="">Skip</option>
+<option value="1">1 · Not at all</option><option value="2">2 · A little</option>
+<option value="3">3 · Somewhat</option><option value="4">4 · Quite a bit</option><option value="5">5 · Very much</option>
+</select></label>
+<label>What did you actually do?
+<select name="action">
+<option value="">Skip</option><option value="requeued">Chose to play again</option>
+<option value="stopped">Chose to stop</option><option value="required">Played a scheduled rematch</option>
+<option value="unavailable">Had no chance to requeue</option><option value="pending">Haven’t decided yet</option>
+</select></label>
+<label>What most influenced your first instinct?
+<select name="reason">
+<option value="">Skip</option><option value="team">Playing as a team</option><option value="hero">Hero abilities</option>
+<option value="movement">Movement and aiming</option><option value="clarity">Reading the fight</option>
+<option value="map">Map routes and cover</option><option value="balance">Fairness of the matchup</option>
+<option value="return">Getting back into the fight</option><option value="network">Lag or performance</option>
+<option value="outcome">Winning or losing</option><option value="other">Something else</option>
+</select></label>
+<label>What was your role?
+<select name="role">
+<option value="">Skip</option><option value="tank">Tank</option><option value="dps">DPS</option><option value="healer">Healer</option>
+</select></label>
+<label>Could you see how to avoid your first death?
+<select name="counter">
+<option value="">Skip</option><option value="clear">Yes, before it happened</option><option value="later">Only afterward</option>
+<option value="unclear">No, still unclear</option><option value="survived">I didn’t die</option>
+</select></label>
+<label>How did your first return feel?
+<select name="return">
+<option value="">Skip</option><option value="rushed">Too rushed</option><option value="right">About right</option>
+<option value="slow">Too slow</option><option value="lost">I couldn’t find the fight</option>
+<option value="none">I didn’t return</option>
+</select></label>
+</div>
+</section>
+<footer><small>Participation is voluntary. Only your answers go into a local JSON file. Nothing is sent. Share the file privately only if you choose.</small>
+<div><button type="reset" id="clear">Clear</button> <button type="submit" id="save">Save answers</button></div></footer>
+<p id="status" role="status"></p>
+</form>
+</main>
+<script>
+const form=document.querySelector('form'), statusText=document.querySelector('#status'),save=document.querySelector('#save')
+form.onreset=()=>{statusText.textContent='';save.disabled=false}
+form.onchange=()=>{statusText.textContent='';save.disabled=false}
+form.onsubmit=event=>{
+ event.preventDefault()
+ if(save.disabled)return
+ const data={schema:'basalt-5v5-1'}
+ for(const key of ['intent','enjoyment','action','reason','role','counter','return']){
+  const value=form.elements.namedItem(key).value
+  if(value)data[key]=value
+ }
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
+ link.download='Basalt-feedback.json'
+ link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+ save.disabled=true
+ statusText.textContent='Check your downloads for Basalt-feedback.json. Share only one copy for this round. Clear answers before handing over this device.'
+}
+</script>
+</body>
+</html>

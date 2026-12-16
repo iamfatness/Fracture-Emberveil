@@ -38,3 +38,23 @@ Straight-ahead capture still shows Tala and Sera on the recap by five seconds. R
 The stop is measured from point center before braking or displacement. Staying back preserves these openings at the cost of personal capture presence. Test whether players can identify the second line without coaching, then compare a tank-led approach. This probe says nothing about match wins.
 
 Tests/stage.py repeated the 8 m approach in offline Chrome. At 8.02 s Tala had 133 HP and Sera had 90 HP in separate runs. The five-second views show a teammate across Tala’s line of sight and clearer spacing in Sera’s view. After capturing both versions, the stage views and both Blender studies, run python scripts/review.py output/perf3/layered.json output/Basalt-preview3.html --revision cc25c58 to assemble the private comparison.
+
+## Optional post-match feedback
+
+Open [the offline questionnaire](../Playtest/feedback.html) directly in a browser after a completed Basalt Court 5v5 match. Use one private folder per build and round outside the repository. For a first-impression comparison, collect only the first eligible round for each participant. Keep later rounds in separate folders. Count how many people had the opportunity to answer, including those who declined. Do not record names.
+
+1. Allow players to decide whether to continue before discussing balance or suggesting a rematch. Offer the form privately. A player may decline, answer only the first question or add details about enjoyment, their decision, role, first death and return.
+2. **Save answers** downloads a small JSON file. The page does not send responses or store them in the browser. Files contain fixed choices and a schema label. They omit timestamps, personal identifiers, invitation links, replays and free text. On shared devices, clear the form and protect previously downloaded files.
+3. Collect at most one file per consenting player for this round. Give each file a distinct neutral filename to avoid overwrites. Do not attach a participant list or link answers to replay slots. Small groups and file transfer metadata can still reveal identity. Keep raw files private and out of Git.
+4. Run the following from the project root. The first command prints aggregate counts without modifying files. The second runs synthetic checks, including an offline browser download.
+
+~~~powershell
+python -B Playtest/aggregate.py "$HOME/FractureReviews/round-01/feedback"
+.venv/Scripts/python.exe -B Playtest/test_feedback.py
+~~~
+
+The tool reads only JSON files directly in the supplied folder. An empty report or a rejected file produces a nonzero exit. Resolve rejected files before interpreting results. Identical answers from different files count separately and are flagged because unrelated people can make the same choices. The form cannot establish unique participation.
+
+Report the counts and denominators together. **Wants another round** counts yes among all answers, including uncertainty. **Chose another among free decisions** uses only self-reported voluntary continuations and stops. Scheduled rematches, no opportunity, undecided players and skipped answers are separate. **Enjoyment four or five** uses only submitted ratings. A null percentage means no eligible answers. These are self-reports, with no behavioral verification. Keep them separate from match outcomes, input scripts and bot trials.
+
+Look first for disagreement between wanting another round and choosing to continue. Check whether availability or the planned side swap constrained that decision. If players report unclear deaths or difficulty returning, observe those moments in a subsequent consented session before changing balance. Do not infer causes from answer frequencies or generalize a single friends-only session to a larger audience. No human feedback was collected during implementation.
