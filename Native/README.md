@@ -331,7 +331,7 @@ python -B Native/sightline.py output/verified51 --moon --height 1080
 
 Each command starts two standalone offscreen runs with the same fixed 30 Hz poses. The first uses solid allies. The second uses the default review material settings. The three views show an ally at 120 cm with an opponent behind, an ally at 410 cm and an opponent alone at 120 cm. This fixture disables bot movement and collision for composition. It cannot test hit registration. The center square spans one sixth of the screen height. A pixel counts as changed if any RGB channel differs by more than 24. Inspect the resulting images too, since a changed pixel alone cannot identify the subject it reveals.
 
-The close ally mask uses camera depth in centimeters. In the central 10.5% radius of screen height, friendly pixels within 170 cm are removed. The opening tapers out at 310 cm depth or a radius of 28.5% of the screen height. All layers share screen-space dithering. Enemy materials and world geometry stay opaque.
+The close ally mask uses camera depth in centimeters. Within 170 cm, the central 3.8% radius of screen height is clear. The mask fades the rest of the body gradually, reaching 24% nominal coverage at a radius of 17% and restoring normal coverage at 76%. The mask tapers out in depth by 310 cm. All layers share screen-space dithering. Enemy materials and world geometry stay opaque.
 
 ### First-person Close Sweep
 

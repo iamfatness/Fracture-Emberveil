@@ -36,7 +36,9 @@ float2 size = max(Extent.xy,1.);
 float2 delta = (uv-.5)*size/size.y;
 float radius = length(delta);
 float nearBody = 1.-smoothstep(170.,310.,DepthCM);
-float opening = 1.-smoothstep(.105,.285,radius);
+// A narrow clear center and a broad translucent shoulder preserve
+// one continuous silhouette when a teammate steps across the camera.
+float opening = 1.-.24*smoothstep(.038,.17,radius)-.76*smoothstep(.245,.76,radius);
 float2 cell = floor(uv*size);
 float threshold = frac(52.982 * frac(dot(cell,float2(.06711056,.00583715))));
 return step(nearBody*opening,threshold);

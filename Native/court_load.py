@@ -11,6 +11,7 @@ import shutil
 import time
 import subprocess
 
+from capture import verify_movie
 from smoke import (ROOT, Session, motion_metrics, movement_warnings, tick_report,
                    wave_returns, correction_stats, remote_updates)
 
@@ -753,6 +754,7 @@ class Court(Session):
             encoder.stdin.close()
             if encoder.wait()!=0:
                 raise RuntimeError("Court video encoding failed")
+        verify_movie(self.film,sum(counts))
         print("Visual capture only",self.film,self.report["film"],flush=True)
 
     def run(self):

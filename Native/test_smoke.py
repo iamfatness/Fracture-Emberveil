@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from court_load import Court, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
-from capture import observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
+from capture import verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 from online_round import check_results
 from sightline import difference
@@ -321,6 +321,15 @@ class SmokeJudge(unittest.TestCase):
             session.split_catchup = phase
             self.assertFalse(session.uses_catchup("server"))
             self.assertEqual([i for i in range(10) if session.uses_catchup(f"seat{i}")],ids)
+
+    @patch("capture.subprocess.check_output")
+    def test_final_video_count(self, probe):
+        probe.return_value = "320\n"
+        verify_movie("test.mp4",320)
+        for output in ("319","321","N/A","decode error\n320"):
+            probe.return_value = output
+            with self.assertRaises(ValueError):
+                verify_movie("test.mp4",320)
 
     def test_observer_sweeps(self):
         ally = "Observed sweep 0 0.1400 310.00\n"

@@ -161,6 +161,22 @@ def observed_sweeps(text):
     return totals
 
 
+def verify_movie(movie, expected):
+    decoded = subprocess.check_output([
+        "ffprobe","-v","error","-select_streams","v:0","-count_frames",
+        "-show_entries","stream=nb_read_frames","-of","csv=p=0",movie],
+        stderr=subprocess.STDOUT,text=True).strip()
+    if decoded!=str(expected):
+        raise ValueError(f"Expected {expected} decoded video frames, got {decoded}")
+
+
+def encode_fight(screens, inputs, movie):
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-xerror", "-n", "-threads", "1", "-framerate", "30",
+                    "-i", screens / "MovieFrame%05d.png", *inputs, "-pix_fmt", "yuv420p",
+                    "-c:v", "libx264", "-crf", "16", "-movflags", "+faststart", movie], check=True)
+    verify_movie(movie,320)
+
+
 def sweep_events(text):
     events = []
     for line in re.findall(r"Sweep arc ([^\r\n]+)",text):
@@ -392,9 +408,7 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             raise ValueError("Incomplete frame sequence")
         if sound:
             check_mix(raw, text, fight)
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-n", "-framerate", "30",
-                        "-i", screens / "MovieFrame%05d.png", *inputs, "-pix_fmt", "yuv420p",
-                        "-c:v", "libx264", "-crf", "16", "-movflags", "+faststart", movie], check=True)
+        encode_fight(screens,inputs,movie)
         return
     expected = 5 if drive_return else 3
     if len(fresh) != expected:
