@@ -128,6 +128,15 @@ int main()
         assert(std::abs(Evade.Y) > .6f);
         assert((Behind-Evade*50).Length() >= 90);
         assert((Close-Evade*34).Length() > Close.Length());
+        // A direct runner should draw lateral footwork. A retreating player
+        // should still be pursued. Both behaviors must mirror across ends.
+        const auto Cross = Engage(Here,Far,nullptr,0,{-425.f*Sign,0});
+        assert(std::abs(Cross.Y)>.65f);
+        const auto Chase = Engage(Here,Far,nullptr,0,{340.f*Sign,0});
+        assert(Chase.X*Sign>.95f);
+        const Point Shielded{0,100.f*Sign};
+        const auto OpenSide = Engage(Here,Far,&Shielded,1,{-425.f*Sign,0});
+        assert(OpenSide.Y*Sign<-.65f);
         const Point Edge{480*Sign,0};
         const auto Escape = Engage(Edge,{355*Sign,0},nullptr,0);
         assert((Edge+Escape*65).Length() < Radius);

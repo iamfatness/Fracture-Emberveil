@@ -138,17 +138,28 @@ namespace FractureRules
 
     // On the point, keep space for the sweep animation. Preserve facing
     // independently of footwork so a sidestep never changes the aim cone.
-    inline Point Engage(Point Here, Point Target, const Point* Neighbors, int N)
+    inline Point Engage(Point Here, Point Target, const Point* Neighbors, int N, Point TargetSpeed = {})
     {
         const Point Delta = Target-Here;
         const float Range = Delta.Length();
         const Point Forward = Delta.Unit();
         const Point Right{-Forward.Y,Forward.X};
+        // When a runner is bearing down, step across their path instead of
+        // backpedalling at exactly their speed until pinned at the point rim.
+        const bool Closing = Range < 350 && TargetSpeed.Dot(Forward)<-180;
+        const Point Travel = TargetSpeed.Unit();
         auto Cost = [&](Point P)
         {
             const float D = (P-Target).Length();
-            const float Error = D-std::clamp(D,170.f,230.f);
+            const float Error = D-std::clamp(D,210.f,250.f);
             float Penalty = Error*Error;
+            if (Closing)
+            {
+                const Point Relative = P-Target;
+                const float Along = std::clamp(Relative.Dot(Travel),0.f,TargetSpeed.Length()*.70f);
+                const float Shortfall = std::max(0.f,175.f-(Relative-Travel*Along).Length());
+                Penalty += 2.f*Shortfall*Shortfall;
+            }
             for (int I=0; I<N; ++I)
             {
                 const float Shortfall = std::max(0.f,155.f-(P-Neighbors[I]).Length());

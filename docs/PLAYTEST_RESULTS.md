@@ -58,3 +58,19 @@ The tool reads only JSON files directly in the supplied folder. An empty report 
 Report the counts and denominators together. **Wants another round** counts yes among all answers, including uncertainty. **Chose another among free decisions** uses only self-reported voluntary continuations and stops. Scheduled rematches, no opportunity, undecided players and skipped answers are separate. **Enjoyment four or five** uses only submitted ratings. A null percentage means no eligible answers. These are self-reports, with no behavioral verification. Keep them separate from match outcomes, input scripts and bot trials.
 
 Look first for disagreement between wanting another round and choosing to continue. Check whether availability or the planned side swap constrained that decision. If players report unclear deaths or difficulty returning, observe those moments in a subsequent consented session before changing balance. Do not infer causes from answer frequencies or generalize a single friends-only session to a larger audience. No human feedback was collected during implementation.
+
+### Native opening spacing
+
+The earlier bots retreated along a runner's path until they hit the objective rim. The revised footwork compares each stride against the approaching opponent's projected path over 0.7 seconds when closing faster than 1.8 m/s within 3.5 m. The desired stationary interval is 2.1 to 2.5 m inside the existing 3.1 m sweep range. Aim, damage values, player collision and objective radius are unchanged.
+
+Fixed-step Development probes used build 21 cooked data with instrumented binaries. Each pair started from the same end, with the same input and simulation step. The 205-frame advance and 320-frame recording cover different durations at each frequency. Compare revisions within a row. Distances are horizontal capsule center separation during live frames. The forward count includes any other living pawn in a 90-degree forward cone closer than 150 cm. It does not measure actual pixel occlusion. Both ends produced the same results for each advance.
+
+| Steps/s | Nearest opponent before / after | Close forward frames before / after | First hit frame before / after |
+|---|---|---|---|
+| 30 | 84.50 / 199.15 cm | 37 / 0 | 99 / 99 |
+| 45 | 84.45 / 173.92 cm | 72 / 0 | 148 / 148 |
+| 60 | 136.11 / 179.61 cm | 9 / 0 | 194 / 194 |
+
+The 30 Hz advance ended at 125 HP instead of 203. At 45 Hz both revisions ended down. At 60 Hz the revised player held 47 HP while the original went down. A separate 30 Hz opening fight with guard, rally and repeated sweep ended down on both sides after 224 live frames. Previously Sun survived with 212.75 HP and Moon went down after 224 live frames. The closest opponent changed from 158.98 to 228.15 cm. These few scripted trajectories cannot establish balance or human readability. An experimental target preference based on current facing caused earlier defeats and was removed.
+
+Reproduce with `python -B Native/capture.py $GameFolder --review --measure --advance --hz 45`. Repeat at 30 and 60, then use `--fight` in place of `--advance` at 30. Append `--moon` for the reverse approach.
