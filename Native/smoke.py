@@ -274,6 +274,7 @@ class Session:
     legacy_window = False
     split_continuity = None
     taps = False
+    counters = False
     pairs = False
     spacing = True
     ally_spacing = True
@@ -384,6 +385,8 @@ class Session:
                     command.append("-CourtAllySpacing")
             if self.pairs:
                 command.append("-CourtPairs")
+            if self.counters:
+                command.append("-CourtCounters")
             if self.taps:
                 command.append("-CourtTaps")
             if self.team_size==6:

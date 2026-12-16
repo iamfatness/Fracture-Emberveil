@@ -897,3 +897,7 @@ Headless Chrome staged duel, two live actors. Confirmed the gold countdown, full
 ### Native Basalt 125 | 16 December 2026
 
 Windows Development archive SHA-256 1695e773fef085037a1d8cd4259f5fddc46002d05ed62da3fe79028eb0b09691. Verified 44 files and captured 320 frames offscreen at fixed 30 Hz. The normal strike kept the charge and did 39 damage. An opposing guard consumed it and took 9.75. An unguarded stationary opponent moved from x 565 to 725.07 cm and Sun gained 3.1 after leaving contested state. The prompt and score change were visible. The open casting hand looked disconnected from the axe while braced. This capture exercises standalone action dispatch, with no remote clients or physical inputs.
+
+### Dedicated local 5v5 | builds 125 and 126
+
+Dedicated editor server, ten packaged clients at mixed frame caps, one rendering offscreen with HUD and eye checks, --taps --lag 0. Both 31 s runs passed the existing checks. Build 125 delivered all 90 remote streams within the test thresholds. The camera moved up to 7.30 cm in a single correction. Build 126 added --counters, alternating holds of E. Two server pushes from two players matched at both sender and recipient by player ID and timestamp. Authority averaged 63.99 Hz with p99 17.12 ms. Eight camera correction steps exceeded 10 cm with a peak of 27.02 cm. Investigate before considering this smooth. Runs differed in actions and fight state, so the cause is unresolved. No WAN or human results.

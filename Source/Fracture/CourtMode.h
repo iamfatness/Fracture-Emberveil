@@ -151,6 +151,7 @@ private:
     void SampleSweepPress();
     double SweepPressedAt = 0;
     float PrepMillis = -1;
+    float LoggedPush=-10.f, LoggedPushed=-10.f;
 #endif
     bool bCheckedGlove = false;
     UPROPERTY(Transient) TObjectPtr<class UNiagaraComponent> SweepArc;

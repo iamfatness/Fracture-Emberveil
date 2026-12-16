@@ -254,6 +254,14 @@ namespace
             FParse::Param(FCommandLine::Get(),TEXT("unattended"));
         return Enabled;
     }
+    bool CounterTrial()
+    {
+        static const bool Enabled=FParse::Param(FCommandLine::Get(),TEXT("CourtCounters")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("FullCourt")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("unattended"));
+        return Enabled;
+    }
     bool SweepTrial()
     {
         static const bool Enabled=FParse::Param(FCommandLine::Get(),TEXT("CourtTaps")) &&
@@ -606,6 +614,11 @@ void AVaelPawn::ExecuteAction(int32 Slot)
             Push->Force=(Center->GetActorLocation()-GetActorLocation()).GetSafeNormal2D()*(160./Push->Duration);
             Center->GetCharacterMovement()->ApplyRootMotionSource(Push);
             Center->PushedAt=PushAt=Now;
+#if !UE_BUILD_SHIPPING
+            if (CounterTrial() && GetPlayerState() && Center->GetPlayerState())
+                UE_LOG(LogTemp,Display,TEXT("Court push pair %d %d %.6f"),
+                    GetPlayerState()->GetPlayerId(),Center->GetPlayerState()->GetPlayerId(),Now);
+#endif
             Center->ForceNetUpdate();
         }
         ForceNetUpdate();
@@ -715,6 +728,15 @@ void AVaelPawn::Tick(float DeltaSeconds)
     // input, synthetic RPCs, teleports, or direct changes to replicated state.
     if (LocalInput && Mapping && IsLocallyControlled() && IsPlayerControlled() && State->DriveTime() >= 0)
     {
+        if (CounterTrial() && GetPlayerState())
+        {
+            if (PushAt>LoggedPush)
+                UE_LOG(LogTemp,Display,TEXT("Court push sent %d %.6f"),GetPlayerState()->GetPlayerId(),PushAt);
+            if (PushedAt>LoggedPushed)
+                UE_LOG(LogTemp,Display,TEXT("Court push received %d %.6f"),GetPlayerState()->GetPlayerId(),PushedAt);
+            LoggedPush=PushAt;
+            LoggedPushed=PushedAt;
+        }
         const float Time=State->DriveTime();
         const int32 Pair=FMath::FloorToInt((Time-.4f)/1.6f);
         const int32 Window=PairTrial() ? Pair*2+int32(Time>=.98f+1.6f*Pair) : FMath::FloorToInt((Time-.4f)/.8f);
@@ -731,7 +753,8 @@ void AVaelPawn::Tick(float DeltaSeconds)
                 (K==EKeys::D && PhaseSeconds>=3.1f && PhaseSeconds<3.7f) ||
                 (K==EKeys::SpaceBar && PhaseSeconds>.42f && PhaseSeconds<.55f) ||
                 (K==EKeys::X && Charge>=100 && HP>0 && State->DriveTime()>=33.f) ||
-                (K==EKeys::E && Cast>1.f && Cast<1.15f) ||
+                (K==EKeys::E && (CounterTrial() ? (Team==0 ? Cast>2.3f && Cast<6.f : Cast>6.3f && Cast<9.95f)
+                                                   : Cast>1.f && Cast<1.15f)) ||
                 (K==EKeys::R && Cast>3.f && Cast<3.15f) ||
                 (K==EKeys::LeftMouseButton && ((PairTrial() || SweepTrial()) ? Tap : PhaseSeconds<3.4f));
             if (bPress) LocalInput->InjectInputForAction(Binding.Action,FInputActionValue(1.f),{},{});

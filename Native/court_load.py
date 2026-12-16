@@ -551,6 +551,33 @@ def sweep_alignment(server, logs, sides, expected=38):
                 over100Ms=sum(d>100 for d in delays),over200Ms=sum(d>200 for d in delays))
 
 
+def counter_outcomes(server,logs):
+    """Require one owner confirmation at each end of every dedicated server push."""
+    pairs = []
+    for row in re.findall(r"Court push pair ([^\r\n]+)",server):
+        a,b,t = row.split()
+        a,b,t = int(a),int(b),float(t)
+        if a==b or a not in logs or b not in logs or not 0<t<math.inf:
+            raise ValueError("Invalid push participant or time")
+        pairs.append((a,b,t))
+    if not pairs:
+        raise ValueError("No server pushes")
+    for column,name in enumerate(("sent","received")):
+        expected = [(pair[column],pair[2]) for pair in pairs]
+        if len(expected)!=len(set(expected)):
+            raise ValueError("Duplicate push")
+        seen = []
+        for owner,log in logs.items():
+            for row in re.findall(r"Court push "+name+r" ([^\r\n]+)",log):
+                player,stamp = row.split()
+                if int(player)!=owner:
+                    raise ValueError("Push appeared on wrong client")
+                seen.append((owner,float(stamp)))
+        if sorted(expected)!=sorted(seen):
+            raise ValueError(f"Push {name} mismatch {len(seen)} of {len(expected)}")
+    return dict(pairs=len(pairs),senders=len({a for a,_,_ in pairs}),recipients=len({b for _,b,_ in pairs}))
+
+
 def incoming_outcomes(server,logs):
     """Match replicated defender state. Several hits can share one tick."""
     def events(log,owner=None):
@@ -1120,6 +1147,9 @@ def report_court(session):
     if session.taps:
         logs = {c["id"]:(root/f"{name}.log").read_text(encoding="utf8",errors="replace")
                 for name,c in clients.items()}
+        if session.counters:
+            report["counters"] = counter_outcomes(server_log,logs)
+            print("Guard pushes",report["counters"],flush=True)
         report["tapComparison"] = sweep_alignment(server_log,logs,sides)
         print("Sweep comparison",report["tapComparison"],flush=True)
         if "Court incoming " in server_log:
@@ -1391,6 +1421,7 @@ if __name__ == "__main__":
     contact.add_argument("--ally-spacing",action="store_true",help="Force both intervals on older trial builds")
     contact.add_argument("--spacing",action="store_true",help="Offscreen opponent-only spacing")
     parser.add_argument("--pairs",action="store_true",help="Test tap pairs 580 ms apart")
+    parser.add_argument("--counters",action="store_true",help="Hold Veil on alternating teams and match owner push events")
     parser.add_argument("--taps",action="store_true",help="Match individual client sweep attempts against server damage")
     parser.add_argument("--require-finishes",action="store_true",help="Match each remote final blow to its owner and server time")
     parser.add_argument("--require-eye", action="store_true",help="Require first-person correction traces for all remote seats")
@@ -1481,6 +1512,9 @@ if __name__ == "__main__":
     session.force_spacing = args.spacing or args.ally_spacing
     session.spacing = session.report["spacing"] = not args.capsule_only
     session.ally_spacing = session.report["allySpacing"] = session.spacing and not args.spacing
+    if args.counters and (not args.editor or not args.taps or args.film):
+        parser.error("--counters requires dedicated --editor --taps without film")
+    session.counters = session.report["counterTrial"] = args.counters
     session.pairs = session.report["pairs"] = args.pairs
     session.taps = session.report["taps"] = args.taps
     session.split_continuity = session.report["splitContinuity"] = args.split_continuity

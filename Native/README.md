@@ -620,3 +620,7 @@ Run `python -B Native/sightline.py <game> --gear` and repeat with --moon --heigh
 Block a frontal hit for yourself or a nearby ally behind you in Basalt 5v5. Within 2.4 s hold E and land a centered left click. Release E before attacking to preserve the charge. One opponent can be pushed per Veil. A facing Veil spends the attacker's charge and resists displacement. A hit accepted only on historic position cannot move the defender.
 
 Run `python -B Native/capture.py $Extracted --counter --movie $UnusedMoviePath` in a fresh extraction. The offscreen three-part test checks a released hold, an opposing Veil and an unguarded edge. The server uses additive constant motion for 240 ms, unlike the browser's easing. Steering, collision and existing velocity can change final distance.
+
+### Dedicated counter confirmation | build 126+
+
+Add `--counters` to the dedicated 5v5 `--taps` run above. The ten clients hold E in alternating team windows using Enhanced Input. Each server push between players must appear once at both owners with the matching replicated timestamp. A run with no pushes fails. This checks event delivery. Use the separate stationary duel to measure travel. A moving player may keep steering and collisions can shorten the push.
