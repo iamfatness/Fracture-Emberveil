@@ -3,6 +3,35 @@
 
 namespace CourtView
 {
+    // Follow the previous visible position at the current velocity, but constrain
+    // any departure from the engine's current pose. Never integrate across stops.
+    struct ProxyContinuity
+    {
+        double X=0, Y=0, U=0, V=0, DX=0, DY=0;
+
+        void Advance(double Dt,double MX,double MY,double VX,double VY,double Distance)
+        {
+            DX=DY=0;
+            if (!(Dt>0 && Dt<.060 && Distance>=0 && Distance<20. && VX*VX+VY*VY>=10000.))
+            {
+                *this={};
+                return;
+            }
+            const double A=X+VX*Dt-MX, B=Y+VY*Dt-MY;
+            const double Error=std::hypot(A,B);
+            if (std::hypot(VX-U,VY-V)<=40. && Error>0 && Error<20.)
+            {
+                const double Weight=std::fmin(std::exp(-Dt/.016),std::fmin(1.5,20.-Distance)/Error);
+                DX=A*Weight;
+                DY=B*Weight;
+            }
+            X=MX+DX;
+            Y=MY+DY;
+            U=VX;
+            V=VY;
+        }
+    };
+
     // Carry a small part of the engine's horizontal correction into the
     // next visual frame. Do not feed it back into the network prediction data.
     struct VisualRemainder

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from court_load import check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
+from court_load import continuity_by_fps, continuity_reference, check_finishes, finish_events, Court, burst_report, shared_gaps, sweep_response, film_counts, paired_motion, frame_delivery, delivery_by_fps, life_times, slowest_window, model_motion, frame_overlap, delivery_by_origin, dawn_reports, status_reports, proximity, eye_motion, rendered_timing, displacement, move_cadence, pacing_reports, recap_reports, seated, streams
 from capture import check_plant, plant_motion, check_steps, check_stride, verify_movie, observed_sweeps, sweep_events, arrow_tilt, wave_entries, check_return, check_round, check_controls, check_face, check_dawn, check_seal, approach_stats, audio_stats, check_livery
 from archive import verify_extraction
 from online_round import check_results
@@ -726,6 +726,24 @@ class SmokeJudge(unittest.TestCase):
                 move_cadence(bad,times)
         with self.assertRaises(ValueError):
             move_cadence([f"{i},{i},{i},{i},0,200,0,100" for i in range(1281)],times)
+
+    def test_continuity_reference(self):
+        rows = [f"{i/100},{2*i},0,{2*i+1},0,200,0" for i in range(201)]
+        shifts = [f"{i/100},1,0" for i in range(201)]
+        raw,stats = continuity_reference(rows+["2.01,398,0,398,0,0,0"],shifts+["2.01,0,0"])
+        self.assertEqual(raw["offset"]["maxCm"],0)
+        entry = dict(steady=raw,reference=raw,continuity=stats)
+        clients = dict(a=dict(id=1,fpsCap=60,streams={2:entry,3:{}}),
+                       b=dict(id=2,fpsCap=144,streams={"1":entry}))
+        result = continuity_by_fps(clients)
+        self.assertEqual(result[60]["largerSteps"],1)
+        self.assertEqual(result[144]["adjusted"]["streams"],1)
+        self.assertEqual(stats,dict(maxShiftCm=1,turns=1,maxAddedStepCm=1,largerSteps=1))
+        for bad in ([],["0.5,0,0"],["0,1.1,1.1"],["0,nan,0"]):
+            with self.assertRaises(ValueError):
+                continuity_reference(rows,bad+shifts[1:])
+        with self.assertRaises(ValueError):
+            continuity_reference(["0,0,0,21,0,200,0"]+rows[1:],shifts)
 
     def test_proxy_displacement(self):
         rows = [f"{i/100},{2*i+6*(i%2)},0,{2*i},0,200,0" for i in range(201)]

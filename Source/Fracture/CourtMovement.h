@@ -10,6 +10,7 @@ class FRACTURE_API UCourtMovement : public UCharacterMovementComponent
     GENERATED_BODY()
 public:
 #if !UE_BUILD_SHIPPING
+    FVector2D VisualShift() const { return FVector2D(Continuity.DX,Continuity.DY); }
     void DrainBurst();
     void ReportBurst(int32 PlayerId);
     virtual void ServerMove_HandleMoveData(const FCharacterNetworkMoveDataContainer& Moves) override;
@@ -23,6 +24,7 @@ protected:
     virtual bool ClientUpdatePositionAfterServerUpdate() override;
 private:
 #if !UE_BUILD_SHIPPING
+    CourtView::ProxyContinuity Continuity;
     FCharacterNetworkMoveDataContainer DelayedMoves;
     TWeakObjectPtr<AController> DelayedOwner;
     uint64 LastArrival = MAX_uint64;

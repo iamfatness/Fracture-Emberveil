@@ -163,6 +163,36 @@ void UCourtMovement::TickComponent(float DeltaTime, ELevelTick TickType, FActorC
     Super::TickComponent(DeltaTime,TickType,TickFunction);
     AVaelPawn* Pawn = Cast<AVaelPawn>(CharacterOwner);
     if (!Pawn || !Pawn->Eye) return;
+#if !UE_BUILD_SHIPPING
+    static const bool TrialContinuity = FParse::Param(FCommandLine::Get(),TEXT("CourtContinuity")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("FullCourt")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("RenderOffScreen")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("unattended"));
+    if (TrialContinuity && HasValidData() && GetNetMode()==NM_Client &&
+        Pawn->GetLocalRole()==ROLE_SimulatedProxy && NetworkSmoothingMode==ENetworkSmoothingMode::Exponential)
+    {
+        auto* Data=GetPredictionData_Client_Character();
+        const FVector EngineOffset=Data->MeshTranslationOffset;
+        // Exponential smoothing places the mesh at the capsule plus this world
+        // offset. Vael's base translation has only a vertical component.
+        const FVector Target=Pawn->GetActorLocation()+EngineOffset;
+        const bool Restore=Continuity.DX || Continuity.DY;
+        Continuity.Advance(DeltaTime,Target.X,Target.Y,Velocity.X,Velocity.Y,
+                           Pawn->HP>0 ? EngineOffset.Size2D() : -1.);
+        if (Restore || Continuity.DX || Continuity.DY)
+        {
+            Data->MeshTranslationOffset+=FVector(Continuity.DX,Continuity.DY,0.);
+            SmoothClientPosition_UpdateVisuals();
+            Data->MeshTranslationOffset=EngineOffset;
+        }
+        static bool Reported=false;
+        if (!Reported && (Continuity.DX || Continuity.DY))
+        {
+            UE_LOG(LogTemp,Display,TEXT("Court proxy continuity active"));
+            Reported=true;
+        }
+    }
+#endif
     if (Pawn->GetLocalRole()!=ROLE_AutonomousProxy || !Pawn->IsLocallyControlled() || Pawn->HP<=0)
     {
         if (Offset.X || Offset.Y || Offset.Z) Pawn->Eye->SetRelativeLocation(FVector(0,0,46));

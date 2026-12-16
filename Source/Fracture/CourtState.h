@@ -46,6 +46,7 @@ class FRACTURE_API ACourtState : public AGameStateBase
      int32 Id;
      double Seconds;
      FVector Location, Mesh, Velocity;
+     FVector2D Shift;
  };
  TArray<FProxyFrame> ProxyFrames;
  struct FEyeSample

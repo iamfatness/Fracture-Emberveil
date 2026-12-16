@@ -171,6 +171,34 @@ def streams(path, ids, own, frames=None, remote_traces=None):
     return views
 
 
+def continuity_reference(lines, shifts):
+    """Subtract the actual visual adjustment. Preserve the frame and capsule samples."""
+    if len(lines)!=len(shifts):
+        raise ValueError("Missing continuity samples")
+    raw = []
+    peak = 0.
+    previous = None
+    transitions = []
+    for line,shift in zip(lines,shifts):
+        t,x,y,m,n,u,v = map(float,line.split(","))
+        stamp,dx,dy = map(float,shift.split(","))
+        size = math.hypot(dx,dy)
+        if stamp!=t or not size<=1.50001:
+            raise ValueError("Unmatched or oversized pose adjustment")
+        if size and math.hypot(m-x,n-y)>20.002:
+            raise ValueError("Adjusted pose outside distance bound")
+        peak = max(peak,size)
+        raw.append(f"{t},{x},{y},{m-dx},{n-dy},{u},{v}")
+        if previous:
+            a,b,pu,pv,pdx,pdy = previous
+            if math.hypot(u-pu,v-pv)>40 and math.hypot(m-a,n-b)<40:
+                transitions.append(math.hypot(m-a,n-b)-math.hypot(m-a-dx+pdx,n-b-dy+pdy))
+        previous = m,n,u,v,dx,dy
+    return displacement(raw),dict(maxShiftCm=peak,turns=len(transitions),
+                                  maxAddedStepCm=max([0.]+transitions),
+                                  largerSteps=sum(d>.5 for d in transitions))
+
+
 def displacement(lines):
     # Compare horizontal displacement against continuing the previous velocity.
     # Changes in direction and starts/stops are excluded from this diagnostic.
@@ -607,10 +635,10 @@ def paired_motion(clients):
     return result
 
 
-def model_motion(clients, observers=None):
+def model_motion(clients, observers=None, field="steady"):
     # Compare only remote-origin streams with the same upstream leg.
     ids = {str(c["id"]) for c in clients.values()}
-    rows = [v["steady"] for name,c in clients.items()
+    rows = [v[field] for name,c in clients.items()
             if observers is None or name in observers
             for k,v in c["streams"].items()
             if str(k) in ids]
@@ -624,6 +652,22 @@ def model_motion(clients, observers=None):
                 meshAbove5Cm=sum(r["mesh"]["above5Cm"] for r in rows),
                 maxOffsetCm=max(r["offset"]["maxCm"] for r in rows),
                 longestAbove20cmMs=max(r["longestAbove20cmMs"] for r in rows))
+
+
+def continuity_by_fps(clients):
+    ids = {str(c["id"]) for c in clients.values()}
+    summary = {}
+    for fps in sorted({c["fpsCap"] for c in clients.values()}):
+        names = [name for name,c in clients.items() if c["fpsCap"]==fps]
+        shifts = [s["continuity"] for name in names for k,s in clients[name]["streams"].items()
+                  if str(k) in ids]
+        summary[fps] = dict(reference=model_motion(clients,names,"reference"),
+                            adjusted=model_motion(clients,names),
+                            transitions=sum(r["turns"] for r in shifts),
+                            largerSteps=sum(r["largerSteps"] for r in shifts),
+                            maxAddedStepCm=max(r["maxAddedStepCm"] for r in shifts),
+                            maxShiftCm=max(r["maxShiftCm"] for r in shifts))
+    return summary
 
 
 def report_court(session):
@@ -723,6 +767,12 @@ def report_court(session):
         frames = list(map(float,frame_file.read_text().splitlines())) if frame_file.exists() else None
         views = stats["streams"] = streams(evidence(name,"updates"),sides,own,frames,movement_traces)
         visuals = group(evidence(name,"visual"))
+        if ("Court proxy continuity active" in log)!=session.continuity:
+            raise ValueError(f"Unexpected continuity state for {name}")
+        if session.continuity:
+            shifts = group(evidence(name,"shift"))
+            if set(shifts)!=set(views):
+                raise ValueError(f"Missing continuity traces for {name}")
         if set(visuals)!=set(views):
             raise ValueError(f"Missing proxy frames for {name}")
         if "view" in stats:
@@ -748,6 +798,8 @@ def report_court(session):
                 failed.append(f"{name} client pacing")
         for player, data in views.items():
             data["steady"] = displacement(visuals[player])
+            if session.continuity:
+                data["reference"],data["continuity"] = continuity_reference(visuals[player],shifts[player])
             if not meets_delivery(data):
                 failed.append(f"{name} sees {player}")
         print(name, "worst Hz / P99 gap ms / ping ms / peak correction cm",
@@ -767,6 +819,10 @@ def report_court(session):
         print("Burst delay", {k:v for k,v in delays.items() if k!="players"},flush=True)
         if not delays["nextFrame"] or delays["cancelled"]:
             failed.append("burst deferral coverage")
+    if session.continuity:
+        baseline = report["referenceMotion"] = model_motion(clients,field="reference")
+        report["continuityByFps"] = continuity_by_fps(clients)
+        print("Unadjusted model motion",baseline,flush=True)
     report["modelMotion"] = model_motion(clients)
     print("Remote model motion", report["modelMotion"],flush=True)
     if session.split_catchup or session.split_remainder:
@@ -995,6 +1051,7 @@ if __name__ == "__main__":
     parser.add_argument("--centered",action="store_true",
                         help="Remove persistent correction rate from --remainder or --split-remainder on build 60+")
     filters = parser.add_mutually_exclusive_group()
+    filters.add_argument("--continuity",action="store_true",help="Compare bounded remote pose correction to the same frames before adjustment")
     filters.add_argument("--remainder",action="store_true",help="Bound extra mesh displacement to 0.5 cm on build 49+")
     filters.add_argument("--split-remainder",choices=("first","second"),
                          help="Apply the bounded visual correction to four balanced observers")
@@ -1020,6 +1077,8 @@ if __name__ == "__main__":
             parser.error("Choose an unused .mp4 in an existing folder")
         if args.require_hud or args.require_eye or args.require_windup or args.require_finishes:
             parser.error("Use a separate performance run for HUD, camera, windup and final blow checks")
+        if args.continuity:
+            parser.error("--continuity needs a separate timing run with frame traces")
         if args.dawn or args.editor or args.twelve or args.split_catchup or args.split_remainder:
             parser.error("Film requires a short 5v5 listen run without split filters")
         if not shutil.which("ffmpeg") or shutil.disk_usage(args.game.resolve().parent).free<4_000_000_000:
@@ -1054,6 +1113,7 @@ if __name__ == "__main__":
     session.last_seat = f"seat{2*session.team_size-1}"
     session.jitter, session.loss = args.jitter, args.loss
     session.centered = session.report["centered"] = args.centered
+    session.continuity = session.report["continuity"] = args.continuity
     session.remainder = session.report["remainder"] = args.remainder
     session.split_remainder = session.report["splitRemainder"] = args.split_remainder
     session.split_catchup = session.report["splitCatchup"] = args.split_catchup

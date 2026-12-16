@@ -133,7 +133,8 @@ void ACourtState::RecordProxyFrame(const AVaelPawn& Pawn)
     if (const APlayerState* PS = Pawn.GetPlayerState())
         ProxyFrames.Add(FProxyFrame{PS->GetPlayerId(), FPlatformTime::Seconds(),
             Pawn.GetActorLocation(), Pawn.GetMesh()->GetComponentLocation(),
-            Pawn.HP > 0 ? Pawn.GetVelocity() : FVector::ZeroVector});
+            Pawn.HP > 0 ? Pawn.GetVelocity() : FVector::ZeroVector,
+            CastChecked<UCourtMovement>(Pawn.GetCharacterMovement())->VisualShift()});
 }
 
 void ACourtState::RecordEye(const AVaelPawn& Pawn,FVector Eye,FVector Shift)
@@ -213,6 +214,14 @@ void ACourtState::SampleDrill()
                     F.Id,F.Seconds,F.Location.X,F.Location.Y,F.Mesh.X,F.Mesh.Y,F.Velocity.X,F.Velocity.Y);
             FFileHelper::SaveStringToFile(Rows,*(SmokePath+TEXT(".visual")),
                 FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+            if (FParse::Param(FCommandLine::Get(),TEXT("CourtContinuity")))
+            {
+                Rows.Reset();
+                for (const FProxyFrame& F : ProxyFrames)
+                    Rows.Appendf(TEXT("%d,%.9f,%.5f,%.5f\n"),F.Id,F.Seconds,F.Shift.X,F.Shift.Y);
+                FFileHelper::SaveStringToFile(Rows,*(SmokePath+TEXT(".shift")),
+                    FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+            }
         }
         FPlatformMisc::RequestExit(false);
         return;

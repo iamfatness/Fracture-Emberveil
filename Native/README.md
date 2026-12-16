@@ -429,3 +429,15 @@ python -B Native/court_load.py $game --render --mixed-fps --require-windup --req
 Only the offscreen null-RHI listen host receives -CourtBurst. The first arrival per frame goes straight to Unreal. A later packet can wait if its input flags, movement mode, acceleration, view and base meet the steady-ground checks. An old move or root motion transition bypasses the experiment. The next arrival, input action or following movement tick drains the one slot through Unreal's normal validation. Invalid owners, disabled movement or defeat cancel the hold and the test reports a failure. Packet counters measure receipt through the end signal, including join time. nextFrame counts holds crossing a frame boundary, meanAddedMs divides completed wait time by all arrivals, and maxWaitMs is the worst completed wait. A stalled frame can exceed the tick budget.
 
 The server timestamp probe samples in GameMode before some movement component ticks. Use the receiving stream rates for delivery and separate them from how often the timestamp changed at this probe. Neither indicates how closely the displayed character matches the server during a hit. No change to normal movement is enabled.
+
+### Remote model continuity trial
+
+Run a packaged Development build (72 or later) with the following command. Repeat without the last two options for fixed delay.
+
+```powershell
+python -B Native/court_load.py $game --render --mixed-fps --require-eye --require-hud --require-windup --require-finishes --continuity --jitter 12 --loss 1
+```
+
+This offscreen trial applies a small horizontal adjustment to simulated players after Unreal's movement step. It leaves server movement, network prediction data, collision and the owner's camera unchanged. It projects the last displayed position along the current velocity and exponentially attenuates the difference from the engine pose over 16 ms. At most 1.5 cm can be added and less when the engine offset approaches 20 cm. Changes in velocity above 40 cm/s between frames, low speeds, long frames and large corrections interrupt the filter.
+
+In court.json compare referenceMotion with modelMotion. The reference subtracts the recorded shift from each displayed frame. It estimates the underlying engine pose for the same packets and timestamps. It cannot establish CPU cost or substitute for a separate stock run. Per-stream continuity counts transitions with velocity changes above 40 cm/s and steps below 40 cm. largerSteps counts those where the adjustment added over 0.5 cm to that frame's travel. Check these alongside distance to the capsule. Packet arrival and frame timing checks remain active.

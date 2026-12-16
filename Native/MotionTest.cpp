@@ -91,6 +91,24 @@ int main()
             auto R = ReferenceHand.Update(Dt,Time,0,0,false,0,3.05f,0,0,0);
             assert(P.X==R.X && P.Y==R.Y && P.Open==R.Open);
         }
+        CourtView::ProxyContinuity Flow;
+        Flow.Advance(Dt,0,0,340,0,0);
+        assert(!Flow.DX && !Flow.DY);
+        Flow.Advance(Dt,340*Dt,0,340,0,0);
+        assert(std::abs(Flow.DX)<1e-5);
+        Flow.Advance(Dt,680*Dt+10,0,340,0,5);
+        assert(Flow.DX<0 && std::abs(Flow.DX)<=1.500001 && !Flow.DY);
+        Flow.Advance(Dt,1020*Dt+14,0,340,0,19.9);
+        assert(Flow.DX<0 && std::abs(Flow.DX)<=.100001);
+        Flow.Advance(Dt,0,0,0,340,0);
+        assert(!Flow.DX && !Flow.DY);
+        Flow.Advance(Dt,500,0,0,340,0);
+        assert(!Flow.DX && !Flow.DY);
+        Flow.Advance(.1,502,0,0,340,0);
+        assert(!Flow.U && !Flow.V && !Flow.DX && !Flow.DY);
+        Flow.Advance(Dt,0,0,340,0,0);
+        Flow.Advance(Dt,0,0,0,0,2);
+        assert(!Flow.DX && !Flow.DY);
         CourtView::VisualRemainder Visual;
         Visual.Advance(Dt,3,-4,8);
         assert(std::hypot(Visual.X,Visual.Y)<=.500001);

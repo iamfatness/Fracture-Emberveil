@@ -270,6 +270,7 @@ class Session:
     split_remainder = None
     remainder = False
     centered = False
+    continuity = False
 
     def uses_remainder(self, name):
         if self.split_remainder:
@@ -361,6 +362,8 @@ class Session:
                 index = command.index(f"-ExecCmds=t.MaxFPS {self.fps_for(name)}")
                 if not self.film:
                     command[index] += ",p.NetShowCorrections 1"
+                if self.continuity:
+                    command.append("-CourtContinuity")
                 if self.spring:
                     command.append("-CourtSpring")
                 if self.uses_remainder(name):
