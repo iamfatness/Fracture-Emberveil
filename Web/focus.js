@@ -9,30 +9,29 @@ function setting(parent,x,y,z,w,h,d,color,lit=false,turn=0){
 const devices=heroes.map((_,h)=>{
  const node=group(focus),tone=tones[h],wings=[]
  const cuff=group(wrist)
- if(h>2){
-  const trim=[0,0,0,0x572d22,0x442b62,0x154f45,0x2a5079,0x741f35,0x5b274e][h]
-  // Faceted backplates use the hero's own enamel and inlay.
-  oval(cuff,0,.036,0,.077,.088,.044,trim)
-  const edge=h===6?ivory:metal
-  for(const side of [-1,1]){
-   setting(cuff,.036*side,.032,.033,.042,.068,.02,edge,false,-side*.28)
-   setting(cuff,.036*side,.032,.042,.034,.061,.017,trim,false,-side*.28)
-  }
-  setting(cuff,0,.034,.055,.023,.046,.012,edge)
-  setting(cuff,0,.034,.062,.016,.034,.012,tone,true)
-  cyl(cuff,0,-.15,0,.097,.128,.225,trim,h===3?7:12)
-  for(const y of [-.056,-.218]){
-   const r=y===-.056?.104:.127
-   cyl(cuff,0,y,0,r,r,.019,h===6?ivory:metal,12)
-   cyl(cuff,0,y-.015,0,r,r,.008,tone,12,true)
-  }
-  for(let j=-1;j<=1;j++){
-   const a=j*.62
-   setting(cuff,.108*sin(a),-.135,.108*cos(a),.028,.078,.018,metal).rotation.y=a
-   setting(cuff,.12*sin(a),-.135,.12*cos(a),.016,.048,.011,tone,true).rotation.y=a
-  }
-  batch(cuff)
+ const trim=[0x173670,0x842e1c,0x15485c,0x572d22,0x442b62,0x154f45,0x2a5079,0x741f35,0x5b274e][h]
+ const rays=[12,5,6,4,3,7,6,5,8][h]
+ for(let i=0;i<rays;i++){
+  const a=i*tau/rays+(h===3?pi/4:0)
+  const len=(h===0&&i%2?.009:.015)+(h===4?.005:0)
+  setting(cuff,.022*sin(a),.044+.022*cos(a),.062,.006,len,.004,i%2?metal:gilt,-a)
  }
+ for(const side of [-1,1]){
+  for(let j=0;j<3;j++){
+   const x=side*(.052-j*.003),y=.011+j*.03,z=.048+j*.004
+   const leaf=scalePlate(cuff,x,y+.005,z,.013,.024,.003,h===0?ivory:trim,-side*.56)
+   leaf.rotation.y=side*.36
+   const rib=setting(cuff,x,y+.005,z+.005,.003,.021,.002,gilt,false,-side*.56)
+   rib.rotation.y=side*.36
+   const r=.09+j*.012,a=side*.55
+   const m=scalePlate(cuff,r*sin(a),-.047-j*.079,r*cos(a),.015+j*.003,.031,.003,trim)
+   m.rotation.order='YXZ';m.rotation.y=a;m.rotation.x=-.15
+  }
+ }
+ forgeSection(cuff)
+ const gem=mesh(cuff,geo('gauntlet-stone',()=>new T.IcosahedronGeometry(1)),tone,0,.044,.071)
+ gem.scale.set(.013,.015,.009)
+ setting(cuff,0,.044,.08,.004,.009,.002,tone,true)
  // Korr's split basalt core opens into glowing fault lines.
  if(h===3){
   for(let j=0;j<6;j++){
@@ -141,4 +140,5 @@ function animateDevice(p,t,pulse,cycle){
   orbit.rotation.y=.27*sin(t*2)
   orbit.scale.setScalar(1+.16*pulse+.19*flare)
  }
+ articulate(pulse)
 }
