@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
 #include "Dominion.h"
+#include "TimerManager.h"
 #include "CourtState.generated.h"
 
 UCLASS()
@@ -9,6 +10,12 @@ class FRACTURE_API ACourtState : public AGameStateBase
 {
  GENERATED_BODY()
  FractureRules::Round Round;
+#if !UE_BUILD_SHIPPING
+ FTimerHandle SmokeTimer;
+ FString SmokePath;
+ void StartSmokeProbe();
+ void SampleDrill();
+#endif
  UPROPERTY() TObjectPtr<class UStaticMesh> Block;
 public:
  ACourtState();

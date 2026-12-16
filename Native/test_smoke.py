@@ -1,0 +1,68 @@
+"""Offline tests for the smoke judge only. Fixtures cannot certify an Unreal run."""
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import Mock
+
+from smoke import Sample, Session, progressed, replicated
+
+
+HOST = Sample.parse("1,1,1,-1,5,5,4,5,7,3,0,4.2,13")
+FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
+
+
+class SmokeJudge(unittest.TestCase):
+    def test_authority_and_fill(self):
+        self.assertTrue(replicated(dict(server=HOST, first=FIRST), 1))
+        for wrong in (HOST._replace(authority=0), HOST._replace(players=2),
+                      HOST._replace(moon_bots=4), HOST._replace(sun=6)):
+            self.assertFalse(replicated(dict(server=wrong, first=FIRST), 1))
+        self.assertFalse(replicated(dict(server=HOST, first=FIRST._replace(owned=1)), 1))
+        self.assertFalse(replicated(dict(server=HOST, first=FIRST._replace(authority=1)), 1))
+
+    def test_two_clients(self):
+        server = HOST._replace(players=2, moon_bots=4)
+        first = FIRST._replace(moon_bots=4)
+        rows = dict(server=server, first=first, second=first._replace(owned=1))
+        self.assertTrue(replicated(rows, 2))
+        self.assertFalse(replicated(dict(rows, second=first), 2))
+        self.assertFalse(replicated(dict(rows, first=first._replace(moon_score=0)), 2))
+        del rows["second"]
+        self.assertFalse(replicated(rows, 2))
+
+    def test_progress_requires_hits_occupancy_and_client_score(self):
+        start = dict(server=HOST._replace(moon_score=0), first=FIRST._replace(moon_score=0))
+        end = dict(server=HOST, first=FIRST)
+        self.assertTrue(progressed(start, end))
+        self.assertFalse(progressed(start, dict(end, server=HOST._replace(active=0))))
+        self.assertFalse(progressed(start, dict(end, server=HOST._replace(hits=0))))
+        self.assertFalse(progressed(start, dict(end, first=start["first"])))
+
+    def test_disconnect_reset(self):
+        empty = Sample.parse("1,1,0,-1,0,0,0,0,0,0,0,0,24.5")
+        self.assertTrue(replicated(dict(server=empty), 0))
+        self.assertFalse(replicated(dict(server=empty._replace(sun_bots=1)), 0))
+        self.assertFalse(replicated(dict(server=empty._replace(sun_score=.1)), 0))
+
+    def test_reject_corrupt_samples(self):
+        for value in ("nan", "-1", "101"):
+            with self.assertRaises(ValueError):
+                Sample.parse(f"1,1,1,-1,5,5,4,5,7,3,0,{value},13")
+
+    def test_read_only_complete_rows_and_fail_on_exit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            session = Session.__new__(Session)
+            session.directory = Path(folder)
+            peer = Mock(pid=42, returncode=1)
+            peer.poll.return_value = None
+            session.peers = {"server": peer}
+            self.assertEqual(session.collect(), {})
+            session.path(peer, "csv").write_text("1,1,1,-1,5,5,4,5,7,3,0,4.2,13\n1,1,")
+            self.assertEqual(session.collect(), {"server": HOST})
+            peer.poll.return_value = 1
+            with self.assertRaises(RuntimeError):
+                session.collect()
+
+
+if __name__ == "__main__":
+    unittest.main()

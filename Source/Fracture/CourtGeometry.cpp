@@ -17,6 +17,9 @@ ACourtState::ACourtState()
 void ACourtState::BeginPlay()
 {
     Super::BeginPlay();
+#if !UE_BUILD_SHIPPING
+    StartSmokeProbe();
+#endif
     AActor* Arena = GetWorld()->SpawnActor<AActor>();
     auto Box = [&](FVector Location, FVector Dimensions, bool bSolid = true)
     {
