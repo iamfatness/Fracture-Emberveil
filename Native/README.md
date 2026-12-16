@@ -344,3 +344,12 @@ python -B Native/capture.py $GameFolder --review --fight --sound --measure --req
 Use a fresh extraction. The 720p Sun opening checks the cyan miss and gold contact in frames 97-105 and 116-124 respectively. It measures the horizontal motion of bright colored pixels below the reticle. The audio check compares local cue counts with the logged arc activations when available. Both tests are specific to this scripted opening. Review the original frames when changing the scene, the animation or its timing.
 
 The effect uses the replicated LastSwing and owner-only LastContact and LastCount. A single 240 ms sprite plays after the server confirms a swing. Activations older than 240 ms are skipped. Only the controlled player's view creates components. The first-person arc does not indicate the reach or the exact intersection of a target. The server still checks the sweep volume and line of sight.
+
+### Observer sweep signals (build 57)
+
+```powershell
+python -B Native/sightline.py output/verified57 --signals
+python -B Native/sightline.py output/verified57 --signals --moon --height 1080
+```
+
+The standalone fixture checks for one allied and one rival cue. It poses the same unshielded hand at three distances and relations. Look for no ring on the 120 cm ally and cyan and ember rings respectively on the 370 cm ally and rival. These screenshots test presentation. Use the separate normal fight and network runs for actual simulation. The package script also checks the cook log for project shader fallback. Treat any resulting archive as invalid when this check fails.

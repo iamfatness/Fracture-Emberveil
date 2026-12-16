@@ -53,6 +53,13 @@ public:
     uint32 ReplicationPasses = 0;
     virtual void OnRep_ReplicatedMovement() override;
     void CaptureFight(int32 Frame);
+#if UE_BUILD_DEVELOPMENT
+    void CaptureCast(float Now, bool Start)
+    {
+        if (Start) LastSwing = Now;
+        if (!ReviewClips.IsEmpty()) UpdateReview(Now);
+    }
+#endif
     bool ShowsDawn() const;
 #endif
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
@@ -106,6 +113,8 @@ private:
     bool bCheckedGlove = false;
     UPROPERTY(Transient) TObjectPtr<class UNiagaraComponent> SweepArc;
     UPROPERTY(Transient) TObjectPtr<class UNiagaraComponent> ContactArc;
+    UPROPERTY(Transient) TObjectPtr<class UNiagaraComponent> CastRing;
+    float ObservedSwing = -1.f;
     float ShownSwing = -1.f;
     void UpdateSweep(float Now, bool Viewer);
     void UpdateHand(float Now,float Dt);

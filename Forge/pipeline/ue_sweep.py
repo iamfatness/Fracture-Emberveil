@@ -32,6 +32,31 @@ return energy*fade*edge;
 """
 
 
+# A broken sun ring stays on the free gauntlet. No hit information is
+# available to the observer and the center stays clear of the silhouette.
+CAST = """
+float t = saturate(Progress.x);
+float2 q = (Coord.xy-.5)*2.;
+float radius = length(q);
+float angle = atan2(q.y,q.x+.00001);
+float rise = smoothstep(0.,.35,t);
+float fall = 1.-smoothstep(.43,1.,t);
+float orbital = .53+.19*rise+.12*t;
+float d = abs(radius-orbital);
+float ray = abs(frac(angle*.95492966+.25*t)-.5);
+float crescent = smoothstep(.04,.17,ray);
+float filament = (1.-smoothstep(.01,.054,d))*crescent;
+float glow = exp(-13.*d)*(.25+.28*crescent);
+float facets = saturate(1.-abs(radius-orbital-.025)*7.-ray*9.);
+float echo = (1.-smoothstep(.012,.046,abs(radius-orbital+.125)))*
+             smoothstep(.35,.98,cos(angle*3.+t*5.));
+float pulse = (glow+filament*.56+facets*1.3+echo*.46)*smoothstep(.01,.19,t)*fall;
+float2 centered = (Viewport.xy-.5)*Extent.xy/max(1.,Extent.y);
+float clearAim = smoothstep(.046,.094,length(centered));
+return TINT*pulse*clearAim*(1.-smoothstep(.91,1.,radius));
+"""
+
+
 def run():
     import unreal as ue
     lib = ue.MaterialEditingLibrary
@@ -39,8 +64,10 @@ def run():
     folder = "/Game/Review/Sweep"
     if assets.does_directory_exist(folder):
         raise ValueError("Use a new Sweep folder")
-    for contact, name, tint in ((False,"Sweep","float3(.06,.68,1.3)"),
-                                (True,"Contact","float3(2.4,.83,.13)")):
+    for code, name, tint in ((ARC,"Sweep","float3(.06,.68,1.3)"),
+                             (ARC,"Contact","float3(2.4,.83,.13)"),
+                             (CAST,"AllyCast","float3(.015,.52,.95)"),
+                             (CAST,"RivalCast","float3(2.5,.24,.035)")):
         mat = ue.AssetToolsHelpers.get_asset_tools().create_asset(
             "M_"+name,folder,ue.Material,ue.MaterialFactoryNew())
         mat.set_editor_property("blend_mode",ue.BlendMode.BLEND_ADDITIVE)
@@ -50,13 +77,16 @@ def run():
         effect.set_editor_property("output_type",ue.CustomMaterialOutputType.CMOT_FLOAT3)
         pins = (("Coord",ue.MaterialExpressionTextureCoordinate),
                 ("Progress",ue.MaterialExpressionDynamicParameter))
+        if code==CAST:
+            pins += (("Viewport",ue.MaterialExpressionScreenPosition),
+                     ("Extent",ue.MaterialExpressionViewSize))
         inputs = []
         for key,_ in pins:
             port = ue.CustomInput()
             port.set_editor_property("input_name",key)
             inputs.append(port)
         effect.set_editor_property("inputs",inputs)
-        effect.set_editor_property("code",ARC.replace("TINT",tint).replace("CONTACT",str(contact).lower()))
+        effect.set_editor_property("code",code.replace("TINT",tint).replace("CONTACT",str(name=="Contact").lower()))
         for i,(key,cls) in enumerate(pins):
             node = lib.create_material_expression(mat,cls,-640,i*150)
             if not lib.connect_material_expressions(node,"",effect,key):
@@ -65,7 +95,7 @@ def run():
             raise RuntimeError("Sweep output")
         if not assets.save_loaded_asset(mat,False):
             raise RuntimeError("Cannot save material")
-        system = ue.SweepAuthoring.create_sweep(mat,contact)
+        system = ue.SweepAuthoring.create_sweep(mat,name)
         if not system or not assets.save_loaded_asset(system,False):
             raise RuntimeError("Cannot build "+name)
 

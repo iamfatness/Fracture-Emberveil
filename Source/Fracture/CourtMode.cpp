@@ -307,10 +307,19 @@ void ACourtHUD::DrawHUD()
                     It->SetActorHiddenInGame(Placed || (Ally && Frames>=200));
                     if (Placed) continue;
                     Placed = true;
-                    const float Distance = Frames<100 ? (Ally ? 120.f : 375.f) :
+                    const bool Signals = FParse::Param(FCommandLine::Get(),TEXT("CaptureSignals"));
+                    if (Signals && ((Frames<200)!=Ally))
+                    {
+                        It->SetActorHiddenInGame(true);
+                        continue;
+                    }
+                    const float Distance = Signals ? (Frames<100 ? 120.f : 370.f) : Frames<100 ? (Ally ? 120.f : 375.f) :
                         Frames<200 ? (Ally ? 410.f : 620.f) : 120.f;
                     It->SetActorLocationAndRotation(Local->GetActorLocation()+Distance*Local->GetActorForwardVector(),
-                        Local->GetActorRotation()+FRotator(0,Ally ? 0 : 180,0));
+                        Local->GetActorRotation()+FRotator(0,Ally && !Signals ? 0 : 180,0));
+                    if (Signals)
+                        It->CaptureCast(GetWorld()->GetGameState<ACourtState>()->GetServerWorldTimeSeconds(),
+                            Frames==42 || Frames==147 || Frames==297);
                 }
             }
         }

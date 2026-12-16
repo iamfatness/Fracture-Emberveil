@@ -428,7 +428,7 @@ void AVaelPawn::Tick(float DeltaSeconds)
         UpdateHand(Now,DeltaSeconds);
         UpdateSweep(Now,true);
     }
-    else if (SweepArc) UpdateSweep(Now,false);
+    else if (SweepArc || CastRing) UpdateSweep(Now,false);
 }
 
 void AVaelPawn::SetDrillBot(bool bEnabled)

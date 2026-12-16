@@ -150,6 +150,17 @@ def audio_stats(samples, frames):
     return peak, rms, side
 
 
+def observed_sweeps(text):
+    totals = [0,0]
+    for line in re.findall(r"Observed sweep ([^\r\n]+)",text):
+        side,age,distance = line.split()
+        if (side not in ("0","1") or not 0<=float(age)<=.14 or
+                not (150 if side=="1" else 310)<=float(distance)<=1200):
+            raise ValueError("Invalid observer sweep")
+        totals[int(side)] += 1
+    return totals
+
+
 def sweep_events(text):
     events = []
     for line in re.findall(r"Sweep arc ([^\r\n]+)",text):
@@ -169,6 +180,9 @@ def check_mix(raw, text, fight):
     print("Local cues", local, "remote cues", remote)
     if not remote[2] or (fight and not all(local[k] for k in (0,2,3,4))):
         raise ValueError("Missing remote sweep or local fight cues")
+    if fight and "Observed sweep " in text:
+        ally,rival = observed_sweeps(text)
+        print("Observer sweep triggers",dict(ally=ally,rival=rival))
     if fight and "Sweep arc " in text:
         events = sweep_events(text)
         if len(events)!=local[2] or sum(hit for _,hit in events)!=local[6]:
@@ -296,6 +310,8 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
             "-NoScreenMessages", "-abslog=" + str(log)]
     if sightline:
         args.extend(["-CaptureSightline","-BENCHMARK","-FPS=30"])
+        if sightline=="signals":
+            args.append("-CaptureSignals")
         if sightline=="solid":
             args.append("-SolidAllies")
     if full_round:
@@ -342,7 +358,9 @@ def capture(game, review, movie=None, moon=False, advance=False, fight=False, so
                    text.count("Vael review mesh and six clips loaded") < 10 or
                    "missing usage flag SkeletalMesh" in text or "Failed to compile Material" in text):
         raise RuntimeError(f"Check imported review assets in {log}")
-    if sightline and text.count("Vael close ally mask loaded")!=(10 if sightline=="mask" else 0):
+    if sightline=="signals" and observed_sweeps(text)!=[1,1]:
+        raise ValueError("Expected a suppressed close cue and one cue per side")
+    if sightline and text.count("Vael close ally mask loaded")!=(0 if sightline=="solid" else 10):
         raise ValueError("Unexpected friendly sightline material")
     if review:
         check_livery(text, moon)

@@ -10,6 +10,6 @@ class USweepAuthoring : public UBlueprintFunctionLibrary
 public:
 #if WITH_EDITOR
     UFUNCTION(BlueprintCallable, Category="Fracture|Review")
-    static class UNiagaraSystem* CreateSweep(class UMaterialInterface* Surface, bool Contact);
+    static class UNiagaraSystem* CreateSweep(class UMaterialInterface* Surface, FName Style);
 #endif
 };

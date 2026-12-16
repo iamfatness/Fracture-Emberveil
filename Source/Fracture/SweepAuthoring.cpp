@@ -12,11 +12,13 @@
 #include "Materials/MaterialInterface.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 
-UNiagaraSystem* USweepAuthoring::CreateSweep(UMaterialInterface* Surface, bool Contact)
+UNiagaraSystem* USweepAuthoring::CreateSweep(UMaterialInterface* Surface, FName Style)
 {
     UClass* Template = FindObject<UClass>(nullptr,TEXT("/Script/Niagara.NiagaraStatelessEmitterDefault"));
     if (!Surface || !Template) return nullptr;
-    const FString Name = Contact ? TEXT("NS_Contact") : TEXT("NS_Sweep");
+    const bool Observer = Style==TEXT("AllyCast") || Style==TEXT("RivalCast");
+    if (!Observer && Style!=TEXT("Contact") && Style!=TEXT("Sweep")) return nullptr;
+    const FString Name = TEXT("NS_")+Style.ToString();
     const FString Path = TEXT("/Game/Review/Sweep/")+Name;
     if (FPackageName::DoesPackageExist(Path)) return nullptr;
     auto* System = NewObject<UNiagaraSystem>(CreatePackage(*Path),*Name,RF_Public|RF_Standalone|RF_Transactional);
@@ -47,7 +49,7 @@ UNiagaraSystem* USweepAuthoring::CreateSweep(UMaterialInterface* Surface, bool C
         if (auto* Init = Cast<UNiagaraStatelessModule_InitializeParticle>(Module.Get()))
         {
             Init->LifetimeDistribution.InitConstant(.24f);
-            Init->SpriteSizeDistribution.InitConstant(FVector2f(98,38));
+            Init->SpriteSizeDistribution.InitConstant(Observer ? FVector2f(42,42) : FVector2f(98,38));
             Initialized = true;
         }
     }

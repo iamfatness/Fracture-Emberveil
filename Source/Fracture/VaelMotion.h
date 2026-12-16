@@ -40,6 +40,12 @@ namespace VaelMotion
         float Phase;
     };
 
+    // Keep allied cues outside the friendly sightline mask and suppress stale swings.
+    inline bool ShowCast(float Age, float Distance, bool Rival)
+    {
+        return Age>=0 && Age<=.14f && Distance>=(Rival ? 150.f : 310.f) && Distance<=1200.f;
+    }
+
     inline Pose Select(float Now, float LastSwing, float VeilUntil, bool Airborne,
                        float VerticalSpeed, float Speed, Clip Previous)
     {

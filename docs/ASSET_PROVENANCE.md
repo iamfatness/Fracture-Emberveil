@@ -51,3 +51,7 @@ Build 38 uses the original six 014-06 sequence assets and the existing face and 
 ### Vael Close Sweep
 
 Forge/pipeline/ue_sweep.py generates two original additive materials from a procedural curve, secondary thread, glints and a contact flare. Source/Fracture/SweepAuthoring.cpp creates both Niagara systems with the installed UE 5.9 lightweight emitter template, a single burst, an age curve on the first dynamic material channel and the project materials. No external textures, VFX packs or character assets are imported by this step. These are private native review assets.
+
+### Observer sweep signals
+
+The same generator authors the two additional 42 cm Niagara sprites for the free hand. The broken ring, facets, echo and color gradients are analytic material functions. Both attach to hand_L in the internal 014-06 rig. No new external assets.

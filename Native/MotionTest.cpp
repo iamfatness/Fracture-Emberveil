@@ -8,6 +8,10 @@
 int main()
 {
     using namespace VaelMotion;
+    assert(ShowCast(0,150,true) && ShowCast(.14f,1200,false));
+    assert(!ShowCast(.141f,300,true) && !ShowCast(-.01f,350,false));
+    assert(!ShowCast(.04f,149,true) && !ShowCast(.04f,309,false));
+    assert(ShowCast(.04f,310,false) && !ShowCast(.04f,1201,true));
     CourtAim::Settings Aim;
     assert(Aim.Fov==96 && std::abs(Aim.Look(10,true)-1.2f)<.0001f);
     assert(Aim.Look(10,false)==-Aim.Look(10,true));

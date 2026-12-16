@@ -50,7 +50,15 @@ try {
     if ($Action -eq "Smoke") {
         & python "$PSScriptRoot/smoke.py" "$EngineRoot/Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
     } elseif ($Action -eq "Package") {
-        & "$batch/RunUAT.bat" BuildCookRun "-project=$project" -nop4 -unattended -utf8output -platform=Win64 -clientconfig=Development -build -cook -map=/Engine/Maps/Entry -stage -pak -archive "-archivedirectory=$root/Saved/WindowsDev"
+        # Unreal may return success after substituting the default material.
+        $shaderFailure = $null
+        & "$batch/RunUAT.bat" BuildCookRun "-project=$project" -nop4 -unattended -utf8output -platform=Win64 -clientconfig=Development -build -cook -map=/Engine/Maps/Entry -stage -pak -archive "-archivedirectory=$root/Saved/WindowsDev" 2>&1 | ForEach-Object {
+            if ($_ -match "Failed to compile Material /Game/|Cooking a material resource .*doesn.t have a valid ShaderMap") {
+                $shaderFailure = $_.ToString()
+            }
+            $_
+        }
+        if ($shaderFailure) { throw "Invalid cooked material. $shaderFailure" }
     } elseif ($Action -in "Drill","Host","Join") {
         $editor = "$EngineRoot/Engine/Binaries/Win64/UnrealEditor.exe"
         $reviewArgs = @()

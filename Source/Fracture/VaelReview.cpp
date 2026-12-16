@@ -149,9 +149,41 @@ void AVaelPawn::UpdateReview(float Now)
         if (Relation != ReviewRelation)
         {
             ReviewRelation = Relation;
+            static const FName FreeHand(TEXT("hand_L"));
+            if (FApp::CanEverRender() && !FParse::Param(FCommandLine::Get(),TEXT("nullrhi")) &&
+                GetMesh()->GetBoneIndex(FreeHand)!=INDEX_NONE)
+            {
+                if (!CastRing)
+                {
+                    CastRing = NewObject<UNiagaraComponent>(this);
+                    CastRing->SetupAttachment(GetMesh(),FreeHand);
+                    CastRing->SetAutoActivate(false);
+                    CastRing->SetOwnerNoSee(true);
+                    CastRing->RegisterComponent();
+                }
+                CastRing->SetAsset(LoadObject<UNiagaraSystem>(nullptr,Relation ?
+                    TEXT("/Game/Review/Sweep/NS_RivalCast.NS_RivalCast") :
+                    TEXT("/Game/Review/Sweep/NS_AllyCast.NS_AllyCast")));
+            }
             for (int32 Slot=0; Slot<GetMesh()->GetNumMaterials(); ++Slot)
                 GetMesh()->SetMaterial(Slot,Relation ? RivalSurface.Get() : AllySurface.Get());
             UE_LOG(LogTemp,Display,TEXT("Vael livery viewer=%d side=%d rival=%d"),Local->Team,Team,Relation);
+        }
+    }
+    if (CastRing && Local && Local!=this && LastSwing>=0 && Now>=LastSwing && ObservedSwing<LastSwing)
+    {
+        // Assign once even if occluded. No late flashes on reappearing from cover.
+        ObservedSwing = LastSwing;
+        const float Distance = GetDistanceTo(Local);
+        if (VaelMotion::ShowCast(Now-LastSwing,Distance,ReviewRelation==1) &&
+            CastRing->GetAsset() && Viewer->LineOfSightTo(this))
+        {
+            CastRing->Activate(true);
+            if (FParse::Param(FCommandLine::Get(),TEXT("FractureCapture")) ||
+                FParse::Param(FCommandLine::Get(),TEXT("CourtRenderTest")))
+            {
+                UE_LOG(LogTemp,Display,TEXT("Observed sweep %d %.4f %.2f"),ReviewRelation,Now-LastSwing,Distance);
+            }
         }
     }
     const FVector MotionVelocity = GetVelocity();
@@ -204,6 +236,8 @@ void AVaelPawn::UpdateDawn(float Now)
 void AVaelPawn::UpdateSweep(float Now, bool Viewer)
 {
 #if UE_BUILD_DEVELOPMENT
+    if (CastRing && CastRing->IsActive() && (Viewer || HP<=0 || Now<LastSwing || Now-LastSwing>.42f))
+        CastRing->DeactivateImmediate();
     if (!SweepArc || !ContactArc) return;
     if (!Viewer || HP<=0 || LastSwing<0 || Now-LastSwing>.34f)
     {

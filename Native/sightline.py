@@ -35,5 +35,9 @@ if __name__=="__main__":
     parser.add_argument("game",type=Path)
     parser.add_argument("--height",type=int,choices=(720,1080),default=720)
     parser.add_argument("--moon",action="store_true")
+    parser.add_argument("--signals",action="store_true",help="Check cast ring cues on the free hand")
     args = parser.parse_args()
-    compare(args.game.resolve(),args.height,args.moon)
+    if args.signals:
+        capture(args.game.resolve(),True,height=args.height,moon=args.moon,sightline="signals")
+    else:
+        compare(args.game.resolve(),args.height,args.moon)

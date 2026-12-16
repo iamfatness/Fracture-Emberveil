@@ -56,6 +56,7 @@ def finish(project, engine, bpy):
                         "-unattended", "-RenderOffScreen", "-nop4", "-nosplash", "-nullrhi", "-nosound"],
                        cwd=project, check=True)
     for name in ("Finish/M_VaelAtlas", "Finish/M_Horizon", "Grip/Grip", "Grip/M_Grip",
+                 "Sweep/M_AllyCast", "Sweep/M_RivalCast", "Sweep/NS_AllyCast", "Sweep/NS_RivalCast",
                  "Sweep/M_Sweep", "Sweep/M_Contact", "Sweep/NS_Sweep", "Sweep/NS_Contact",
                  "Dawn/M_Dawn", "Dominion/M_Seal", "Hand/Palm", "Hand/Release", "Hand/M_Hand", "Livery/M_Ally", "Livery/M_AllyClose", "Livery/M_Rival"):
         if not (project / "Content/Review" / (name+".uasset")).is_file():
