@@ -207,7 +207,7 @@ function buildCourt(T){
  for(let j=0;j<dust.length;j+=3){dust[j]=Math.random()*24-12;dust[j+1]=Math.random()*7;dust[j+2]=Math.random()*18-9}
  motes.setAttribute('position',new T.BufferAttribute(dust,3))
  scene.add(new T.Points(motes,new T.PointsMaterial({color:0xffbf65,size:.063,map:fade,transparent:true,blending:T.AdditiveBlending,depthWrite:false})))
- const atlas=new T.TextureLoader().load('HEROATLAS')
+ const atlas=new T.TextureLoader().load('HEROATLAS',refreshPortrait)
  atlas.colorSpace=T.SRGBColorSpace
  const enamel=new T.MeshStandardMaterial({map:atlas,roughness:.49,metalness:.14})
  // Remap front/side UV coordinates into each hero's atlas column.
@@ -232,7 +232,7 @@ function buildCourt(T){
  m.material=enamel
  return m
  }
- const sunMap=new T.TextureLoader().load('SUNIMAGE')
+ const sunMap=new T.TextureLoader().load('SUNIMAGE',refreshPortrait)
  sunMap.colorSpace=T.SRGBColorSpace;sunMap.anisotropy=4
  const sunPlate=new T.MeshStandardMaterial({map:sunMap,roughness:.48,metalness:.19,side:T.DoubleSide})
  const championMats={}
@@ -265,7 +265,7 @@ function buildCourt(T){
   }
   return silk.get(color)
  }
- const harnessMap=new T.TextureLoader().load('REGALIAIMAGE')
+ const harnessMap=new T.TextureLoader().load('REGALIAIMAGE',refreshPortrait)
  harnessMap.colorSpace=T.SRGBColorSpace
  harnessMap.anisotropy=4
  const harness=new T.MeshStandardMaterial({map:harnessMap,bumpMap:harnessMap,bumpScale:.0035,roughness:.43,metalness:.26,side:T.DoubleSide})
@@ -644,7 +644,13 @@ function buildCourt(T){
  const inspect=document.querySelector('#inspect'),spin=document.querySelector('#spin')
  const pose=document.querySelector('#pose'),freeze=document.querySelector('#freeze'),zoomBtn=document.querySelector('#distance')
  let portraitRig,stage,lens,frameId,playhead=0,paused=false,wide=false,then=0
+ // Coalesce changes while paused. Drawing the same frame caused a GPU readback
+ // every refresh, even when no pose, texture or camera changed.
+ function refreshPortrait(){
+  if(dialog.open && frameId==null)frameId=requestAnimationFrame(drawPortrait)
+ }
  function drawPortrait(now){
+  frameId=null
   if(!dialog.open)return
   if(!paused)playhead+=Math.min(.1,(now-then)/1000)
   then=now
@@ -658,7 +664,7 @@ function buildCourt(T){
   lens.position.set(0,y,wide?3.93:1.08);lens.lookAt(0,y,0)
   renderer.autoClear=true;renderer.info.reset();renderer.render(stage,lens)
   preview.getContext('2d').drawImage(renderer.domElement,0,0,1280,720)
-  frameId=requestAnimationFrame(drawPortrait)
+  if(!paused)refreshPortrait()
  }
  inspect.hidden=false
  inspect.onclick=()=>{
@@ -673,15 +679,16 @@ function buildCourt(T){
   }
   dialog.showModal();renderer.shadowMap.enabled=false
   renderer.setSize(1280,720,false);preset=null
-  then=performance.now();frameId=requestAnimationFrame(drawPortrait)
+  then=performance.now();refreshPortrait()
  }
- dialog.onclose=()=>cancelAnimationFrame(frameId)
+ dialog.onclose=()=>{if(!dialog.open){cancelAnimationFrame(frameId);frameId=null}}
  document.querySelector('#leave').onclick=()=>dialog.close()
- pose.onchange=()=>{playhead=paused?({Sweep:.25,Impact:.33,Idle:1.2}[pose.value]??.42):0}
- freeze.onclick=()=>{paused=!paused;freeze.textContent=paused?'Play':'Pause'}
- zoomBtn.onclick=()=>{wide=!wide;zoomBtn.textContent=wide?'Face':'Full body'}
+ pose.onchange=()=>{playhead=paused?({Sweep:.25,Impact:.33,Idle:1.2}[pose.value]??.42):0;refreshPortrait()}
+ freeze.onclick=()=>{paused=!paused;freeze.textContent=paused?'Play':'Pause';then=performance.now();refreshPortrait()}
+ zoomBtn.onclick=()=>{wide=!wide;zoomBtn.textContent=wide?'Face':'Full body';refreshPortrait()}
+ spin.oninput=refreshPortrait
  preview.onpointerdown=e=>preview.setPointerCapture(e.pointerId)
- preview.onpointermove=e=>{if(preview.hasPointerCapture(e.pointerId))spin.value=+spin.value+e.movementX*.45}
+ preview.onpointermove=e=>{if(preview.hasPointerCapture(e.pointerId)){spin.value=+spin.value+e.movementX*.45;refreshPortrait()}}
 // Per-hero attack poses. The camera stays independent of the hands.
 const motion=[
  [0,0,0,0,0,0],[-.014,.035,.062,.24,-.08,.15],

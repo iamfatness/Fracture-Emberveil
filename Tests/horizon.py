@@ -35,7 +35,7 @@ with sync_playwright() as pw:
         page.evaluate("""([tilt,forge])=>{
           menu.hidden=true;pitch=tilt;w.forge=forge;draw();menu.hidden=false
         }""",[tilt,forge])
-        shot=page.screenshot(path=out/(name+'.png'))
+        shot=page.screenshot(path=out/(name+'.png'),timeout=90000 if args.software else 30000)
         dark=page.evaluate('''async encoded=>{
           const image=new Image()
           image.src='data:image/png;base64,'+encoded
