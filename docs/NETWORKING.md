@@ -2,11 +2,11 @@
 
 Web/host.js requires the existing INVITE and same-origin WebSocket upgrades. A room receives its own v14 namespace. The server selects slots, advances combat and returns authoritative snapshots. Clients send intent around 30 Hz, interpolate display positions and anticipate cast feedback. For the local camera they replay up to 100 ms of movement and jump inputs from the last acknowledged pose. This stops after 150 ms without a snapshot. Walls and nearby players constrain the preview. The server still owns every collision, hit, movement ability and score. There is no hit rewind. Acknowledgments echo only that client's timestamp and measure time to the latest accepted input, including snapshot scheduling.
 
-A 50 ms timer accumulates wall time and consumes 1/60 s ticks, limiting catch-up to 150 ms per callback. Input expires after 450 ms. One-shot actions are cleared after one tick. Persistent overload still loses time. Test disconnects, packet jitter, stale inputs, reconnects and region latency before hosting.
+The clock schedules the next 1/60 s step from integer tick credit and sends a snapshot every second step. A late callback catches up by at most 150 ms and publishes only the newest state. The final result goes out immediately. A small input burst allowance accepts up to four intents arriving together, replenishing one allowance per 20 ms. Input expires after 450 ms. One-shot actions are cleared after one tick. Persistent overload still loses time. Test disconnects, packet jitter, stale inputs, reconnects and region latency before hosting.
 
 ## Local verification
 
-From Ops run npm ci, then node smoke.mjs. DURATION_MS=60000 selects the longer scenario. Miniflare uses ephemeral random credentials. All twelve sockets must receive the full human-slot state and damage must occur. A local minute produced 59.999 Hz and at least 1,157 snapshots per peer, with 13,824 echoed samples at 21 ms median and 37 ms P95. These results exclude internet transport.
+From Ops run npm ci, then node smoke.mjs. DURATION_MS=60000 selects the longer scenario. Miniflare uses ephemeral random credentials. All twelve sockets must receive the full human-slot state and damage must occur. The earlier 50 ms scheduler in a local minute produced 59.999 Hz and at least 1,157 snapshots per peer, with 13,824 echoed samples at 21 ms median and 37 ms P95. These results exclude internet transport.
 
 ## Deployment
 
@@ -38,4 +38,26 @@ A 60-second local run with 12 clients measured 59.98 Hz, at least 1,165 snapshot
 
 The private Worker version e8143571-131f-4441-b777-64a8cf8ba5a3 adds a single optional GUEST_DIGEST binding. Its SHA-256 input includes the expiration in milliseconds and 32 random bytes encoded as hex. Expiration applies to each new page request and WebSocket upgrade. Existing sessions can finish. The original INVITE remains required for the service. Removing GUEST_DIGEST or rolling back to the input patch revokes new guest connections. Preserve existing bindings during later code uploads. Never put a live link in version control.
 
-The initial guest URL returned 200 with no-store and the expected pointer guard. Missing and altered codes returned 403. Twelve local clients using a mix of both invite types joined one room. Local checks also rejected expired keys, overlong validity and missing configuration. No production match was opened during this check.
+The initial guest URL returned 200 with no-store and the expected pointer guard. Missing and altered codes returned 403. Twelve local clients using a mix of both invite types joined one room. Local checks also rejected expired keys, overlong validity and missing configuration. A subsequent live check used two WebSocket clients in an isolated 5v5 room. They observed the same round identifier, distinct slots, ten players and echoes of their own inputs. No human gameplay was evaluated.
+
+## Timing candidate cab41b9
+
+Press P online for SIM (simulation ticks per second on the host clock), NET (snapshots per host second) and P95 (95th percentile receive interval on the client clock). The window holds up to 91 snapshots. ACK shows age of the latest echoed intent, which may supersede earlier inputs. It does not measure the time to every individual button press. Stalls over 200 ms trigger a waiting indicator.
+
+New clients request wire version 1 for the socket only. Common player fields occupy fixed positions in an array. Additional fields travel on the same row as a keyed object. Each packet is self-contained. Preserve column order for this version. Existing clients continue receiving keyed JSON. The server serializes at most one payload per format per broadcast. Tests/wire.cjs compared 900 decoded snapshots across both arenas and all formats. From Ops use MIXED_WIRE=1 to alternate formats during the socket test.
+
+The client uses three ticks (50 ms) of display history for other players. It corrects the playback clock gradually, keeps health and decisions authoritative, and avoids blending across deaths, hero changes or large displacements. A gap above 150 ms discards history. The local player keeps the separate prediction path. The camera can still correct abruptly on collisions. No interpolation algorithm can reconstruct a missed event from unavailable data.
+
+### Local twelve-client results
+
+One minute per scenario, same machine running Miniflare, no added transport delay. KiB/s counts application payload bytes before protocol overhead. The simulation target is 60 Hz. Short samples and snapshot endpoints introduce measurement error.
+
+| Scenario | Simulation Hz | Updates/s | P95 gap ms | P99 gap ms | Worst gap ms | KiB/s per client | P95 echo age ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Prior 50 ms callback | 59.983 | 19.37 | 52.65 | 53.07 | 54.26 | 135.53 | 35 |
+| Individual tick deadlines, keyed JSON | 60.000 | 29.98 | 34.80 | 35.47 | 37.78 | 209.12 | 35 |
+| Individual tick deadlines, wire 1 | 60.000 | 29.98 | 34.74 | 35.16 | 36.13 | 104.38 | 35 |
+
+Tests/smooth.cjs compares the old exponential filter and the tick timeline on the same 30 Hz input stream. A constant 3 m/s target receives 8, 0, 19, 5 and 14 ms of cyclic added delay. P95 absolute speed error after warmup changed from 1.868 to 0.090 m/s at 60 Hz, 1.723 to 0.090 at 144 Hz and 1.774 to 0.090 at 240 Hz. This is synthetic movement. It excludes rendering, human perception, physical display timing and internet variability.
+
+The cab41b9 Windows transport job ran the mixed-format twelve-client check at 59.91 Hz over ten seconds. P95 delivery gap was 47.44 ms and P95 echo age was 51 ms. A separate two-browser test used the classic renderer, injected 40 to 59 ms delay in both directions and held incoming messages for a short interruption. Prediction, stale freeze, recovery, team slots, rejoin and linked replay privacy checks passed. This validates browser transport and excludes 3D performance.

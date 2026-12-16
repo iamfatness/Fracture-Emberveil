@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-from smoke import Sample, Session, progressed, replicated
+from smoke import tick_report, Sample, Session, progressed, replicated
 
 
 HOST = Sample.parse("1,1,1,-1,5,5,4,5,7,3,0,4.2,13")
@@ -12,6 +12,20 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    def test_server_intervals(self):
+        stamps = [i/60 for i in range(1801)]
+        report = tick_report(stamps, 30)
+        self.assertTrue(report["meets60Hz"])
+        self.assertAlmostEqual(report["p99Ms"], 1000/60)
+        stamps[-1] += .12
+        report = tick_report(stamps, 30)
+        self.assertFalse(report["meets60Hz"])
+        self.assertEqual(report["over50Ms"], 1)
+        self.assertAlmostEqual(report["worstMs"], 120+1000/60)
+        for bad in ([], [0, 1], [0, 0, 31], [2, 1, 40], [0, float("nan"), 31]):
+            with self.assertRaises(ValueError):
+                tick_report(bad, 30)
+
     def test_authority_and_fill(self):
         self.assertTrue(replicated(dict(server=HOST, first=FIRST), 1))
         for wrong in (HOST._replace(authority=0), HOST._replace(players=2),

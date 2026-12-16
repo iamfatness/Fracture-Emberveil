@@ -70,3 +70,9 @@ The portable simulation advances five pawns together at 60 Hz with acceleration 
 | Sheltered return | 3.25 s | 3.82 s |
 
 These are deterministic regression fixtures. They exclude death wait, attacks, enemy pressure, moving blockers beyond the five teammates, engine friction, step physics and networking. Run the UE smoke test and review live returns in the editor before treating the estimates as playtest timings.
+
+### Server frame pacing
+
+The non-shipping smoke probe records monotonic timestamps at each game mode tick with two human-controlled slots. The test keeps both clients connected for at least 30 seconds after the replicated duel is detected, with eight bots completing the drill. Timestamps stay in memory until a requested shutdown and are saved under the server process ID with a .ticks suffix. The 65,536-sample cap bounds memory. Other quarter-second CSV writes still contribute overhead.
+
+The JSON serverPacing object includes elapsed seconds, interval count, effective Hz, P95, P99, maximum gap, counts above 25 and 50 ms, and a separate meets60Hz result. A smoke pass checks functionality and evidence completeness. Inspect meets60Hz independently. This measures game mode cadence on a local editor server with rendering disabled. It cannot establish client presentation, packet cadence or dedicated shipping hardware performance. Only the Python report tests have run.

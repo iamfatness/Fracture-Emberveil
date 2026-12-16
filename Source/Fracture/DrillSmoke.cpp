@@ -6,6 +6,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformTime.h"
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformProcess.h"
 #include "Misc/CommandLine.h"
@@ -26,6 +27,15 @@ void ACourtState::StartSmokeProbe()
     GetWorldTimerManager().SetTimer(SmokeTimer,this,&ACourtState::SampleDrill,.25f,true);
 }
 
+// Hold raw timestamps until shutdown. File writes inside Tick distort the
+// interval distribution, particularly on machines with real-time indexing.
+void ACourtState::MeasureServerFrame(int32 Humans)
+{
+    if (SmokePath.IsEmpty() || GetNetMode() != NM_DedicatedServer) return;
+    if (Humans == 2 && DuelTimes.Num() < 65536)
+        DuelTimes.Add(FPlatformTime::Seconds());
+}
+
 void ACourtState::SampleDrill()
 {
     const ENetMode Mode = GetNetMode();
@@ -33,6 +43,14 @@ void ACourtState::SampleDrill()
     if (IFileManager::Get().FileExists(*(SmokePath+TEXT(".quit"))))
     {
         GetWorldTimerManager().ClearTimer(SmokeTimer);
+        if (Mode == NM_DedicatedServer && !DuelTimes.IsEmpty())
+        {
+            FString Times;
+            for (double Stamp : DuelTimes)
+                Times += FString::Printf(TEXT("%.9f\n"), Stamp);
+            FFileHelper::SaveStringToFile(Times, *(SmokePath+TEXT(".ticks")),
+                FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+        }
         FPlatformMisc::RequestExit(false);
         return;
     }

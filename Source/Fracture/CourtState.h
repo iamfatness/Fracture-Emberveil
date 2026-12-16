@@ -15,6 +15,10 @@ class FRACTURE_API ACourtState : public AGameStateBase
  FString SmokePath;
  void StartSmokeProbe();
  void SampleDrill();
+ TArray<double> DuelTimes;
+public:
+ void MeasureServerFrame(int32 Humans);
+private:
 #endif
  UPROPERTY() TObjectPtr<class UStaticMesh> Block;
 public:

@@ -73,6 +73,21 @@ def progressed(before, current):
     )
 
 
+def tick_report(times, required_seconds):
+    if len(times) < 2 or not all(map(math.isfinite, times)):
+        raise ValueError("Missing or invalid server tick timestamps")
+    ms = [(b-a)*1000 for a, b in zip(times, times[1:])]
+    seconds = times[-1]-times[0]
+    if min(ms) <= 0 or seconds < required_seconds:
+        raise ValueError("Server clock reversed or insufficient capture duration")
+    ordered = sorted(ms)
+    hz = len(ms)/seconds
+    return dict(seconds=seconds, intervals=len(ms), hz=hz, meets60Hz=hz >= 60,
+                p95Ms=ordered[math.ceil(.95*len(ms))-1],
+                p99Ms=ordered[math.ceil(.99*len(ms))-1], worstMs=ordered[-1],
+                over25Ms=sum(t > 25 for t in ms), over50Ms=sum(t > 50 for t in ms))
+
+
 class Session:
     def __init__(self, editor, timeout):
         self.editor, self.timeout = editor, timeout
@@ -152,11 +167,23 @@ class Session:
             self.start("second")
             self.wait("Moon possession and eight bots", 2,
                       lambda rows: all(r.sun_score+r.moon_score >= 1 for r in rows.values()))
+            # Measure real server frames, including hitches, while both clients
+            # stay connected. The periodic scoreboard samples cannot show these.
+            hold = 30
+            deadline = time.monotonic() + hold
+            while time.monotonic() < deadline:
+                time.sleep(.25)
+                if not replicated(self.collect(), 2):
+                    raise RuntimeError("Lost replicated duel during pacing capture")
             self.stop("second")
             self.wait("bot refill after Moon leaves", 1)
             self.stop("first")
             self.wait("empty server and cleared score", 0)
+            stamps = self.path(self.peers["server"], "ticks")
             self.stop("server")
+            self.report["serverPacing"] = tick_report(
+                [float(t) for t in stamps.read_text().splitlines()], hold)
+            print("Dedicated server game mode", self.report["serverPacing"])
             self.report["result"] = "passed"
         except BaseException as error:
             self.report.update(result="failed", error=str(error))

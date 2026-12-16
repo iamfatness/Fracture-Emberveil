@@ -93,6 +93,9 @@ void ACourtMode::Tick(float DeltaSeconds)
     ACourtState* State = GetWorld()->GetGameState<ACourtState>();
     if (!State) return;
     const auto Roster = ReadRoster(GetWorld());
+#if !UE_BUILD_SHIPPING
+    State->MeasureServerFrame(Roster.Players[0]+Roster.Players[1]);
+#endif
     if (Roster.Players[0]+Roster.Players[1] == 0)
     {
         for (TActorIterator<AVaelPawn> It(GetWorld()); It; ++It) It->Destroy();
