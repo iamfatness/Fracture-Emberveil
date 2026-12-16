@@ -1,5 +1,15 @@
 name: Competitive slice
-on: [push, pull_request, workflow_dispatch]
+on:
+  workflow_dispatch:
+    inputs:
+      archive:
+        description: Build and test the offline archive
+        type: boolean
+        default: false
+      court:
+        description: Capture court views
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -27,7 +37,7 @@ jobs:
             output/*.jpg
           retention-days: 7
   offline-archive:
-    if: github.event.repository.private && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[archive]')))
+    if: github.event.repository.private && inputs.archive
     runs-on: windows-latest
     timeout-minutes: 28
     steps:
@@ -83,7 +93,7 @@ jobs:
       - name: Opposing browsers with jitter and a delivery pause
         run: python Tests/room.py --transport --delay
   court-views:
-    if: github.event.repository.private && contains(github.event.head_commit.message, '[court]')
+    if: github.event.repository.private && inputs.court
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
