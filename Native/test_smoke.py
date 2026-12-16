@@ -2,7 +2,7 @@
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from smoke import tick_report, Sample, Session, progressed, replicated
 
@@ -12,6 +12,20 @@ FIRST = Sample.parse("0,0,1,0,5,5,4,5,7,0,0,3.9,12.8")
 
 
 class SmokeJudge(unittest.TestCase):
+    @patch("smoke.subprocess.CREATE_NO_WINDOW", 0x08000000, create=True)
+    @patch("smoke.subprocess.Popen")
+    def test_no_desktop_windows(self, launch):
+        session = Session.__new__(Session)
+        session.editor, session.directory = Path("editor"), Path("logs")
+        session.token, session.port, session.peers, session.report = "test", 7777, {}, {}
+        for name in ("server", "first", "second"):
+            session.start(name)
+            args = launch.call_args.args[0]
+            for flag in ("-RenderOffScreen", "-nullrhi", "-unattended", "-nosplash",
+                         "-MULTIHOME=127.0.0.1"):
+                self.assertIn(flag, args)
+            self.assertEqual(launch.call_args.kwargs["creationflags"], 0x08000000)
+
     def test_server_intervals(self):
         stamps = [i/60 for i in range(1801)]
         report = tick_report(stamps, 30)

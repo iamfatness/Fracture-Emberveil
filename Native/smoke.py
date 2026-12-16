@@ -105,7 +105,7 @@ class Session:
         role = (["/Engine/Maps/Entry", "-server", f"-port={self.port}"]
                 if name == "server" else [f"127.0.0.1:{self.port}", "-game"])
         command = [str(self.editor), str(ROOT / "Fracture.uproject"), *role,
-                   "-MULTIHOME=127.0.0.1", "-nullrhi", "-nosound", "-unattended",
+                   "-MULTIHOME=127.0.0.1", "-RenderOffScreen", "-nullrhi", "-nosound", "-unattended",
                    "-nosplash", "-NoSteam", "-NoCrashDialog", "-NoLiveCoding",
                    "-ExecCmds=t.MaxFPS 60", f"-FractureSmoke={self.token}",
                    f"-abslog={self.directory / (name + '.log')}"]
