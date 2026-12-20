@@ -115,8 +115,8 @@ function ray(x,y,u,v){
  return d
 }
 const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)
-function slide(p,x,y){
- function free(u,v){return floorAt(blocks===foundry,u,v)<=Math.max(0,p.lift)+.4&&!blocks.some(([a,b,c,d])=>u>a-.33&&u<c+.33&&v>b-.33&&v<d+.33)}
+function slide(p,x,y,blocksForMap=blocks){
+ function free(u,v){return floorAt(blocksForMap===foundry,u,v)<=Math.max(0,p.lift)+.4&&!blocksForMap.some(([a,b,c,d])=>u>a-.33&&u<c+.33&&v>b-.33&&v<d+.33)}
  if(free(p.x+x,p.y))p.x+=x
  if(free(p.x,p.y+y))p.y+=y
 }
@@ -126,7 +126,7 @@ function revive(p){
 }
 function match(n,forge=false,plans=null){
  blocks=forge?foundry:basalt
- const w={count:[0,0],n,radius:pointRadius(n),forge,plans,score:[0,0],zone:0,players:[],win:-1,time:0,bolts:[],tick:0}
+ const w={contestedTicks:0,tiedTicks:0,count:[0,0],n,radius:pointRadius(n),forge,plans,score:[0,0],zone:0,players:[],win:-1,time:0,bolts:[],tick:0}
  for(let i=0;i<n*2;i++){
   let team=i%2,slot=i>>1
   let p={home:forge?15.2:14.4,uid:i,team,slot,h:(plans?lineups[plans[team]]:[0,1,2,1,2,0])[slot],charge:0,alts:0,ults:0,kills:0,heal:0,shot:0,contact:0,hurt:0}
@@ -268,6 +268,22 @@ function separate(ready){
   }
  }
 }
+function movePlayer(w,p,m,dt,ground,u,v){
+  const speed=p.h===3&&Math.hypot(p.x,p.y)>w.radius?1.12:p.h===4&&p.lift>ground+.05?1.2:p.h===5&&p.hp<87.5?1.15:1
+  const s=dt*heroes[p.h][5]*speed*(p.returning?1.33:1)*p.boost*(p.slow?(p.h===0?.815:.63):1)*(p.h===7&&p.active?1.3:1)/Math.max(1,Math.hypot(m.f,m.r))
+  const tx=s*(m.f*u-m.r*v)/dt,tz=s*(m.f*v+m.r*u)/dt
+  const dx=tx-p.vx,dz=tz-p.vz
+  const acc=p.lift>ground+.03?15:!m.f&&!m.r?56:39
+  const k=Math.min(1,acc*dt/(Math.hypot(dx,dz)||1))
+  p.vx+=k*dx;p.vz+=k*dz
+  const ox=p.x,oz=p.y
+  slide(p,p.vx*dt,p.vz*dt,w.forge?foundry:basalt)
+  if(p.x===ox)p.vx=0
+  if(p.y===oz)p.vz=0
+  const floor=floorAt(w.forge,p.x,p.y)
+  p.land=Math.max(0,p.land-dt*4)
+  if(p.lift<=floor){if(p.vy< -3)p.land=Math.min(1,-p.vy/6);p.lift=floor;p.vy=0}
+}
 function step(w,inputs,dt){
  blocks=w.forge?foundry:basalt
  if(w.win>=0)return
@@ -296,20 +312,7 @@ function step(w,inputs,dt){
   if(p.wind>0){p.wind=Math.max(0,p.wind-dt-1e-12);if(!p.wind){p.ult=kit[4];p.ults++}}
   if(m.ultimate&&p.charge>=100&&!p.ult&&!p.wind){p.wind=.5;p.charge=0}
   if(p.returning&&(Math.abs(p.x)<8.5||m.fire||cast||alt||p.wind))p.returning=false
-  const speed=p.h===3&&Math.hypot(p.x,p.y)>w.radius?1.12:p.h===4&&p.lift>ground+.05?1.2:p.h===5&&p.hp<87.5?1.15:1
-  const s=dt*heroes[p.h][5]*speed*(p.returning?1.33:1)*p.boost*(p.slow?(p.h===0?.815:.63):1)*(p.h===7&&p.active?1.3:1)/Math.max(1,Math.hypot(m.f,m.r))
-  const tx=s*(m.f*u-m.r*v)/dt,tz=s*(m.f*v+m.r*u)/dt
-  const dx=tx-p.vx,dz=tz-p.vz
-  const acc=p.lift>ground+.03?15:!m.f&&!m.r?56:39
-  const k=Math.min(1,acc*dt/(Math.hypot(dx,dz)||1))
-  p.vx+=k*dx;p.vz+=k*dz
-  const ox=p.x,oz=p.y
-  slide(p,p.vx*dt,p.vz*dt)
-  if(p.x===ox)p.vx=0
-  if(p.y===oz)p.vz=0
-  const floor=floorAt(w.forge,p.x,p.y)
-  p.land=Math.max(0,p.land-dt*4)
-  if(p.lift<=floor){if(p.vy< -3)p.land=Math.min(1,-p.vy/6);p.lift=floor;p.vy=0}
+  movePlayer(w,p,m,dt,ground,u,v)
   ready.push({p,m,u,v,cast,alt})
  }
  if(w.plans)separate(ready)
@@ -423,6 +426,7 @@ function step(w,inputs,dt){
  for(let p of w.players)if(!p.dead&&Math.hypot(p.x,p.y)<w.radius)count[p.team]++
  w.zone=count[0]?(count[1]?3:1):count[1]?2:0
  w.count=count
+ if(w.zone===3){w.contestedTicks++;if(count[0]===count[1])w.tiedTicks++}
  // A numerical advantage slowly earns progress during a contested fight.
  if(count[0]!==count[1]){
   const t=count[0]>count[1]?0:1

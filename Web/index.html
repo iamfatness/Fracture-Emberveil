@@ -65,7 +65,7 @@ main select:disabled{opacity:.75}
 </main>
 <dialog id=analysis><header><b id=clock></b><button onclick="this.closest('dialog').close()">Back to lobby</button></header>
 <canvas id=mapView width=900 height=460></canvas><input id=seek type=range min=0 value=0 aria-label="Replay time">
-<div id=roundStats style="font-size:13px;color:#b8e7ee;margin:7px"></div><button id=playback>Play</button> &nbsp; Gold rings show ultimates · R and X count casts &nbsp; <button id=saveTrace>Export JSON</button></dialog>
+<div id=roundStats style="font-size:13px;color:#b8e7ee;margin:7px"></div><div id=matchStats style="font-size:13px;color:#b8e7ee;margin:7px"></div><button id=playback>Play</button> &nbsp; Gold rings show ultimates · R and X count casts &nbsp; <button id=saveTrace>Export JSON</button></dialog>
 <dialog id=portrait aria-label="Vael character viewer">
 <header>VAEL &nbsp; · &nbsp; DAWN KEEPER<button id=leave>Back to match setup</button></header>
 <canvas id=preview width=1280 height=720></canvas>
@@ -84,10 +84,12 @@ function performanceHUD(now,elapsed){
   stats=Math.round(1000*samples.length/samples.reduce((a,b)=>a+b))+' FPS   P95 '+samples[Math.ceil(.95*samples.length)-1].toFixed(1)+' ms'
   nextStats=now+400
  }
- g.save();g.fillStyle='#06101ee6';g.fillRect(16,16,252,55)
+ g.save();g.fillStyle='#06101ee6';g.fillRect(16,16,252,online?76:55)
  g.font='bold 15px monospace';g.fillStyle='#7fffe6';g.textAlign='left'
  g.fillText(stats,27,38);g.fillStyle='#fff'
- g.fillText(quality.value+' · '+renderStats.calls+' calls',27,58);g.restore()
+ g.fillText(quality.value+' · '+renderStats.calls+' calls',27,58)
+ if(online)g.fillText(link.status(now),27,79)
+ g.restore()
 }
 const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),menu=$('main'),size=$('#size'),msg=$('#status')
 let w,id=0,angle=0,keys={},sock,online=location.protocol==='https:',url=new URL(location.href)
@@ -151,16 +153,18 @@ function tickLocal(world,player,m,dt){
 function soloSupport(world,player){
  return !world.players.some(q=>q!==player&&!q.dead&&q.team===player.team&&role(q.h)===2&&dist(player,q)<=7)
 }
+/*NETWORK*/
+let link
 /*REPLAY*/
 function start(i){
  if(sock)return
- wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
+ link=networkSession();sent=0;wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
 
  if(online){
  url.searchParams.set('room',room);url.searchParams.set('n',size.value);url.searchParams.set('hero',i);url.searchParams.set('team',team.value)
  sock=new WebSocket('wss://'+location.host+'/play'+url.search)
  msg.textContent='Joining court…'
- const current=sock; sock.onmessage=e=>{if(current!==sock||current.readyState!==1)return;let data=JSON.parse(e.data);w=data.w;if(!menu.hidden){id=data.id;angle=w.players[id].a;menu.hidden=true}capture(w);if(w.win>=0)end()}
+ const current=sock; sock.onmessage=e=>{if(current!==sock||current.readyState!==1)return;let data=JSON.parse(e.data);w=data.w;if(!menu.hidden){id=data.id;angle=w.players[id].a;menu.hidden=true}link.receive(w,id,data.ack,performance.now());capture(w);if(w.win>=0)end()}
  sock.onclose=e=>{if(current!==sock)return;sock=null;document.exitPointerLock();if(!w||w.win<0){menu.hidden=false;msg.textContent=e.reason||'Disconnected. Select a hero to retry.'}}
  }else{w=match(+size.value,arena.value==="forge",plans());id=join(w,i,+team.value);angle=w.players[id].a;menu.hidden=true}
  c.requestPointerLock()?.catch(()=>{})
@@ -197,7 +201,7 @@ function displayFrame(state,dt){
  if(!online)return state
  if(!view||view.players.length!==state.players.length)view={players:state.players.map(q=>({...q}))}
  view.players.forEach((q,i)=>{
- let target=state.players[i],alpha=i===id?1-Math.exp(-dt*51):1-Math.exp(-dt*28)
+ let target=i===id&&link.pose||state.players[i],alpha=i===id?1-Math.exp(-dt*65):1-Math.exp(-dt*28)
  if(dist(q,target)>1.4||q.dead||target.dead)alpha=1
  let x=q.x+(target.x-q.x)*alpha,y=q.y+(target.y-q.y)*alpha,lift=q.lift+(target.lift-q.lift)*alpha
  Object.assign(q,target,{x,y,lift})
@@ -358,7 +362,10 @@ function frame(now){
  let m={a:angle,pitch:court3?pitch:0,jump:jumpTap||!!keys.Space,f:(keys.KeyW||0)-(keys.KeyS||0),r:(keys.KeyD||0)-(keys.KeyA||0),fire:fireTap||!!keys.Mouse||!!keys.KeyF,alt:altTap,ultimate:ultTap,skill:abilityTap||!!keys.KeyE}
  anticipate(w.players[id],m,now)
  if(!online){tickLocal(w,id,m,dt);capture(w)}
- else if(sock?.readyState===1&&now-sent>40){sock.send(JSON.stringify(m));sent=now;altTap=ultTap=false;fireTap=jumpTap=abilityTap=false}
+ else if(sock?.readyState===1){
+  link.advance(w,id,m,dt,now)
+  if(now-sent>40){sock.send(JSON.stringify({...m,seq:link.send(now)}));sent=now;altTap=ultTap=false;fireTap=jumpTap=abilityTap=false}
+ }
  let display=displayFrame(w,dt);trackCombat(display,id,now);draw(display);performanceHUD(now,elapsed);if(!online&&w.win>=0)end()
  }
  requestAnimationFrame(frame)

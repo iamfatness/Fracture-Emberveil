@@ -1,11 +1,16 @@
 // Local, sampled tactical replay. Never persist a room URL or access key.
 let tape=null,playing=0
 function capture(w,force=false){
- if(!tape)tape={version:'0.13',localSlot:id,radius:w.radius,map:w.forge?'Foundry Steps':'Basalt Court',forge:w.forge,n:w.n,plans:w.plans,frames:[]}
+ if(!tape)tape={version:'0.13',online,localSlot:id,radius:w.radius,map:w.forge?'Foundry Steps':'Basalt Court',forge:w.forge,n:w.n,plans:w.plans,frames:[]}
  const a=tape.frames,last=a[a.length-1]
  if(last&&(w.tick===last.tick||(!force&&w.tick-last.tick<12&&w.win<0)))return
  a.push({tick:w.tick,time:+w.time.toFixed(2),score:w.score.map(Math.floor),zone:w.zone,count:w.count,
  players:w.players.map(p=>({h:p.h,t:p.team,high:floorAt(w.forge,p.x,p.y)>.4,wind:p.wind>0,recap:p.recap||undefined,x:+p.x.toFixed(2),y:+p.y.toFixed(2),hp:Math.ceil(p.hp),dead:!!p.dead,ko:p.kills,heal:Math.floor(p.heal),r:p.alts,xCasts:p.ults,ult:p.ult>0,human:!!p.human}))})
+ tape.teams=[0,1].map(team=>{
+  const roster=w.players.filter(p=>p.team===team)
+  return {heroes:roster.map(p=>heroes[p.h][0]),healing:Math.round(roster.reduce((sum,p)=>sum+p.heal,0))}
+ })
+ tape.objective={contestedSeconds:w.contestedTicks/60,tiedSeconds:w.tiedTicks/60,majoritySeconds:(w.contestedTicks-w.tiedTicks)/60}
  $('#review').hidden=false
 }
 function showMoment(){
@@ -70,6 +75,11 @@ function analyze(tape){
 $('#review').onclick=()=>{
  const s=tape.localSummary=analyze(tape)
  $('#roundStats').textContent='You   /   '+s.secondsOnPoint+'s on point   ·   '+s.secondsHigh+'s elevated   ·   '+s.secondsDead+'s dead   ·   '+(s.completedReturns?s.meanDeathToRing+'s mean return  ('+s.meanRun+'s travel)':'No completed return')
+ const teams=tape.teams
+ tape.network=tape.online?link.report():null
+ const o=tape.objective,ack=tape.network?.inputAckMs
+ $('#matchStats').textContent=o.contestedSeconds.toFixed(1)+'s contested ('+o.tiedSeconds.toFixed(1)+'s tied) · West / East healing '+teams[0].healing+' / '+teams[1].healing+
+  (ack?' · Input ack p50 / p95 '+Math.round(ack.p50)+' / '+Math.round(ack.p95)+' ms':'')
  $('#seek').max=tape.frames.length-1;$('#seek').value=0
  $('#analysis').showModal();showMoment()
 }

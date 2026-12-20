@@ -65,7 +65,7 @@ main select:disabled{opacity:.75}
 </main>
 <dialog id=analysis><header><b id=clock></b><button onclick="this.closest('dialog').close()">Back to lobby</button></header>
 <canvas id=mapView width=900 height=460></canvas><input id=seek type=range min=0 value=0 aria-label="Replay time">
-<div id=roundStats style="font-size:13px;color:#b8e7ee;margin:7px"></div><button id=playback>Play</button> &nbsp; Gold rings show ultimates · R and X count casts &nbsp; <button id=saveTrace>Export JSON</button></dialog>
+<div id=roundStats style="font-size:13px;color:#b8e7ee;margin:7px"></div><div id=matchStats style="font-size:13px;color:#b8e7ee;margin:7px"></div><button id=playback>Play</button> &nbsp; Gold rings show ultimates · R and X count casts &nbsp; <button id=saveTrace>Export JSON</button></dialog>
 <dialog id=portrait aria-label="Vael character viewer">
 <header>VAEL &nbsp; · &nbsp; DAWN KEEPER<button id=leave>Back to match setup</button></header>
 <canvas id=preview width=1280 height=720></canvas>
@@ -189,8 +189,8 @@ function ray(x,y,u,v){
  return d
 }
 const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)
-function slide(p,x,y){
- function free(u,v){return floorAt(blocks===foundry,u,v)<=Math.max(0,p.lift)+.4&&!blocks.some(([a,b,c,d])=>u>a-.33&&u<c+.33&&v>b-.33&&v<d+.33)}
+function slide(p,x,y,blocksForMap=blocks){
+ function free(u,v){return floorAt(blocksForMap===foundry,u,v)<=Math.max(0,p.lift)+.4&&!blocksForMap.some(([a,b,c,d])=>u>a-.33&&u<c+.33&&v>b-.33&&v<d+.33)}
  if(free(p.x+x,p.y))p.x+=x
  if(free(p.x,p.y+y))p.y+=y
 }
@@ -200,7 +200,7 @@ function revive(p){
 }
 function match(n,forge=false,plans=null){
  blocks=forge?foundry:basalt
- const w={count:[0,0],n,radius:pointRadius(n),forge,plans,score:[0,0],zone:0,players:[],win:-1,time:0,bolts:[],tick:0}
+ const w={contestedTicks:0,tiedTicks:0,count:[0,0],n,radius:pointRadius(n),forge,plans,score:[0,0],zone:0,players:[],win:-1,time:0,bolts:[],tick:0}
  for(let i=0;i<n*2;i++){
   let team=i%2,slot=i>>1
   let p={home:forge?15.2:14.4,uid:i,team,slot,h:(plans?lineups[plans[team]]:[0,1,2,1,2,0])[slot],charge:0,alts:0,ults:0,kills:0,heal:0,shot:0,contact:0,hurt:0}
@@ -342,6 +342,22 @@ function separate(ready){
   }
  }
 }
+function movePlayer(w,p,m,dt,ground,u,v){
+  const speed=p.h===3&&Math.hypot(p.x,p.y)>w.radius?1.12:p.h===4&&p.lift>ground+.05?1.2:p.h===5&&p.hp<87.5?1.15:1
+  const s=dt*heroes[p.h][5]*speed*(p.returning?1.33:1)*p.boost*(p.slow?(p.h===0?.815:.63):1)*(p.h===7&&p.active?1.3:1)/Math.max(1,Math.hypot(m.f,m.r))
+  const tx=s*(m.f*u-m.r*v)/dt,tz=s*(m.f*v+m.r*u)/dt
+  const dx=tx-p.vx,dz=tz-p.vz
+  const acc=p.lift>ground+.03?15:!m.f&&!m.r?56:39
+  const k=Math.min(1,acc*dt/(Math.hypot(dx,dz)||1))
+  p.vx+=k*dx;p.vz+=k*dz
+  const ox=p.x,oz=p.y
+  slide(p,p.vx*dt,p.vz*dt,w.forge?foundry:basalt)
+  if(p.x===ox)p.vx=0
+  if(p.y===oz)p.vz=0
+  const floor=floorAt(w.forge,p.x,p.y)
+  p.land=Math.max(0,p.land-dt*4)
+  if(p.lift<=floor){if(p.vy< -3)p.land=Math.min(1,-p.vy/6);p.lift=floor;p.vy=0}
+}
 function step(w,inputs,dt){
  blocks=w.forge?foundry:basalt
  if(w.win>=0)return
@@ -370,20 +386,7 @@ function step(w,inputs,dt){
   if(p.wind>0){p.wind=Math.max(0,p.wind-dt-1e-12);if(!p.wind){p.ult=kit[4];p.ults++}}
   if(m.ultimate&&p.charge>=100&&!p.ult&&!p.wind){p.wind=.5;p.charge=0}
   if(p.returning&&(Math.abs(p.x)<8.5||m.fire||cast||alt||p.wind))p.returning=false
-  const speed=p.h===3&&Math.hypot(p.x,p.y)>w.radius?1.12:p.h===4&&p.lift>ground+.05?1.2:p.h===5&&p.hp<87.5?1.15:1
-  const s=dt*heroes[p.h][5]*speed*(p.returning?1.33:1)*p.boost*(p.slow?(p.h===0?.815:.63):1)*(p.h===7&&p.active?1.3:1)/Math.max(1,Math.hypot(m.f,m.r))
-  const tx=s*(m.f*u-m.r*v)/dt,tz=s*(m.f*v+m.r*u)/dt
-  const dx=tx-p.vx,dz=tz-p.vz
-  const acc=p.lift>ground+.03?15:!m.f&&!m.r?56:39
-  const k=Math.min(1,acc*dt/(Math.hypot(dx,dz)||1))
-  p.vx+=k*dx;p.vz+=k*dz
-  const ox=p.x,oz=p.y
-  slide(p,p.vx*dt,p.vz*dt)
-  if(p.x===ox)p.vx=0
-  if(p.y===oz)p.vz=0
-  const floor=floorAt(w.forge,p.x,p.y)
-  p.land=Math.max(0,p.land-dt*4)
-  if(p.lift<=floor){if(p.vy< -3)p.land=Math.min(1,-p.vy/6);p.lift=floor;p.vy=0}
+  movePlayer(w,p,m,dt,ground,u,v)
   ready.push({p,m,u,v,cast,alt})
  }
  if(w.plans)separate(ready)
@@ -497,6 +500,7 @@ function step(w,inputs,dt){
  for(let p of w.players)if(!p.dead&&Math.hypot(p.x,p.y)<w.radius)count[p.team]++
  w.zone=count[0]?(count[1]?3:1):count[1]?2:0
  w.count=count
+ if(w.zone===3){w.contestedTicks++;if(count[0]===count[1])w.tiedTicks++}
  // A numerical advantage slowly earns progress during a contested fight.
  if(count[0]!==count[1]){
   const t=count[0]>count[1]?0:1
@@ -515,10 +519,12 @@ function performanceHUD(now,elapsed){
   stats=Math.round(1000*samples.length/samples.reduce((a,b)=>a+b))+' FPS   P95 '+samples[Math.ceil(.95*samples.length)-1].toFixed(1)+' ms'
   nextStats=now+400
  }
- g.save();g.fillStyle='#06101ee6';g.fillRect(16,16,252,55)
+ g.save();g.fillStyle='#06101ee6';g.fillRect(16,16,252,online?76:55)
  g.font='bold 15px monospace';g.fillStyle='#7fffe6';g.textAlign='left'
  g.fillText(stats,27,38);g.fillStyle='#fff'
- g.fillText(quality.value+' · '+renderStats.calls+' calls',27,58);g.restore()
+ g.fillText(quality.value+' · '+renderStats.calls+' calls',27,58)
+ if(online)g.fillText(link.status(now),27,79)
+ g.restore()
 }
 const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),menu=$('main'),size=$('#size'),msg=$('#status')
 let w,id=0,angle=0,keys={},sock,online=location.protocol==='https:',url=new URL(location.href)
@@ -582,14 +588,80 @@ function tickLocal(world,player,m,dt){
 function soloSupport(world,player){
  return !world.players.some(q=>q!==player&&!q.dead&&q.team===player.team&&role(q.h)===2&&dist(player,q)<=7)
 }
+// Predict only walking on a private copy. Every snapshot replaces the base pose.
+// The Worker samples held commands, so replay is an estimate, capped at 150 ms.
+function networkSession(){
+ const sent=new Map(),history=[],acks=[],gaps=[],corrections=[]
+ let seq=0,lastAck=0,last=null,remainder=0,pose=null
+ function predict(w,m){
+  const ground=floorAt(w.forge,pose.x,pose.y)
+  movePlayer(w,pose,m,1/60,ground,Math.cos(m.a),Math.sin(m.a))
+ }
+ function summary(values){
+  if(!values.length)return null
+  const sorted=values.slice().sort((a,b)=>a-b)
+  const percentile=p=>+sorted[Math.ceil(sorted.length*p)-1].toFixed(3)
+  return {samples:values.length,p50:percentile(.5),p95:percentile(.95),max:percentile(1)}
+ }
+ return {
+  get pose(){return pose},
+  send(now){
+   sent.set(++seq,now)
+   sent.delete(seq-64)
+   return seq
+  },
+  receive(w,id,ack,now){
+   if(last!==null)gaps.push(now-last)
+   const p=w.players[id]
+   const reset=!pose||pose.dead||p.dead||w.win>=0||now-last>250||!Number.isSafeInteger(ack)
+   last=now
+   if(ack>lastAck&&sent.has(ack)){
+    acks.push(now-sent.get(ack))
+    lastAck=ack
+   }
+   const previous=pose
+   pose={...p}
+   if(reset){history.length=0;remainder=0;return}
+   while(history.length&&history[0].seq<=ack)history.shift()
+   for(const entry of history)predict(w,entry.m)
+   corrections.push(dist(previous,pose))
+  },
+  advance(w,id,m,dt,now){
+   if(now-last>250){
+    pose=null;history.length=0;remainder=0
+    return
+   }
+   if(!pose||w.players[id].dead||w.win>=0)return
+   remainder+=dt
+   while(remainder>=1/60){
+    remainder-=1/60
+    if(history.length>=9)continue
+    history.push({seq:seq+1,m})
+    predict(w,m)
+   }
+  },
+  status(now){
+   if(now-last>250)return 'Waiting for server'
+   return 'Ack '+(acks.length?Math.round(acks.at(-1))+' ms':'…')+'   Gap '+(gaps.length?Math.round(gaps.at(-1))+' ms':'…')
+  },
+  report(){return {inputAckMs:summary(acks),snapshotGapMs:summary(gaps),correctionMeters:summary(corrections)}}
+ }
+}
+
+let link
 // Local, sampled tactical replay. Never persist a room URL or access key.
 let tape=null,playing=0
 function capture(w,force=false){
- if(!tape)tape={version:'0.13',localSlot:id,radius:w.radius,map:w.forge?'Foundry Steps':'Basalt Court',forge:w.forge,n:w.n,plans:w.plans,frames:[]}
+ if(!tape)tape={version:'0.13',online,localSlot:id,radius:w.radius,map:w.forge?'Foundry Steps':'Basalt Court',forge:w.forge,n:w.n,plans:w.plans,frames:[]}
  const a=tape.frames,last=a[a.length-1]
  if(last&&(w.tick===last.tick||(!force&&w.tick-last.tick<12&&w.win<0)))return
  a.push({tick:w.tick,time:+w.time.toFixed(2),score:w.score.map(Math.floor),zone:w.zone,count:w.count,
  players:w.players.map(p=>({h:p.h,t:p.team,high:floorAt(w.forge,p.x,p.y)>.4,wind:p.wind>0,recap:p.recap||undefined,x:+p.x.toFixed(2),y:+p.y.toFixed(2),hp:Math.ceil(p.hp),dead:!!p.dead,ko:p.kills,heal:Math.floor(p.heal),r:p.alts,xCasts:p.ults,ult:p.ult>0,human:!!p.human}))})
+ tape.teams=[0,1].map(team=>{
+  const roster=w.players.filter(p=>p.team===team)
+  return {heroes:roster.map(p=>heroes[p.h][0]),healing:Math.round(roster.reduce((sum,p)=>sum+p.heal,0))}
+ })
+ tape.objective={contestedSeconds:w.contestedTicks/60,tiedSeconds:w.tiedTicks/60,majoritySeconds:(w.contestedTicks-w.tiedTicks)/60}
  $('#review').hidden=false
 }
 function showMoment(){
@@ -654,6 +726,11 @@ function analyze(tape){
 $('#review').onclick=()=>{
  const s=tape.localSummary=analyze(tape)
  $('#roundStats').textContent='You   /   '+s.secondsOnPoint+'s on point   ·   '+s.secondsHigh+'s elevated   ·   '+s.secondsDead+'s dead   ·   '+(s.completedReturns?s.meanDeathToRing+'s mean return  ('+s.meanRun+'s travel)':'No completed return')
+ const teams=tape.teams
+ tape.network=tape.online?link.report():null
+ const o=tape.objective,ack=tape.network?.inputAckMs
+ $('#matchStats').textContent=o.contestedSeconds.toFixed(1)+'s contested ('+o.tiedSeconds.toFixed(1)+'s tied) · West / East healing '+teams[0].healing+' / '+teams[1].healing+
+  (ack?' · Input ack p50 / p95 '+Math.round(ack.p50)+' / '+Math.round(ack.p95)+' ms':'')
  $('#seek').max=tape.frames.length-1;$('#seek').value=0
  $('#analysis').showModal();showMoment()
 }
@@ -680,13 +757,13 @@ $('#saveTrace').onclick=()=>{
 
 function start(i){
  if(sock)return
- wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
+ link=networkSession();sent=0;wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
 
  if(online){
  url.searchParams.set('room',room);url.searchParams.set('n',size.value);url.searchParams.set('hero',i);url.searchParams.set('team',team.value)
  sock=new WebSocket('wss://'+location.host+'/play'+url.search)
  msg.textContent='Joining court…'
- const current=sock; sock.onmessage=e=>{if(current!==sock||current.readyState!==1)return;let data=JSON.parse(e.data);w=data.w;if(!menu.hidden){id=data.id;angle=w.players[id].a;menu.hidden=true}capture(w);if(w.win>=0)end()}
+ const current=sock; sock.onmessage=e=>{if(current!==sock||current.readyState!==1)return;let data=JSON.parse(e.data);w=data.w;if(!menu.hidden){id=data.id;angle=w.players[id].a;menu.hidden=true}link.receive(w,id,data.ack,performance.now());capture(w);if(w.win>=0)end()}
  sock.onclose=e=>{if(current!==sock)return;sock=null;document.exitPointerLock();if(!w||w.win<0){menu.hidden=false;msg.textContent=e.reason||'Disconnected. Select a hero to retry.'}}
  }else{w=match(+size.value,arena.value==="forge",plans());id=join(w,i,+team.value);angle=w.players[id].a;menu.hidden=true}
  c.requestPointerLock()?.catch(()=>{})
@@ -723,7 +800,7 @@ function displayFrame(state,dt){
  if(!online)return state
  if(!view||view.players.length!==state.players.length)view={players:state.players.map(q=>({...q}))}
  view.players.forEach((q,i)=>{
- let target=state.players[i],alpha=i===id?1-Math.exp(-dt*51):1-Math.exp(-dt*28)
+ let target=i===id&&link.pose||state.players[i],alpha=i===id?1-Math.exp(-dt*65):1-Math.exp(-dt*28)
  if(dist(q,target)>1.4||q.dead||target.dead)alpha=1
  let x=q.x+(target.x-q.x)*alpha,y=q.y+(target.y-q.y)*alpha,lift=q.lift+(target.lift-q.lift)*alpha
  Object.assign(q,target,{x,y,lift})
@@ -2173,7 +2250,10 @@ function frame(now){
  let m={a:angle,pitch:court3?pitch:0,jump:jumpTap||!!keys.Space,f:(keys.KeyW||0)-(keys.KeyS||0),r:(keys.KeyD||0)-(keys.KeyA||0),fire:fireTap||!!keys.Mouse||!!keys.KeyF,alt:altTap,ultimate:ultTap,skill:abilityTap||!!keys.KeyE}
  anticipate(w.players[id],m,now)
  if(!online){tickLocal(w,id,m,dt);capture(w)}
- else if(sock?.readyState===1&&now-sent>40){sock.send(JSON.stringify(m));sent=now;altTap=ultTap=false;fireTap=jumpTap=abilityTap=false}
+ else if(sock?.readyState===1){
+  link.advance(w,id,m,dt,now)
+  if(now-sent>40){sock.send(JSON.stringify({...m,seq:link.send(now)}));sent=now;altTap=ultTap=false;fireTap=jumpTap=abilityTap=false}
+ }
  let display=displayFrame(w,dt);trackCombat(display,id,now);draw(display);performanceHUD(now,elapsed);if(!online&&w.win>=0)end()
  }
  requestAnimationFrame(frame)

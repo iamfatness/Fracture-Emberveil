@@ -22,6 +22,8 @@ with sync_playwright() as pw:
  p.screenshot(path='/tmp/review12.png')
  with p.expect_download() as download:p.locator('#saveTrace').click()
  data=json.loads(download.value.path().read_text())
+ assert data['network'] is None and len(data['teams'][0]['heroes'])==6
+ assert data['objective']['contestedSeconds']>=data['objective']['tiedSeconds']>=0
  assert data['n']==6 and data['forge'] and 'key=' not in str(data)
  assert 'secondsOnPoint' in data['localSummary'] and data['radius']==5.2
  assert max(x['xCasts'] for f in data['frames'] for x in f['players'])==1

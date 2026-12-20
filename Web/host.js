@@ -24,11 +24,12 @@ export class Court {
  }
  s.addEventListener('close',leave);s.addEventListener('error',leave)
  s.addEventListener('message',e=>{
- let now=Date.now();if(now-last<20||typeof e.data!=='string'||e.data.length>260)return
+ let now=Date.now();if(!this.peers.has(s)||now-last<20||typeof e.data!=='string'||e.data.length>260)return
  last=now
- try{let {a,f,r,fire,skill,alt,ultimate,pitch=0,jump}=JSON.parse(e.data)
- if([a,f,r,pitch].every(Number.isFinite)&&Math.abs(pitch)<=1.21&&Math.abs(f)<=1&&Math.abs(r)<=1){let prev=this.inputs[id]
- this.inputs[id]={a,f,r,pitch,alt:!!alt||!!prev?.alt,ultimate:!!ultimate||!!prev?.ultimate,jump:!!jump||!!prev?.tapJump,fire:!!fire||!!prev?.tapFire,skill:!!skill||!!prev?.tapSkill,
+ try{let {seq=0,a,f,r,fire,skill,alt,ultimate,pitch=0,jump}=JSON.parse(e.data)
+ if(Number.isSafeInteger(seq)&&seq>=0&&[a,f,r,pitch].every(Number.isFinite)&&Math.abs(pitch)<=1.21&&Math.abs(f)<=1&&Math.abs(r)<=1){let prev=this.inputs[id]
+ if(prev&&seq<=prev.seq&&prev.seq)return
+ this.inputs[id]={seq,a,f,r,pitch,alt:!!alt||!!prev?.alt,ultimate:!!ultimate||!!prev?.ultimate,jump:!!jump||!!prev?.tapJump,fire:!!fire||!!prev?.tapFire,skill:!!skill||!!prev?.tapSkill,
  tapJump:!!jump||!!prev?.tapJump,tapFire:!!fire||!!prev?.tapFire,tapSkill:!!skill||!!prev?.tapSkill,
  held:[!!jump,!!fire,!!skill],seenAt:now};seen=now}
  }catch{}
@@ -45,7 +46,7 @@ export class Court {
  }
  const state=JSON.stringify(this.w,(k,v)=>typeof v==='number'?Math.round(v*1000)/1000:v)
  for(let [peer,i] of this.peers){
- try{peer.send('{"id":'+i+',"w":'+state+'}')
+ try{peer.send('{"id":'+i+',"ack":'+(this.inputs[i]?.seq||0)+',"w":'+state+'}')
  if(this.w.win>=0||peer.stale()||this.w.time>720)peer.close(1000,'Round ended')
  }catch{try{peer.close()}catch{}}
  }
