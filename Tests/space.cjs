@@ -15,6 +15,8 @@ for(const n of [3,5,6]){
  p.x-=.02;tick(w);assert.equal(w.zone,1)
  put(1,-2,0);tick(w);assert.equal(w.score[0],.05)
  put(2,0,2);tick(w);assert.ok(Math.abs(w.score[0]-(.05+1.25/60))<1e-8)
+ assert.equal(w.contestedTicks,2)
+ assert.equal(w.tiedTicks,1)
  assert.deepEqual(w.count,[2,1])
 }
 {

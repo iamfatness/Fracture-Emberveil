@@ -193,7 +193,7 @@ function entryAngle(world,player){
 }
 function start(i){
  if(sock)return
- recentPresses.fill(0);resetPrediction();netLine='';ackMs=nextSend=0;wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;previousPose.length=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
+ playtest=playtestNetwork();recentPresses.fill(0);resetPrediction();netLine='';ackMs=nextSend=0;wasDead=false;tape=null;$("#review").hidden=true;altTap=ultTap=false;w=null;accumulator=0;previousPose.length=0;setup();soundStart();feedback={};pitch=0;keys={};fireTap=jumpTap=abilityTap=false;localCast=nextCast=0;view=null
 
  const initial=match(+size.value,arena.value==='forge',plans())
  const slot=join(initial,i,+team.value)
@@ -203,12 +203,19 @@ function start(i){
  url.searchParams.set('room',room);url.searchParams.set('n',size.value);url.searchParams.set('hero',i);url.searchParams.set('team',team.value)
  sock=new WebSocket('wss://'+location.host+'/play'+url.search+'&wire=1')
  msg.textContent='Joining court…'
- const current=sock; sock.onmessage=e=>{if(current!==sock||current.readyState!==1)return;let data=JSON.parse(e.data);w=decodeWorld(data.w)
- if(data.echo>0)ackMs=Math.round(performance.now()-data.echo)
- const received=performance.now()
+ const current=sock; sock.onmessage=e=>{if(current!==sock||current.readyState!==1)return;const data=JSON.parse(e.data)
+ const received=performance.now(),previous=w
+ w=decodeWorld(data.w)
  recordDelivery(w.tick,data.serverMs,received)
  acceptRemote(w,received)
- acceptPose(w.players[data.id],data.echo,received)
+ // Compare both projections at the same instant using the last known intent.
+ // Reusing the history tail does not append a new command to predictPose.
+ const self=w.players[data.id],intent=intentHistory.at(-1)
+ const before=intent&&previous&&lastPose&&lastPose.h===self.h&&dist(lastPose,self)<=1.4
+  ?predictPose(previous,data.id,intent,received):null
+ acceptPose(self,data.echo,received)
+ const after=before&&intentHistory.length?predictPose(w,data.id,intent,received):null
+ playtest.receive(data.echo,received,after?dist(before,after):null)
  if(!menu.hidden){id=data.id;angle=entryAngle(w,w.players[id]);menu.hidden=true}capture(w);if(w.win>=0)end()}
  sock.onclose=e=>{if(current!==sock)return;sock=null;document.exitPointerLock();if(!w||w.win<0){menu.hidden=false;msg.textContent=e.reason||'Disconnected. Select a hero to retry.'}}
  }else{w=initial;id=slot;angle=entryAngle(w,w.players[id]);menu.hidden=true}

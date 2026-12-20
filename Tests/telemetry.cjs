@@ -35,3 +35,21 @@ vm.runInContext('capture(world,true)',context)
 assert.equal(vm.runInContext('analyze(tape).deaths.at(-1).status',context),'round ended')
 assert.equal(vm.runInContext('online=false;tape=null;capture(world);analyze(tape).ackP90Ms',context),null)
 console.log('PASS sampled death outcomes, server echoes and offline privacy')
+const metrics=vm.runInContext('playtestNetwork()',context)
+metrics.receive(10,60,null)
+metrics.receive(10,90,.125)
+metrics.receive(60,160,.375)
+const net=metrics.report()
+assert.equal(net.inputAckMs.samples,2)
+assert.equal(net.inputAckMs.p95,100)
+assert.equal(net.snapshotGapMs.max,70)
+assert.equal(net.correctionMeters.p50,.125)
+assert.equal(vm.runInContext('playtestNetwork().report().inputAckMs',context),null)
+world.players[0].heal=123.7
+world.contestedTicks=180
+world.tiedTicks=60
+world.tick+=12
+vm.runInContext('capture(world)',context)
+assert.equal(context.world.players[0].heal,123.7)
+assert.equal(vm.runInContext('tape.teams[0].healing',context),124)
+assert.equal(vm.runInContext('tape.objective.majoritySeconds',context),2)

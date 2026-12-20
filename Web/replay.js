@@ -1,5 +1,32 @@
 // Local, sampled tactical replay. Never persist a room URL or access key.
 let tape=null,playing=0
+// Only aggregate metrics go into a trace. Never serialize socket messages.
+function playtestNetwork(){
+ const acks=[],gaps=[],corrections=[]
+ let lastEcho=0,lastArrival=null
+ function summarize(values){
+  if(!values.length)return null
+  const sorted=values.slice().sort((a,b)=>a-b)
+  const at=p=>+sorted[Math.ceil(sorted.length*p)-1].toFixed(3)
+  return {samples:sorted.length,p50:at(.5),p95:at(.95),max:at(1)}
+ }
+ return {
+  receive(echo,now,correction){
+   if(lastArrival!==null)gaps.push(now-lastArrival)
+   lastArrival=now
+   if(echo>lastEcho&&echo<=now){
+    lastEcho=echo
+    acks.push(now-echo)
+    ackMs=Math.round(now-echo)
+   }
+   if(Number.isFinite(correction))corrections.push(correction)
+  },
+  report(){
+   return {inputAckMs:summarize(acks),snapshotGapMs:summarize(gaps),correctionMeters:summarize(corrections)}
+  }
+ }
+}
+let playtest
 function capture(w,force=false){
  if(!tape){
   if(online)ackMs=0 // Ignore the previous connection until the first fresh echo.
@@ -10,6 +37,12 @@ function capture(w,force=false){
  if(last&&(w.tick===last.tick||(!force&&w.tick-last.tick<12&&w.win<0)))return
  a.push({ackMs:tape.online&&ackMs>0?ackMs:undefined,interactions:w.players[id].contact+w.players[id].hurt,tick:w.tick,time:+w.time.toFixed(2),score:w.score.map(Math.floor),zone:w.zone,count:w.count,
  players:w.players.map(p=>({h:p.h,t:p.team,high:floorAt(w.forge,p.x,p.y)>.4,wind:p.wind>0,recap:p.recap||undefined,x:+p.x.toFixed(2),y:+p.y.toFixed(2),hp:Math.ceil(p.hp),dead:!!p.dead,ko:p.kills,heal:Math.floor(p.heal),r:p.alts,xCasts:p.ults,ult:p.ult>0,human:!!p.human}))})
+ const {contestedTicks=0,tiedTicks=0}=w
+ tape.objective={contestedSeconds:contestedTicks/60,tiedSeconds:tiedTicks/60,majoritySeconds:(contestedTicks-tiedTicks)/60}
+ tape.teams=[0,1].map(team=>{
+  const roster=w.players.filter(p=>p.team===team)
+  return {heroes:roster.map(p=>heroes[p.h][0]),healing:Math.round(roster.reduce((sum,p)=>sum+p.heal,0))}
+ })
  $('#review').hidden=false
 }
 function fallLine(pos){
@@ -144,6 +177,11 @@ $('#review').onclick=()=>{
  const matchup=tape.plans.map(i=>comps[i]).join(' vs ')
  const metrics=[heroes[s.hero][0]+' · '+(s.team?'East':'West'),matchup,s.secondsOnPoint+'s on point',s.secondsHigh+'s elevated',s.secondsDead+'s dead']
  if(s.ackSamples)metrics.push('ACK p90 '+s.ackP90Ms+' ms')
+ tape.network=tape.online?playtest.report():null
+ const o=tape.objective,ack=tape.network?.inputAckMs
+ metrics.push(o.contestedSeconds.toFixed(1)+'s contested ('+o.tiedSeconds.toFixed(1)+'s tied)',
+  'West / East healing '+tape.teams.map(t=>t.healing).join(' / '))
+ if(ack)metrics.push('ACK p50 / p95 '+Math.round(ack.p50)+' / '+Math.round(ack.p95)+' ms')
  panel.textContent=metrics.join('   /   ')
  if(s.deaths.length){
   const jump=document.createElement('select')

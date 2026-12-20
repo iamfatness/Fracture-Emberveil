@@ -79,6 +79,9 @@ export class Court {
    const {a,f,r,fire,skill,alt,ultimate,pitch=0,jump,stamp,taps}=JSON.parse(data)
    if(![a,f,r,pitch].every(Number.isFinite)||Math.abs(pitch)>1.21||Math.abs(f)>1||Math.abs(r)>1)return
    const prev=this.inputs[id]
+   // Use the existing per-connection input clock. Legacy clients omit stamp.
+   if(stamp!==undefined&&(!Number.isSafeInteger(stamp)||stamp<0))return
+   if(prev?.stamp>0&&!(stamp>prev.stamp))return
    // All updates share an ordered socket. Accept a recent press only once,
    // even if it appears again after cooldown or the next packet arrives late.
    const pressed=i=>{

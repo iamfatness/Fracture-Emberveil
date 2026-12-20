@@ -110,6 +110,14 @@ try:
         wait(a, 'w.players.filter(q=>q.human).length===2')
         a.keyboard.press('q')
         data=export(a)
+        for trace in (data,east):
+            net=trace['network']
+            assert net['inputAckMs']['samples']>0 and net['snapshotGapMs']['samples']>0
+            assert net['correctionMeters']['samples']>0
+            assert all(len(team['heroes'])==5 for team in trace['teams'])
+            assert trace['objective']['contestedSeconds']>=trace['objective']['tiedSeconds']>=0
+        if delayed:
+            assert data['network']['snapshotGapMs']['max']>=200
         report=analyze([data,east])
         assert report['alignment']=='round ID' and report['observedSeconds']>0
         assert data['roundId'] not in json.dumps(report)

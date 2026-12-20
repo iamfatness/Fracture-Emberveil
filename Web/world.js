@@ -156,7 +156,7 @@ function exitAngle(p){
 }
 function match(n,forge=false,plans=null){
  blocks=courtBlocks(forge,n)
- const w={count:[0,0],n,radius:pointRadius(n,forge),forge,plans,score:[0,0],zone:0,players:[],win:-1,time:0,bolts:[],tick:0}
+ const w={contestedTicks:0,tiedTicks:0,count:[0,0],n,radius:pointRadius(n,forge),forge,plans,score:[0,0],zone:0,players:[],win:-1,time:0,bolts:[],tick:0}
  for(let i=0;i<n*2;i++){
   let team=i%2,slot=i>>1
   let p={home:forge?15.2:14.4,uid:i,team,slot,h:(plans?lineups[plans[team]]:[0,1,2,1,2,0])[slot],charge:0,alts:0,ults:0,kills:0,heal:0,shot:0,contact:0,hurt:0}
@@ -652,6 +652,10 @@ function step(w,inputs,dt,stage=stageReturn,counters=resolveCounters){
  for(let p of w.players)if(!p.dead&&Math.hypot(p.x,p.y)<w.radius)count[p.team]++
  w.zone=count[0]?(count[1]?3:1):count[1]?2:0
  w.count=count
+ if(w.zone===3){
+  w.contestedTicks++
+  if(count[0]===count[1])w.tiedTicks++
+ }
  // A numerical advantage slowly earns progress during a contested fight.
  if(count[0]!==count[1]){
   const t=count[0]>count[1]?0:1

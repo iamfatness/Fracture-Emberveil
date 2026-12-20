@@ -4,6 +4,16 @@ Web/host.js requires the existing INVITE and same-origin WebSocket upgrades. A r
 
 The clock schedules the next 1/60 s step from integer tick credit and sends a snapshot every second step. A late callback catches up by at most 150 ms and publishes only the newest state. The final result goes out immediately. A small input burst allowance accepts up to four intents arriving together, replenishing one allowance per 20 ms. Input expires after 450 ms. One-shot actions are cleared after one tick. Persistent overload still loses time. Test disconnects, packet jitter, stale inputs, reconnects and region latency before hosting.
 
+## Preview 15 playtest measurements
+
+Press **P** to see live timing. After a game or early exit, open **Review round** and select **Export JSON**. The Worker accepts unstamped legacy inputs. After a positive input timestamp, subsequent inputs on that connection must advance the clock.
+
+- `objective` reports contested seconds, split into tied and majority seconds. These use 60 Hz simulation ticks and include time before a late join. An empty ring adds no time.
+- `teams` lists the last recorded West and East lineups and rounded effective healing, including self-healing. Slot totals persist across hero substitutions.
+- `network` gives sample count, p50, p95 and maximum for input acknowledgement delay and snapshot arrival gaps in milliseconds, plus horizontal prediction corrections in meters. Corrections compare old and new projections at the same receipt time, excluding prediction resets. Each new positive echo contributes once. The older p90 uses sampled replay frames. Neither measures hit confirmation.
+
+Network data covers only the local connection. Missing series and offline network summaries are null. Arrival gaps include browser scheduling delays.
+
 ## Local verification
 
 From Ops run npm ci, then node smoke.mjs. DURATION_MS=60000 selects the longer scenario. Miniflare uses ephemeral random credentials. All twelve sockets must receive the full human-slot state and damage must occur. The earlier 50 ms scheduler in a local minute produced 59.999 Hz and at least 1,157 snapshots per peer, with 13,824 echoed samples at 21 ms median and 37 ms P95. These results exclude internet transport.

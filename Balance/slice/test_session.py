@@ -11,12 +11,12 @@ class TestSession(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         code = """
-const {match,join,step,floorAt}=require('./Web/world')
+const {match,join,step,floorAt,heroes}=require('./Web/world')
 const fs=require('node:fs'), vm=require('node:vm')
 const w=match(5,false,[0,1])
 const ids=[join(w,3,0),join(w,7,1)]
 const clients=ids.map((id,i)=>{
- const c=vm.createContext({id,online:true,ackMs:0,floorAt,$:()=>({})})
+ const c=vm.createContext({id,online:true,ackMs:0,floorAt,heroes,$:()=>({})})
  vm.runInContext(fs.readFileSync('./Web/replay.js','utf8'),c)
  return c
 })

@@ -49,6 +49,7 @@ with sync_playwright() as pw:
  p.get_by_label('Review an elimination').select_option('15')
  assert p.locator('#seek').input_value()=='5'
  p.screenshot(path='output/review-death.png')
+ assert data['network'] is None
  assert not errors,errors
  print('PASS R, X, leave, play, scrub, JSON',len(data['frames']))
  b.close()
