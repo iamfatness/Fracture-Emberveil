@@ -16,7 +16,11 @@ with sync_playwright() as pw:
           audioCtx=new OfflineAudioContext(2,28800,48000)
           prepareSound(audioCtx)
           if(quiet)toggleSound()
-          for(const h of ids)castSound(h,1,pan)
+          for(const h of ids){
+            if(typeof h==='number')castSound(h,1,pan)
+            else if(typeof h==='string')ringSound(h)
+            else abilitySound(h[0],h[1],1,pan)
+          }
           const result=await audioCtx.startRendering()
           const left=result.getChannelData(0),right=result.getChannelData(1)
           const pcm=new Int16Array(left.length*2)
@@ -37,6 +41,14 @@ with sync_playwright() as pw:
         return [round(math.sqrt(sum(x*x for x in vals[i::2])/(len(vals)/2))) for i in [0,1]]
     casts=[render([i]) for i in range(9)]
     assert len(set(casts))==9 and all(min(rms(c))>120 for c in casts)
+    cues=[render([[h,key]]) for h in range(9) for key in ('E','R','wind','X')]
+    cues+=[render([key]) for key in ('empty','hold','lost','tie','edge','behind','victory','defeat')]
+    assert len(set(cues+casts))==53 and all(min(rms(c))>40 for c in cues)
+    assert rms(render([[1,'E'],'hold'],quiet=True))==[0,0]
+    print('PASS 36 ability and 8 objective cues')
+    with wave.open(str(out/'court-audition.wav'),'wb') as stream:
+        stream.setparams((2,2,48000,0,'NONE',''))
+        for pcm in cues:stream.writeframes(pcm)
     assert render([1])==casts[1]
     assert rms(render([0],quiet=True))==[0,0]
     left,right=render([6],-1),render([6],1)

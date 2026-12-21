@@ -62,3 +62,50 @@ function castSound(h,v=1,pan=0){
  source.connect(level).connect(position).connect(mixBus)
  source.start()
 }
+
+// Reuse each hero's tonal center across their kit. E travels upward, R is a
+// short descending pair and X has a longer team-relative warning and release.
+const roots=[175,494,392,131,311,440,196,233,329]
+function abilitySound(h,key,gain,pan,enemy=false){
+ const f=roots[h]
+ if(key==='E'){
+  note(f,f*1.5,.22,.1*gain,'triangle',pan)
+  note(f*1.5,f*2,.2,.07*gain,'sine',pan,.065)
+  if([1,3,4].includes(h))note(f*3,f*.45,.18,.1*gain,'triangle',pan)
+ }else if(key==='R'){
+  note(f*2.5,f*1.25,.095,.09*gain,'sine',pan)
+  note(f*1.5,f*.75,.18,.08*gain,'triangle',pan,.12)
+ }else if(key==='wind'){
+  note(f,enemy?f*.45:f*2,.44,.16*gain,'triangle',pan)
+  note(f*2,f,.29,.105*gain,'sine',pan,.18)
+ }else if(key==='X'){
+  note(f*.5,f,.32,.12*gain,'triangle',pan)
+  note(f*2,f*2,.45,.06*gain,'sine',pan,.035)
+ }
+}
+const signals={
+ empty:[294,220],hold:[330,494],lost:[247,165],tie:[294,311,294],
+ edge:[392,494,587],behind:[330,247,196],victory:[392,494,587,784],defeat:[330,294,220,165]
+}
+function ringSound(key){
+ signals[key].forEach((hz,i)=>note(hz,hz,.23,.082,'sine',0,i*.11))
+}
+function courtSound(w,p,s,now){
+ const a=w.count[p.team],b=w.count[1-p.team]
+ const state=a===b?(a?'tie':'empty'):a>b?(b?'edge':'hold'):(a?'behind':'lost')
+ // Debounce contested edges so a player dancing on the rim cannot spam tones.
+ if(state!==s.candidate){s.candidate=state;s.changed=now}
+ if(state!==s.announced&&now-s.changed>160&&now-(s.bell??-Infinity)>900){
+  if(s.announced||state!=='empty'){ringSound(state);s.bell=now}
+  s.announced=state
+ }
+ if(p.dead||now<(s.nextLandmark??0))return
+ s.nextLandmark=now+300
+ const mark=landmarks(w.forge,w.n)[p.y<0?0:1],d=dist(mark,p)
+ if(d>8)return
+ const side=Math.sin(Math.atan2(mark.y-p.y,mark.x-p.x)-angle)
+ const v=.035*(1-d/9)*(sight(p,mark)?1:.32),f=mark.tone
+ note(f,w.forge?f*.67:f,.95,v,w.forge?'triangle':'sine',side)
+ note(f*1.5,f*1.5,.6,v*.65,'sine',side,.17)
+ s.nextLandmark=now+(w.forge?2450:3200)
+}

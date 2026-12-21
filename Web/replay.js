@@ -37,6 +37,7 @@ function capture(w,force=false){
  if(last&&(w.tick===last.tick||(!force&&w.tick-last.tick<12&&w.win<0)))return
  a.push({ackMs:tape.online&&ackMs>0?ackMs:undefined,interactions:w.players[id].contact+w.players[id].hurt,tick:w.tick,time:+w.time.toFixed(2),score:w.score.map(Math.floor),zone:w.zone,count:w.count,
  players:w.players.map(p=>({h:p.h,t:p.team,high:floorAt(w.forge,p.x,p.y)>.4,wind:p.wind>0,recap:p.recap||undefined,x:+p.x.toFixed(2),y:+p.y.toFixed(2),hp:Math.ceil(p.hp),dead:!!p.dead,ko:p.kills,heal:Math.floor(p.heal),r:p.alts,xCasts:p.ults,ult:p.ult>0,human:!!p.human}))})
+ if(w.players[id].run)tape.contribution={...w.players[id].run}
  const {contestedTicks=0,tiedTicks=0}=w
  tape.objective={contestedSeconds:contestedTicks/60,tiedSeconds:tiedTicks/60,majoritySeconds:(contestedTicks-tiedTicks)/60}
  tape.teams=[0,1].map(team=>{
@@ -183,6 +184,7 @@ $('#review').onclick=()=>{
  metrics.push(o.contestedSeconds.toFixed(1)+'s contested ('+o.tiedSeconds.toFixed(1)+'s tied)',
   'West / East healing '+tape.teams.map(t=>t.healing).join(' / '))
  if(ack)metrics.push('ACK p50 / p95 '+Math.round(ack.p50)+' / '+Math.round(ack.p95)+' ms')
+ $('#contribution').textContent=tape.contribution?contributionText(s.hero,tape.contribution):''
  panel.textContent=metrics.join('   /   ')
  if(s.deaths.length){
   const jump=document.createElement('select')

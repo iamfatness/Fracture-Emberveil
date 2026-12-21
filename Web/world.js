@@ -14,7 +14,7 @@ const advice=[
  'Dash 3.24m forward. Damage drops beyond 8m.',
  'Heal nearby allies for 3s within 4m and line of sight.',
  'Rush 4.5m and slow nearby enemies for 1.2s.',
- 'Blink 3m and gain brief damage resistance.',
+ 'Blink 3.06 m. Take half damage for 0.55s.',
  'Heal the weakest visible ally within 9m for 62 HP, or yourself.',
  'Reduce damage to allies within 3.5m by 35% for 2.5s.',
  'Gain 30% speed and attack rate for 2s. Fan hits two.',
@@ -77,10 +77,34 @@ function terraces(forge,n){
  const out=[]
  for(const side of [-1,1])for(let i=-4;i<=4;i++){
   const x=forge?-side*8.7:0,z=side*(forge?3.8:n===5?7.65:6.7)
-  const h=Math.min(3,5-Math.abs(i))*.36
+  const h=Math.min(!forge&&n===5?4:3,5-Math.abs(i))*.36
   out.push(forge?[x,z+i*.56,1.6,.56,h]:[x+i*.8,z,.8,1.9,h])
  }
  return out
+}
+// One shared traversal table for the authority, prediction, sound and gait.
+// Jump impulse (m/s), distance per footfall (m), route coaching.
+const strides=[
+ [5.35,1.25,'Walk the stairs. Block the approach, then Rally to move your team.'],
+ [5.35,1.32,'Jump + E to vault a ledge. Save R for the retreat.'],
+ [5.35,1.26,'Take the stairs with your tank. Sanctuary needs line of sight.'],
+ [5.35,1.52,'Run faster off point. Save Crash for the final 4.5 m.'],
+ [6.35,1.55,'High jump directly to the crown. Keep Phase Step for the exit.'],
+ [6.1,1.34,'High jump to cover. Wind Song also speeds nearby allies.'],
+ [5.35,1.45,'Anchor the stairs. Keep allies within 3.5 m of Ice Ward.'],
+ [5.35,1.42,'Use Forge Heart for a 2s sprint or save it for the fight.'],
+ [5.35,1.37,'Cross with cover. Star Blessing clears slows, but cannot close gaps.']
+]
+function landmarks(forge,n){
+ if(forge)return [{name:'Bellows',x:8.7,y:-3.8,tone:147,color:0xff7850},{name:'Kiln',x:-8.7,y:3.8,tone:220,color:0xffce60}]
+ const y=n===5?7.65:6.7
+ return [{name:'Dusk',x:0,y:-y,tone:523,color:0x62deff},{name:'Dawn',x:0,y,tone:392,color:0xffbd54}]
+}
+function jumpStep(p,m,ground,dt){
+ if(m.jump&&!p.jumping&&p.lift<=ground+.001)p.vy=strides[p.h][0]
+ p.jumping=!!m.jump
+ p.vy-=15*dt
+ p.lift+=p.vy*dt
 }
 const decks=[terraces(false),terraces(true),terraces(false,5)]
 function floorAt(forge,x,y,n=blocks===basin?5:0){
@@ -169,8 +193,8 @@ function ray(x,y,u,v){
  return d
 }
 const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)
-function slide(p,x,y){
- function free(u,v){return floorAt(blocks===foundry,u,v)<=Math.max(0,p.lift)+.4&&!blocks.some(([a,b,c,d])=>u>a-.33&&u<c+.33&&v>b-.33&&v<d+.33)}
+function slide(p,x,y,clearance=.4){
+ function free(u,v){return floorAt(blocks===foundry,u,v)<=Math.max(0,p.lift)+clearance&&!blocks.some(([a,b,c,d])=>u>a-.33&&u<c+.33&&v>b-.33&&v<d+.33)}
  if(free(p.x+x,p.y))p.x+=x
  if(free(p.x,p.y+y))p.y+=y
 }
@@ -243,6 +267,11 @@ function join(w,h,team=-1){
    p.wind=0;p.charge=0;p.secondary=0;p.ult=0;p.boost=1;p.h=h;p.hp=ratio*heroes[h][4];p.active=0;p.flash=0;p.hit=0
   }
   p.human=true
+  // A fresh connection owns only its own contributions. Keep this out of
+  // shared snapshots, including the compact codec's extra player fields.
+  Object.defineProperty(p,'run',{configurable:true,value:{
+   alive:0,point:0,contested:0,pivotal:0,ability:0,healing:0,goal:0,kills:0,bursts:0,climbs:0,travel:0
+  }})
   return w.players.indexOf(p)
  }
  return -1
@@ -267,7 +296,10 @@ function guardBetween(g,q,h){
  const sz=(h.originLift??h.p.lift)-g.lift
  return Math.abs(sy+(ay-sy)*t)<=.85&&Math.abs(sz+(az-sz)*t)<=.9
 }
-function walkBurst(p,u,v,n){for(let j=0;j<n;j++)slide(p,u*.18,v*.18)}
+function walkBurst(p,u,v,n,vault=false){
+ // A vault clears only stepped terrain. Solid collision stays active at every substep.
+ for(let j=0;j<n;j++)slide(p,u*.18,v*.18,vault?1.45:.4)
+}
 function bot(w,p){
  let allies=role(p.h)===2?w.players.filter(q=>q.team===p.team&&!q.dead&&q!==p&&q.hp<heroes[q.h][4]*.72):[]
  let q=[...allies,...w.players.filter(q=>q.team!==p.team&&!q.dead).sort((a,b)=>dist(a,p)-dist(b,p))]
@@ -550,6 +582,19 @@ function resolveCounters(w,hits){
   p.counterSpent=true;p.counterUntil=w.time+2.4
  }
 }
+function trackObjective(w,p){
+ const r=p.run
+ if(!r||p.dead)return
+ r.alive++
+ if(p.active>0)r.ability++
+ if(Math.hypot(p.x,p.y)>=w.radius)return
+ r.point++
+ if(w.zone!==3)return
+ r.contested++
+ // Removing this player would stop our score or break a tie against us.
+ const lead=w.count[p.team]-w.count[1-p.team]
+ if(lead===0||lead===1)r.pivotal++
+}
 function step(w,inputs,dt,stage=stageReturn,counters=resolveCounters){
  blocks=courtBlocks(w.forge,w.n)
  if(w.win>=0)return
@@ -558,7 +603,12 @@ function step(w,inputs,dt,stage=stageReturn,counters=resolveCounters){
  if(w.plans&&live.some(p=>!p.human)&&(!cpuOrders.has(w)||w.tick%6===1))
   cpuOrders.set(w,decide(w,w.plans,17,Math.floor((w.tick-1)/6),ray,heroes))
  const commands=live.map((p,i)=>p.dead?null:p.human?inputs[i]:w.plans?cpuOrders.get(w)?.[i]:bot(w,p))
- function heal(p,q,n){let h=Math.min(recovery(q,n),heroes[q.h][4]-q.hp);q.hp+=h;p.heal+=h}
+ function heal(p,q,n,signature=false){let h=Math.min(recovery(q,n),heroes[q.h][4]-q.hp);q.hp+=h;p.heal+=h
+  if(p.run&&p!==q){
+   p.run.healing+=h
+   if(signature)p.run.goal+=h
+  }
+ }
  for(const [i,p] of live.entries()){
   if(p.dead){
    if((p.dead-=dt)<=0){
@@ -576,13 +626,20 @@ function step(w,inputs,dt,stage=stageReturn,counters=resolveCounters){
   if(slice&&p.h===0)updateBlock(p,m,dt)
   p.a=m.a;p.pitch=Math.max(-1.2,Math.min(1.2,m.pitch||0))
   const ground=floorAt(w.forge,p.x,p.y,w.n)
-  if(m.jump&&!p.jumping&&p.lift<=ground+.001)p.vy=5.35
-  p.jumping=!!m.jump;p.vy-=15*dt;p.lift+=p.vy*dt
+  jumpStep(p,m,ground,dt)
   const u=Math.cos(p.a),v=Math.sin(p.a),cast=m.skill&&!p.cd
   if(cast){
    if(slice&&p.h===0){delete p.counterSpent;delete p.counterUntil}
    p.cd=heroes[p.h][9];p.active=[2,.24,3,.45,.55,.55,2.5,2,3][p.h]
-   if(p.h===1||p.h===3||p.h===4)walkBurst(p,u,v,p.h===3?25:p.h===1?18:17)
+   if(p.h===1||p.h===3||p.h===4){
+    const x=p.x,y=p.y
+    walkBurst(p,u,v,p.h===3?25:p.h===1?18:17,p.h===1&&m.jump&&p.vy>0)
+    if(p.run){
+     p.run.bursts++
+     p.run.travel+=Math.hypot(p.x-x,p.y-y)
+     if(ground<1&&floorAt(w.forge,p.x,p.y,w.n)>=1)p.run.climbs++
+    }
+   }
   }
   p.charge=Math.min(100,p.charge+dt*formats[w.n].charge)
   const kit=kits[p.h],alt=m.alt&&!p.altCd
@@ -601,8 +658,11 @@ function step(w,inputs,dt,stage=stageReturn,counters=resolveCounters){
  // Resolve movement and defense before targeting. Do not cancel simultaneous actions on death.
  const wards=[]
  for(const {p,cast} of ready)if(p.active){
-  if(p.h===6)wards.push(p)
-  if(p.h===3&&cast)for(const q of live)if(!q.dead&&q.team!==p.team&&dist(q,p)<3&&sight(p,q))q.slow=1.2
+  if(p.h===6){
+   wards.push(p)
+   if(p.run&&live.some(q=>q!==p&&!q.dead&&q.team===p.team&&dist(p,q)<=3.5&&sight(p,q)))p.run.goal+=dt
+  }
+  if(p.h===3&&cast)for(const q of live)if(!q.dead&&q.team!==p.team&&dist(q,p)<3&&sight(p,q)){q.slow=1.2;if(p.run)p.run.goal++}
  }
  // A simultaneous blessing clears the crash before any recovery resolves.
  for(const {p,cast} of ready)if(p.h===8&&cast){
@@ -611,11 +671,11 @@ function step(w,inputs,dt,stage=stageReturn,counters=resolveCounters){
  if(slice) tankCast(w,ready)
  fields(ready,dt,heal,slice)
  for(const {p,cast} of ready)if(p.active){
-  if(p.h===2)for(const q of live)if(!q.dead&&q.team===p.team&&dist(p,q)<4&&sight(p,q))heal(p,q,23*dt)
+  if(p.h===2)for(const q of live)if(!q.dead&&q.team===p.team&&dist(p,q)<4&&sight(p,q))heal(p,q,23*dt,true)
   if(p.h===5&&cast){
    const ratio=q=>q.hp/heroes[q.h][4]
    let target=live.filter(q=>!q.dead&&q.team===p.team&&q!==p&&ratio(q)<1&&dist(p,q)<=9&&sight(p,q)).sort((a,b)=>ratio(a)-ratio(b)||a.uid-b.uid)[0]
-   heal(p,target||p,62)
+   heal(p,target||p,62,true)
   }
  }
  for(const {p,m,u,v} of ready){
@@ -695,6 +755,11 @@ function step(w,inputs,dt,stage=stageReturn,counters=resolveCounters){
       cover.coverAt=w.time
      }
     }
+    if(h.veiled){
+     const guard=h.cover||q
+     if(guard.run)guard.run.goal+=h.power*(h.p.weak||1)*(q.exposed||1)*
+       (guard.blocking?other:Math.max(0,other-.25))
+    }
     // Block the incoming path, including for a teammate directly behind Vael.
     if(h.veiled&&(h.cover||q).blocking){
      const guard=h.cover||q
@@ -713,6 +778,14 @@ function step(w,inputs,dt,stage=stageReturn,counters=resolveCounters){
   for(const {p,healing,power,along,veiled,blocked} of list){
    if(blocked)continue
    const amount=healing?gain*power/restored:-loss*power/incoming
+   if(p.run){
+    if(healing){
+     p.run.healing+=amount
+     if(p.h===8&&p.active)p.run.goal+=amount
+    }else if(p.h===1&&Math.hypot(q.x,q.y)<w.radius)p.run.goal++
+    else if(p.h===4&&Math.hypot(p.x,p.y)<w.radius)p.run.goal++
+    else if(p.h===7&&p.sweepCount===1)p.run.goal++
+   }
    if(healing)p.heal+=amount
    else recapHit(q,p,amount,w.time)
    if(!healing&&p.h===6&&!q.clean)q.slow=Math.max(q.slow,.35)
@@ -727,7 +800,7 @@ function step(w,inputs,dt,stage=stageReturn,counters=resolveCounters){
    q.returning=false;q.hurt++;q.from=Math.atan2(best.dy,best.dx)
    if(q.h===0||best.covered||q.veilHit)q.veilHit=best.veiled
    if(best.covered)q.coveredAt=w.time
-   if(q.hp<=0){q.recap=deathSummary(q,best.p,w.time);q.recap.focus=pressured;q.wind=0;dead.push(q);best.p.kills++}
+   if(q.hp<=0){q.recap=deathSummary(q,best.p,w.time);q.recap.focus=pressured;q.wind=0;dead.push(q);best.p.kills++;if(best.p.run)best.p.run.kills++}
   }
  }
  if(slice&&counters&&hits.length)counters(w,hits)
@@ -742,6 +815,7 @@ function step(w,inputs,dt,stage=stageReturn,counters=resolveCounters){
  for(let p of w.players)if(!p.dead&&Math.hypot(p.x,p.y)<w.radius)count[p.team]++
  w.zone=count[0]?(count[1]?3:1):count[1]?2:0
  w.count=count
+ for(const p of live)if(p.run)trackObjective(w,p)
  if(w.zone===3){
   w.contestedTicks++
   if(count[0]===count[1])w.tiedTicks++
@@ -752,4 +826,4 @@ function step(w,inputs,dt,stage=stageReturn,counters=resolveCounters){
   if((w.score[t]+=dt*(w.zone===3?1.25:3))>=100){w.score[t]=100;w.win=t}
  }
 }
-if(typeof module!=='undefined')module.exports={courtSize,crashWindow,stageReturn,exitAngle,courtBlocks,pointRadius,kits,formats,floorAt,terraces,match,step,join,ray,heroes,role,lineups,comps,decide,tactics}
+if(typeof module!=='undefined')module.exports={strides,landmarks,jumpStep,courtSize,crashWindow,stageReturn,exitAngle,courtBlocks,pointRadius,kits,formats,floorAt,terraces,match,step,join,ray,heroes,role,lineups,comps,decide,tactics}

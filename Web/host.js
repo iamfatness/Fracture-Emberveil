@@ -1,12 +1,13 @@
 async function permitted(key,env){
  if(!env.INVITE||!key)return false
  if(key===env.INVITE)return true
- // Optional one-week invitation. Bind expiration into the digest.
- if(!/^[0-9a-f]{64}$/.test(env.GUEST_DIGEST||'')||!/^\d{13}\.[0-9a-f]{64}$/.test(key))return false
+ // Keep the original guest link valid when issuing a fresh playtest invitation.
+ if(!/^\d{13}\.[0-9a-f]{64}$/.test(key))return false
  const remaining=Number(key.slice(0,13))-Date.now()
  if(remaining<=0||remaining>604800000)return false
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))
- return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')===env.GUEST_DIGEST
+ const hex=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
+ return hex===env.GUEST_DIGEST||hex===env.GUEST_PLAYTEST_DIGEST
 }
 export default {async fetch(req,env){
  const url=new URL(req.url),q=url.searchParams
@@ -62,7 +63,7 @@ export class Court {
  const leave=()=>{
  if(!this.peers.delete(s))return
  pending=null
- this.w.players[id].human=false;delete this.inputs[id]
+ this.w.players[id].human=false;delete this.w.players[id].run;delete this.inputs[id]
  if(!this.peers.size){this.timer?.();this.timer=null}
  }
  s.addEventListener('close',leave);s.addEventListener('error',leave)
@@ -131,7 +132,7 @@ export class Court {
  const states=[]
  for(let [peer,i] of this.peers){
  const state=states[+peer.compact]??=encodeWorld(this.w,peer.compact)
- try{peer.send('{"serverMs":'+now+',"id":'+i+',"echo":'+(this.inputs[i]?.stamp||0)+',"w":'+state+'}')
+ try{peer.send('{"serverMs":'+now+',"id":'+i+',"echo":'+(this.inputs[i]?.stamp||0)+',"run":'+JSON.stringify(this.w.players[i].run)+',"w":'+state+'}')
  if(this.w.win>=0||peer.stale()||this.w.time>720)peer.close(1000,'Round ended')
  }catch{try{peer.close()}catch{}}
  }

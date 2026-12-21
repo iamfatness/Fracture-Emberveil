@@ -120,11 +120,35 @@ function buildCourt(T){
  const levels=[],shades=[]
  function level(forge,n){
  let root=group(scene),b=group(root),accent=forge?fire:sun
+ const marks=landmarks(forge,n)
  for(const [x,z,w,d,h] of terraces(forge,n)){
+  const mark=marks[z<0?0:1]
   box(b,x,h/2,z,w,h,d,ashlar)
  box(b,x,h-.089,z,w+.014,.036,d+.024,metal)
  box(b,x,h-.032,z,w+.012,.083,d+.016,ashlar)
-  box(b,x,h+.01,z-Math.sign(z)*d*.46,w,.025,.065,accent,true)
+  if(forge)box(b,x-Math.sign(x)*w*.46,h+.01,z,.065,.025,d,mark.color,true)
+  else box(b,x,h+.01,z-Math.sign(z)*d*.46,w,.025,.065,mark.color,true)
+  // A second luminous inlay distinguishes the crest from its walkable steps.
+  if(h>=(n===5&&!forge?1.4:1))box(b,x,h+.012,z,w*.74,.018,d*.07,mark.color,true)
+ }
+ // Painted plaques sit flush with the two climbable faces. No extra collision.
+ for(const mark of marks){
+  const sign=Math.sign(mark.y),height=floorAt(forge,mark.x,mark.y,n)
+  const ink=texture(256,ctx=>{
+   const light='#'+mark.color.toString(16)
+   ctx.fillStyle='#101c2c';ctx.fillRect(0,0,256,256)
+   ctx.strokeStyle=light;ctx.lineWidth=5;ctx.strokeRect(6,7,244,242)
+   ctx.fillStyle=light;ctx.translate(128,93)
+   ctx.beginPath();ctx.arc(0,0,42,0,tau);ctx.fill()
+   if(sign<0){
+    ctx.fillStyle='#101c2c';ctx.beginPath();ctx.arc(18,-12,37,0,tau);ctx.fill()
+   }else for(let i=0;i<8;i++){ctx.rotate(pi/4);ctx.fillRect(-3,48,6,19)}
+   ctx.font='bold 45px Georgia';ctx.textAlign='center';ctx.fillStyle='#ffe7bd'
+   ctx.fillText(mark.name.toUpperCase(),0,118,225)
+  })
+  const plaque=mesh(b,new T.PlaneGeometry(forge?.48:.72,height*.74),new T.MeshBasicMaterial({map:ink}),
+   forge?mark.x+sign*.812:0,height*.53,forge?mark.y:mark.y-sign*.962)
+  plaque.rotation.y=forge?sign*pi/2:sign<0?0:pi
  }
  // Inlaid brass leads around the staging piers. Opposite lanes have different heraldry.
  const slice=!forge&&n===5
@@ -393,7 +417,7 @@ function buildCourt(T){
  let air=Math.min(1,Math.abs(q.vy)*.32)
  const speed=Math.min(heroes[code][5]*1.35,travel/Math.max(dt,.001))
  move+=(Math.min(1,speed/3)*(1-air)-move)*alpha
- phase+=Math.min(.62,travel*4.7)
+ phase+=Math.min(.62,travel*pi/strides[code][1])
  let forward=(dx*cos(yaw)+dz*sin(yaw))/(travel+.00001),strafe=(dx*sin(yaw)-dz*cos(yaw))/(travel+.00001)
  if(!h){
   landing=!snap&&lastLift>0&&!q.lift?1:landing*Math.exp(-dt*14)
@@ -407,9 +431,10 @@ function buildCourt(T){
  body.position.y=q.lift-.58*fall
  pelvis.position.y=.93+.032*move*Math.cos(phase*2)-.065*air
  pelvis.rotation.set(-fall*1.42,move*.113*sin(phase),fall*.16)
- torso.rotation.set(.073+.19*move-.18*impact-.24*q.pitch,(!h?-.89*push:.23*push)-.22*move*sin(phase),-.12*move*strafe)
+ const rush=q.active&&[1,3,4].includes(code)?Math.min(1,q.active*6):0
+ torso.rotation.set(.073+.18*rush+.19*move-.18*impact-.24*q.pitch,(!h?-.89*push:.23*push)-.22*move*sin(phase),-.12*move*strafe)
  head.rotation.set(-.05-.14*move-.7*q.pitch+.084*impact,-torso.rotation.y*.72,0)
- cape.rotation.x=.22+move*.35+.065*sin(t*4);tip.rotation.x=.19*sin(t*5-phase*.21)+.5*move
+ cape.rotation.x=.22+rush*.37+move*.35+.065*sin(t*4);tip.rotation.x=.19*sin(t*5-phase*.21)+.5*move
  tip.rotation.z=.12*sin(t*3)+.12*move*strafe
  locks.rotation.x=.052*sin(t*5)+.095*move-.08*air;locks.rotation.z=.092*sin(t*4)*(move+.27)
  hips.forEach(({hip,knee,foot},j)=>{

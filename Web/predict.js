@@ -59,8 +59,7 @@ function predictPose(world,slot,cmd,now){
   const m=intentHistory[i],end=Math.min(now,cursor+1000/60,intentHistory[i+1]?.at??Infinity)
   const dt=(end-cursor)/1000
   const ground=floorAt(world.forge,pose.x,pose.y,world.n)
-  if(m.jump&&!pose.jumping&&pose.lift<=ground+.001)pose.vy=5.35
-  pose.jumping=m.jump;pose.vy-=15*dt;pose.lift+=pose.vy*dt
+  jumpStep(pose,m,ground,dt)
   const x=pose.x,y=pose.y
   moveOnCourt(world,pose,m,dt,ground,Math.cos(m.a),Math.sin(m.a),slice)
   slidePastPlayers(world.players,p,pose,x,y,slice)

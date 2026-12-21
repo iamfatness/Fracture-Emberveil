@@ -115,6 +115,7 @@ try:
         a.keyboard.press('q')
         data=export(a)
         for trace in (data,east):
+            assert trace['contribution']['alive']>0 and 'records' not in trace
             net=trace['network']
             assert net['inputAckMs']['samples']>0 and net['snapshotGapMs']['samples']>0
             assert net['correctionMeters']['samples']>0

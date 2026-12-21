@@ -11,7 +11,7 @@ assert.equal(match(5,false).radius,6.25)
 for(const n of [3,5,6]){
  const w=match(n,false)
  assert.equal(floorAt(false,0,6.5,n),n===5?0:1.08)
- assert.equal(floorAt(false,0,7.9,n),n===5?1.08:0)
+ assert.equal(floorAt(false,0,7.9,n),n===5?1.44:0)
  for(let i=0;i<360;i++){
   const a=i*Math.PI/180
   assert.equal(floorAt(false,w.radius*Math.cos(a),w.radius*Math.sin(a),n),0)
@@ -32,7 +32,7 @@ for(const side of [-1,1]){
     assert.ok(++ticks<600,'Vael must reach point in under ten seconds')
     step(w,{[i]:{a:Math.atan2(y*flank-p.y,x*side-p.x),f:1,r:0}},dt)
    }
-   if(!x&&y===7.65)assert.equal(floorAt(false,p.x,p.y),1.08)
+   if(!x&&y===7.65)assert.equal(floorAt(false,p.x,p.y),1.44)
   }
   assert.equal(w.count[i],1)
   console.log('Vael outer route',side,flank,ticks,'ticks')

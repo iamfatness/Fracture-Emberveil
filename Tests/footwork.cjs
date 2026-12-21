@@ -1,7 +1,7 @@
 'use strict'
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
 const read=name=>fs.readFileSync('Web/'+name+'.js','utf8')
-const lib=vm.runInNewContext([read('world'),read('predict'),read('feedback'),
+const lib=vm.runInNewContext([read('world'),read('predict'),read('sound'),read('feedback'),
  ';const angle=0;({trackCombat,getFeedback:()=>feedback,match,resetPrediction,acceptPose,predictPose,vaelContact,slidePastPlayers})'].join('\n'))
 const {match,resetPrediction,acceptPose,predictPose,vaelContact,slidePastPlayers}=lib
 for(const hz of [60,144,240]){

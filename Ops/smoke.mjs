@@ -1,5 +1,6 @@
 import {createHash,randomBytes} from 'node:crypto'
 const guest=Date.now()+3600000+'.'+randomBytes(32).toString('hex')
+const fresh=Date.now()+3600000+'.'+randomBytes(32).toString('hex')
 const digest=value=>createHash('sha256').update(value).digest('hex')
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare'
 import assert from 'node:assert/strict'
@@ -9,7 +10,7 @@ import {runInNewContext} from 'node:vm'
 const unpack=runInNewContext(readFileSync('../Web/wire.js','utf8')+';decodeWorld')
 const origin='https://test.invalid',room=crypto.randomUUID(),secret=crypto.randomUUID()
 const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:"slice",modules:true,script:readFileSync('../Web/worker.mjs','utf8'),
- compatibilityDate:JSON.parse(readFileSync(new URL('./wrangler.jsonc',import.meta.url),'utf8')).env.production.compatibility_date,durableObjects:{COURT:{className:'Court',useSQLite:true}},bindings:{INVITE:secret,GUEST_DIGEST:digest(guest)}}]}))
+ compatibilityDate:JSON.parse(readFileSync(new URL('./wrangler.jsonc',import.meta.url),'utf8')).env.production.compatibility_date,durableObjects:{COURT:{className:'Court',useSQLite:true}},bindings:{INVITE:secret,GUEST_DIGEST:digest(guest),GUEST_PLAYTEST_DIGEST:digest(fresh)}}]}))
 const peers=[],lags=[],intervals=[],gaps=[],tickDeltas=[],serverGaps=[]
 let measuring=false,bytes=0
 function distribution(series){
@@ -20,6 +21,7 @@ function distribution(series){
 try{
  assert.equal((await mf.dispatchFetch(origin)).status,403)
  assert.equal((await mf.dispatchFetch(origin+'/?key=invalid')).status,403)
+ assert.equal((await mf.dispatchFetch(origin+'/?key='+fresh)).status,200)
  const allowed=await mf.dispatchFetch(origin+'/?key='+guest)
  assert.equal(allowed.status,200)
  assert.ok(!(await allowed.text()).includes(guest))
@@ -29,6 +31,7 @@ try{
  for(const key of [Date.now()-1+'.'+guest.split('.')[1],Date.now()+8*86400000+'.'+guest.split('.')[1],'invalid']){
   const request=new Request(origin+'/?key='+key)
   assert.equal((await worker.fetch(request,{INVITE:secret,GUEST_DIGEST:digest(key)})).status,403)
+  assert.equal((await worker.fetch(request,{INVITE:secret,GUEST_PLAYTEST_DIGEST:digest(key)})).status,403)
  }
  for(const env of [{INVITE:secret},{GUEST_DIGEST:digest(guest)}]){
   assert.equal((await worker.fetch(new Request(origin+'/?key='+guest),env)).status,403)
@@ -42,7 +45,7 @@ try{
  assert.ok(html.replaceAll('\r\n','\n')===readFileSync('../Web/Basalt-Court.html','utf8').replaceAll('\r\n','\n'),'Hosted game drifted from the generated page')
  const heroes=[3,4,5,1,2,0]
  for(let i=0;i<12;i++){
-  const q=new URLSearchParams({room,key:i%2?guest:secret,n:6,team:i%2,hero:heroes[i>>1],west:0,east:0})
+  const q=new URLSearchParams({room,key:[guest,fresh,secret][i%3],n:6,team:i%2,hero:heroes[i>>1],west:0,east:0})
   if(!process.env.MIXED_WIRE||i%2)q.set('wire','1')
   const res=await mf.dispatchFetch(origin+'/play?'+q,{headers:{Origin:origin,Upgrade:'websocket'}})
   assert.equal(res.status,101)

@@ -33,19 +33,30 @@ function heard(q,last,p,now,self){
  if(d>15)return
  const side=self?0:Math.sin(Math.atan2(q.y-p.y,q.x-p.x)-angle)
  const amp=self?1:Math.min(.8,2/(d+1))*(sight(q,p)?1:.42)
- const freq=[175,494,392,131,311,440,196,233,329][q.h]
+ const freq=roots[q.h],enemy=q.team!==p.team
  if(q.wind>last.wind){
-  const enemy=p.team!==q.team
-  note(freq,enemy?freq*.45:freq*2,.44,.16*amp,'triangle',side)
-  note(freq*2,freq,.29,.105*amp,'sine',side,.18)
+  abilitySound(q.h,'wind',amp,side,enemy)
   if(self||enemy)callout(q,enemy,now)
- }else if(q.secondary>last.secondary||q.active>last.active){
-  note(freq,freq*1.5,.22,.1*amp,'triangle',side)
-  note(freq*1.5,freq*2,.2,.07*amp,'sine',side,.065)
  }
- if(q.land>last.land+.1)note(100,32,.2,.17*amp,'triangle',side)
- if(!self&&q.team!==p.team&&d<9&&Math.hypot(q.vx,q.vz)>2&&Math.floor(feedback.time*3.2+q.uid*.13)!==Math.floor((feedback.before||0)*3.2+q.uid*.13)&&q.vy===0)
-  note(freq*.48,46,.095,.075*amp,'triangle',side)
+ if(q.ult>last.ult)abilitySound(q.h,'X',amp,side)
+ if(q.secondary>last.secondary)abilitySound(q.h,'R',amp,side)
+ if(q.active>last.active)abilitySound(q.h,'E',amp,side)
+ if(q.blocking&&!last.blocking)note(310,730,.18,.08*amp,'triangle',side)
+ if(q.exhausted&&!last.exhausted)note(360,96,.24,.085*amp,'triangle',side)
+ if(self&&last.cd>0&&!q.cd&&!last.dead)note(freq*2,freq*3,.095,.044,'sine')
+ if(last.dead)return
+ if(q.vy>2&&last.vy<=0)note(freq*.65,freq*1.7,.14,.06*amp,'triangle',side)
+ if(q.land>last.land+.1)note(freq*.62,32,.2,.15*amp,'triangle',side)
+ if(!self&&(!enemy||d>=10))return
+ const travel=dist(q,last),steps=feedback.steps
+ if(Math.abs(q.vy)>.01||travel>1){steps[q.uid]=0;return}
+ steps[q.uid]=(steps[q.uid]||0)+travel
+ if(steps[q.uid]>=strides[q.h][1]){
+  steps[q.uid]%=strides[q.h][1]
+  const gain=(self?.036:.11)*amp
+  note(freq*.55,role(q.h)===0?38:66,.105,gain,'triangle',side)
+  if(q.lift>.3)note(freq*2.5,freq*2,.13,gain*.72,'sine',side)
+ }
 }
 // Responsive local cues are distinct from server-confirmed contacts.
 let audioCtx,muted=false,feedback={},shake=0,localCast=0,nextCast=0
@@ -56,7 +67,7 @@ function soundStart(){
  audioCtx.resume().catch(()=>{})
 }
 function note(a,b,d,v,type='sine',pan=0,offset=0){
- if(!audioCtx||muted||audioCtx.state!=='running')return
+ if(!audioCtx||muted||audioCtx.state!=='running'&&!audioCtx.startRendering)return
  const ctx=audioCtx,t=ctx.currentTime+offset,o=ctx.createOscillator(),gain=ctx.createGain(),pos=ctx.createStereoPanner()
  o.type=type;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+d)
  pos.pan.value=Math.max(-1,Math.min(1,pan));gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(v,t+.009);gain.gain.exponentialRampToValueAtTime(.0001,t+d)
@@ -81,8 +92,9 @@ function anticipate(p,m,now){
 }
 function trackCombat(w,id,now){
  const p=w.players[id],s=feedback
- if(s.id!==id||s.time>w.time){feedback={id,time:w.time,old:w.players.map(q=>({...q})),step:now,events:[]};return}
+ if(s.id!==id||s.time>w.time){feedback={id,time:w.time,old:w.players.map(q=>({...q})),steps:[],events:[]};return}
  s.before=s.time;s.time=w.time
+ courtSound(w,p,s,now)
  const prev=s.old[id]
  if(p.counterUntil>w.time&&p.counterUntil!==prev.counterUntil){
   note(392,523,.11,.065,'sine');note(784,1046,.18,.05,'sine',0,.06)
@@ -97,11 +109,7 @@ function trackCombat(w,id,now){
   note(118,39,.19,.15,'triangle',Math.sin(p.from-angle))
   if(s.veil){note(932,650,.26,.064);note(1398,1040,.19,.04,'sine',0,.02)}
  }
- if(p.active>prev.active){note(147,440,.62,.12,'triangle');note(220,880,.55,.07,'sine',0,.09)}
  if(p.land>prev.land+.1)shake=.012
- if(!p.dead&&!p.lift&&Math.hypot(p.x-prev.x,p.y-prev.y)>.001&&now-s.step>310){
-  s.step=now;note(102+p.h*18,49,.11,.045,'triangle')
- }
  if(p.contact!==prev.contact){
   let healed=p.amount>0
   s.hit=now;s.heal=healed;s.hitVeil=p.hitVeil
