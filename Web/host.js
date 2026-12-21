@@ -76,7 +76,7 @@ export class Court {
   pending=null
   allowance-=20
   try{
-   const {a,f,r,fire,skill,alt,ultimate,pitch=0,jump,stamp,taps}=JSON.parse(data)
+   const {a,f,r,fire,skill,alt,ultimate,pitch=0,jump,block,stamp,taps}=JSON.parse(data)
    if(![a,f,r,pitch].every(Number.isFinite)||Math.abs(pitch)>1.21||Math.abs(f)>1||Math.abs(r)>1)return
    const prev=this.inputs[id]
    // Use the existing per-connection input clock. Legacy clients omit stamp.
@@ -94,7 +94,7 @@ export class Court {
    const tapJump=pressed(0)||!!jump||!!prev?.tapJump
    const tapFire=pressed(1)||!!fire||!!prev?.tapFire
    const tapSkill=pressed(2)||!!skill||!!prev?.tapSkill
-   this.inputs[id]={a,f,r,pitch,tapJump,tapFire,tapSkill,jump:tapJump,fire:tapFire,skill:tapSkill,
+   this.inputs[id]={a,f,r,pitch,block:!!block,tapJump,tapFire,tapSkill,jump:tapJump,fire:tapFire,skill:tapSkill,
     alt:pressed(3)||!!alt||!!prev?.alt,ultimate:pressed(4)||!!ultimate||!!prev?.ultimate,
     stamp:Number.isSafeInteger(stamp)?stamp:0,held:[!!jump,!!fire,!!skill],seenAt:now}
    seen=now
@@ -119,7 +119,7 @@ export class Court {
  this.timer=startCourtClock(now=>{
  for(const peer of this.peers.keys())peer.flushInput(now)
  for(const m of Object.values(this.inputs))if(now-m.seenAt>450){
-  m.f=m.r=0;m.alt=m.ultimate=false;m.fire=m.jump=m.skill=false;m.held=[false,false,false]
+  m.f=m.r=0;m.alt=m.ultimate=false;m.block=m.fire=m.jump=m.skill=false;m.held=[false,false,false]
  }
  step(this.w,this.inputs,1/60)
  for(const m of Object.values(this.inputs)){

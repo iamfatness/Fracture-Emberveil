@@ -131,7 +131,7 @@ function buildCourt(T){
  shades[forge?1:slice?2:0]=courtyardShade(root,n,forge)
  if(slice)for(const side of [-1,1])for(const flank of [-1,1]){
   const enamel=flank<0?0x32728c:0x884635
-  for(const [x,z,len,turn] of [[13.36,5.85,4.3,0],[9.5,8,7.72,1],[5.65,7.37,1.26,0]]){
+  for(const [x,z,len,turn] of [[20.4,5.65,4.7,0],[17,8,7,1],[13.36,5.85,4.3,0],[9.5,8,7.72,1],[5.65,7.37,1.26,0]]){
    box(b,side*x,.022,flank*z,turn?len:.06,.016,turn?.06:len,metal)
   }
   for(let i=0;i<3;i++)for(const sign of [-1,1])
@@ -452,13 +452,13 @@ function buildCourt(T){
   sampleTime=simTime
   velocity+=(pace-velocity)*blend
   cycle=(cycle+dt*velocity/(1.36+.95*Math.min(1,Math.max(0,(velocity-1.2)/1.15))))%1
-  block+=((q.active?1:0)-block)*blend
+  block+=((q.active||q.blocking?1:0)-block)*blend
   performVael({pelvis,torso,head,hips,arms,cape,tip,locks},{clock:t,phase:cycle,speed:velocity,forward:heading,side:lateral*Math.min(1,velocity),air,jump:Math.max(0,Math.min(1,(5.35-(q.vy||0))/10.7)),guard:block,swing:1-attack,pitch:q.pitch,impact,fall,landing,faceOffset,facial:detail===0&&visible})
  }
  // A bright double pulse on the carried hand warns of a ready counter.
  const charge=code===0&&q.counterUntil>simTime?.5+.5*cos(12*t):0
  cast.scale.setScalar(.31+push*.9+charge*.53);spell.scale.setScalar(.045+push*.07+charge*.053)
- fx.visible=q.active>0&&distance>(h===0&&directional?1.15:2.25)&&!q.dead;band.visible=code===0&&!directional
+ fx.visible=(q.active>0||!!q.blocking)&&distance>(h===0&&directional?1.15:2.25)&&!q.dead;band.visible=code===0&&!directional
  if(veilArc){
   bubble.visible=!directional;veilArc.visible=directional
   veilArc.rotation.y=yaw-q.a
@@ -651,7 +651,47 @@ function buildCourt(T){
  for(let i=0;i<shieldUV.count;i++)
   shieldUV.setXY(i,(shieldUV.getX(i)-.51)/.49,(shieldUV.getY(i)-.01)/.49)
  faceplate.material=new T.MeshStandardMaterial({map:dawn,bumpMap:dawn,bumpScale:.006,metalness:.36,roughness:.36,side:T.DoubleSide})
- glow(guard,0,.065,.195,.22,sun)
+ const bossGlow=glow(guard,0,.065,.195,.22,sun)
+ // Reuse the curved crest fan in the hand scene. Its rim stays legible
+ // without writing depth or hiding the world under an opaque shield.
+ const screenGeometry=faceplate.geometry.clone()
+ const radius=new Float32Array(shieldPosition.count).fill(1)
+ radius[0]=0
+ screenGeometry.setAttribute('rim',new T.BufferAttribute(radius,1))
+ const screenMaterial=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+  uniforms:{impact:{value:1}},
+  vertexShader:`
+   attribute float rim;
+   varying float r;
+   varying vec2 panel;
+   void main(){
+    r=rim;
+    panel=position.xy;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   }`,
+  fragmentShader:`
+   varying float r;
+   varying vec2 panel;
+   uniform float impact;
+   void main(){
+    vec2 uv=panel*17.;
+    vec2 grid=vec2(1.,1.73205);
+    vec2 a=mod(uv,grid)-grid*.5;
+    vec2 b=mod(uv+grid*.5,grid)-grid*.5;
+    vec2 cell=abs(dot(a,a)<dot(b,b)?a:b);
+    float hex=max(cell.x,dot(cell,vec2(.5,.866025)));
+    float line=smoothstep(.46,.5,hex);
+    float edge=smoothstep(.982,.998,r)+.5*(1.-smoothstep(.001,.007,abs(r-.953)));
+    float wave=(1.-smoothstep(.0,.12,abs(r-impact*1.45)))*(1.-impact);
+    float alpha=.052+.1*line+.17*pow(r,9.)+.7*edge+.32*wave;
+    vec3 tint=mix(vec3(.08,.76,1.),vec3(.7,1.,1.),min(edge+wave,1.));
+    gl_FragColor=vec4(tint,min(alpha,.94));
+   }`
+ })
+ const field=new T.Mesh(screenGeometry,screenMaterial)
+ field.scale.setScalar(.97)
+ guard.add(field)
  cyl(rod,0,-.43,0,.021,.016,.97,metal)
  const haloStart=rod.children.length
  for(let r of [.06,.086,.107])ring(rod,0,.078,0,r,r>.08?metal:mint,.005)
@@ -752,11 +792,12 @@ const sigils=[]
 function fieldsView(w,p,t){
  for(let i=0;i<Math.max(w.players.length,sigils.length);i++){
   const q=w.players[i]
-  const on=q&&!q.dead&&(q.wind||q.ult||q.secondary)
-  if(!on||(!q.wind&&!q.ult)||(!q.wind&&q.ult&&[1,4,7].includes(q.h))){if(sigils[i])sigils[i].visible=false;continue}
+  const zone=q&&w.n===5&&!w.forge&&q.secondary&&(q.h===3||q.h===6)
+  const on=q&&!q.dead&&(q.wind||q.ult||zone)
+  if(!on||(!q.wind&&q.ult&&[1,4,7].includes(q.h))){if(sigils[i])sigils[i].visible=false;continue}
   const sig=sigils[i]??=mesh(scene,new T.RingGeometry(.979,1,56),sun,0,0,0,true)
   sig.visible=true;sig.rotation.x=-pi/2
-  const rad=q.wind||q.ult?[5,1,6,5,1,5,6,4.6,7][q.h]:[5,1,4,4,1,5,1,1,4][q.h]
+  const rad=q.wind||q.ult?[5,1,6,5,1,5,6,4.6,7][q.h]:tankControl[q.h].radius
   const scale=q.wind?1-q.wind*1.48:1
   sig.position.set(q.x,.06+floorAt(w.forge,q.x,q.y,w.n),q.y)
   sig.scale.setScalar(rad*scale)
@@ -827,6 +868,8 @@ function fieldsView(w,p,t){
  const layout=forge?1:w.n===5?2:0
  if(!levels[layout])levels[layout]=level(forge,w.n)
  levels.forEach((l,i)=>l.visible=i===layout)
+ const [width,depth]=courtSize(forge,w.n)
+ floor.scale.set(width/36,depth/26,1)
  shades[layout].material.opacity=preset[1]?.39:1
  hemi.color.setHex(forge?0xffac7c:0xffede4);rim.color.setHex(forge?0xff6633:0x8fdaff)
  horizon.position.set(p.x,13,p.y);horizon.rotation.y=forge?1.18:0
@@ -869,15 +912,19 @@ function fieldsView(w,p,t){
  let age=localCast?t-localCast*.001:1,cycle=Math.max(0,Math.min(1,age/heroes[p.h][7]))
  const {load,reach,follow}=sweepPose(cycle)
  pulse=p.h?sin(Math.sqrt(cycle)*pi):reach
- guardEase+=(((p.h===0||p.h===6)&&p.active?1:0)-guardEase)*(1-Math.exp(-dt*20))
+ guardEase+=((p.blocking?2.35:(p.h===0||p.h===6)&&p.active?1:0)-guardEase)*(1-Math.exp(-dt*20))
  const recoil=!p.h&&!p.dead?vaelContact(localCast,feedback.impactAt,t*1000):0
- const blockKick=!p.h&&p.active&&feedback.veil?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
+ const blockKick=p.blocking&&p.blockHit?Math.exp(-Math.max(0,w.time-p.blockHit)*17):!p.h&&p.active&&feedback.veil?Math.exp(-Math.max(0,t*1000-(feedback.damage??-1000))*.019):0
  let color=tones[p.h],sweep=p.h===0?reach*(.44-.31*sampleTake('sweep',cycle)[8])+.27*follow-.14*load:0,bob=.009*stride+.004*sin(t*2)-.028*drop-.018*air
  // Move each grip and its attachments together without offsetting aim.
  const sway=-.029*lean+.008*grip.stride*sin(grip.phase*.5)
+ const projecting=p.blocking||p.active&&p.h===0||guardEase>.35
+ field.visible=!!projecting
+ aegis.visible=bossGlow.visible=!projecting
+ screenMaterial.uniforms.impact.value=p.blockHit?Math.min(1,Math.max(0,(w.time-p.blockHit)/.32)):1
  guard.visible=p.h===0;rod.visible=role(p.h)===2;flames.visible=p.h===1
- guard.position.set(-.83+.16*guardEase-.034*blockKick,-.56+bob+.044*sweep+.046*guardEase,-.793+.061*blockKick)
- guard.rotation.set(-.31,.58+.26*sweep+.14*blockKick,.11)
+ guard.position.set(-.83+.16*guardEase-.034*blockKick,-.56+bob+.044*sweep+.046*guardEase+.14*Math.max(0,guardEase-1),-.793+.061*blockKick)
+ guard.rotation.set(-.31,.58-.22*Math.max(0,guardEase-1)+.26*sweep+.14*blockKick,.11)
  rod.position.set(-.488+.031*pulse,-.275+bob,-.665);rod.rotation.z=.17+.037*sin(t*2)
  sleeves.forEach((s,i)=>{s.visible=i===role(p.h);gloves[i].visible=i===p.h})
  wrist.position.set(.351-pulse*.044-sweep*.54,-.291+bob+.066*sweep-.047*load-.034*follow,-.486-pulse*.086+.062*recoil)
@@ -915,7 +962,7 @@ function fieldsView(w,p,t){
  Object.assign(renderStats,renderer.info.render)
  if(layered&&menu.hidden)g.clearRect(0,0,1280,720)
  else g.drawImage(renderer.domElement,0,0,1280,720)
- if(pulse||p.active||p.wind||p.secondary||p.ult)effects(p,color,t,pulse,cycle)
+ if(pulse||p.active||p.blocking||p.wind||p.secondary||p.ult)effects(p,color,t,pulse,cycle)
  teamMarkers(w,p)
  }
  // Exercise both sides of translucent materials and all three detail tiers before
@@ -967,7 +1014,7 @@ function fieldsView(w,p,t){
  g.ellipse(640,215,358,210,-.12,.22+travel*1.45,.62+travel*2.23)}
  else {g.moveTo(905-pulse*52,466);g.quadraticCurveTo(746,360+sin(t*50)*32,640,360)}
  g.stroke()}
- if(p.active){
+ if(p.active||p.blocking){
  g.globalAlpha=.09
  if(p.h===1)for(let j=0;j<12;j++){
  let a=j*2.4,r=290+((j*81+t*1200)%380);g.beginPath();g.moveTo(640+r*cos(a),360+r*sin(a));g.lineTo(640+1.43*r*cos(a),360+1.43*r*sin(a));g.stroke()

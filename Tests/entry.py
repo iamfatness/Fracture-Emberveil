@@ -15,9 +15,9 @@ with sync_playwright() as pw:
         for(const hero of lineups[plan].slice(0,5)){
           const world=match(5,false,[plan,plan]),i=join(world,hero,side),q=world.players[i]
           world.players.forEach(other=>{if(q!==other)other.dead=30})
-          const a=entryAngle(world,q)
+          const a=entryAngle(world,q),start=Math.abs(q.x)
           for(let j=0;j<100;j++)step(world,{[i]:{a,r:0,f:1}},1/60)
-          if(Math.abs(q.x)>10)throw Error('Blocked spawn '+side+' '+hero)
+          if(start-Math.abs(q.x)<4.4)throw Error('Blocked spawn '+side+' '+hero)
         }
       }
     }""")

@@ -75,7 +75,7 @@ function vaelContact(cast,impact,now){
  return u*u*(3-2*u)
 }
 function anticipate(p,m,now){
- if(m.fire&&!p.dead&&now>=nextCast){
+ if(m.fire&&!m.block&&!p.dead&&now>=nextCast){
   localCast=now;nextCast=now+1000*heroes[p.h][7]/(formats[w.n].tempo[p.h]||1)/(p.haste||1)/(p.h===1&&floorAt(w.forge,p.x,p.y)>0?1.15:p.h===7&&p.hp<107.5?1.1:1)/(p.h===7&&p.active?1.3:1);castSound(p.h)
  }
 }
@@ -89,6 +89,9 @@ function trackCombat(w,id,now){
  }
  if(p.counterAt&&p.counterAt!==prev.counterAt)note(112,32,.26,.19,'triangle')
  if(p.pushedAt&&p.pushedAt!==prev.pushedAt)note(240,54,.28,.1,'triangle',Math.sin(p.from-angle))
+ if(p.blockHit&&p.blockHit!==prev.blockHit){
+  note(490,180,.15,.12,'triangle');note(985,645,.16,.045,'sine')
+ }
  if(p.hurt!==prev.hurt){
   s.damage=now;s.from=p.from;s.veil=p.veilHit;shake=s.veil?.006:.015
   note(118,39,.19,.15,'triangle',Math.sin(p.from-angle))

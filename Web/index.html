@@ -156,8 +156,9 @@ for(let [i,h] of heroes.entries()){
  btn.innerHTML='<img alt="" src="'+h[0].toLowerCase()+'.webp"><em>'+h[1]+'</em><div><b>'+h[0]+'</b>'+h[3]+'</div>'
  const explain=()=>{
  const side=lineups[plans()[+team.value]].slice(0,+size.value)
+ const control=+size.value===5&&arena.value!=='forge'&&tankControl[i]
  const slot=side.includes(i)?'On plan':'Swap for '+heroes[side.find(j=>role(j)===role(i))][0]
- $('#hint').textContent=slot+'  ·  '+h[0]+'  /  '+h[4]+' HP  ·  '+h[2] +'  ·  R '+kits[i][0]+'  ·  X '+kits[i][3]+'  ·  Hold Tab for kit'+(i===8?' +50% heals when no other healer is within 7m.':role(i)===1?' Hits reduce healing by 30% for 1.25s.':'')
+ $('#hint').textContent=slot+'  ·  '+h[0]+'  /  '+h[4]+' HP  ·  '+h[2] +'  ·  R '+kits[i][0]+'  ·  X '+kits[i][3]+'  ·  Hold Tab for kit'+(control?'  ·  '+(i===0?'Hold right mouse or Shift to block. ':'')+control.description:i===8?' +50% heals when no other healer is within 7m.':role(i)===1?' Hits reduce healing by 30% for 1.25s.':'')
  }
  btn.onfocus=btn.onmouseenter=explain;btn.onclick=()=>start(i);$('#choices').append(btn)
 }
@@ -188,7 +189,7 @@ function soloSupport(world,player){
 function entryAngle(world,player){
  if(player.pier&&Math.abs(player.x)>=12.58&&Math.abs(player.y)>2.24)return exitAngle(player)
  if(world.n===5&&!world.forge&&Math.abs(player.x)>13)
-  return Math.atan2(-player.y,-player.x)
+  return Math.abs(player.y)>7?player.a:Math.atan2(-player.y,-player.x)
  return player.a
 }
 function start(i){
@@ -275,15 +276,17 @@ document.onpointerlockchange=()=>{
  if(document.pointerLockElement!==c)clearInput()
  else if(!menu.hidden||!document.hasFocus())document.exitPointerLock()
 }
+c.oncontextmenu=e=>{if(menu.hidden)e.preventDefault()}
 c.onmousedown=e=>{
- if(e.button!==0||!menu.hidden||!w||!e.isTrusted||navigator.webdriver||!document.hasFocus())return
+ if((e.button!==0&&e.button!==2)||!menu.hidden||!w||!e.isTrusted||navigator.webdriver||!document.hasFocus())return
+ if(e.button===2){if(document.pointerLockElement===c)keys.Block=1;return}
  if(document.pointerLockElement!==c){
   c.requestPointerLock?.()?.catch(()=>{})
   return
  }
  keys.Mouse=1;fireTap=true
 }
-onmouseup=()=>keys.Mouse=0
+onmouseup=e=>{if(e.button===2)keys.Block=0;else if(e.button===0)keys.Mouse=0}
 onmousemove=e=>{
  if(document.pointerLockElement&&Math.abs(e.movementX)<300&&Math.abs(e.movementY)<300){
  angle+=e.movementX*.0023*sensitivity
@@ -427,15 +430,28 @@ function draw(state=w,confirmed=state.players[id],waiting=false){
   box(x+10,680,123*(1-left/full),3,color)
  }
  if(w.n===5&&!w.forge&&!p.dead){
+  if(!p.h){
+   const left=p.blockLeft??blockSeconds
+   const color=p.exhausted?red:p.blocking?gold:sky
+   plaque(332,619,234,68,color)
+   const label=p.blocking?'BLOCKING   140°':p.exhausted?'RECOVERING':'HOLD RMB / SHIFT'
+   text(label,449,643,14,color)
+   box(345,653,208,7,'#343548')
+   box(345,653,208*left/blockSeconds,7,color)
+   text('SHIELD    '+left.toFixed(1)+' s',449,677,12)
+   if(w.time-p.blockHit<.36)text('BLOCKED',640,440,17,gold)
+  }
   if(p.counterUntil>w.time){
    const remain=p.counterUntil-w.time
    plaque(950,558,292,32,gold)
    text('PUSH   /   E + CENTER HIT   '+remain.toFixed(1)+'s',1096,579,14,gold)
    box(955,586,282*remain/2.4,3,gold)
   }else if(w.time-p.counterAt<.54)text('PUSH',1028,579,16,gold)
-  if(w.time-p.pushedAt<.48)text('PUSHED',334,579,14,'#ffae78')
+  if(w.time-p.pushedAt<.48)text(p.pulledAt===p.pushedAt?'PULLED':'PUSHED',334,579,14,'#ffae78')
+  if(p.weak<1)text('DAMAGE −'+Math.round((1-p.weak)*100)+'%',334,557,14,'#ffae78')
+  if(w.time-p.controlAt<.65)text(p.h===3?'PULL':'SHOVE',1028,603,14,gold)
   if(w.time-p.coverAt<.68)text('ALLY COVERED',878,603,14,gold)
-  else if(w.time-p.coveredAt<.68)text('ALLY VEIL    −75%',878,603,14,gold)
+  else if(w.time-p.coveredAt<.68)text('ALLY COVER',878,603,14,gold)
   else if(p.h===0&&p.active)text('FRONT 140°    −75%',878,603,14,gold)
  }
  if(p.h===8&&soloSupport(w,p))text('SOLO HEALING +50%',1028,603,14,sky)
@@ -469,9 +485,10 @@ function draw(state=w,confirmed=state.players[id],waiting=false){
   text('More heroes on the ring score 1.25% per second. Unopposed teams score 3%.',640,462,14)
   const tempo=Math.round(((formats[w.n].tempo[p.h]||1)-1)*100)
   text(kit[5]+(tempo?'    /    '+w.n+'v'+w.n+' attack rate '+(tempo>0?'+':'')+tempo+'%':''),640,490,16,sky)
-  const tip=p.h===0&&w.n===5&&!w.forge?'Veil protects allies behind. After a block, hold E and hit center to push.':advice[p.h]
+  const tip=p.h===0&&w.n===5&&!w.forge?'Hold RMB or Shift to block frontal hits. E lets you attack under cover.':advice[p.h]
   text('E   '+H[3]+'   /   '+tip,640,517,15,gold)
-  text('R   '+kit[0]+'   /   '+kit[6]+'   ·   '+kit[1]+'s cooldown',640,544,15,sky)
+  const control=w.n===5&&!w.forge&&tankControl[p.h]
+  text('R   '+kit[0]+'   /   '+(control?control.description:kit[6])+'   ·   '+kit[1]+'s cooldown',640,544,15,sky)
   text('X   '+kit[3]+'   /   '+kit[7]+'   ·   '+kit[4]+'s',640,571,15,gold)
  }
  if(p.dead&&!keys.Tab){
@@ -516,6 +533,7 @@ function frame(now){
  wasDead=!!self.dead
  angle+=dt*2.5*((keys.ArrowRight||0)-(keys.ArrowLeft||0))
  let m={a:angle,pitch:court3?pitch:0,jump:jumpTap||!!keys.Space,f:(keys.KeyW||0)-(keys.KeyS||0),r:(keys.KeyD||0)-(keys.KeyA||0),fire:fireTap||!!keys.Mouse||!!keys.KeyF,alt:altTap,ultimate:ultTap,skill:abilityTap||!!keys.KeyE}
+ if(!self.h&&w.n===5&&!w.forge&&(keys.Block||keys.ShiftLeft||keys.ShiftRight))m.block=true
  anticipate(w.players[id],m,now)
  if(!online){tickLocal(w,id,m,dt);capture(w)}
  else if(sock?.readyState===1&&now+.01>=nextSend){sock.send(inputPacket(m,Math.floor(now)))

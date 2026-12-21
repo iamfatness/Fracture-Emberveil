@@ -73,8 +73,9 @@ function firstExchange(tape){
 function showMoment(){
  const i=+$('#seek').value,f=tape.frames[i],g=$('#mapView').getContext('2d')
  g.fillStyle='#0a1627';g.fillRect(0,0,900,460)
- g.save();g.translate(319,230);g.scale(16,16)
- g.fillStyle='#203247';g.fillRect(-18,-13,36,26)
+ const [width,depth]=courtSize(tape.forge,tape.n),scale=Math.min(16,600/width,420/depth)
+ g.save();g.translate(319,230);g.scale(scale,scale)
+ g.fillStyle='#203247';g.fillRect(-width/2,-depth/2,width,depth)
  g.fillStyle='#705335'
  for(const [x,y,w,d] of terraces(tape.forge,tape.n))g.fillRect(x-w/2,y-d/2,w,d)
  g.fillStyle='#516279'
@@ -93,7 +94,7 @@ function showMoment(){
  }
  // Show the recorded fall position. Never track a live opponent after the hit.
  if(pos){
-  const x=319+local.x*16,y=230+local.y*16
+  const x=319+local.x*scale,y=230+local.y*scale
   g.save()
   g.translate(x,y)
   g.beginPath();g.arc(0,0,11,0,Math.PI*2)
@@ -114,7 +115,7 @@ function showMoment(){
    for(const [v,x] of [[p.ko,760],[p.heal,796],[p.r,845],[p.xCasts,877]])g.fillText(v+'',x,b)
    if(p.dead)return
    g.fillRect(646,b+4,88*p.hp/heroes[p.h][4],3)
-   const x=319+p.x*16,z=230+p.y*16
+   const x=319+p.x*scale,z=230+p.y*scale
    g.beginPath();g.arc(x,z,10,0,Math.PI*2);g.fill()
    if(p.ult){g.strokeStyle='#ffda78';g.lineWidth=3;g.stroke()}
    g.fillStyle='#09111b';g.fillText(j+1+'',x-4,z+5)

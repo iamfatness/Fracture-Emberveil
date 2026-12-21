@@ -11,7 +11,7 @@ patch('<script>', '<script>'+bundle+'\nlet importVael=null;const pilots=new Map(
 patch("online=location.protocol==='https:'","online=false")
 patch('Solo with bots · Choose a hero','Offline asset test · Select Tala to view both imported Vaels')
 patch(' const footprint=contact(root,0,0,1.73,1.29)',' const imported=h===0&&importVael?importVael(root):null;if(imported)body.visible=false;\n const footprint=contact(root,0,0,1.73,1.29)')
-patch(' fx.visible=q.active>0',' if(imported)pilots.set(root,imported(q,move,fall,dt));\n fx.visible=q.active>0')
+patch(' fx.visible=(q.active>0||!!q.blocking)',' if(imported)pilots.set(root,imported(q,move,fall,dt));\n fx.visible=(q.active>0||!!q.blocking)')
 const entry=html.match(/if\(!url\.searchParams\.has\('classic'\)\)import\(.*$/m)[0]
 patch(entry,`document.querySelectorAll('.hero').forEach(b=>b.disabled=true)
 ForgePilot.load().then(factory=>{

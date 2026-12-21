@@ -20,12 +20,12 @@ for(const n of [3,5,6]){
 assert.equal(courtBlocks(false,3),courtBlocks(false,6))
 match(5,false) // Select the 5v5 collision layout for ray queries.
 for(const side of [-1,1]){
- assert.equal(ray(side*14.4,0,-side,0),32.4)
+ assert.equal(ray(side*14.4,0,-side,0),40.8)
  assert.ok(ray(side*14.4,2.85,-side,0)<3)
  for(const flank of [-1,1]){
   // Follow the long outside route up the steps on foot, then drop onto point.
   const w=fixture(),i=side===1?1:0,p=w.players[i]
-  p.dead=0
+  p.dead=0;p.x=14.4*side
   let ticks=0
   for(const [x,y] of [[14.4,7.98],[5.6,7.98],[5.6,7.65],[0,7.65],[0,4.9]]){
    while(Math.hypot(x*side-p.x,y*flank-p.y)>.16){
@@ -56,10 +56,10 @@ for(const side of [-1,1]){
 }
 {
  const w=fixture(),[p,q]=w.players
- Object.assign(p,{dead:0,x:-17.66,y:0})
- Object.assign(q,{dead:0,x:-17.55,y:0})
+ Object.assign(p,{dead:0,x:-26.06,y:0})
+ Object.assign(q,{dead:0,x:-25.95,y:0})
  step(w,{},dt)
- assert.ok(q.x-p.x>1.67&&p.x>=-17.67)
+ assert.ok(q.x-p.x>1.67&&p.x>=-26.07)
 }
 {
  const w=fixture(),p=w.players[0]

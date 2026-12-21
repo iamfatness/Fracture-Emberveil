@@ -62,6 +62,10 @@ try:
         assert a.evaluate('id')!=z.evaluate('id')
         wait(a, "deliveryStats(performance.now()).startsWith('SIM ')")
         print(a.evaluate('deliveryStats(performance.now())'),flush=True)
+        a.keyboard.down('Shift')
+        wait(z, 'w.players.some(q=>q.h===0&&q.human&&q.blocking)')
+        a.keyboard.up('Shift')
+        wait(z, 'w.players.some(q=>q.h===0&&q.human&&!q.blocking)')
         # Keep a record of what each client actually decoded. A slow test
         # coordinator can otherwise miss a crossing or a two-second guard.
         for p in (a,z):

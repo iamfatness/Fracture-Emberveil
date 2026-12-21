@@ -97,8 +97,9 @@
  // Bake the sun projection and soften contact edges once per layout. All
  // presets share the same light direction and cover footprints.
  function courtyardShade(root,n,forge){
+  const [width,depth]=courtSize(forge,n)
   const map=texture(1024,(ctx,s)=>{
-   ctx.scale(s/36,s/26);ctx.translate(18,13)
+   ctx.scale(s/width,s/depth);ctx.translate(width/2,depth/2)
    ctx.fillStyle='#11122b'
    const shade=(x,z,w,d,h)=>{
     ctx.beginPath()
@@ -113,14 +114,14 @@
    ctx.globalAlpha=.32;ctx.filter='blur(3px)'
    for(const [x,z,w,d,h] of terraces(forge,n))shade(x-w/2,z-d/2,w,d,h)
    if(!forge&&n===5){
-    for(let j=-4;j<=4;j++)shade(j*4.4-.48,13,.96,.75,5.25+(Math.abs(j)%2)*1.24)
-    for(let j=-3;j<=3;j++)if(j)shade(18,j*4.4-.48,.73,.96,4.15+(Math.abs(j)%2)*1.24)
+    for(let j=-6;j<=6;j++)shade(j*4.4-.48,depth/2,.96,.75,5.25+(Math.abs(j)%2)*1.24)
+    for(let j=-4;j<=4;j++)if(j)shade(width/2,j*4.4-.48,.73,.96,4.15+(Math.abs(j)%2)*1.24)
     return
    }
    for(let j=-6;j<=6;j++)shade(j*3-.37,13,.74,.75,5.45)
    for(let j=-4;j<=4;j++)if(j)shade(18,j*3-.37,.73,.74,4.45)
   })
-  const plane=mesh(root,new T.PlaneGeometry(36,26),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}),0,.009,0)
+  const plane=mesh(root,new T.PlaneGeometry(width,depth),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}),0,.009,0)
   plane.rotation.x=-pi/2;plane.renderOrder=-3
   return plane
  }
@@ -148,9 +149,10 @@
   })
  }
  function gallery(b,s,axis){
-  const wall=group(b,axis?0:s*18.65,0,axis?s*13.65:0)
+  const [width,depth]=courtSize(false,5)
+  const wall=group(b,axis?0:s*(width/2+.65),0,axis?s*(depth/2+.65):0)
   if(!axis)wall.rotation.y=pi/2
-  const count=axis?4:3
+  const count=axis?6:4
   const stone=lancet(0,.48,.71),lip=lancet(.405,.093,.81),ridge=lancet(.052,.045,.76)
   const kite=geo('facet',()=>new T.OctahedronGeometry(1))
   const y=axis?3.54:2.77

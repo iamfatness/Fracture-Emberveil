@@ -38,7 +38,7 @@ async function test(){
  vm.runInContext(html.slice(html.indexOf('const recentPresses='),html.indexOf('function clearInput()')),client)
  function packet(stamp,down=false){
   client.jumpTap=client.fireTap=client.abilityTap=client.altTap=client.ultTap=down
-  const message=client.inputPacket({a:Math.PI,f:0,r:0,pitch:Math.PI/3,jump:down,fire:down,skill:down,alt:down,ultimate:down},stamp)
+  const message=client.inputPacket({a:Math.PI,f:0,r:0,pitch:Math.PI/3,block:true,jump:down,fire:down,skill:down,alt:down,ultimate:down},stamp)
   assert.ok(message.length<=260)
   return message
  }
@@ -74,9 +74,10 @@ async function test(){
  send(3000,{taps:[2900,2900,2900,2799,3001]})
  advance();advance()
  assert.ok(!applied.at(-1)[id].alt&&!applied.at(-1)[id].ultimate)
- send(3010,{r:1})
+ send(3010,{r:1,block:true})
  advance()
  assert.equal(applied.at(-1)[id].r,1)
+ assert.equal(applied.at(-1)[id].block,true)
  send(3009,{r:-1})
  advance()
  assert.equal(applied.at(-1)[id].stamp,3010)
